@@ -2,7 +2,7 @@
 
 A personal, dark weekly planner inspired by Tweek. The product name is used in the browser tab only. The working surface is one continuous weekly outline, with a shared **Some day** list below it.
 
-Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Hono, Better Auth, Drizzle, Cloudflare Workers, and D1. Vinext provides the React build and routing integration. Sites currently manages the Worker, database, and public site hosting; app data remains owner-only.
+Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Hono, Better Auth, Drizzle, Cloudflare Workers, and D1. Vinext provides the React build and routing integration. The app deploys directly to your own Cloudflare Worker and D1 database.
 
 ## Use
 
@@ -16,9 +16,9 @@ Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Hono, Better Auth, Dri
 
 ## Authentication
 
-Email/password authentication is provided by Better Auth with database-backed sessions and rate limiting. Only `OWNER_EMAIL` may register or access the task API. Every task endpoint checks the session on the server. This is intentionally a single-owner application, not a multi-tenant service. Existing tasks remain in the same database.
+Email/password authentication is provided by Better Auth with database-backed sessions and rate limiting. Only `OWNER_EMAIL` may register or access the task API. Every task endpoint checks the session on the server. This is intentionally a single-owner application, not a multi-tenant service. A fresh deployment starts with an empty database.
 
-The Sites URL is public; task access remains restricted to the owner’s Better Auth session. Initial account creation additionally requires the owner’s verified ChatGPT identity, preventing an anonymous visitor from claiming the owner email. On first use, choose **Create account**, use your owner email, and choose your password. Google OAuth and password-reset email delivery are not configured.
+First account creation requires `OWNER_SETUP_TOKEN` (at least 32 random characters) and the configured owner email. Enter the token in the **Setup key** field when creating your account. Signup closes once an account exists; delete the setup secret afterwards. Localhost development bypasses the token requirement. Google OAuth and password-reset email delivery are not configured.
 
 ## Local development
 
@@ -34,7 +34,7 @@ pnpm db:local
 pnpm dev
 ```
 
-The local database lives in `.wrangler/`; `.dev.vars` is ignored. Sites runtime secrets and the existing database are unchanged.
+The local database lives in `.wrangler/`; `.dev.vars` is ignored. Local development never connects to your remote D1 database.
 
 ```sh
 pnpm check
@@ -43,19 +43,14 @@ pnpm test:api  # Requires the local dev server
 pnpm build
 ```
 
-The root `.openai/hosting.json` identifies the existing Site. The build writes the Worker, assets, and migrations directly to `dist/`.
+`wrangler.jsonc` configures Cloudflare. The build emits `dist/server/index.js`, `dist/server/wrangler.json`, and static assets. SQL migrations stay in `drizzle/` and are applied separately.
 
 The API tests expect local `OWNER_EMAIL=owner@weeknote.test`, create a test owner, and use temporary tasks in 2035, cleaning them up afterwards. They exercise authentication, validation, nested persistence, dates, revision conflicts, atomic tree moves, and deletion. The planner tests exercise request ordering and failure recovery. Browser QA was performed with a local Chromium on desktop and mobile viewports; screenshot artifacts are outside the source checkout.
 
 Schema changes belong in `db/schema.ts`. Run `pnpm db:generate` and inspect each new migration. Never rewrite migrations that have already been deployed.
 
-## Move to your Cloudflare account later
+## Deploy to Cloudflare
 
-1. Export and import the existing D1 database, including the Better Auth tables, to preserve tasks and accounts. Provision the owner account on the private Site before migration.
-2. Build with `pnpm build`. Copy `wrangler.cloudflare.example.jsonc` to `wrangler.cloudflare.jsonc` and replace its database ID with your D1 database ID.
-3. Set `BETTER_AUTH_URL` to the new HTTPS origin and `OWNER_EMAIL` to the same owner email. Set the same `BETTER_AUTH_SECRET` with Wrangler secrets if preserving sessions, or use a new secret and sign in again.
-4. Apply any unapplied migrations and deploy the Worker with that configuration. Use a separate local configuration for Sites; do not replace `.openai/hosting.json` or invent platform database IDs.
-
-The app's runtime and SQL already target Cloudflare. No third-party backend or browser-only database is required. R2, KV, queues, and other services are unnecessary for the current text-only planner.
+Follow [CLOUDFLARE.md](CLOUDFLARE.md) for a fresh database, secrets, account setup, deployment, and custom domains. No OpenAI hosting integration is required. R2, KV, and queues are unnecessary for this text-only planner.
 
 An optional feature-detected WebMCP `list_week_tasks` tool reads the current week and Some day state. Browsers without WebMCP are unaffected. No native WebMCP validation context was available during this build.

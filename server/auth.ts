@@ -7,6 +7,7 @@ export type Bindings = {
   BETTER_AUTH_SECRET: string;
   BETTER_AUTH_URL: string;
   OWNER_EMAIL: string;
+  OWNER_SETUP_TOKEN?: string;
 };
 export function getAuth(env: Bindings) {
   if (!env.BETTER_AUTH_SECRET || !env.BETTER_AUTH_URL || !env.OWNER_EMAIL)

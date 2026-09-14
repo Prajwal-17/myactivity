@@ -1,6 +1,5 @@
 'use client';
 import { cn } from '@/lib/utils';
-/* oxlint-disable next/no-html-link-for-pages -- Sites authentication requires top-level navigation, not Next client routing. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
 import { Toaster, toast } from 'sonner';
@@ -96,6 +95,7 @@ function SignIn({ refresh }: { refresh: () => void }) {
   const [signup, setSignup] = useState(false),
     [email, setEmail] = useState(''),
     [password, setPassword] = useState(''),
+    [setupToken, setSetupToken] = useState(''),
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   return (
@@ -136,7 +136,7 @@ function SignIn({ refresh }: { refresh: () => void }) {
                     email,
                     password,
                     name: email.split('@')[0],
-                  })
+                  }, { headers: { 'x-owner-setup-token': setupToken } })
                 : await authClient.signIn.email({ email, password });
               if (result.error)
                 setError(
@@ -174,6 +174,14 @@ function SignIn({ refresh }: { refresh: () => void }) {
               required
             />
           </label>
+          {signup && (
+            <label>
+              Setup key
+              <input type="password" autoComplete="off" value={setupToken}
+                onChange={(e) => setSetupToken(e.target.value)}
+                placeholder="Your one-time owner setup key" />
+            </label>
+          )}
           {error && (
             <p
               role="alert"
@@ -182,18 +190,7 @@ function SignIn({ refresh }: { refresh: () => void }) {
               )}
             >
               {error}
-              {error.startsWith('Verify your owner email') && (
-                <>
-                  <br />
-                  <a
-                    href="/signin-with-chatgpt?return_to=%2F"
-                    target="_top"
-                    className={cn('underline')}
-                  >
-                    Verify with ChatGPT
-                  </a>
-                </>
-              )}
+
             </p>
           )}
           <button
@@ -504,17 +501,17 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
   return (
     <main
       className={cn(
-        'planner-shell max-w-192 pt-9.5 pr-8 pb-6.5 pl-8 min-h-dvh max-[700px]:pt-5.75 max-[700px]:pr-4.5 max-[700px]:pb-4.5 max-[700px]:pl-4.5 mx-auto w-full',
+        'planner-shell max-w-192 pt-9.5 pr-8 pb-6.5 pl-8 min-h-dvh max-[700px]:pt-4.5 max-[700px]:pr-4 max-[700px]:pb-4.5 max-[700px]:pl-4 mx-auto w-full',
       )}
     >
       <header
         className={cn(
-          'week-header gap-6 mb-7.5 min-h-10.5 max-[700px]:gap-2.5 max-[700px]:mb-6 max-[700px]:min-h-8.5 flex items-center justify-between',
+          'week-header gap-6 mb-7.5 min-h-10.5 max-[700px]:gap-2.5 max-[700px]:mb-4.5 max-[700px]:min-h-8.5 flex items-center justify-between',
         )}
       >
         <div
           className={cn(
-            'week-heading [&_h1]:text-[32px] [&_h1]:leading-[1.15] [&_h1]:mt-0 [&_h1]:mr-0 [&_h1]:mb-0 [&_h1]:ml-0 [&_h1]:tracking-[-1.35px] [&_h1]:font-[650] [&_p]:text-sm [&_p]:text-[#93939b] [&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-0 [&_p]:ml-0 [&_p]:whitespace-nowrap max-[700px]:gap-2 max-[700px]:flex-col max-[700px]:[&_h1]:text-[28px] max-[700px]:[&_h1]:tracking-[-1.1px] max-[700px]:[&_p]:text-xs flex items-baseline gap-4',
+            'week-heading [&_h1]:text-[32px] [&_h1]:leading-[1.15] [&_h1]:mt-0 [&_h1]:mr-0 [&_h1]:mb-0 [&_h1]:ml-0 [&_h1]:tracking-[-1.35px] [&_h1]:font-[650] [&_p]:text-sm [&_p]:text-[#93939b] [&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-0 [&_p]:ml-0 [&_p]:whitespace-nowrap max-[700px]:gap-1 max-[700px]:flex-col max-[700px]:[&_h1]:text-[28px] max-[700px]:[&_h1]:tracking-[-1.1px] max-[700px]:[&_p]:text-xs flex items-baseline gap-4',
           )}
         >
           <h1 className={cn('font-semibold tracking-tight')}>
@@ -697,7 +694,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
               </DialogDescription>
               <div
                 className={cn(
-                  'drawer-top flex items-center justify-between gap-3 pt-5 pr-6 pb-5.5 pl-6 max-[700px]:pt-2.25 max-[700px]:pr-4.5 max-[700px]:pb-3.25 max-[700px]:pl-4.5',
+                  'drawer-top flex items-center justify-between gap-3 pt-5 pr-6 pb-5.5 pl-6 max-[700px]:pt-2.25 max-[700px]:pr-4 max-[700px]:pb-3.25 max-[700px]:pl-4',
                 )}
               >
                 <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
@@ -769,7 +766,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
               </div>
               <div
                 className={cn(
-                  'drawer-scroll min-h-0 pt-0 pr-7 pb-5 pl-7 overflow-auto max-[700px]:pt-0 max-[700px]:pr-5 max-[700px]:pb-3.75 max-[700px]:pl-5',
+                  'drawer-scroll min-h-0 pt-0 pr-7 pb-5 pl-7 overflow-auto max-[700px]:pt-0 max-[700px]:pr-4 max-[700px]:pb-3.75 max-[700px]:pl-4',
                 )}
               >
                 <div
@@ -796,7 +793,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                   key={current.id + '-notes'}
                   enterSaves={false}
                   className={cn(
-                    'notes-input w-full text-base leading-[1.65] py-4.5 px-0 min-h-19.75 text-[#b9b9c2] outline-none placeholder:text-[#8c8c96] max-[700px]:min-h-17.5 max-[700px]:pt-4 max-[700px]:pr-0 max-[700px]:pb-4 max-[700px]:pl-0',
+                    'notes-input w-full text-base leading-[1.65] py-4.5 px-0 min-h-19.75 text-[#b9b9c2] outline-none placeholder:text-[#8c8c96] max-[700px]:min-h-15 max-[700px]:pt-3 max-[700px]:pr-0 max-[700px]:pb-3 max-[700px]:pl-0',
                   )}
                   value={current.notes}
                   onCommit={(notes) => patch(current.id, { notes })}
@@ -923,7 +920,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
               {confirmDelete && (
                 <div
                   className={cn(
-                    'delete-confirm flex items-center gap-4 py-3 px-6 bg-[#332326] text-sm [&_p]:flex-1 [&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-0 [&_p]:ml-0 [&_button]:pt-2 [&_button]:pr-0 [&_button]:pb-2 [&_button]:pl-0 max-[700px]:pt-2.5 max-[700px]:pr-4.5 max-[700px]:pb-2.5 max-[700px]:pl-4.5 max-[700px]:gap-3',
+                    'delete-confirm flex items-center gap-4 py-3 px-6 bg-[#332326] text-sm [&_p]:flex-1 [&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-0 [&_p]:ml-0 [&_button]:pt-2 [&_button]:pr-0 [&_button]:pb-2 [&_button]:pl-0 max-[700px]:pt-2.5 max-[700px]:pr-4 max-[700px]:pb-2.5 max-[700px]:pl-4 max-[700px]:gap-3',
                   )}
                   role="alert"
                 >

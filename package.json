@@ -14,8 +14,10 @@
     "db:generate": "drizzle-kit generate",
     "check": "tsc --noEmit && oxlint app components/task-editor.tsx components/task-list.tsx hooks/use-planner.ts lib/tasks.ts lib/task-tree.ts server db/schema.ts",
     "test:api": "node tests/api.mjs",
-    "db:local": "wrangler d1 migrations apply DB --local --config wrangler.local.jsonc",
-    "test": "node tests/task-tree.mjs && node tests/planner.mjs"
+    "db:local": "wrangler d1 migrations apply DB --local --config wrangler.jsonc",
+    "test": "node tests/task-tree.mjs && node tests/planner.mjs && node tests/owner-setup.mjs",
+    "db:remote": "wrangler d1 migrations apply DB --remote --config wrangler.jsonc",
+    "deploy": "pnpm build && wrangler deploy --config dist/server/wrangler.json"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",
@@ -53,7 +55,6 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.37.1",
     "@cloudflare/workers-types": "4.20260515.1",
-    "@openai/sites-vite-plugin": "0.2.0",
     "@tailwindcss/postcss": "4.2.1",
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",

@@ -199,7 +199,7 @@ export function TaskSection({
     <section
       ref={setNodeRef}
       className={cn(
-        `task-section relative ${someday ? 'someday mt-9 [&_h2]:text-[21px] [&_h2]:leading-[1.3] [&_h2]:mt-0 [&_h2]:mr-0 [&_h2]:mb-3 [&_h2]:ml-0 [&_h2]:tracking-[-0.5px]  max-[700px]:mt-7 max-[700px]:[&_h2]:text-xl max-[700px]:[&_h2]:mb-2.75' : 'this-week'}`,
+        `task-section relative ${someday ? 'someday mt-9 [&_h2]:text-[21px] [&_h2]:leading-[1.3] [&_h2]:mt-0 [&_h2]:mr-0 [&_h2]:mb-3 [&_h2]:ml-0 [&_h2]:tracking-[-0.5px]  max-[700px]:mt-5 max-[700px]:[&_h2]:text-xl max-[700px]:[&_h2]:mb-2' : 'this-week'}`,
       )}
       aria-label={someday ? 'Some day' : 'Weekly tasks'}
     >
