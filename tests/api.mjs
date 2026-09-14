@@ -94,6 +94,7 @@ try {
   ).task;
   assert.equal(root.completedDate, '2026-09-22');
   assert.ok(root.completedAt);
+  await req('/tasks/' + root.id, 'PATCH', { assignedDate: week, revision: root.revision }, 400);
   root = (
     await req('/tasks/' + root.id, 'PATCH', {
       completed: false,

@@ -52,7 +52,7 @@ function DropGuide({ plan }: { plan: DropPlan }) {
   return (
     <output
       className={cn(
-        'drop-guide absolute inset-x-0 top-[-1px] z-10 pointer-events-none pl-[calc(var(--depth)*var(--indent)_+_3px)] h-0.5',
+        'drop-guide absolute inset-x-0 top-[-1px] z-10 pointer-events-none pl-[calc(var(--depth)*var(--indent)_+_11px)] h-0.5',
       )}
       style={{ '--depth': plan.depth } as React.CSSProperties}
       data-drop-depth={plan.depth}
@@ -96,7 +96,7 @@ function TaskRow({
     <div
       ref={setNodeRef}
       className={cn(
-        `task-row relative min-h-11 pl-[calc(var(--depth)*var(--indent))] rounded-md bg-black gap-0 hover:bg-[#101012] [&.dragging]:opacity-18 [&.dragging]:pointer-events-none max-[700px]:min-h-10.5 group flex items-start ${task.completedAt ? 'finished [&_.task-label]:line-through [&_.task-label]:text-[#7d7d86] [&_.task-label]:decoration-[#696972]' : ''} ${ghost ? 'dragging' : ''}`,
+        `task-row relative min-h-11 ml-[calc(var(--depth)*var(--indent))] px-2 rounded-md bg-black gap-0 hover:bg-[#101012] [&.dragging]:opacity-18 [&.dragging]:pointer-events-none max-[700px]:min-h-10.5 group flex items-start ${task.completedAt ? 'finished [&_.task-label]:line-through [&_.task-label]:text-[#7d7d86] [&_.task-label]:decoration-[#696972]' : ''} ${ghost ? 'dragging' : ''}`,
       )}
       style={{ '--depth': depth } as React.CSSProperties}
       data-task-id={task.id}
@@ -106,7 +106,7 @@ function TaskRow({
       {task.assignedDate && (
         <span
           className={cn(
-            `assigned-date text-[13px] leading-[23px] text-[#a3a3ab] pt-2.5 pr-2.5 pb-0 pl-0 whitespace-nowrap tabular-nums [&.today-date]:text-primary max-[700px]:pt-2.5 max-[700px]:pr-1.75 max-[700px]:pb-0 max-[700px]:pl-0 max-[700px]:text-xs shrink-0 ${task.assignedDate === dateKey(new Date()) ? 'today-date' : ''}`,
+            `assigned-date text-[13px] leading-[23px] text-[#a3a3ab] pt-2.75 pr-2.5 pb-0 pl-0 whitespace-nowrap tabular-nums [&.today-date]:text-primary max-[700px]:pt-2.5 max-[700px]:pr-1.75 max-[700px]:pb-0 max-[700px]:pl-0 max-[700px]:text-xs shrink-0 ${task.assignedDate === dateKey(new Date()) ? 'today-date' : ''}`,
           )}
         >
           {completionLabel(task.assignedDate)}
@@ -114,7 +114,7 @@ function TaskRow({
       )}
       <button
         className={cn(
-          'task-body pt-2.75 pr-2 pb-2.75 pl-0 leading-[1.45] cursor-grab touch-pan-y select-none self-stretch active:cursor-grabbing focus:outline-none [&:focus-visible_.task-label]:underline [&:focus-visible_.task-label]:decoration-[#85858e] [&:focus-visible_.task-label]:underline-offset-[5px] max-[700px]:py-2.5 flex min-w-0 flex-1 items-center gap-2.5 text-left',
+          'task-body pt-2.75 pr-2 pb-2.75 pl-0 leading-[1.45] cursor-grab touch-pan-y select-none self-stretch active:cursor-grabbing focus:outline-none [&:focus-visible_.task-label]:underline [&:focus-visible_.task-label]:decoration-[#85858e] [&:focus-visible_.task-label]:underline-offset-[5px] max-[700px]:py-2.5 flex min-w-0 flex-1 items-start gap-2 text-left',
         )}
         {...attributes}
         {...listeners}
@@ -125,7 +125,7 @@ function TaskRow({
           <StickyNote
             size={16}
             className={cn(
-              'note-indicator text-[#b3b3bd] shrink-0',
+              'note-indicator mt-[3px] text-[#b3b3bd] shrink-0',
             )}
             aria-label="Has notes"
           />
@@ -157,7 +157,7 @@ export function TaskInput({
   return (
     <div
       className={cn(
-        `task-input pl-8.75 min-h-11 [&_textarea]:w-full [&_textarea]:pt-2.75 [&_textarea]:pr-0 [&_textarea]:pb-2.75 [&_textarea]:pl-0 [&_textarea]:text-base [&_textarea]:leading-[1.45] [&_textarea]:min-h-10.75 [&_textarea]:outline-none [&_textarea::placeholder]:text-[#797983]  max-[700px]:pl-7.5 max-[700px]:min-h-10.5 max-[700px]:[&_textarea]:min-h-10.25 max-[700px]:[&_textarea]:py-2.5 ${className}`,
+        `task-input pl-10.75 min-h-11 [&_textarea]:w-full [&_textarea]:pt-2.75 [&_textarea]:pr-0 [&_textarea]:pb-2.75 [&_textarea]:pl-0 [&_textarea]:text-base [&_textarea]:leading-[1.45] [&_textarea]:min-h-10.75 [&_textarea]:outline-none [&_textarea::placeholder]:text-[#797983]  max-[700px]:pl-9.5 max-[700px]:min-h-10.5 max-[700px]:[&_textarea]:min-h-10.25 max-[700px]:[&_textarea]:py-2.5 ${className}`,
       )}
     >
       <TaskEditor

@@ -24,6 +24,7 @@ import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import {
   Calendar as CalendarIcon,
   CalendarDays,
+  MoreHorizontal,
   Check,
   ChevronLeft,
   ChevronRight,
@@ -66,6 +67,11 @@ import {
 } from '@/components/task-list';
 import { projectDrop, type DropPlan } from '@/lib/task-tree';
 import { authClient } from '@/lib/auth-client';
+
+function haptic() {
+    if (window.matchMedia('(pointer: coarse)').matches && !window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      navigator.vibrate?.(10);
+}
 
 function weekNumber(week: string) {
   const d = parseDate(week);
@@ -286,6 +292,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
   }, [planner.saving, error]);
   const [active, setActive] = useState<string | null>(null),
     [dropPlan, setDropPlan] = useState<DropPlan | null>(null),
+    [optionsOpen, setOptionsOpen] = useState(false),
     [calendarOpen, setCalendarOpen] = useState(false),
     [confirmDelete, setConfirmDelete] = useState(false);
   const current = tasks.find((t) => t.id === selected),
@@ -334,11 +341,14 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
     });
   };
   const toggle = useCallback(
-    (t: Task) =>
+    (t: Task) => {
+      haptic();
+      setCalendarOpen(false);
       patch(t.id, {
         completed: !t.completedAt,
         completedDate: dateKey(new Date()),
-      }),
+      });
+    },
     [patch],
   );
   const navigate = (value: string) => {
@@ -350,6 +360,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
   };
   const open = (id: string) => {
     setConfirmDelete(false);
+    setOptionsOpen(false);
     select(id);
   };
   const toolsState = useRef({ tasks, week });
@@ -470,7 +481,9 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
       move(task, destination.week, destination.parentId, destination.position);
   }
   function assignDate(value: string) {
-    if (!current) return;
+    if (!current || current.completedAt) return;
+    haptic();
+    setOptionsOpen(false);
     setCalendarOpen(false);
     if (!value) {
       patch(current.id, { assignedDate: null });
@@ -491,7 +504,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
   return (
     <main
       className={cn(
-        'planner-shell max-w-240 pt-9.5 pr-8 pb-6.5 pl-8 min-h-dvh max-[700px]:pt-5.75 max-[700px]:pr-4.5 max-[700px]:pb-4.5 max-[700px]:pl-4.5 mx-auto w-full',
+        'planner-shell max-w-192 pt-9.5 pr-8 pb-6.5 pl-8 min-h-dvh max-[700px]:pt-5.75 max-[700px]:pr-4.5 max-[700px]:pb-4.5 max-[700px]:pl-4.5 mx-auto w-full',
       )}
     >
       <header
@@ -689,8 +702,10 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
               >
                 <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
                   <PopoverTrigger
+                    disabled={Boolean(current.completedAt)}
+                    title={current.completedAt ? "Reopen this task to change its date" : undefined}
                     className={cn(
-                      'date-trigger inline-flex items-center gap-2 text-sm text-[#b6b6bf] py-1.5 px-0',
+                      'date-trigger disabled:cursor-default disabled:opacity-60 inline-flex items-center gap-2 text-sm text-[#b6b6bf] py-1.5 px-0',
                     )}
                   >
                     <CalendarDays size={17} />
@@ -712,13 +727,6 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                     )}
                     align="start"
                   >
-                    <button
-                      className="mb-1 flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-[#c4c4cd] hover:bg-[#303035]"
-                      onClick={() => assignDate(dateKey(new Date()))}
-                    >
-                      <span>Today</span>
-                      <span className="text-primary">{new Date().toLocaleDateString('en', { day: 'numeric', month: 'short', weekday: 'short' })}</span>
-                    </button>
                     <Calendar
                       mode="single"
                       weekStartsOn={1}
@@ -735,7 +743,12 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                       onSelect={(date) => {
                         if (date) assignDate(dateKey(date));
                       }}
-                      className={cn('bg-transparent [--cell-size:2.25rem]')}
+                      className="bg-transparent [--cell-size:2rem]"
+                      classNames={{
+                        month: 'flex w-full flex-col gap-2',
+                        week: 'mt-1 flex w-full',
+                        today: 'rounded-md [&_button]:text-primary [&_button]:font-semibold [&_button]:bg-primary/10 [&_button[data-selected-single=true]]:bg-primary [&_button[data-selected-single=true]]:text-primary-foreground',
+                      }}
                     />
                     {current.assignedDate && (
                       <Button variant="ghost" onClick={() => assignDate('')}>
@@ -770,7 +783,8 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                     value={current.title}
                     onCommit={(title) => patch(current.id, { title })}
                     className={cn(
-                      'drawer-title flex-1 w-full text-[25px] font-medium leading-[1.4] py-0 px-0 tracking-[-0.5px] outline-none max-[700px]:text-[22px]',
+                      current.completedAt && 'line-through text-[#888893] decoration-[#70707a]',
+                      'drawer-title transition-colors duration-150 flex-1 w-full text-[25px] font-medium leading-[1.4] py-0 px-0 tracking-[-0.5px] outline-none max-[700px]:text-[22px]',
                     )}
                     placeholder="Untitled task"
                     aria-label="Edit task title"
@@ -792,13 +806,13 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                 />
                 <div
                   className={cn(
-                    'drawer-subtasks mt-0 [&_.task-input]:border-b-0',
+                    'drawer-subtasks',
                   )}
                 >
                   {children(tasks, current.id).map((child) => (
                     <div
                       className={cn(
-                        'drawer-subtask flex items-start rounded-md hover:bg-[#252529] min-h-10.5 gap-0 [&_.complete-hitbox]:h-10.5 [&:hover_.subtask-delete]:opacity-100',
+                        'drawer-subtask flex items-start -mx-2 px-2 rounded-md hover:bg-[#252529] min-h-10.5 gap-0 [&_.complete-hitbox]:h-10.5 [&:hover_.subtask-delete]:opacity-100',
                       )}
                       key={child.id}
                     >
@@ -849,45 +863,44 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                   >
                     <Trash2 size={17} />
                   </button>
-                  <Popover>
+                  <Popover open={optionsOpen} onOpenChange={setOptionsOpen}>
                     <PopoverTrigger
                       className={cn(
                         'quiet-button w-8 h-8 flex items-center justify-center text-[#9999a4] rounded-[4px] hover:bg-[#2d2d35] hover:text-[#eee] move-trigger',
                       )}
-                      aria-label="Move task"
+                      aria-label="More task options"
                     >
-                      <CalendarDays size={17} />
+                      <MoreHorizontal size={19} />
                     </PopoverTrigger>
-                    <PopoverContent
+                    <PopoverContent side="top" align="start"
                       className={cn(
-                        'move-menu [&[data-slot=popover-content]]:bg-[#222226] [&[data-slot=popover-content]]:border [&[data-slot=popover-content]]:border-[#393940] [&[data-slot=popover-content]]:shadow-[0_12px_40px_#0007] [&[data-slot=popover-content]]:outline-none [&[data-slot=popover-content]]:[--color-background:#222226] [&_button]:text-sm [&_button]:text-left [&_button]:pt-2 [&_button]:pr-2 [&_button]:pb-2 [&_button]:pl-2 [&_button]:rounded-[4px] [&_button:hover]:bg-[#33333b]',
+                        'move-menu w-48 gap-0 p-1.5 [&[data-slot=popover-content]]:bg-[#222226] [&[data-slot=popover-content]]:border [&[data-slot=popover-content]]:border-[#393940] [&[data-slot=popover-content]]:shadow-[0_12px_40px_#0007] [&[data-slot=popover-content]]:outline-none [&[data-slot=popover-content]]:[--color-background:#222226] [&_button]:text-sm [&_button]:text-left [&_button]:pt-2 [&_button]:pr-2 [&_button]:pb-2 [&_button]:pl-2 [&_button]:rounded-[4px] [&_button:not(:disabled):hover]:bg-[#33333b] [&_button:disabled]:cursor-default [&_button]:transition-colors [&_button:active]:scale-[0.98]',
                       )}
                     >
-                      <button
-                        onClick={() => {
-                          move(current, week);
-                          select(null);
-                        }}
-                      >
-                        Move to this week
-                      </button>
-                      <button
-                        onClick={() => {
-                          move(current, shiftWeek(week, 1));
-                          select(null);
-                          toast('Moved to next week.');
-                        }}
-                      >
-                        Move to next week
-                      </button>
-                      <button
-                        onClick={() => {
-                          move(current, 'someday');
-                          select(null);
-                        }}
-                      >
-                        Move to Some day
-                      </button>
+                      <button disabled={Boolean(current.completedAt)} onClick={() => {
+                        const tomorrow = new Date();
+                        tomorrow.setDate(tomorrow.getDate() + 1);
+                        assignDate(dateKey(tomorrow));
+                      }}>Tomorrow</button>
+                      <button disabled={Boolean(current.completedAt)} onClick={() => assignDate(shiftWeek(monday(), 1))}>Next week</button>
+                      <button disabled={Boolean(current.completedAt)} onClick={() => {
+                        haptic();
+                        move(current, 'someday');
+                        setOptionsOpen(false);
+                        select(null);
+                        toast('Moved to Some day.');
+                      }}>Some day</button>
+                      <button onClick={() => {
+                        const source = planner.tasksRef.current;
+                        const copy = (task: Task, parentId: string | null, afterId?: string): string => {
+                          const id = create(parentId, afterId, task.title, task.week);
+                          patch(id, { notes: task.notes, assignedDate: task.assignedDate });
+                          for (const child of children(source, task.id)) copy(child, id);
+                          return id;
+                        };
+                        const latest = source.find(t => t.id === current.id);
+                        if (latest) { haptic(); open(copy(latest, latest.parentId, latest.id)); }
+                      }}>Duplicate</button>
                       {current.parentId && (
                         <button
                           onClick={() =>

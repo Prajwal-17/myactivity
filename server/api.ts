@@ -215,6 +215,8 @@ api.patch('/tasks/:id', async (c) => {
       },
       409,
     );
+  if (previous.completedAt && p.completed !== false && p.assignedDate !== undefined)
+    fail('Reopen this task before changing its date.');
   const all = await list(c.env.DB, previous.week);
   const subtree = descendants(all, id);
   const next = { ...previous, ...p };
