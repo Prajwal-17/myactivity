@@ -6,13 +6,13 @@ Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Hono, Better Auth, Dri
 
 ## Use
 
-- Type on a blank line and press Enter to create a task. No add icons or drag handles.
-- Click a task to open its bottom drawer. Edit its title and notes, assign a date, add or delete subtasks, choose a highlight, move it, or delete it.
-- Drag the task text to reorder it. On touch screens, hold for a quarter second, then drag. Keyboard users can focus a task, press Space, move with arrow keys, and press Space again; Escape cancels.
-- The completion check is on the right. Completed tasks show the actual local completion day, such as **22 Tue**, beside the check. Click to reopen.
+- Type on a blank line and press Enter or move focus away to save. Ctrl+Enter (or Cmd+Enter) adds a line within the same task. Task titles in the drawer use the same behavior; notes use normal Enter for paragraphs.
+- Click a task to open its bottom drawer. Edit its title and notes, assign a date, add or delete subtasks, move it, or delete it.
+- Drag the task text to reorder it. On touch screens, hold for a quarter second, then drag. Move horizontally while dragging to choose nesting depth. A single insertion line names the parent or shows “Main task.” Keyboard users can focus a task, press Space, use up/down to move and left/right to change depth, then press Space to drop; Escape cancels.
+- The completion check is on the left. Completed tasks show the actual local completion day, such as **22 Tue**, in an accent date label on the right. Click to reopen.
 - Assigned dates appear on the left. Assigning a date in another week moves the task and its descendants to that week. Moving an entire tree to a different week clears its old dates; an explicitly assigned date is kept on the root.
 - **Some day** is shared across all weeks. Its tasks can be dragged into the selected week, and weekly tasks can be dragged into Some day.
-- Titles and notes save after a short typing pause or when the drawer closes. Failed changes stay in memory with a Retry action. Keep the page open until changes save; this is not an offline-first app.
+- Titles save on Enter, blur, or drawer close. Notes save on blur or drawer close. Failed changes stay in memory with a Retry action. Keep the page open until changes save; this is not an offline-first app.
 
 ## Authentication
 

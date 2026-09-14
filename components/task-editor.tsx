@@ -1,0 +1,108 @@
+'use client';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+
+type Props = Omit<
+  React.TextareaHTMLAttributes<HTMLTextAreaElement>,
+  'onChange'
+> & {
+  value: string;
+  onCommit: (value: string) => void;
+  enterSaves?: boolean;
+  clearAfterSave?: boolean;
+};
+export function TaskEditor({
+  value,
+  onCommit,
+  enterSaves = true,
+  clearAfterSave = false,
+  onKeyDown,
+  ...props
+}: Props) {
+  const [draft, setDraft] = useState(value),
+    [source, setSource] = useState(value);
+  const ref = useRef<HTMLTextAreaElement>(null),
+    caret = useRef<number | null>(null),
+    latest = useRef(value),
+    saved = useRef(value),
+    commitRef = useRef(onCommit);
+  useLayoutEffect(() => {
+    if (caret.current !== null && ref.current) {
+      ref.current.setSelectionRange(caret.current, caret.current);
+      caret.current = null;
+    }
+  }, [draft]);
+  useEffect(() => {
+    commitRef.current = onCommit;
+  }, [onCommit]);
+  useEffect(() => {
+    saved.current = value;
+  }, [value]);
+  if (source !== value) {
+    setSource(value);
+    setDraft(value);
+  }
+  useEffect(() => {
+    latest.current = draft;
+    if (ref.current) {
+      ref.current.style.height = '0px';
+      ref.current.style.height = ref.current.scrollHeight + 'px';
+    }
+    if (draft === value) return;
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [draft, value]);
+  useEffect(
+    () => () => {
+      if (
+        latest.current !== saved.current &&
+        (!clearAfterSave || latest.current.trim())
+      )
+        commitRef.current(latest.current);
+    },
+    [clearAfterSave],
+  );
+  function save() {
+    const text = clearAfterSave ? draft.trim() : draft;
+    if (text !== saved.current && (!clearAfterSave || text)) {
+      saved.current = text;
+      onCommit(text);
+    }
+    if (clearAfterSave) {
+      latest.current = '';
+      saved.current = '';
+      setDraft('');
+    }
+  }
+  return (
+    <textarea
+      {...props}
+      ref={ref}
+      rows={1}
+      value={draft}
+      onChange={(e) => {
+        latest.current = e.target.value;
+        setDraft(e.target.value);
+      }}
+      onBlur={save}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
+          e.preventDefault();
+          const el = e.currentTarget,
+            start = el.selectionStart;
+          const next =
+            draft.slice(0, start) + '\n' + draft.slice(el.selectionEnd);
+          latest.current = next;
+          caret.current = start + 1;
+          setDraft(next);
+        } else if (e.key === 'Enter' && enterSaves && !e.shiftKey) {
+          e.preventDefault();
+          save();
+          if (!clearAfterSave) e.currentTarget.blur();
+        }
+        onKeyDown?.(e);
+      }}
+    />
+  );
+}
