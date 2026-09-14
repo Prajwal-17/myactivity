@@ -1,7 +1,9 @@
 'use client';
+import { cn } from '@/lib/utils';
 /* oxlint-disable next/no-html-link-for-pages -- Sites authentication requires top-level navigation, not Next client routing. */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, MotionConfig } from 'motion/react';
+import { MotionConfig } from 'motion/react';
+import { Toaster, toast } from 'sonner';
 import {
   DndContext,
   DragOverlay,
@@ -31,11 +33,11 @@ import {
   X,
 } from 'lucide-react';
 import {
-  Sheet,
-  SheetContent,
-  SheetTitle,
-  SheetDescription,
-} from '@/components/ui/sheet';
+  Dialog,
+  DialogContent,
+  DialogTitle,
+  DialogDescription,
+} from '@/components/ui/dialog';
 import {
   Popover,
   PopoverTrigger,
@@ -91,9 +93,22 @@ function SignIn({ refresh }: { refresh: () => void }) {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false);
   return (
-    <main className="auth-shell">
-      <div className="auth-card">
-        <span className="auth-mark" aria-hidden="true">
+    <main
+      className={cn(
+        'auth-shell min-h-dvh grid place-items-center py-7.5 px-7.5',
+      )}
+    >
+      <div
+        className={cn(
+          'auth-card w-full max-w-92.5 mt-[-6vh] [&_h1]:text-[34px] [&_h1]:leading-[1.25] [&_h1]:font-semibold [&_h1]:tracking-[-1.1px] [&_h1]:max-w-87.5 [&_h1]:mt-0 [&_h1]:mr-0 [&_h1]:mb-0 [&_h1]:ml-0 [&>p]:text-[#92929c] [&>p]:text-sm [&>p]:mt-3.75 [&>p]:mr-0 [&>p]:mb-8.75 [&>p]:ml-0 [&_form]:grid [&_form]:gap-5 [&_label]:grid [&_label]:gap-2.5 [&_label]:text-sm [&_label]:text-[#b7b7c0] [&_input]:w-full [&_input]:bg-[#161619] [&_input]:border [&_input]:border-[#303037] [&_input]:rounded-[7px] [&_input]:pt-3.25 [&_input]:pr-3.75 [&_input]:pb-3.25 [&_input]:pl-3.75 [&_input]:text-base [&_input:focus-visible]:border-b-[#74747e]',
+        )}
+      >
+        <span
+          className={cn(
+            'auth-mark border border-[#585860] w-11 h-11 flex items-center justify-center rounded-full mb-7.5 text-primary',
+          )}
+          aria-hidden="true"
+        >
           <Check size={23} />
         </span>
         <h1>
@@ -154,7 +169,12 @@ function SignIn({ refresh }: { refresh: () => void }) {
             />
           </label>
           {error && (
-            <p role="alert" className="auth-error">
+            <p
+              role="alert"
+              className={cn(
+                'auth-error text-[#f0a3a3] text-sm my-0 mx-0 leading-[1.6]',
+              )}
+            >
               {error}
               {error.startsWith('Verify your owner email') && (
                 <>
@@ -162,7 +182,7 @@ function SignIn({ refresh }: { refresh: () => void }) {
                   <a
                     href="/signin-with-chatgpt?return_to=%2F"
                     target="_top"
-                    className="underline"
+                    className={cn('underline')}
                   >
                     Verify with ChatGPT
                   </a>
@@ -170,9 +190,14 @@ function SignIn({ refresh }: { refresh: () => void }) {
               )}
             </p>
           )}
-          <button className="primary-button" disabled={busy}>
+          <button
+            className={cn(
+              'primary-button bg-[#e6e6eb] text-[#17171a] rounded-[7px] min-h-12 font-semibold text-[15px] flex items-center justify-center mt-1.25 hover:text-black hover:bg-white',
+            )}
+            disabled={busy}
+          >
             {busy ? (
-              <LoaderCircle size={18} className="spin" />
+              <LoaderCircle size={18} className={cn('spin animate-spin')} />
             ) : signup ? (
               'Create account'
             ) : (
@@ -181,7 +206,9 @@ function SignIn({ refresh }: { refresh: () => void }) {
           </button>
         </form>
         <button
-          className="auth-switch"
+          className={cn(
+            'auth-switch block text-[13px] text-[#aaaab4] mt-6.25 mr-auto mb-0 ml-auto py-2 px-0',
+          )}
           onClick={() => {
             setSignup(!signup);
             setError('');
@@ -199,8 +226,13 @@ export default function Page() {
   const { data: session, isPending, refetch } = authClient.useSession();
   if (isPending)
     return (
-      <main className="loading-screen" aria-label="Opening your planner">
-        <LoaderCircle className="spin" size={22} />
+      <main
+        className={cn(
+          'loading-screen min-h-dvh grid place-items-center text-muted-foreground',
+        )}
+        aria-label="Opening your planner"
+      >
+        <LoaderCircle className={cn('spin animate-spin')} size={22} />
       </main>
     );
   return (
@@ -216,15 +248,43 @@ export default function Page() {
       ) : (
         <SignIn refresh={refetch} />
       )}
+      <Toaster
+        theme="dark"
+        position="bottom-center"
+        closeButton
+        offset={24}
+        mobileOffset={{
+          left: 16,
+          right: 16,
+          bottom: 'max(16px, env(safe-area-inset-bottom))',
+        }}
+        toastOptions={{ className: 'planner-toast', duration: 4000 }}
+      />
     </MotionConfig>
   );
 }
 function Planner({ email, signOut }: { email: string; signOut: () => void }) {
   const { week, selected, setWeek, select } = useUI();
+  const [runningWeek, setRunningWeek] = useState(() => monday());
+  useEffect(() => {
+    const refresh = () => setRunningWeek(monday());
+    const timer = setInterval(refresh, 60_000);
+    window.addEventListener('focus', refresh);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
+    };
+  }, []);
   const planner = usePlanner(week),
-    { tasks, create, patch, remove, loading, saving, error } = planner;
-  const [notice, setNotice] = useState(''),
-    [active, setActive] = useState<string | null>(null),
+    { tasks, create, patch, remove, loading, error } = planner;
+  const afterSave = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (planner.saving || error || !afterSave.current) return;
+    const action = afterSave.current;
+    afterSave.current = null;
+    action();
+  }, [planner.saving, error]);
+  const [active, setActive] = useState<string | null>(null),
     [dropPlan, setDropPlan] = useState<DropPlan | null>(null),
     [calendarOpen, setCalendarOpen] = useState(false),
     [confirmDelete, setConfirmDelete] = useState(false);
@@ -283,16 +343,11 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
   );
   const navigate = (value: string) => {
     if (planner.hasPending()) {
-      setNotice('Your changes are still saving. Try again in a moment.');
+      afterSave.current = () => setWeek(value);
       return;
     }
     setWeek(value);
   };
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(''), 5000);
-    return () => clearTimeout(timer);
-  }, [notice]);
   const open = (id: string) => {
     setConfirmDelete(false);
     select(id);
@@ -428,39 +483,62 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
     });
     if (target !== week) {
       select(null);
-      setNotice(
+      toast(
         `Moved to the week of ${parseDate(target).toLocaleDateString('en', { day: 'numeric', month: 'short' })}.`,
       );
     }
   }
   return (
-    <main className="planner-shell mx-auto w-full">
-      <header className="week-header flex items-center justify-between">
-        <div className="week-heading flex items-baseline gap-4">
-          <h1 className="font-semibold tracking-tight">W-{weekNumber(week)}</h1>
+    <main
+      className={cn(
+        'planner-shell max-w-240 pt-9.5 pr-8 pb-6.5 pl-8 min-h-dvh max-[700px]:pt-5.75 max-[700px]:pr-4.5 max-[700px]:pb-4.5 max-[700px]:pl-4.5 mx-auto w-full',
+      )}
+    >
+      <header
+        className={cn(
+          'week-header gap-6 mb-7.5 min-h-10.5 max-[700px]:gap-2.5 max-[700px]:mb-6 max-[700px]:min-h-8.5 flex items-center justify-between',
+        )}
+      >
+        <div
+          className={cn(
+            'week-heading [&_h1]:text-[32px] [&_h1]:leading-[1.15] [&_h1]:mt-0 [&_h1]:mr-0 [&_h1]:mb-0 [&_h1]:ml-0 [&_h1]:tracking-[-1.35px] [&_h1]:font-[650] [&_p]:text-sm [&_p]:text-[#93939b] [&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-0 [&_p]:ml-0 [&_p]:whitespace-nowrap max-[700px]:gap-2 max-[700px]:flex-col max-[700px]:[&_h1]:text-[28px] max-[700px]:[&_h1]:tracking-[-1.1px] max-[700px]:[&_p]:text-xs flex items-baseline gap-4',
+          )}
+        >
+          <h1 className={cn('font-semibold tracking-tight')}>
+            W-{weekNumber(week)}
+          </h1>
           <p>{weekRange(week)}</p>
         </div>
-        <nav className="week-navigation" aria-label="Week navigation">
+        <nav
+          className={cn(
+            'week-navigation flex items-center gap-1 [&>.icon-button]:bg-[#19191c] [&_.today-button]:w-auto [&_.today-button]:min-w-17.5 [&_.today-button]:pt-0 [&_.today-button]:pr-2.25 [&_.today-button]:pb-0 [&_.today-button]:pl-2.25 [&_.today-button]:mr-1.25 [&_.today-button]:rounded-[10px] [&_.today-button]:gap-1.5 [&_.today-button]:text-[#aaaab3] max-[700px]:gap-0.75',
+          )}
+          aria-label="Week navigation"
+        >
           <button
-            className="icon-button"
+            className={cn(
+              `icon-button inline-flex items-center justify-center rounded-full w-9 h-9 text-[#b4b4ba] [transition:background_0.12s] hover:bg-[#1c1c20] hover:text-white max-[700px]:w-8 max-[700px]:h-8 today-button [&_span]:text-[11px] [&_span]:font-[550] [&_span]:tabular-nums [&_span]:whitespace-nowrap [&.is-current]:text-primary ${week === runningWeek ? 'is-current' : ''}`,
+            )}
+            aria-label={`Back to current week, W-${weekNumber(runningWeek)}`}
+            title={`This week · ${weekRange(runningWeek)}`}
+            onClick={() => navigate(runningWeek)}
+          >
+            <CalendarIcon size={19} strokeWidth={1.6} aria-hidden="true" />
+            <span>W-{weekNumber(runningWeek)}</span>
+          </button>
+          <button
+            className={cn(
+              'icon-button inline-flex items-center justify-center rounded-full w-9 h-9 text-[#b4b4ba] [transition:background_0.12s] hover:bg-[#1c1c20] hover:text-white max-[700px]:w-8 max-[700px]:h-8',
+            )}
             aria-label="Previous week"
             onClick={() => navigate(shiftWeek(week, -1))}
           >
             <ChevronLeft size={21} />
           </button>
           <button
-            className={`icon-button today-button ${week === monday() ? 'is-current' : ''}`}
-            aria-label="Go to today's week"
-            title="Go to today's week"
-            onClick={() => navigate(monday())}
-          >
-            <span className="today-calendar" aria-hidden="true">
-              <CalendarIcon size={22} strokeWidth={1.6} />
-              <span>{new Date().getDate()}</span>
-            </span>
-          </button>
-          <button
-            className="icon-button"
+            className={cn(
+              'icon-button inline-flex items-center justify-center rounded-full w-9 h-9 text-[#b4b4ba] [transition:background_0.12s] hover:bg-[#1c1c20] hover:text-white max-[700px]:w-8 max-[700px]:h-8',
+            )}
             aria-label="Next week"
             onClick={() => navigate(shiftWeek(week, 1))}
           >
@@ -468,19 +546,23 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
           </button>
           <Popover>
             <PopoverTrigger
-              className="icon-button account-button"
+              className={cn(
+                'icon-button inline-flex items-center justify-center rounded-full w-9 h-9 text-[#b4b4ba] [transition:background_0.12s] hover:bg-[#1c1c20] hover:text-white max-[700px]:w-8 max-[700px]:h-8 account-button ml-3.25 max-[700px]:ml-1.25',
+              )}
               aria-label="Account"
             >
               <UserRound size={19} />
             </PopoverTrigger>
-            <PopoverContent align="end" className="account-menu">
+            <PopoverContent
+              align="end"
+              className={cn(
+                'account-menu [&[data-slot=popover-content]]:bg-[#222226] [&[data-slot=popover-content]]:border [&[data-slot=popover-content]]:border-[#393940] [&[data-slot=popover-content]]:shadow-[0_12px_40px_#0007] [&[data-slot=popover-content]]:outline-none [&[data-slot=popover-content]]:[--color-background:#222226] w-max max-w-[calc(100vw_-_32px)] gap-3 py-3.5 px-3.5 [&_span]:text-[13px] [&_span]:text-[#adadb6] [&_span]:wrap-anywhere [&_button]:text-sm [&_button]:text-left',
+              )}
+            >
               <span>{email}</span>
               <button
                 onClick={() => {
-                  if (planner.hasPending())
-                    setNotice(
-                      'Wait for your changes to save before signing out.',
-                    );
+                  if (planner.hasPending()) afterSave.current = signOut;
                   else signOut();
                 }}
               >
@@ -491,7 +573,12 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
         </nav>
       </header>
       {error && (
-        <div className="error-banner" role="alert">
+        <div
+          className={cn(
+            'error-banner flex items-center justify-between gap-4 rounded-lg bg-[#251719] text-[#f0b5b5] text-sm py-3 px-3.75 mb-4.5 [&_button]:underline',
+          )}
+          role="alert"
+        >
           <span>{error}</span>
           <button onClick={planner.retry}>Retry</button>
         </div>
@@ -512,8 +599,12 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
         }}
       >
         {loading ? (
-          <div className="week-loading">
-            <LoaderCircle size={19} className="spin" />
+          <div
+            className={cn(
+              'week-loading h-44 flex items-center justify-center gap-2.5 text-sm text-muted-foreground',
+            )}
+          >
+            <LoaderCircle size={19} className={cn('spin animate-spin')} />
             <span>Opening your week…</span>
           </div>
         ) : (
@@ -539,16 +630,26 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
           dropAnimation={{ duration: 160, easing: 'cubic-bezier(.2,.8,.2,1)' }}
         >
           {dragged && (
-            <div className="drag-preview flex items-center gap-3">
+            <div
+              className={cn(
+                'drag-preview text-base leading-[1.45] bg-[#1c1c20eb] text-[#f1f1f4] border-0 rounded-[5px] py-2.75 px-3.5 shadow-[0_10px_32px_#0007] max-w-160 cursor-grabbing flex items-center gap-3',
+              )}
+            >
               <span
-                className={`check-preview ${dragged.completedAt ? 'checked' : ''}`}
+                className={cn(
+                  `check-preview w-4.5 h-4.5 shrink-0 border border-[#65656d] rounded-[5px] bg-[#0b0b0d] shadow-[inset_0_1px_1px_#ffffff08] [transition:background_150ms_ease,_border-color_150ms_ease,_transform_150ms_ease] [&.checked]:bg-[#dddde3] [&.checked]:border-[#dddde3] [&.checked]:text-[#202024] [&.checked]:shadow-[0_1px_3px_#0004] max-[700px]:w-4.5 max-[700px]:h-4.5 inline-flex items-center justify-center ${dragged.completedAt ? 'checked' : ''}`,
+                )}
                 aria-hidden="true"
               >
                 {dragged.completedAt && <Check size={12} strokeWidth={2.5} />}
               </span>
-              <span className="whitespace-pre-wrap">{dragged.title}</span>
+              <span className={cn('whitespace-pre-wrap')}>{dragged.title}</span>
               {draggedIds.size > 1 && (
-                <span className="drag-subtasks">
+                <span
+                  className={cn(
+                    'drag-subtasks ml-auto text-[#a1a1ab] text-xs whitespace-nowrap',
+                  )}
+                >
                   {draggedIds.size - 1} subtasks
                 </span>
               )}
@@ -556,48 +657,42 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
           )}
         </DragOverlay>
       </DndContext>
-      <footer className="planner-footer">
-        <span className="save-status" aria-live="polite">
-          {saving ? 'Saving…' : error ? 'Not saved' : ''}
-        </span>
-      </footer>
-      <AnimatePresence>
-        {notice && (
-          <motion.output
-            className="toast"
-            initial={{ y: 10, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
-            exit={{ opacity: 0 }}
-          >
-            {notice}
-            <button aria-label="Dismiss" onClick={() => setNotice('')}>
-              <X size={16} />
-            </button>
-          </motion.output>
-        )}
-      </AnimatePresence>
-      <Sheet
+      <Dialog
         open={!!current}
         onOpenChange={(value) => {
           if (!value) select(null);
         }}
       >
-        <SheetContent
-          side="bottom"
+        <DialogContent
           showCloseButton={false}
-          className="task-drawer"
+          className={cn(
+            'task-drawer flex flex-col bg-[#1c1c1f] w-[min(640px,_calc(100vw_-_48px))] max-w-none max-h-[min(720px,_calc(100dvh_-_80px))] top-[50%] left-[50%] [translate:-50%_-50%] my-0 mx-0 py-0 px-0 border-0 rounded-[24px] gap-0 shadow-[0_20px_80px_#0006] outline-none overflow-hidden animate-none [transition:opacity_150ms_ease,_scale_150ms_ease,_translate_180ms_ease] data-starting-style:opacity-0 data-starting-style:scale-98 data-ending-style:opacity-0 data-ending-style:scale-98 [&_textarea]:outline-none [&_textarea]:border-0 [&_textarea]:shadow-none [&_textarea:focus]:outline-none [&_textarea:focus]:border-0 [&_textarea:focus]:shadow-none [&_textarea:focus-visible]:outline-none [&_textarea:focus-visible]:border-0 [&_textarea:focus-visible]:shadow-none [&_.subtask-title:focus-visible]:outline-none [&_.subtask-title:focus-visible]:shadow-none [&_.subtask-title:focus-visible]:underline [&_.subtask-title:focus-visible]:underline-offset-4 [&_.subtask-title:focus-visible]:decoration-[#85858e] max-[700px]:top-auto max-[700px]:bottom-0 max-[700px]:left-0 max-[700px]:[translate:0_0] max-[700px]:w-full max-[700px]:max-h-[90dvh] max-[700px]:rounded-t-[20px] max-[700px]:rounded-b-none max-[700px]:data-starting-style:[translate:0_30px] max-[700px]:data-starting-style:scale-100 max-[700px]:data-ending-style:[translate:0_30px] max-[700px]:data-ending-style:scale-100 sm:max-w-none data-open:animate-none data-closed:animate-none',
+          )}
         >
           {current && (
             <>
-              <div className="drawer-grip" aria-hidden="true" />
-              <SheetTitle className="sr-only">Edit task</SheetTitle>
-              <SheetDescription className="sr-only">
+              <div
+                className={cn(
+                  'drawer-grip hidden w-7.5 h-0.75 bg-[#4d4d55] rounded-[3px] mt-2.5 mr-auto mb-0 ml-auto max-[700px]:block',
+                )}
+                aria-hidden="true"
+              />
+              <DialogTitle className={cn('sr-only')}>Edit task</DialogTitle>
+              <DialogDescription className={cn('sr-only')}>
                 Edit title, notes, date and subtasks. Changes save
                 automatically.
-              </SheetDescription>
-              <div className="drawer-top">
+              </DialogDescription>
+              <div
+                className={cn(
+                  'drawer-top flex items-center justify-between gap-3 pt-5 pr-6 pb-5.5 pl-6 max-[700px]:pt-2.25 max-[700px]:pr-4.5 max-[700px]:pb-3.25 max-[700px]:pl-4.5',
+                )}
+              >
                 <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-                  <PopoverTrigger className="date-trigger">
+                  <PopoverTrigger
+                    className={cn(
+                      'date-trigger inline-flex items-center gap-2 text-sm text-[#b6b6bf] py-1.5 px-0',
+                    )}
+                  >
                     <CalendarDays size={17} />
                     {current.assignedDate
                       ? parseDate(current.assignedDate).toLocaleDateString(
@@ -612,7 +707,9 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                       : 'Assign a date'}
                   </PopoverTrigger>
                   <PopoverContent
-                    className="date-picker w-auto p-2"
+                    className={cn(
+                      'date-picker [&[data-slot=popover-content]]:bg-[#222226] [&[data-slot=popover-content]]:border [&[data-slot=popover-content]]:border-[#393940] [&[data-slot=popover-content]]:shadow-[0_12px_40px_#0007] [&[data-slot=popover-content]]:outline-none [&[data-slot=popover-content]]:[--color-background:#222226] [&_[data-slot=calendar]]:text-sm [&_[data-slot=calendar]_button]:text-sm [&_[data-selected-single=true]]:bg-[#8a95ff] [&_[data-selected-single=true]]:text-[#101221] w-auto p-2',
+                    )}
                     align="start"
                   >
                     <Calendar
@@ -631,7 +728,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                       onSelect={(date) => {
                         if (date) assignDate(dateKey(date));
                       }}
-                      className="bg-transparent [--cell-size:2.25rem]"
+                      className={cn('bg-transparent [--cell-size:2.25rem]')}
                     />
                     {current.assignedDate && (
                       <Button variant="ghost" onClick={() => assignDate('')}>
@@ -641,21 +738,33 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                   </PopoverContent>
                 </Popover>
                 <button
-                  className="icon-button"
+                  className={cn(
+                    'icon-button inline-flex items-center justify-center rounded-full w-9 h-9 text-[#b4b4ba] [transition:background_0.12s] hover:bg-[#1c1c20] hover:text-white max-[700px]:w-8 max-[700px]:h-8',
+                  )}
                   aria-label="Close task details"
                   onClick={() => select(null)}
                 >
                   <X size={20} />
                 </button>
               </div>
-              <div className="drawer-scroll">
-                <div className="drawer-title-row">
+              <div
+                className={cn(
+                  'drawer-scroll min-h-0 pt-0 pr-7 pb-5 pl-7 overflow-auto max-[700px]:pt-0 max-[700px]:pr-5 max-[700px]:pb-3.75 max-[700px]:pl-5',
+                )}
+              >
+                <div
+                  className={cn(
+                    'drawer-title-row flex items-start gap-1 border-b border-b-[#494950] pb-2.5 [&_.complete-hitbox]:h-9 [&_.complete-hitbox]:min-w-7.5 [&_.complete-hitbox]:w-7.5 [&_.complete-hitbox]:pr-2.25 [&_.completion-date]:mt-1.5 max-[700px]:[&_.completion-date]:mt-1.25',
+                  )}
+                >
                   <Complete task={current} toggle={() => toggle(current)} />
                   <AutoText
                     key={current.id + '-title'}
                     value={current.title}
                     onCommit={(title) => patch(current.id, { title })}
-                    className="drawer-title"
+                    className={cn(
+                      'drawer-title flex-1 w-full text-[25px] font-medium leading-[1.4] py-0 px-0 tracking-[-0.5px] outline-none max-[700px]:text-[22px]',
+                    )}
                     placeholder="Untitled task"
                     aria-label="Edit task title"
                     maxLength={500}
@@ -665,25 +774,40 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                 <AutoText
                   key={current.id + '-notes'}
                   enterSaves={false}
-                  className="notes-input"
+                  className={cn(
+                    'notes-input w-full text-base leading-[1.65] py-4.5 px-0 min-h-19.75 text-[#b9b9c2] outline-none placeholder:text-[#8c8c96] max-[700px]:min-h-17.5 max-[700px]:pt-4 max-[700px]:pr-0 max-[700px]:pb-4 max-[700px]:pl-0',
+                  )}
                   value={current.notes}
                   onCommit={(notes) => patch(current.id, { notes })}
                   aria-label="Task notes"
                   placeholder="Add a few notes…"
                   maxLength={20000}
                 />
-                <div className="drawer-subtasks">
+                <div
+                  className={cn(
+                    'drawer-subtasks mt-0 [&_.task-input]:border-b-0',
+                  )}
+                >
                   {children(tasks, current.id).map((child) => (
-                    <div className="drawer-subtask" key={child.id}>
+                    <div
+                      className={cn(
+                        'drawer-subtask flex items-start border-b border-b-[#313138] min-h-10.5 gap-0 [&_.complete-hitbox]:h-10.5 [&:hover_.subtask-delete]:opacity-100',
+                      )}
+                      key={child.id}
+                    >
                       <Complete task={child} toggle={() => toggle(child)} />
                       <button
-                        className={`subtask-title ${child.completedAt ? 'struck' : ''}`}
+                        className={cn(
+                          `subtask-title flex-1 min-w-0 text-left text-[15px] leading-[1.45] pt-2.5 pr-0.75 pb-2.5 pl-0 whitespace-pre-wrap wrap-anywhere ${child.completedAt ? 'struck line-through text-[#888893]' : ''}`,
+                        )}
                         onClick={() => open(child.id)}
                       >
                         {child.title || 'Untitled subtask'}
                       </button>
                       <button
-                        className="subtask-delete"
+                        className={cn(
+                          'subtask-delete flex items-center justify-center h-10.5 w-7.5 text-[#8e8e99] opacity-0 focus-visible:opacity-100 max-[700px]:opacity-100 max-[700px]:w-6.75',
+                        )}
                         aria-label={`Delete subtask ${child.title}`}
                         onClick={() => remove(child.id)}
                       >
@@ -703,10 +827,16 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                   />
                 </div>
               </div>
-              <div className="drawer-footer">
-                <div className="drawer-actions">
+              <div
+                className={cn(
+                  'drawer-footer flex items-center justify-between pt-3 pr-6.25 pb-4.5 pl-6.25 pb-[max(18px,_env(safe-area-inset-bottom))] border-t border-t-[#303036] [&>span]:text-xs [&>span]:text-[#9999a3] max-[700px]:pt-2.25 max-[700px]:pr-4 max-[700px]:pb-3.75 max-[700px]:pl-4 max-[700px]:pb-[max(15px,_env(safe-area-inset-bottom))]',
+                )}
+              >
+                <div className={cn('drawer-actions flex items-center gap-2')}>
                   <button
-                    className="quiet-button delete-task"
+                    className={cn(
+                      'quiet-button w-8 h-8 flex items-center justify-center text-[#9999a4] rounded-[4px] hover:bg-[#2d2d35] hover:text-[#eee] delete-task hover:text-[#ef9b9b]',
+                    )}
                     onClick={() => setConfirmDelete(true)}
                     aria-label="Delete task"
                   >
@@ -714,12 +844,18 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                   </button>
                   <Popover>
                     <PopoverTrigger
-                      className="quiet-button move-trigger"
+                      className={cn(
+                        'quiet-button w-8 h-8 flex items-center justify-center text-[#9999a4] rounded-[4px] hover:bg-[#2d2d35] hover:text-[#eee] move-trigger',
+                      )}
                       aria-label="Move task"
                     >
                       <CalendarDays size={17} />
                     </PopoverTrigger>
-                    <PopoverContent className="move-menu">
+                    <PopoverContent
+                      className={cn(
+                        'move-menu [&[data-slot=popover-content]]:bg-[#222226] [&[data-slot=popover-content]]:border [&[data-slot=popover-content]]:border-[#393940] [&[data-slot=popover-content]]:shadow-[0_12px_40px_#0007] [&[data-slot=popover-content]]:outline-none [&[data-slot=popover-content]]:[--color-background:#222226] [&_button]:text-sm [&_button]:text-left [&_button]:pt-2 [&_button]:pr-2 [&_button]:pb-2 [&_button]:pl-2 [&_button]:rounded-[4px] [&_button:hover]:bg-[#33333b]',
+                      )}
+                    >
                       <button
                         onClick={() => {
                           move(current, week);
@@ -732,7 +868,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                         onClick={() => {
                           move(current, shiftWeek(week, 1));
                           select(null);
-                          setNotice('Moved to next week.');
+                          toast('Moved to next week.');
                         }}
                       >
                         Move to next week
@@ -763,12 +899,14 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                     </PopoverContent>
                   </Popover>
                 </div>
-                <span>
-                  {saving ? 'Saving…' : error ? 'Not saved' : ''}
-                </span>
               </div>
               {confirmDelete && (
-                <div className="delete-confirm" role="alert">
+                <div
+                  className={cn(
+                    'delete-confirm flex items-center gap-4 py-3 px-6 bg-[#332326] text-sm [&_p]:flex-1 [&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-0 [&_p]:ml-0 [&_button]:pt-2 [&_button]:pr-0 [&_button]:pb-2 [&_button]:pl-0 max-[700px]:pt-2.5 max-[700px]:pr-4.5 max-[700px]:pb-2.5 max-[700px]:pl-4.5 max-[700px]:gap-3',
+                  )}
+                  role="alert"
+                >
                   <p>
                     Delete this task
                     {children(tasks, current.id).length
@@ -778,7 +916,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                   </p>
                   <button onClick={() => setConfirmDelete(false)}>Keep</button>
                   <button
-                    className="confirm-delete"
+                    className={cn('confirm-delete text-[#ffaaaa]')}
                     onClick={() => {
                       remove(current.id);
                       select(null);
@@ -791,8 +929,8 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
               )}
             </>
           )}
-        </SheetContent>
-      </Sheet>
+        </DialogContent>
+      </Dialog>
     </main>
   );
 }

@@ -1,5 +1,5 @@
 # dependencies
-/node_modules
+node_modules
 /.pnp
 .pnp.*
 .yarn/*
@@ -12,8 +12,8 @@
 /coverage
 
 # next.js
-/.next/
-/.vinext/
+.next/
+.vinext/
 /out/
 
 # misc
@@ -32,8 +32,8 @@ yarn-error.log*
 # deployment and generated files
 .vercel
 next-env.d.ts
-/dist/
-/.wrangler/
+dist/
+.wrangler/
 /outputs/
 /work/
 
@@ -41,7 +41,7 @@ next-env.d.ts
 *.tsbuildinfo
 
 /.sites-runtime/
-/.dev.vars
+.dev.vars
 !.env.example
 
-/wrangler.cloudflare.jsonc
+wrangler.cloudflare.jsonc

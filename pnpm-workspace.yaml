@@ -1,0 +1,8 @@
+# Preserve this exact version from the existing npm lockfile.
+minimumReleaseAgeExclude:
+  - webpack@5.111.0
+
+allowBuilds:
+  esbuild: true
+  sharp: true
+  workerd: true
