@@ -1,4 +1,5 @@
 'use client';
+import { useSearchParams } from 'next/navigation';
 import { cn } from '@/lib/utils';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MotionConfig } from 'motion/react';
@@ -56,6 +57,7 @@ import {
   type Task,
 } from '@/lib/tasks';
 import { Calendar } from '@/components/ui/calendar';
+import { TaskImages } from '@/components/task-images';
 import { Button } from '@/components/ui/button';
 import { TaskEditor as AutoText } from '@/components/task-editor';
 import {
@@ -91,140 +93,26 @@ function weekRange(week: string) {
   const month = (d: Date) => d.toLocaleDateString('en', { month: 'short' });
   return `${start.getDate()}${start.getMonth() === end.getMonth() ? '' : ' ' + month(start)}–${end.getDate()} ${month(end)}`;
 }
-function SignIn({ refresh }: { refresh: () => void }) {
-  const [signup, setSignup] = useState(false),
-    [email, setEmail] = useState(''),
-    [password, setPassword] = useState(''),
-    [setupToken, setSetupToken] = useState(''),
-    [error, setError] = useState(''),
-    [busy, setBusy] = useState(false);
-  return (
-    <main
-      className={cn(
-        'auth-shell min-h-dvh grid place-items-center py-7.5 px-7.5',
-      )}
-    >
-      <div
-        className={cn(
-          'auth-card w-full max-w-92.5 mt-[-6vh] [&_h1]:text-[34px] [&_h1]:leading-[1.25] [&_h1]:font-semibold [&_h1]:tracking-[-1.1px] [&_h1]:max-w-87.5 [&_h1]:mt-0 [&_h1]:mr-0 [&_h1]:mb-0 [&_h1]:ml-0 [&>p]:text-[#92929c] [&>p]:text-sm [&>p]:mt-3.75 [&>p]:mr-0 [&>p]:mb-8.75 [&>p]:ml-0 [&_form]:grid [&_form]:gap-5 [&_label]:grid [&_label]:gap-2.5 [&_label]:text-sm [&_label]:text-[#b7b7c0] [&_input]:w-full [&_input]:bg-[#161619] [&_input]:border [&_input]:border-[#303037] [&_input]:rounded-[7px] [&_input]:pt-3.25 [&_input]:pr-3.75 [&_input]:pb-3.25 [&_input]:pl-3.75 [&_input]:text-base [&_input:focus-visible]:border-b-[#74747e]',
-        )}
-      >
-        <span
-          className={cn(
-            'auth-mark border border-[#585860] w-11 h-11 flex items-center justify-center rounded-full mb-7.5 text-primary',
-          )}
-          aria-hidden="true"
-        >
-          <Check size={23} />
-        </span>
-        <h1>
-          {signup ? 'Your week starts here.' : 'A little space for your week.'}
-        </h1>
-        <p>
-          {signup
-            ? 'Create your personal account.'
-            : 'Sign in to pick up where you left off.'}
-        </p>
-        <form
-          onSubmit={async (e) => {
-            e.preventDefault();
-            setBusy(true);
-            setError('');
-            try {
-              const result = signup
-                ? await authClient.signUp.email({
-                    email,
-                    password,
-                    name: email.split('@')[0],
-                  }, { headers: { 'x-owner-setup-token': setupToken } })
-                : await authClient.signIn.email({ email, password });
-              if (result.error)
-                setError(
-                  result.error.message || 'Could not sign in. Try again.',
-                );
-              else refresh();
-            } catch {
-              setError('Could not connect. Please try again.');
-            } finally {
-              setBusy(false);
-            }
-          }}
-        >
-          <label>
-            Email
-            <input
-              name="email"
-              type="email"
-              autoComplete="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              required
-            />
-          </label>
-          <label>
-            Password
-            <input
-              name="password"
-              type="password"
-              autoComplete={signup ? 'new-password' : 'current-password'}
-              minLength={8}
-              maxLength={128}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              required
-            />
-          </label>
-          {signup && (
-            <label>
-              Setup key
-              <input type="password" autoComplete="off" value={setupToken}
-                onChange={(e) => setSetupToken(e.target.value)}
-                placeholder="Your one-time owner setup key" />
-            </label>
-          )}
-          {error && (
-            <p
-              role="alert"
-              className={cn(
-                'auth-error text-[#f0a3a3] text-sm my-0 mx-0 leading-[1.6]',
-              )}
-            >
-              {error}
-
-            </p>
-          )}
-          <button
-            className={cn(
-              'primary-button bg-[#e6e6eb] text-[#17171a] rounded-[7px] min-h-12 font-semibold text-[15px] flex items-center justify-center mt-1.25 hover:text-black hover:bg-white',
-            )}
-            disabled={busy}
-          >
-            {busy ? (
-              <LoaderCircle size={18} className={cn('spin animate-spin')} />
-            ) : signup ? (
-              'Create account'
-            ) : (
-              'Sign in'
-            )}
-          </button>
-        </form>
-        <button
-          className={cn(
-            'auth-switch block text-[13px] text-[#aaaab4] mt-6.25 mr-auto mb-0 ml-auto py-2 px-0',
-          )}
-          onClick={() => {
-            setSignup(!signup);
-            setError('');
-          }}
-        >
-          {signup
-            ? 'Already have an account? Sign in'
-            : 'First time here? Create account'}
-        </button>
-      </div>
-    </main>
-  );
+function SignIn() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const params = useSearchParams();
+  const message = error || (params.has('error') ? 'Could not sign in. Use the Google account linked to your planner.' : '');
+  return <main className="min-h-dvh grid place-items-center px-6">
+    <div className="w-full max-w-80 -mt-[6vh]">
+      <h1 className="text-[30px] font-semibold leading-tight tracking-tight">A little space for your week.</h1>
+      <p className="mt-3 mb-7 text-sm text-muted-foreground">Your tasks, notes, and everything in between.</p>
+      <button disabled={busy} className="flex w-full items-center justify-center gap-3 rounded-lg bg-[#e6e6eb] px-5 py-3 text-sm font-medium text-[#17171a] transition-colors hover:bg-white disabled:opacity-60" onClick={async () => {
+        setBusy(true); setError('');
+        try { const result = await authClient.signIn.social({ provider: 'google', callbackURL: '/', errorCallbackURL: '/?error=google' });
+          if (result.error) { setError('Google sign-in is not available yet. Please try again later.'); setBusy(false); }
+        } catch { setError('Could not connect. Please try again.'); setBusy(false); }
+      }}>{busy ? <LoaderCircle size={18} className="animate-spin" /> : <svg viewBox="0 0 24 24" className="size-4" aria-hidden="true"><path fill="currentColor" d="M21.6 12.23c0-.71-.06-1.39-.18-2.05H12v3.88h5.38a4.6 4.6 0 0 1-2 3.02v2.51h3.24c1.9-1.75 2.98-4.33 2.98-7.36ZM12 22c2.7 0 4.96-.9 6.62-2.41l-3.24-2.51c-.9.6-2.04.97-3.38.97-2.6 0-4.8-1.76-5.59-4.12H3.07v2.59A10 10 0 0 0 12 22ZM6.41 13.93A6 6 0 0 1 6.1 12c0-.67.12-1.32.31-1.93V7.48H3.07A10 10 0 0 0 2 12c0 1.61.39 3.14 1.07 4.52l3.34-2.59ZM12 5.95c1.47 0 2.79.51 3.83 1.51l2.87-2.87A9.6 9.6 0 0 0 12 2a10 10 0 0 0-8.93 5.48l3.34 2.59C7.2 7.71 9.4 5.95 12 5.95Z"/></svg>}Continue with Google</button>
+      {message && <p role="alert" className="mt-4 text-sm text-[#f0a3a3]">{message}</p>}
+    </div>
+  </main>;
 }
+
 export default function Page() {
   const { data: session, isPending, refetch } = authClient.useSession();
   if (isPending)
@@ -249,7 +137,7 @@ export default function Page() {
           }}
         />
       ) : (
-        <SignIn refresh={refetch} />
+        <SignIn />
       )}
       <Toaster
         theme="dark"
@@ -676,7 +564,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
         <DialogContent
           showCloseButton={false}
           className={cn(
-            'task-drawer flex flex-col bg-[#1c1c1f] w-[min(640px,_calc(100vw_-_48px))] max-w-none max-h-[min(720px,_calc(100dvh_-_80px))] top-[50%] left-[50%] [translate:-50%_-50%] my-0 mx-0 py-0 px-0 border-0 rounded-[24px] gap-0 shadow-[0_20px_80px_#0006] outline-none overflow-hidden animate-none [transition:opacity_150ms_ease,_scale_150ms_ease,_translate_180ms_ease] data-starting-style:opacity-0 data-starting-style:scale-98 data-ending-style:opacity-0 data-ending-style:scale-98 [&_textarea]:outline-none [&_textarea]:border-0 [&_textarea]:shadow-none [&_textarea:focus]:outline-none [&_textarea:focus]:border-0 [&_textarea:focus]:shadow-none [&_textarea:focus-visible]:outline-none [&_textarea:focus-visible]:border-0 [&_textarea:focus-visible]:shadow-none [&_.subtask-title:focus-visible]:outline-none [&_.subtask-title:focus-visible]:shadow-none [&_.subtask-title:focus-visible]:underline [&_.subtask-title:focus-visible]:underline-offset-4 [&_.subtask-title:focus-visible]:decoration-[#85858e] max-[700px]:top-auto max-[700px]:bottom-0 max-[700px]:left-0 max-[700px]:[translate:0_0] max-[700px]:w-full max-[700px]:max-h-[90dvh] max-[700px]:rounded-t-[20px] max-[700px]:rounded-b-none max-[700px]:data-starting-style:[translate:0_30px] max-[700px]:data-starting-style:scale-100 max-[700px]:data-ending-style:[translate:0_30px] max-[700px]:data-ending-style:scale-100 sm:max-w-none data-open:animate-none data-closed:animate-none',
+            'task-drawer flex flex-col bg-[#1c1c1f] w-[min(560px,_calc(100vw_-_48px))] max-w-none max-h-[min(720px,_calc(100dvh_-_80px))] top-[50%] left-[50%] [translate:-50%_-50%] my-0 mx-0 py-0 px-0 border-0 rounded-[20px] ring-0 gap-0 shadow-[0_20px_80px_#0006] outline-none overflow-hidden animate-none [transition:opacity_150ms_ease,_scale_150ms_ease,_translate_180ms_ease] data-starting-style:opacity-0 data-starting-style:scale-98 data-ending-style:opacity-0 data-ending-style:scale-98 [&_textarea]:outline-none [&_textarea]:border-0 [&_textarea]:shadow-none [&_textarea:focus]:outline-none [&_textarea:focus]:border-0 [&_textarea:focus]:shadow-none [&_textarea:focus-visible]:outline-none [&_textarea:focus-visible]:border-0 [&_textarea:focus-visible]:shadow-none [&_.subtask-title:focus-visible]:outline-none [&_.subtask-title:focus-visible]:shadow-none [&_.subtask-title:focus-visible]:underline [&_.subtask-title:focus-visible]:underline-offset-4 [&_.subtask-title:focus-visible]:decoration-[#85858e] max-[700px]:top-auto max-[700px]:bottom-0 max-[700px]:left-0 max-[700px]:[translate:0_0] max-[700px]:w-full max-[700px]:max-h-[90dvh] max-[700px]:rounded-t-[20px] max-[700px]:rounded-b-none max-[700px]:data-starting-style:[translate:0_30px] max-[700px]:data-starting-style:scale-100 max-[700px]:data-ending-style:[translate:0_30px] max-[700px]:data-ending-style:scale-100 sm:max-w-none data-open:animate-none data-closed:animate-none',
           )}
         >
           {current && (
@@ -694,7 +582,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
               </DialogDescription>
               <div
                 className={cn(
-                  'drawer-top flex items-center justify-between gap-3 pt-5 pr-6 pb-5.5 pl-6 max-[700px]:pt-2.25 max-[700px]:pr-4 max-[700px]:pb-3.25 max-[700px]:pl-4',
+                  'drawer-top flex items-center justify-between gap-3 pt-3 pr-5 pb-3 pl-5 max-[700px]:pt-2.25 max-[700px]:pr-4 max-[700px]:pb-3.25 max-[700px]:pl-4',
                 )}
               >
                 <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
@@ -754,6 +642,78 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                     )}
                   </PopoverContent>
                 </Popover>
+              <div
+                className={cn(
+                  'drawer-toolbar ml-auto flex items-center',
+                )}
+              >
+                <div className={cn('drawer-actions flex items-center gap-2')}>
+                  <button
+                    className={cn(
+                      'quiet-button w-8 h-8 flex items-center justify-center text-[#9999a4] rounded-[4px] hover:bg-[#2d2d35] hover:text-[#eee] delete-task hover:text-[#ef9b9b]',
+                    )}
+                    onClick={() => setConfirmDelete(true)}
+                    aria-label="Delete task"
+                  >
+                    <Trash2 size={17} />
+                  </button>
+                  <Popover open={optionsOpen} onOpenChange={setOptionsOpen}>
+                    <PopoverTrigger
+                      className={cn(
+                        'quiet-button w-8 h-8 flex items-center justify-center text-[#9999a4] rounded-[4px] hover:bg-[#2d2d35] hover:text-[#eee] move-trigger',
+                      )}
+                      aria-label="More task options"
+                    >
+                      <MoreHorizontal size={19} />
+                    </PopoverTrigger>
+                    <PopoverContent side="bottom" align="end"
+                      className={cn(
+                        'move-menu w-48 gap-0 p-1.5 [&[data-slot=popover-content]]:bg-[#222226] [&[data-slot=popover-content]]:border [&[data-slot=popover-content]]:border-[#393940] [&[data-slot=popover-content]]:shadow-[0_12px_40px_#0007] [&[data-slot=popover-content]]:outline-none [&[data-slot=popover-content]]:[--color-background:#222226] [&_button]:text-sm [&_button]:text-left [&_button]:pt-2 [&_button]:pr-2 [&_button]:pb-2 [&_button]:pl-2 [&_button]:rounded-[4px] [&_button:not(:disabled):hover]:bg-[#33333b] [&_button:disabled]:cursor-default [&_button]:transition-colors [&_button:active]:scale-[0.98]',
+                      )}
+                    >
+                      <button disabled={Boolean(current.completedAt)} onClick={() => {
+                        const tomorrow = new Date();
+                        tomorrow.setDate(tomorrow.getDate() + 1);
+                        assignDate(dateKey(tomorrow));
+                      }}>Tomorrow</button>
+                      <button disabled={Boolean(current.completedAt)} onClick={() => assignDate(shiftWeek(monday(), 1))}>Next week</button>
+                      <button disabled={Boolean(current.completedAt)} onClick={() => {
+                        haptic();
+                        move(current, 'someday');
+                        setOptionsOpen(false);
+                        select(null);
+                        toast('Moved to Some day.');
+                      }}>Some day</button>
+                      <button onClick={() => {
+                        const source = planner.tasksRef.current;
+                        const copy = (task: Task, parentId: string | null, afterId?: string): string => {
+                          const id = create(parentId, afterId, task.title, task.week);
+                          patch(id, { notes: task.notes, assignedDate: task.assignedDate });
+                          for (const child of children(source, task.id)) copy(child, id);
+                          return id;
+                        };
+                        const latest = source.find(t => t.id === current.id);
+                        if (latest) { haptic(); open(copy(latest, latest.parentId, latest.id)); }
+                      }}>Duplicate</button>
+                      {current.parentId && (
+                        <button
+                          onClick={() =>
+                            patch(current.id, {
+                              parentId: null,
+                              position: nextPosition(
+                                tasks.filter((t) => t.week === current.week),
+                                null,
+                              ),
+                            })
+                          }
+                        >
+                          Make a main task
+                        </button>
+                      )}
+                    </PopoverContent>
+                  </Popover>
+                </div>
+              </div>
                 <button
                   className={cn(
                     'icon-button inline-flex items-center justify-center rounded-full w-9 h-9 text-[#b4b4ba] [transition:background_0.12s] hover:bg-[#1c1c20] hover:text-white max-[700px]:w-8 max-[700px]:h-8',
@@ -766,7 +726,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
               </div>
               <div
                 className={cn(
-                  'drawer-scroll min-h-0 pt-0 pr-7 pb-5 pl-7 overflow-auto max-[700px]:pt-0 max-[700px]:pr-4 max-[700px]:pb-3.75 max-[700px]:pl-4',
+                  'drawer-scroll min-h-0 pt-0 pr-5 pb-2 pl-5 overflow-auto max-[700px]:pt-0 max-[700px]:pr-4 max-[700px]:pb-3.75 max-[700px]:pl-4',
                 )}
               >
                 <div
@@ -781,7 +741,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                     onCommit={(title) => patch(current.id, { title })}
                     className={cn(
                       current.completedAt && 'line-through text-[#888893] decoration-[#70707a]',
-                      'drawer-title transition-colors duration-150 flex-1 w-full text-[25px] font-medium leading-[1.4] py-0 px-0 tracking-[-0.5px] outline-none max-[700px]:text-[22px]',
+                      'drawer-title transition-colors duration-150 flex-1 w-full text-[23px] font-medium leading-[1.4] py-0 px-0 tracking-[-0.5px] outline-none max-[700px]:text-[21px]',
                     )}
                     placeholder="Untitled task"
                     aria-label="Edit task title"
@@ -793,7 +753,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                   key={current.id + '-notes'}
                   enterSaves={false}
                   className={cn(
-                    'notes-input w-full text-base leading-[1.65] py-4.5 px-0 min-h-19.75 text-[#b9b9c2] outline-none placeholder:text-[#8c8c96] max-[700px]:min-h-15 max-[700px]:pt-3 max-[700px]:pr-0 max-[700px]:pb-3 max-[700px]:pl-0',
+                    'notes-input w-full text-base leading-[1.65] py-2 px-0 min-h-12 text-[#b9b9c2] outline-none placeholder:text-[#8c8c96] max-[700px]:min-h-12 max-[700px]:pt-2 max-[700px]:pr-0 max-[700px]:pb-2 max-[700px]:pl-0',
                   )}
                   value={current.notes}
                   onCommit={(notes) => patch(current.id, { notes })}
@@ -844,78 +804,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                     }}
                   />
                 </div>
-              </div>
-              <div
-                className={cn(
-                  'drawer-footer flex items-center justify-between pt-3 pr-6.25 pb-4.5 pl-6.25 pb-[max(18px,_env(safe-area-inset-bottom))]  [&>span]:text-xs [&>span]:text-[#9999a3] max-[700px]:pt-2.25 max-[700px]:pr-4 max-[700px]:pb-3.75 max-[700px]:pl-4 max-[700px]:pb-[max(15px,_env(safe-area-inset-bottom))]',
-                )}
-              >
-                <div className={cn('drawer-actions flex items-center gap-2')}>
-                  <button
-                    className={cn(
-                      'quiet-button w-8 h-8 flex items-center justify-center text-[#9999a4] rounded-[4px] hover:bg-[#2d2d35] hover:text-[#eee] delete-task hover:text-[#ef9b9b]',
-                    )}
-                    onClick={() => setConfirmDelete(true)}
-                    aria-label="Delete task"
-                  >
-                    <Trash2 size={17} />
-                  </button>
-                  <Popover open={optionsOpen} onOpenChange={setOptionsOpen}>
-                    <PopoverTrigger
-                      className={cn(
-                        'quiet-button w-8 h-8 flex items-center justify-center text-[#9999a4] rounded-[4px] hover:bg-[#2d2d35] hover:text-[#eee] move-trigger',
-                      )}
-                      aria-label="More task options"
-                    >
-                      <MoreHorizontal size={19} />
-                    </PopoverTrigger>
-                    <PopoverContent side="top" align="start"
-                      className={cn(
-                        'move-menu w-48 gap-0 p-1.5 [&[data-slot=popover-content]]:bg-[#222226] [&[data-slot=popover-content]]:border [&[data-slot=popover-content]]:border-[#393940] [&[data-slot=popover-content]]:shadow-[0_12px_40px_#0007] [&[data-slot=popover-content]]:outline-none [&[data-slot=popover-content]]:[--color-background:#222226] [&_button]:text-sm [&_button]:text-left [&_button]:pt-2 [&_button]:pr-2 [&_button]:pb-2 [&_button]:pl-2 [&_button]:rounded-[4px] [&_button:not(:disabled):hover]:bg-[#33333b] [&_button:disabled]:cursor-default [&_button]:transition-colors [&_button:active]:scale-[0.98]',
-                      )}
-                    >
-                      <button disabled={Boolean(current.completedAt)} onClick={() => {
-                        const tomorrow = new Date();
-                        tomorrow.setDate(tomorrow.getDate() + 1);
-                        assignDate(dateKey(tomorrow));
-                      }}>Tomorrow</button>
-                      <button disabled={Boolean(current.completedAt)} onClick={() => assignDate(shiftWeek(monday(), 1))}>Next week</button>
-                      <button disabled={Boolean(current.completedAt)} onClick={() => {
-                        haptic();
-                        move(current, 'someday');
-                        setOptionsOpen(false);
-                        select(null);
-                        toast('Moved to Some day.');
-                      }}>Some day</button>
-                      <button onClick={() => {
-                        const source = planner.tasksRef.current;
-                        const copy = (task: Task, parentId: string | null, afterId?: string): string => {
-                          const id = create(parentId, afterId, task.title, task.week);
-                          patch(id, { notes: task.notes, assignedDate: task.assignedDate });
-                          for (const child of children(source, task.id)) copy(child, id);
-                          return id;
-                        };
-                        const latest = source.find(t => t.id === current.id);
-                        if (latest) { haptic(); open(copy(latest, latest.parentId, latest.id)); }
-                      }}>Duplicate</button>
-                      {current.parentId && (
-                        <button
-                          onClick={() =>
-                            patch(current.id, {
-                              parentId: null,
-                              position: nextPosition(
-                                tasks.filter((t) => t.week === current.week),
-                                null,
-                              ),
-                            })
-                          }
-                        >
-                          Make a main task
-                        </button>
-                      )}
-                    </PopoverContent>
-                  </Popover>
-                </div>
+                <TaskImages key={current.id + "-images"} taskId={current.id} />
               </div>
               {confirmDelete && (
                 <div

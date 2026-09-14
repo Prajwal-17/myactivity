@@ -33,18 +33,36 @@ pnpm db:remote
 
 This applies the checked-in `drizzle/*.sql` migrations to your remote database. No database export from the old host is needed.
 
-## 3. Set two secrets
-
-Generate two different values using `openssl rand -hex 32` twice. Store the values in your password manager. Do not put them in Git or public frontend variables.
+## 3. Create private image storage and set secrets
 
 ```sh
+pnpm exec wrangler r2 bucket create weeknote-images
 pnpm exec wrangler secret put BETTER_AUTH_SECRET --config wrangler.jsonc
-pnpm exec wrangler secret put OWNER_SETUP_TOKEN --config wrangler.jsonc
+pnpm exec wrangler secret put GOOGLE_CLIENT_ID --config wrangler.jsonc
+pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --config wrangler.jsonc
 ```
 
-Paste one generated value at each prompt. If Wrangler offers to create the Worker because it does not exist yet, accept. `BETTER_AUTH_SECRET` is permanent. `OWNER_SETUP_TOKEN` authorizes only your first account creation.
+Generate `BETTER_AUTH_SECRET` with `openssl rand -hex 32` and save it securely. The Google credentials come from the console below. Keep the R2 bucket private: do not enable its public development URL. Images are served through authenticated Worker endpoints. R2 must be enabled in your Cloudflare account before creating the bucket.
 
-## 4. Build and deploy
+## 4. Configure Google OAuth, build and deploy
+
+Create a **Web application** OAuth client in [Google Cloud Console](https://console.cloud.google.com/apis/credentials). Configure the consent screen; while in testing, add your owner Google email as a test user.
+
+**Authorized JavaScript origins:**
+
+```text
+http://localhost:3000
+https://weeknote.YOUR-SUBDOMAIN.workers.dev
+```
+
+**Authorized redirect URIs:**
+
+```text
+http://localhost:3000/api/auth/callback/google
+https://weeknote.YOUR-SUBDOMAIN.workers.dev/api/auth/callback/google
+```
+
+Replace the production origin with your actual address; for a custom domain use `https://YOUR-DOMAIN/api/auth/callback/google`. The callback origin must exactly match `BETTER_AUTH_URL`. There is no trailing slash on the callback URL. Google client credentials are runtime secrets, never `VITE_` variables.
 
 ```sh
 pnpm check
@@ -52,15 +70,9 @@ pnpm test
 pnpm run deploy
 ```
 
-`pnpm run deploy` builds and deploys the generated Worker configuration, which includes the UI assets and D1 binding. Open the returned URL. If the actual URL differs from `BETTER_AUTH_URL`, correct that value in `wrangler.jsonc` and run `pnpm run deploy` again.
+Open the deployed URL and select **Continue with Google**. Only the verified Google account matching `OWNER_EMAIL` can create an account or access the planner. No password or setup key is required. If you previously used the password version, the new migration deletes old password credentials and invalidates sessions while preserving tasks. Remove the obsolete `OWNER_SETUP_TOKEN` secret if you set one previously.
 
-Choose **Create account**, enter your configured owner email, choose a password, and paste `OWNER_SETUP_TOKEN` into **Setup key**. Once signed in, remove the temporary secret:
-
-```sh
-pnpm exec wrangler secret delete OWNER_SETUP_TOKEN --config wrangler.jsonc
-```
-
-Only your owner account can access tasks. Additional account creation is blocked once an account exists. Sign in normally afterwards; a setup key is not needed. Test adding a task, reloading, and signing out/in to confirm persistence.
+The image migration is included in `pnpm db:remote`. Test a photo upload, opening/zooming it, and reloading the task. Images use private R2 storage; D1 stores their metadata. Up to 12 images per task; JPEG, PNG, and WebP inputs up to 20 MB/40 megapixels. Browser compression produces a maximum 2560px long edge at WebP quality 0.92, retaining a smaller original when no resize is needed. Uploaded output must be under 5 MB. This is high-quality lossy compression, not archival lossless storage. Camera capture depends on browser/device support; unsupported HEIC should be exported to JPEG.
 
 ## 5. Optional custom domain
 
@@ -87,8 +99,7 @@ The code no longer uses the Sites build plugin, hosting manifest, or ChatGPT ide
 
 - **No such table:** run `pnpm db:remote` against the database ID in `wrangler.jsonc`.
 - **Authentication environment is missing:** verify both runtime vars and the `BETTER_AUTH_SECRET` secret.
-- **Enter your owner setup key:** verify the setup secret is at least 32 characters and matches the field exactly.
-- **Account already exists:** sign in. Signup is intentionally closed after provisioning.
+- **Google sign-in fails:** check the client ID/secret, exact redirect URI, consent-screen test users, and verified owner email. Live OAuth requires real Google credentials.
 - **Origin/auth errors:** ensure `BETTER_AUTH_URL` exactly matches the origin you are visiting.
 
 References: [Cloudflare Vite deployment](https://developers.cloudflare.com/workers/vite-plugin/get-started/), [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/), [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/), [Custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).

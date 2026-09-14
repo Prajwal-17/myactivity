@@ -15,6 +15,13 @@
       "when": 1789403224132,
       "tag": "0001_acoustic_franklin_richards",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1789415762275,
+      "tag": "0002_shallow_skaar",
+      "breakpoints": true
     }
   ]
 }

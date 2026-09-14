@@ -102,3 +102,13 @@ export const rateLimit = sqliteTable('rate_limit', {
   count: integer('count').notNull(),
   lastRequest: integer('last_request').notNull(),
 });
+
+// Keep metadata until R2 deletion succeeds, even when its task has been deleted.
+export const taskImages = sqliteTable('task_images', {
+  id: text('id').primaryKey(),
+  taskId: text('task_id').notNull(),
+  name: text('name').notNull(),
+  mime: text('mime').notNull(),
+  size: integer('size').notNull(),
+  createdAt: text('created_at').notNull(),
+}, table => [index('idx_task_images_task').on(table.taskId)]);

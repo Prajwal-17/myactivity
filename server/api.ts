@@ -1,5 +1,6 @@
 import { Hono } from 'hono';
 import { getAuth, type Bindings } from './auth';
+import { registerImages, purgeOrphanImages } from './images';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import {
@@ -16,7 +17,7 @@ import {
 const selection =
   'id, week, assigned_date AS assignedDate, parent_id AS parentId, title, notes, color, position, collapsed, completed_at AS completedAt, completed_date AS completedDate, revision, created_at AS createdAt, updated_at AS updatedAt';
 export const api = new Hono<{ Bindings: Bindings }>().basePath('/api');
-api.use('*', bodyLimit({ maxSize: 64 * 1024 }));
+api.use('*', async (c, next) => bodyLimit({ maxSize: c.req.path.endsWith('/images') && c.req.method === 'POST' ? 5 * 1024 * 1024 : 64 * 1024 })(c, next));
 api.use('*', async (c, next) => {
   c.header('Cache-Control', 'no-store');
   if (!['GET', 'HEAD'].includes(c.req.method)) {
@@ -25,31 +26,18 @@ api.use('*', async (c, next) => {
       return c.json({ error: 'This request came from another site.' }, 403);
     if (
       c.req.method !== 'DELETE' &&
-      !c.req.header('content-type')?.includes('application/json')
+      !c.req.header('content-type')?.includes('application/json') &&
+      !(c.req.path.endsWith('/images') && c.req.method === 'POST' && /^image\/(jpeg|png|webp)$/.test(c.req.header('content-type') || ''))
     )
       return c.json({ error: 'Expected JSON.' }, 415);
   }
   await next();
 });
 api.on(['GET', 'POST'], '/auth/*', async (c) => {
-  if (c.req.path === '/api/auth/sign-up/email' && c.req.method === 'POST') {
-    // Production signup requires a separate secret, never an asserted identity header.
-    const hostname = new URL(c.env.BETTER_AUTH_URL).hostname;
-    const localSetup = hostname === 'localhost' || hostname === '127.0.0.1';
-    const validSetupKey = Boolean(c.env.OWNER_SETUP_TOKEN &&
-      c.env.OWNER_SETUP_TOKEN.length >= 32 &&
-      c.req.header('x-owner-setup-token') === c.env.OWNER_SETUP_TOKEN);
-    if (!localSetup && !validSetupKey)
-      return c.json({ message: 'Enter your owner setup key to create your account.' }, 403);
-    if (await c.env.DB.prepare('SELECT id FROM user LIMIT 1').first())
-      return c.json({ message: 'Your account already exists. Sign in instead.' }, 403);
-    const data = (await c.req.raw.clone().json()) as { email?: string };
-    if (data.email?.toLowerCase() !== c.env.OWNER_EMAIL?.toLowerCase())
-      return c.json(
-        { message: 'This planner is private. Use your owner email.' },
-        403,
-      );
-  }
+  if (['/api/auth/sign-up/email', '/api/auth/sign-in/email'].includes(c.req.path))
+    return c.json({ message: 'Use Google to sign in.' }, 404);
+  if (c.req.path === '/api/auth/sign-in/social' && (!c.env.GOOGLE_CLIENT_ID || !c.env.GOOGLE_CLIENT_SECRET))
+    return c.json({ message: 'Google sign-in is not configured yet.' }, 503);
   return getAuth(c.env).handler(c.req.raw);
 });
 api.use('/tasks*', async (c, next) => {
@@ -301,7 +289,7 @@ api.delete('/tasks/:id', async (c) => {
   )
     .bind(id)
     .first<Task>();
-  if (!task) return c.json({ deleted: id });
+  if (!task) { await purgeOrphanImages(c.env); return c.json({ deleted: id }); }
   const revision = Number(c.req.query('revision'));
   if (!Number.isInteger(revision)) fail('Revision is required.');
   const result = await c.env.DB.prepare(
@@ -318,5 +306,8 @@ api.delete('/tasks/:id', async (c) => {
       },
       409,
     );
+  await purgeOrphanImages(c.env);
   return c.json({ deleted: task.id });
 });
+
+registerImages(api);

@@ -16,9 +16,11 @@ Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Hono, Better Auth, Dri
 
 ## Authentication
 
-Email/password authentication is provided by Better Auth with database-backed sessions and rate limiting. Only `OWNER_EMAIL` may register or access the task API. Every task endpoint checks the session on the server. This is intentionally a single-owner application, not a multi-tenant service. A fresh deployment starts with an empty database.
+Google OAuth is provided by Better Auth. Only the verified Google email matching `OWNER_EMAIL` can register or access the planner. Password login and account creation are disabled. No setup key is needed. Existing password credentials and sessions are removed by the new migration; tasks are preserved.
 
-First account creation requires `OWNER_SETUP_TOKEN` (at least 32 random characters) and the configured owner email. Enter the token in the **Setup key** field when creating your account. Signup closes once an account exists; delete the setup secret afterwards. Localhost development bypasses the token requirement. Google OAuth and password-reset email delivery are not configured.
+## Images
+
+Attach images or take a photo from the mobile editor. A compact thumbnail strip opens a full-screen viewer: pinch/scroll or double-click to zoom, drag to pan, Escape or tap the backdrop to close. Keyboard `+` / `-` zoom and `0` resets. Images are compressed before upload and stored privately in Cloudflare R2. See [CLOUDFLARE.md](CLOUDFLARE.md) for limits and Google Console URLs.
 
 ## Local development
 
@@ -40,17 +42,18 @@ The local database lives in `.wrangler/`; `.dev.vars` is ignored. Local developm
 pnpm check
 pnpm test
 pnpm test:api  # Requires the local dev server
+node tests/images.mjs # Private image API integration checks
 pnpm build
 ```
 
 `wrangler.jsonc` configures Cloudflare. The build emits `dist/server/index.js`, `dist/server/wrangler.json`, and static assets. SQL migrations stay in `drizzle/` and are applied separately.
 
-The API tests expect local `OWNER_EMAIL=owner@weeknote.test`, create a test owner, and use temporary tasks in 2035, cleaning them up afterwards. They exercise authentication, validation, nested persistence, dates, revision conflicts, atomic tree moves, and deletion. The planner tests exercise request ordering and failure recovery. Browser QA was performed with a local Chromium on desktop and mobile viewports; screenshot artifacts are outside the source checkout.
+The API tests expect local `OWNER_EMAIL=owner@weeknote.test`, seed a signed local test session, and use temporary tasks in 2035, cleaning them up afterwards. They exercise authentication, validation, nested persistence, dates, revision conflicts, atomic tree moves, and deletion. The planner tests exercise request ordering and failure recovery. Browser QA was performed with a local Chromium on desktop and mobile viewports; screenshot artifacts are outside the source checkout.
 
 Schema changes belong in `db/schema.ts`. Run `pnpm db:generate` and inspect each new migration. Never rewrite migrations that have already been deployed.
 
 ## Deploy to Cloudflare
 
-Follow [CLOUDFLARE.md](CLOUDFLARE.md) for a fresh database, secrets, account setup, deployment, and custom domains. No OpenAI hosting integration is required. R2, KV, and queues are unnecessary for this text-only planner.
+Follow [CLOUDFLARE.md](CLOUDFLARE.md) for a fresh database, secrets, account setup, deployment, and custom domains. No OpenAI hosting integration is required. R2 stores private task images; KV and queues are unnecessary.
 
 An optional feature-detected WebMCP `list_week_tasks` tool reads the current week and Some day state. Browsers without WebMCP are unaffected. No native WebMCP validation context was available during this build.

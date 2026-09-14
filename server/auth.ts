@@ -7,7 +7,9 @@ export type Bindings = {
   BETTER_AUTH_SECRET: string;
   BETTER_AUTH_URL: string;
   OWNER_EMAIL: string;
-  OWNER_SETUP_TOKEN?: string;
+  GOOGLE_CLIENT_ID: string;
+  GOOGLE_CLIENT_SECRET: string;
+  IMAGES: R2Bucket;
 };
 export function getAuth(env: Bindings) {
   if (!env.BETTER_AUTH_SECRET || !env.BETTER_AUTH_URL || !env.OWNER_EMAIL)
@@ -23,10 +25,21 @@ export function getAuth(env: Bindings) {
       transaction: false,
     }),
     advanced: { ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] } },
-    emailAndPassword: {
-      enabled: true,
-      minPasswordLength: 8,
-      maxPasswordLength: 128,
+    emailAndPassword: { enabled: false },
+    socialProviders: {
+      google: { clientId: env.GOOGLE_CLIENT_ID, clientSecret: env.GOOGLE_CLIENT_SECRET, prompt: 'select_account' },
+    },
+    account: { accountLinking: { enabled: true, trustedProviders: ['google'] } },
+    databaseHooks: {
+      user: { create: { before: async (user) => {
+        if (!user.emailVerified || user.email.toLowerCase() !== env.OWNER_EMAIL.toLowerCase()) return false;
+        return { data: user };
+      } } },
+      session: { create: { before: async (session) => {
+        const user = await env.DB.prepare('SELECT email, email_verified FROM user WHERE id=?').bind(session.userId).first<{email:string;email_verified:number}>();
+        if (!user || !user.email_verified || user.email.toLowerCase() !== env.OWNER_EMAIL.toLowerCase()) return false;
+        return { data: session };
+      } } },
     },
     rateLimit: {
       enabled: true,
@@ -34,10 +47,7 @@ export function getAuth(env: Bindings) {
       modelName: 'rateLimit',
       window: 60,
       max: 60,
-      customRules: {
-        '/sign-in/email': { window: 60, max: 8 },
-        '/sign-up/email': { window: 60, max: 5 },
-      },
+      customRules: { '/sign-in/social': { window: 60, max: 8 } },
     },
     session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
   });
