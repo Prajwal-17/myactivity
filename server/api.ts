@@ -33,6 +33,22 @@ api.use('*', async (c, next) => {
 });
 api.on(['GET', 'POST'], '/auth/*', async (c) => {
   if (c.req.path === '/api/auth/sign-up/email' && c.req.method === 'POST') {
+    // Sites supplies verified identity headers. An email allowlist alone is
+    // insufficient for the first account on a publicly accessible planner.
+    const hostname = new URL(c.env.BETTER_AUTH_URL).hostname;
+    const localSetup = hostname === 'localhost' || hostname === '127.0.0.1';
+    const verifiedOwner =
+      hostname.endsWith('.chatgpt.site') &&
+      c.req.header('oai-authenticated-user-email')?.toLowerCase() ===
+        c.env.OWNER_EMAIL.toLowerCase();
+    if (!localSetup && !verifiedOwner)
+      return c.json(
+        {
+          message:
+            'Verify your owner email with ChatGPT before creating your account.',
+        },
+        403,
+      );
     const data = (await c.req.raw.clone().json()) as { email?: string };
     if (data.email?.toLowerCase() !== c.env.OWNER_EMAIL?.toLowerCase())
       return c.json(

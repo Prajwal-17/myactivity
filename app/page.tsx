@@ -1,4 +1,5 @@
 'use client';
+/* oxlint-disable next/no-html-link-for-pages -- Sites authentication requires top-level navigation, not Next client routing. */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
@@ -422,6 +423,18 @@ function SignIn({ refresh }: { refresh: () => void }) {
           {error && (
             <p role="alert" className="auth-error">
               {error}
+              {error.startsWith('Verify your owner email') && (
+                <>
+                  <br />
+                  <a
+                    href="/signin-with-chatgpt?return_to=%2F"
+                    target="_top"
+                    className="underline"
+                  >
+                    Verify with ChatGPT
+                  </a>
+                </>
+              )}
             </p>
           )}
           <button className="primary-button" disabled={busy}>

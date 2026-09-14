@@ -18,7 +18,7 @@ Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Hono, Better Auth, Dri
 
 Email/password authentication is provided by Better Auth with database-backed sessions and rate limiting. Only `OWNER_EMAIL` may register or access the task API. Every task endpoint checks the session on the server. This is intentionally a single-owner application, not a multi-tenant service. Existing tasks remain in the same database.
 
-The Sites deployment also retains its owner-only gateway. On first use, choose **Create account**, use your owner email, and choose your password. Google OAuth and password-reset email delivery are not configured.
+The Sites URL is public; task access remains restricted to the owner’s Better Auth session. Initial account creation additionally requires the owner’s verified ChatGPT identity, preventing an anonymous visitor from claiming the owner email. On first use, choose **Create account**, use your owner email, and choose your password. Google OAuth and password-reset email delivery are not configured.
 
 ## Local development
 
