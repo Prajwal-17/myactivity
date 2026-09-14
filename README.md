@@ -1,41 +1,57 @@
 # Weeknote
 
-A private weekly planner inspired by Tweek, with a single outline for each week. Built with React, Tailwind CSS, Motion, Hono, Cloudflare Workers, and D1. Vinext provides the React route/build integration; all API endpoints are handled by Hono.
+A personal, dark weekly planner inspired by Tweek. The product name is used in the browser tab only. The working surface is one continuous weekly outline, with a shared **Some day** list below it.
 
-## Everyday use
+Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Hono, Better Auth, Drizzle, Cloudflare Workers, and D1. Vinext provides the React build and routing integration. Sites currently manages the Worker, database, and private access policy.
 
-- Click **Add a task** and type directly into the outline.
-- **Enter** adds a sibling task. **Tab** nests under the previous sibling. **Shift+Tab** moves out one level.
-- Drag a task by its handle to reorder it with its descendants. Dragging over a task at another level makes it a sibling of that task. Keyboard dragging is also supported on the focused handle.
-- Click the empty checkbox to complete. The checkbox becomes the actual local completion date, such as **22 Tue**. Click the date to reopen.
-- Open the panel icon for a task's notes, highlight, subtasks, week, and delete action.
-- Moving a task to another week atomically moves its descendants. Completion of a parent and children is independent.
-- Titles and notes autosave after a short typing pause or when focus leaves the editor. Failed saves stay in memory with a Retry action and a warning before leaving; this is not an offline-first app.
+## Use
 
-## Development
+- Type on a blank line and press Enter to create a task. No add icons or drag handles.
+- Click a task to open its bottom drawer. Edit its title and notes, assign a date, add or delete subtasks, choose a highlight, move it, or delete it.
+- Drag the task text to reorder it. On touch screens, hold for a quarter second, then drag. Keyboard users can focus a task, press Space, move with arrow keys, and press Space again; Escape cancels.
+- The completion check is on the right. Completed tasks show the actual local completion day, such as **22 Tue**, beside the check. Click to reopen.
+- Assigned dates appear on the left. Assigning a date in another week moves the task and its descendants to that week. Moving an entire tree to a different week clears its old dates; an explicitly assigned date is kept on the root.
+- **Some day** is shared across all weeks. Its tasks can be dragged into the selected week, and weekly tasks can be dragged into Some day.
+- Titles and notes save after a short typing pause or when the drawer closes. Failed changes stay in memory with a Retry action. Keep the page open until changes save; this is not an offline-first app.
+
+## Authentication
+
+Email/password authentication is provided by Better Auth with database-backed sessions and rate limiting. Only `OWNER_EMAIL` may register or access the task API. Every task endpoint checks the session on the server. This is intentionally a single-owner application, not a multi-tenant service. Existing tasks remain in the same database.
+
+The Sites deployment also retains its owner-only gateway. On first use, choose **Create account**, use your owner email, and choose your password. Google OAuth and password-reset email delivery are not configured.
+
+## Local development
+
+Requires Node 22.13+.
 
 ```sh
 npm ci
+cp .env.example .dev.vars
+# Set OWNER_EMAIL and generate a unique BETTER_AUTH_SECRET in .dev.vars.
 npm run db:local
 npm run dev
 ```
 
-The local database is project-local under `.wrangler/`. Schema changes belong in `db/schema.ts`; generate a migration with `npm run db:generate`. The hosted deployment applies migrations before publishing.
+The local database is kept under `.wrangler/`. `.dev.vars` is ignored. Hosting values are configured as Sites runtime environment values, with the auth secret marked secret.
 
 ```sh
 npm run check
-npm run test:api  # requires the dev server
+node tests/planner.mjs
+npm run test:api
 npm run build
 ```
 
-The API integration test uses temporary task IDs in January 2035 and removes its own records. It checks date labels, nested persistence, input validation, cross-origin request rejection, idempotent creation, cycle rejection, revision conflicts, completing/reopening, atomic subtree moves, and cascading deletion.
+The API tests expect local `OWNER_EMAIL=owner@weeknote.test`, create a test owner, and use temporary tasks in 2035, cleaning them up afterwards. They exercise authentication, validation, nested persistence, dates, revision conflicts, atomic tree moves, and deletion. The planner tests exercise request ordering and failure recovery. Browser QA was performed with a local Chromium on desktop and mobile viewports; screenshot artifacts are outside the source checkout.
 
-## Hosting and privacy
+Schema changes belong in `db/schema.ts`. Run `npm run db:generate` and inspect each new migration. Never rewrite migrations that have already been deployed.
 
-The deployment is a private Sites-managed Cloudflare Worker with D1. `.openai/hosting.json` contains the logical D1 binding and site ID, not credentials. Owner-only access is enforced by the hosting gateway. Keep that access policy private: this single-person app intentionally has one workspace, not independent accounts. There are no attachments, AI features, day views, reminders, or third-party calendar connections.
+## Move to your Cloudflare account later
 
-Hono uses prepared SQL statements. Updates use optimistic revisions to detect edits from another device. A detected conflict preserves the local edit and asks for an explicit Retry before saving it over the latest task revision.
+1. Export and import the existing D1 database, including the Better Auth tables, to preserve tasks and accounts. Provision the owner account on the private Site before migration.
+2. Build with `npm run build`. Copy `wrangler.cloudflare.example.jsonc` to `wrangler.cloudflare.jsonc` and replace its database ID with your D1 database ID.
+3. Set `BETTER_AUTH_URL` to the new HTTPS origin and `OWNER_EMAIL` to the same owner email. Set the same `BETTER_AUTH_SECRET` with Wrangler secrets if preserving sessions, or use a new secret and sign in again.
+4. Apply any unapplied migrations and deploy the Worker with that configuration. Use a separate local configuration for Sites; do not replace `.openai/hosting.json` or invent platform database IDs.
 
-## Validation notes
+The app's runtime and SQL already target Cloudflare. No third-party backend or browser-only database is required. R2, KV, queues, and other services are unnecessary for the current text-only planner.
 
-The live Tweek demo and its task editor were inspected with an automated browser. Local API integration, TypeScript, lint, and the production build are checked separately. No broad browser UI QA was requested. The optional `list_week_tasks` WebMCP tool is feature-detected; a supported WebMCP verification context was unavailable, so that experimental hook is unverified and does not affect normal app use.
+An optional feature-detected WebMCP `list_week_tasks` tool reads the current week and Some day state. Browsers without WebMCP are unaffected. No native WebMCP validation context was available during this build.

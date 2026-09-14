@@ -39,3 +39,9 @@ next-env.d.ts
 
 # TypeScript incremental cache
 *.tsbuildinfo
+
+/.sites-runtime/
+/.dev.vars
+!.env.example
+
+/wrangler.cloudflare.jsonc

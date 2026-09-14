@@ -1,18 +1,20 @@
 import { Hono } from 'hono';
+import { getAuth, type Bindings } from './auth';
 import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import {
   colors,
   isDate,
   isWeek,
+  monday,
+  parseDate,
   descendants,
   type Task,
   type TaskPatch,
 } from '../lib/tasks';
 
-type Bindings = { DB: D1Database };
 const selection =
-  'id, week, parent_id AS parentId, title, notes, color, position, collapsed, completed_at AS completedAt, completed_date AS completedDate, revision, created_at AS createdAt, updated_at AS updatedAt';
+  'id, week, assigned_date AS assignedDate, parent_id AS parentId, title, notes, color, position, collapsed, completed_at AS completedAt, completed_date AS completedDate, revision, created_at AS createdAt, updated_at AS updatedAt';
 export const api = new Hono<{ Bindings: Bindings }>().basePath('/api');
 api.use('*', bodyLimit({ maxSize: 64 * 1024 }));
 api.use('*', async (c, next) => {
@@ -27,6 +29,28 @@ api.use('*', async (c, next) => {
     )
       return c.json({ error: 'Expected JSON.' }, 415);
   }
+  await next();
+});
+api.on(['GET', 'POST'], '/auth/*', async (c) => {
+  if (c.req.path === '/api/auth/sign-up/email' && c.req.method === 'POST') {
+    const data = (await c.req.raw.clone().json()) as { email?: string };
+    if (data.email?.toLowerCase() !== c.env.OWNER_EMAIL?.toLowerCase())
+      return c.json(
+        { message: 'This planner is private. Use your owner email.' },
+        403,
+      );
+  }
+  return getAuth(c.env).handler(c.req.raw);
+});
+api.use('/tasks*', async (c, next) => {
+  const session = await getAuth(c.env).api.getSession({
+    headers: c.req.raw.headers,
+  });
+  if (
+    !session ||
+    session.user.email.toLowerCase() !== c.env.OWNER_EMAIL.toLowerCase()
+  )
+    return c.json({ error: 'Sign in to open your planner.' }, 401);
   await next();
 });
 api.onError((error, c) => {
@@ -54,7 +78,7 @@ async function list(db: D1Database, week: string): Promise<Task[]> {
   return (
     await db
       .prepare(
-        `SELECT ${selection} FROM tasks WHERE week = ? ORDER BY position, id`,
+        `SELECT ${selection} FROM tasks WHERE (week = ? OR week = 'someday') ORDER BY position, id`,
       )
       .bind(week)
       .all<Task>()
@@ -96,6 +120,11 @@ function validatePatch(v: Record<string, unknown>): TaskPatch {
       fail('Invalid collapsed state.');
     p.collapsed = v.collapsed;
   }
+  if ('assignedDate' in v) {
+    if (v.assignedDate !== null && !isDate(v.assignedDate))
+      fail('Choose a valid date.');
+    p.assignedDate = v.assignedDate as string | null;
+  }
   if ('week' in v) {
     if (!isWeek(v.week)) fail('Choose a week beginning on Monday.');
     p.week = v.week;
@@ -127,6 +156,8 @@ api.post('/tasks', async (c) => {
   const v = await body(c.req.raw);
   const p = validatePatch(v);
   if (!p.week) fail('A week is required.');
+  if (p.assignedDate && monday(parseDate(p.assignedDate)) !== p.week)
+    fail('The assigned date must belong to this week.');
   const id =
     typeof v.id === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(v.id)
       ? v.id
@@ -137,11 +168,12 @@ api.post('/tasks', async (c) => {
   }
   const now = new Date().toISOString();
   await c.env.DB.prepare(
-    'INSERT INTO tasks (id, week, parent_id, title, notes, color, position, collapsed, completed_at, completed_date, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, 0, NULL, NULL, 0, ?, ?) ON CONFLICT(id) DO NOTHING',
+    'INSERT INTO tasks (id, week, assigned_date, parent_id, title, notes, color, position, collapsed, completed_at, completed_date, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, NULL, 0, ?, ?) ON CONFLICT(id) DO NOTHING',
   )
     .bind(
       id,
       p.week,
+      p.assignedDate ?? null,
       p.parentId ?? null,
       p.title ?? '',
       p.notes ?? '',
@@ -170,8 +202,12 @@ api.patch('/tasks/:id', async (c) => {
   const all = await list(c.env.DB, previous.week);
   const subtree = descendants(all, id);
   const next = { ...previous, ...p };
-  if (p.week && p.week !== previous.week && p.parentId === undefined)
-    next.parentId = null;
+  if (p.week && p.week !== previous.week) {
+    if (p.parentId === undefined) next.parentId = null;
+    if (p.assignedDate === undefined) next.assignedDate = null;
+  }
+  if (next.assignedDate && monday(parseDate(next.assignedDate)) !== next.week)
+    fail('The assigned date must belong to this week.');
   if (next.parentId) {
     if (subtree.some((t) => t.id === next.parentId))
       fail('A task cannot be nested inside itself.');
@@ -191,6 +227,7 @@ api.patch('/tasks/:id', async (c) => {
     SELECT id FROM tasks WHERE id=? AND revision=?
     UNION ALL SELECT t.id FROM tasks t JOIN subtree s ON t.parent_id=s.id WHERE ?=1
   ) UPDATE tasks SET week=?,
+    assigned_date=CASE WHEN id=? THEN ? WHEN ?=1 THEN NULL ELSE assigned_date END,
     parent_id=CASE WHEN id=? THEN ? ELSE parent_id END,
     title=CASE WHEN id=? THEN ? ELSE title END,
     notes=CASE WHEN id=? THEN ? ELSE notes END,
@@ -205,6 +242,9 @@ api.patch('/tasks/:id', async (c) => {
       previous.revision,
       next.week !== previous.week ? 1 : 0,
       next.week,
+      id,
+      next.assignedDate,
+      next.week !== previous.week ? 1 : 0,
       id,
       next.parentId,
       id,
@@ -225,10 +265,14 @@ api.patch('/tasks/:id', async (c) => {
     )
     .first();
   if (!result)
-    throw new HTTPException(409, {
-      message:
-        'This task changed on another device. Reload to get the latest version.',
-    });
+    return c.json(
+      {
+        error:
+          'This task changed on another device. Review your edits, then Retry to save them.',
+        task: await get(c.env.DB, id),
+      },
+      409,
+    );
   return c.json({
     task: await get(c.env.DB, id),
     tasks: (await list(c.env.DB, next.week)).filter((t) =>

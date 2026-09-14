@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { login } from './auth.mjs';
+const cookie = await login();
 import { randomUUID } from 'node:crypto';
 import {
   completionLabel,
@@ -16,8 +18,8 @@ async function req(path, method = 'GET', data, status = 200, headers = {}) {
   const r = await fetch(base + '/api' + path, {
     method,
     headers: data
-      ? { 'Content-Type': 'application/json', ...headers }
-      : headers,
+      ? { 'Content-Type': 'application/json', Cookie: cookie, ...headers }
+      : {Cookie: cookie, ...headers},
     body: data ? JSON.stringify(data) : undefined,
   });
   const text = await r.text();
@@ -50,6 +52,7 @@ try {
   await req('/tasks', 'POST', { week, title: 'x' }, 403, {
     Origin: 'https://another.example',
   });
+  assert.equal((await fetch(base + '/api/tasks?week=' + week)).status, 401, 'tasks require authentication');
   let root = await create('Plan the project');
   let child = await create('Build the editor', root.id);
   let grandchild = await create('Keyboard nesting', child.id);
@@ -125,6 +128,14 @@ try {
       revision: child.revision,
     })
   ).task;
+  root = (await req('/tasks/' + root.id, 'PATCH', {assignedDate:'2035-01-09',revision:root.revision})).task;
+  assert.equal(root.assignedDate, '2035-01-09');
+  const later = await req('/tasks/' + root.id, 'PATCH', {week:'someday',revision:root.revision});
+  root = later.task;
+  assert.equal(root.assignedDate, null);
+  assert.equal(later.tasks.length, 3);
+  assert.ok(later.tasks.every(t => t.week === 'someday'));
+  assert.ok((await req('/tasks?week=' + week)).tasks.some(t => t.id === root.id), 'Some day is shared across weeks');
   await req('/tasks/' + root.id + '?revision=' + root.revision, 'DELETE');
   state = await req('/tasks?week=' + next);
   assert.ok(state.tasks.every((t) => !ids.includes(t.id)));
@@ -132,7 +143,7 @@ try {
     'PASS: date labels, week boundaries, validation, request origin, idempotent creation, nested persistence, cycle prevention, conflicting edits, completion/reopen, atomic subtree moves, reparenting, and cascade deletion.',
   );
 } finally {
-  for (const w of [week, next]) {
+  for (const w of [week, next, 'someday']) {
     const r = await req('/tasks?week=' + w);
     for (const t of r.tasks.filter((t) => ids.includes(t.id) && !t.parentId)) {
       await req('/tasks/' + t.id + '?revision=' + t.revision, 'DELETE');

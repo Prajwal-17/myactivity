@@ -21,6 +21,9 @@ export function usePlanner(week: string) {
     revisions = useRef(new Map<string, number>()),
     jobs = useRef<Job[]>([]),
     running = useRef(false),
+    paused = useRef(false),
+    editVersion = useRef(0),
+    loadVersion = useRef(0),
     weekRef = useRef(week),
     mounted = useRef(true);
   const replace = useCallback((value: Task[]) => {
@@ -34,26 +37,46 @@ export function usePlanner(week: string) {
     };
   }, []);
   const load = useCallback(
-    async (signal?: AbortSignal) => {
-      if (jobs.current.length) return;
-      setLoading(true);
+    async (signal?: AbortSignal, background = false) => {
+      const editing = () => {
+        const active = document.activeElement;
+        return active?.tagName === 'TEXTAREA' || active?.tagName === 'INPUT';
+      };
+      if (jobs.current.length || (background && editing())) return;
+      const requestVersion = ++loadVersion.current;
+      const editsAtStart = editVersion.current;
+      const isCurrent = () =>
+        !signal?.aborted &&
+        requestVersion === loadVersion.current &&
+        week === weekRef.current;
+      if (!background) setLoading(true);
       setError('');
       try {
         const r = await fetch(`/api/tasks?week=${week}`, { signal });
         const data = (await r.json()) as { tasks: Task[]; error?: string };
         if (!r.ok) throw new Error(data.error || 'Could not load your week.');
-        if (signal?.aborted) return;
+        if (
+          !isCurrent() ||
+          editsAtStart !== editVersion.current ||
+          jobs.current.length ||
+          (background && editing())
+        )
+          return;
         data.tasks.forEach((t: Task) =>
           revisions.current.set(t.id, t.revision),
         );
         replace(data.tasks);
       } catch (e) {
-        if (!(e instanceof DOMException && e.name === 'AbortError'))
+        if (
+          isCurrent() &&
+          editsAtStart === editVersion.current &&
+          !(e instanceof DOMException && e.name === 'AbortError')
+        )
           setError(
             e instanceof Error ? e.message : 'Could not load your week.',
           );
       } finally {
-        if (!signal?.aborted) setLoading(false);
+        if (isCurrent() && !background) setLoading(false);
       }
     },
     [week, replace],
@@ -66,8 +89,9 @@ export function usePlanner(week: string) {
     });
     return () => controller.abort();
   }, [week, load]);
-  const flush = useCallback(async () => {
-    if (running.current) return;
+  const flush = useCallback(async (retry = false) => {
+    if (running.current || (paused.current && !retry)) return;
+    paused.current = false;
     running.current = true;
     setSaving(true);
     setError('');
@@ -110,6 +134,7 @@ export function usePlanner(week: string) {
         jobs.current.shift();
       }
     } catch (e) {
+      paused.current = true;
       setError(
         e instanceof Error
           ? e.message
@@ -122,17 +147,38 @@ export function usePlanner(week: string) {
   }, []);
   const enqueue = useCallback(
     (job: Job) => {
-      jobs.current.push(job);
+      editVersion.current += 1;
+      const last = jobs.current.at(-1);
+      if (
+        job.kind === 'patch' &&
+        last?.kind === 'patch' &&
+        last.id === job.id &&
+        !(running.current && jobs.current.length === 1)
+      ) {
+        jobs.current[jobs.current.length - 1] = {
+          ...last,
+          patch: { ...last.patch, ...job.patch },
+        };
+      } else jobs.current.push(job);
       void flush();
     },
     [flush],
   );
   const create = useCallback(
-    (parentId: string | null = null, afterId?: string, title = '') => {
+    (
+      parentId: string | null = null,
+      afterId?: string,
+      title = '',
+      targetWeek?: string,
+    ) => {
       const now = new Date().toISOString();
       const task: Task = {
         id: crypto.randomUUID(),
-        week: weekRef.current,
+        week:
+          targetWeek ??
+          tasksRef.current.find((t) => t.id === parentId)?.week ??
+          weekRef.current,
+        assignedDate: null,
         parentId,
         title,
         notes: '',
@@ -162,9 +208,13 @@ export function usePlanner(week: string) {
       replace(
         tasksRef.current.map((t) => {
           if (t.id !== id)
-            return subtree.has(t.id) ? { ...t, week: patch.week! } : t;
+            return subtree.has(t.id)
+              ? { ...t, week: patch.week!, assignedDate: null }
+              : t;
           const next = { ...t, ...patch, updatedAt: new Date().toISOString() };
           if (moving && patch.parentId === undefined) next.parentId = null;
+          if (moving && patch.assignedDate === undefined)
+            next.assignedDate = null;
           if (patch.completed !== undefined) {
             next.completedAt = patch.completed
               ? new Date().toISOString()
@@ -207,13 +257,13 @@ export function usePlanner(week: string) {
   useEffect(() => {
     const refresh = () => {
       if (!jobs.current.length && document.visibilityState === 'visible')
-        void load();
+        void load(undefined, true);
     };
     document.addEventListener('visibilitychange', refresh);
     return () => document.removeEventListener('visibilitychange', refresh);
   }, [load]);
   return {
-    tasks: tasks.filter((t) => t.week === week),
+    tasks: tasks.filter((t) => t.week === week || t.week === 'someday'),
     tasksRef,
     create,
     patch,
@@ -221,7 +271,7 @@ export function usePlanner(week: string) {
     loading,
     saving,
     error,
-    retry: () => (jobs.current.length ? void flush() : void load()),
+    retry: () => (jobs.current.length ? void flush(true) : void load()),
     hasPending: () => jobs.current.length > 0,
   };
 }

@@ -1,14 +1,16 @@
 'use client';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import Link from 'next/link';
 import { AnimatePresence, motion, MotionConfig } from 'motion/react';
 import {
   DndContext,
+  DragOverlay,
   KeyboardSensor,
-  PointerSensor,
+  MouseSensor,
+  TouchSensor,
   closestCenter,
   useSensor,
   useSensors,
+  useDroppable,
   type DragEndEvent,
 } from '@dnd-kit/core';
 import {
@@ -20,22 +22,15 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import {
   CalendarDays,
-  ChevronDown,
+  Check,
   ChevronLeft,
   ChevronRight,
-  Cloud,
-  CornerDownRight,
-  GripVertical,
-  HelpCircle,
-  ListTree,
   LoaderCircle,
-  PanelRight,
-  Plus,
   StickyNote,
   Trash2,
+  UserRound,
   X,
-  IndentIncrease,
-  IndentDecrease,
+  ArrowDownLeft,
 } from 'lucide-react';
 import {
   Sheet,
@@ -44,21 +39,12 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet';
 import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogCancel,
-  AlertDialogAction,
-} from '@/components/ui/alert-dialog';
-import { Checkbox } from '@/components/ui/checkbox';
-import {
   Popover,
   PopoverTrigger,
   PopoverContent,
 } from '@/components/ui/popover';
 import { usePlanner } from '@/hooks/use-planner';
+import { useUI } from '@/lib/ui-store';
 import {
   children,
   colors,
@@ -73,105 +59,118 @@ import {
   type Task,
   type TaskPatch,
 } from '@/lib/tasks';
+import { authClient } from '@/lib/auth-client';
 
-function weekTitle(week: string) {
+function weekNumber(week: string) {
+  const d = parseDate(week);
+  d.setDate(d.getDate() + 3);
+  const first = new Date(d.getFullYear(), 0, 4, 12);
+  return (
+    1 +
+    Math.round(
+      (parseDate(monday(d)).getTime() - parseDate(monday(first)).getTime()) /
+        604800000,
+    )
+  );
+}
+function weekRange(week: string) {
   const start = parseDate(week),
-    end = parseDate(week);
-  end.setDate(end.getDate() + 6);
-  return `${start.toLocaleDateString('en-US', { month: 'long' })} ${start.getDate()}–${start.getMonth() === end.getMonth() ? '' : end.toLocaleDateString('en-US', { month: 'short' }) + ' '}${end.getDate()}`;
+    end = parseDate(shiftWeek(week, 1));
+  end.setDate(end.getDate() - 1);
+  const month = (d: Date) => d.toLocaleDateString('en', { month: 'long' });
+  return `${start.getDate()}${start.getMonth() === end.getMonth() ? '' : ' ' + month(start)}–${end.getDate()} ${month(end)} ${end.getFullYear()}`;
 }
 function AutoText({
   value,
   onCommit,
-  onKeys,
   ...props
-}: Omit<
-  React.TextareaHTMLAttributes<HTMLTextAreaElement>,
-  'onChange' | 'onKeyDown'
-> & {
+}: Omit<React.TextareaHTMLAttributes<HTMLTextAreaElement>, 'onChange'> & {
   value: string;
-  onCommit: (value: string) => void;
-  onKeys?: (event: React.KeyboardEvent<HTMLTextAreaElement>) => void;
+  onCommit: (v: string) => void;
 }) {
-  const [draft, setDraft] = useState(value);
-  const ref = useRef<HTMLTextAreaElement>(null);
-  const commit = useRef(onCommit);
-  const [source, setSource] = useState(value);
+  const [draft, setDraft] = useState(value),
+    [source, setSource] = useState(value);
+  const ref = useRef<HTMLTextAreaElement>(null),
+    commit = useRef(onCommit),
+    latest = useRef({ draft, value });
+  useEffect(() => {
+    commit.current = onCommit;
+    latest.current = { draft, value };
+  }, [onCommit, draft, value]);
   if (source !== value) {
     setSource(value);
     setDraft(value);
   }
   useEffect(() => {
-    commit.current = onCommit;
-  }, [onCommit]);
-  useEffect(() => {
+    if (ref.current) {
+      ref.current.style.height = '0px';
+      ref.current.style.height = ref.current.scrollHeight + 'px';
+    }
     if (draft === value) return;
-    const timer = setTimeout(() => commit.current(draft), 400);
-    const warn = (e: BeforeUnloadEvent) => {
-      e.preventDefault();
-    };
+    const timer = setTimeout(() => commit.current(draft), 350);
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => {
       clearTimeout(timer);
       window.removeEventListener('beforeunload', warn);
     };
   }, [draft, value]);
-  useEffect(() => {
-    if (ref.current) {
-      ref.current.style.height = '0px';
-      ref.current.style.height = ref.current.scrollHeight + 'px';
-    }
-  }, [draft]);
+  useEffect(
+    () => () => {
+      const { draft, value } = latest.current;
+      if (draft !== value) commit.current(draft);
+    },
+    [],
+  );
   return (
     <textarea
       {...props}
       ref={ref}
-      value={draft}
       rows={1}
+      value={draft}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={() => {
         if (draft !== value) onCommit(draft);
       }}
-      onKeyDown={(e) => {
-        if ((e.key === 'Enter' && !e.shiftKey) || e.key === 'Tab') {
-          if (draft !== value) onCommit(draft);
-        }
-        onKeys?.(e);
-      }}
     />
   );
 }
-function CompleteButton({ task, toggle }: { task: Task; toggle: () => void }) {
+function Complete({ task, toggle }: { task: Task; toggle: () => void }) {
   return (
     <button
-      className={`complete-button ${task.completedAt ? 'is-complete' : ''}`}
-      title={task.completedAt ? 'Reopen task' : 'Mark complete'}
-      aria-label={
-        task.completedAt
-          ? `Reopen ${task.title || 'task'}, completed ${task.completedDate}`
-          : `Complete ${task.title || 'task'}`
-      }
+      className={`complete ${task.completedAt ? 'completed' : ''}`}
       onClick={toggle}
+      aria-label={`${task.completedAt ? 'Reopen' : 'Complete'} ${task.title || 'task'}`}
+      title={
+        task.completedDate ? `Completed ${task.completedDate}` : 'Mark complete'
+      }
     >
-      {task.completedDate ? (
-        <span>{completionLabel(task.completedDate)}</span>
-      ) : (
-        <span className="empty-checkbox" />
+      {task.completedDate && (
+        <span className="completion-date">
+          {completionLabel(task.completedDate)}
+        </span>
       )}
+      <span className="check-circle">
+        <Check size={14} strokeWidth={2.4} />
+      </span>
     </button>
   );
 }
-
-type BlockProps = {
+function TaskRow({
+  task,
+  depth,
+  all,
+  patch,
+  toggle,
+  open,
+}: {
   task: Task;
   depth: number;
   all: Task[];
   patch: (id: string, p: TaskPatch) => void;
   toggle: (t: Task) => void;
   open: (id: string) => void;
-  onKeys: (event: React.KeyboardEvent<HTMLTextAreaElement>, task: Task) => void;
-};
-function Block({ task, depth, all, patch, toggle, open, onKeys }: BlockProps) {
+}) {
   const {
     attributes,
     listeners,
@@ -181,234 +180,345 @@ function Block({ task, depth, all, patch, toggle, open, onKeys }: BlockProps) {
     isDragging,
   } = useSortable({ id: task.id });
   const nested = children(all, task.id);
-  const done = nested.filter((t) => t.completedAt).length;
   return (
     <div
       ref={setNodeRef}
+      className={`task-row ${task.completedAt ? 'finished' : ''} ${isDragging ? 'dragging' : ''}`}
       style={
         {
           transform: CSS.Transform.toString(transform),
           transition,
-          opacity: isDragging ? 0.35 : 1,
-          '--depth': Math.min(depth, 12),
+          '--depth': Math.min(depth, 8),
         } as React.CSSProperties
       }
-      className={`task-block ${task.completedAt ? 'finished' : ''}`}
       data-task-id={task.id}
     >
-      <div
-        className="block-content"
-        onDoubleClick={(e) => {
-          if (e.target === e.currentTarget) open(task.id);
-        }}
-      >
-        <button
-          className="drag-handle"
-          aria-label={`Move ${task.title || 'task'}`}
-          {...attributes}
-          {...listeners}
-        >
-          <GripVertical size={16} />
-        </button>
-        <div className="tree-control">
-          {nested.length > 0 ? (
-            <button
-              aria-label={
-                task.collapsed ? 'Expand subtasks' : 'Collapse subtasks'
-              }
-              onClick={() =>
-                patch(task.id, { collapsed: task.collapsed ? 0 : 1 })
-              }
-            >
-              <ChevronRight
-                size={15}
-                className={task.collapsed ? '' : 'expanded'}
-              />
-            </button>
-          ) : depth > 0 ? (
-            <span className="branch-line" />
-          ) : null}
-        </div>
-        <CompleteButton task={task} toggle={() => toggle(task)} />
-        <div className={`task-title-wrap color-${task.color}`}>
-          <AutoText
-            value={task.title}
-            aria-label="Task title"
-            placeholder="What’s on your mind?"
-            className="task-title"
-            maxLength={500}
-            data-editor-id={task.id}
-            onCommit={(title) => patch(task.id, { title })}
-            onKeys={(e) => onKeys(e, task)}
-          />
-        </div>
-        <div className="task-meta">
-          {task.notes && <StickyNote size={14} aria-label="Has notes" />}
-          {nested.length > 0 && (
-            <span className="subtask-count">
-              {done}/{nested.length}
-            </span>
-          )}
-        </div>
-        <button
-          className="open-task"
-          aria-label={`Open details for ${task.title || 'task'}`}
-          title="Open details"
-          onClick={() => open(task.id)}
-        >
-          <PanelRight size={16} />
-        </button>
+      <div className="task-leading">
+        {nested.length > 0 && (
+          <button
+            className="fold"
+            aria-label={
+              task.collapsed ? 'Expand subtasks' : 'Collapse subtasks'
+            }
+            onClick={() =>
+              patch(task.id, { collapsed: task.collapsed ? 0 : 1 })
+            }
+          >
+            <ChevronRight
+              size={14}
+              className={task.collapsed ? '' : 'expanded'}
+            />
+          </button>
+        )}
       </div>
+      <button
+        className="task-body"
+        {...attributes}
+        {...listeners}
+        onClick={() => open(task.id)}
+        aria-label={`Open ${task.title || 'untitled task'}`}
+      >
+        {task.assignedDate && (
+          <span
+            className={`assigned-date ${task.assignedDate === dateKey(new Date()) ? 'today-date' : ''}`}
+          >
+            {completionLabel(task.assignedDate)}
+          </span>
+        )}
+        <span className={`task-label color-${task.color}`}>
+          {task.title || 'Untitled task'}
+        </span>
+        {task.notes && (
+          <StickyNote
+            size={13}
+            className="note-indicator"
+            aria-label="Has notes"
+          />
+        )}
+        {nested.length > 0 && task.collapsed === 1 && (
+          <span className="subtask-count">
+            {nested.filter((t) => t.completedAt).length}/{nested.length}
+          </span>
+        )}
+      </button>
+      <Complete task={task} toggle={() => toggle(task)} />
     </div>
   );
 }
-export default function Page() {
-  const [week, setWeek] = useState(() => monday()),
-    [selected, setSelected] = useState<string | null>(null),
-    [deleting, setDeleting] = useState<string | null>(null),
-    [hideCompleted, setHideCompleted] = useState(false),
-    [subtaskTitle, setSubtaskTitle] = useState(''),
-    [notice, setNotice] = useState('');
-  const planner = usePlanner(week);
-  const { tasks, create, patch, remove, loading, saving, error } = planner;
-  const current = tasks.find((t) => t.id === selected);
-  const rows = flatten(tasks).filter(
-    ({ task }) => !hideCompleted || !task.completedAt,
+function TaskInput({
+  onAdd,
+  label,
+  placeholder,
+  className = '',
+}: {
+  onAdd: (title: string) => void;
+  label: string;
+  placeholder: string;
+  className?: string;
+}) {
+  const [value, setValue] = useState('');
+  return (
+    <form
+      className={`task-input ${className}`}
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (value.trim()) {
+          onAdd(value.trim());
+          setValue('');
+        }
+      }}
+    >
+      <input
+        aria-label={label}
+        placeholder={placeholder}
+        value={value}
+        maxLength={500}
+        onChange={(e) => setValue(e.target.value)}
+        autoComplete="off"
+      />
+      {value && (
+        <span className="enter-hint" aria-hidden="true">
+          ↵
+        </span>
+      )}
+    </form>
   );
-  const completed = tasks.filter((t) => t.completedAt).length;
+}
+function TaskSection({
+  week,
+  tasks,
+  onAdd,
+  patch,
+  toggle,
+  open,
+  someday = false,
+}: {
+  week: string;
+  tasks: Task[];
+  onAdd: (title: string) => void;
+  patch: (id: string, p: TaskPatch) => void;
+  toggle: (t: Task) => void;
+  open: (id: string) => void;
+  someday?: boolean;
+}) {
+  const { setNodeRef, isOver } = useDroppable({ id: `section:${week}` });
+  const rows = flatten(tasks);
+  const inputRef = useRef<HTMLDivElement>(null);
+  return (
+    <section
+      ref={setNodeRef}
+      className={`task-section ${someday ? 'someday' : 'this-week'} ${isOver ? 'drop-target' : ''}`}
+      aria-label={someday ? 'Some day' : 'Weekly tasks'}
+    >
+      {someday && <h2>Some day</h2>}
+      <SortableContext
+        items={rows.map((r) => r.task.id)}
+        strategy={verticalListSortingStrategy}
+      >
+        {rows.map(({ task, depth }) => (
+          <TaskRow
+            key={task.id}
+            {...{ task, depth, all: tasks, patch, toggle, open }}
+          />
+        ))}
+      </SortableContext>
+      <div ref={inputRef}>
+        <TaskInput
+          onAdd={onAdd}
+          label={someday ? 'New some day task' : 'New weekly task'}
+          placeholder={someday ? 'Something for later…' : 'Write a task…'}
+        />
+      </div>
+      {!someday &&
+        Array.from({ length: Math.max(0, 7 - rows.length) }, (_, i) => (
+          <button
+            type="button"
+            aria-label="Write a task on this line"
+            key={i}
+            className="blank-line"
+            onClick={() => inputRef.current?.querySelector('input')?.focus()}
+          />
+        ))}
+      {someday && rows.length === 0 && (
+        <button
+          type="button"
+          aria-label="Write a task for later"
+          className="blank-line"
+          onClick={() => inputRef.current?.querySelector('input')?.focus()}
+        />
+      )}
+    </section>
+  );
+}
+function SignIn({ refresh }: { refresh: () => void }) {
+  const [signup, setSignup] = useState(false),
+    [email, setEmail] = useState(''),
+    [password, setPassword] = useState(''),
+    [error, setError] = useState(''),
+    [busy, setBusy] = useState(false);
+  return (
+    <main className="auth-shell">
+      <div className="auth-card">
+        <span className="auth-mark" aria-hidden="true">
+          <Check size={23} />
+        </span>
+        <h1>
+          {signup ? 'Your week starts here.' : 'A little space for your week.'}
+        </h1>
+        <p>
+          {signup
+            ? 'Create your personal account.'
+            : 'Sign in to pick up where you left off.'}
+        </p>
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            setBusy(true);
+            setError('');
+            try {
+              const result = signup
+                ? await authClient.signUp.email({
+                    email,
+                    password,
+                    name: email.split('@')[0],
+                  })
+                : await authClient.signIn.email({ email, password });
+              if (result.error)
+                setError(
+                  result.error.message || 'Could not sign in. Try again.',
+                );
+              else refresh();
+            } catch {
+              setError('Could not connect. Please try again.');
+            } finally {
+              setBusy(false);
+            }
+          }}
+        >
+          <label>
+            Email
+            <input
+              name="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              required
+            />
+          </label>
+          <label>
+            Password
+            <input
+              name="password"
+              type="password"
+              autoComplete={signup ? 'new-password' : 'current-password'}
+              minLength={8}
+              maxLength={128}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              required
+            />
+          </label>
+          {error && (
+            <p role="alert" className="auth-error">
+              {error}
+            </p>
+          )}
+          <button className="primary-button" disabled={busy}>
+            {busy ? (
+              <LoaderCircle size={18} className="spin" />
+            ) : signup ? (
+              'Create account'
+            ) : (
+              'Sign in'
+            )}
+          </button>
+        </form>
+        <button
+          className="auth-switch"
+          onClick={() => {
+            setSignup(!signup);
+            setError('');
+          }}
+        >
+          {signup
+            ? 'Already have an account? Sign in'
+            : 'First time here? Create account'}
+        </button>
+      </div>
+    </main>
+  );
+}
+export default function Page() {
+  const { data: session, isPending, refetch } = authClient.useSession();
+  if (isPending)
+    return (
+      <main className="loading-screen" aria-label="Opening your planner">
+        <LoaderCircle className="spin" size={22} />
+      </main>
+    );
+  return (
+    <MotionConfig reducedMotion="user">
+      {session ? (
+        <Planner
+          email={session.user.email}
+          signOut={async () => {
+            await authClient.signOut();
+            void refetch();
+          }}
+        />
+      ) : (
+        <SignIn refresh={refetch} />
+      )}
+    </MotionConfig>
+  );
+}
+function Planner({ email, signOut }: { email: string; signOut: () => void }) {
+  const { week, selected, setWeek, select } = useUI();
+  const planner = usePlanner(week),
+    { tasks, create, patch, remove, loading, saving, error } = planner;
+  const [notice, setNotice] = useState(''),
+    [active, setActive] = useState<string | null>(null),
+    [confirmDelete, setConfirmDelete] = useState(false);
+  const current = tasks.find((t) => t.id === selected),
+    dragged = tasks.find((t) => t.id === active);
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(MouseSensor, { activationConstraint: { distance: 7 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 250, tolerance: 7 },
+    }),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
-  const focusTask = useCallback((id: string) => {
-    requestAnimationFrame(() => {
-      document
-        .querySelector<HTMLTextAreaElement>(`[data-editor-id="${id}"]`)
-        ?.focus();
-    });
-  }, []);
-  const add = useCallback(
-    (parentId: string | null = null, afterId?: string) => {
-      if (parentId) patch(parentId, { collapsed: 0 });
-      const id = create(parentId, afterId);
-      setHideCompleted(false);
-      focusTask(id);
-      return id;
-    },
-    [create, patch, focusTask],
-  );
   const toggle = useCallback(
-    (task: Task) =>
-      patch(task.id, {
-        completed: !task.completedAt,
+    (t: Task) =>
+      patch(t.id, {
+        completed: !t.completedAt,
         completedDate: dateKey(new Date()),
       }),
     [patch],
   );
-  const navigate = (next: string) => {
+  const navigate = (value: string) => {
     if (planner.hasPending()) {
-      setNotice('Let your changes finish saving before switching weeks.');
+      setNotice('Your changes are still saving. Try again in a moment.');
       return;
     }
-    setSelected(null);
-    setWeek(next);
-    setNotice('');
-  };
-  const indent = (task: Task) => {
-    const siblings = children(tasks, task.parentId),
-      index = siblings.findIndex((t) => t.id === task.id),
-      previous = siblings[index - 1];
-    if (!previous) {
-      setNotice('Add a task above this one to nest it underneath.');
-      return;
-    }
-    patch(previous.id, { collapsed: 0 });
-    patch(task.id, {
-      parentId: previous.id,
-      position: nextPosition(tasks, previous.id),
-    });
-    focusTask(task.id);
-  };
-  const outdent = (task: Task) => {
-    const parent = tasks.find((t) => t.id === task.parentId);
-    if (!parent) return;
-    patch(task.id, {
-      parentId: parent.parentId,
-      position: nextPosition(tasks, parent.parentId, parent.id),
-    });
-    focusTask(task.id);
-  };
-  const onKeys = (e: React.KeyboardEvent<HTMLTextAreaElement>, task: Task) => {
-    if (e.nativeEvent.isComposing) return;
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
-      e.preventDefault();
-      toggle(task);
-    } else if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      add(task.parentId, task.id);
-    } else if (e.key === 'Tab') {
-      e.preventDefault();
-      if (e.shiftKey) outdent(task);
-      else indent(task);
-    } else if (e.key === 'Backspace' && e.currentTarget.value === '') {
-      e.preventDefault();
-      if (children(tasks, task.id).length) setDeleting(task.id);
-      else {
-        const i = rows.findIndex((row) => row.task.id === task.id);
-        remove(task.id);
-        if (rows[i - 1]) focusTask(rows[i - 1].task.id);
-      }
-    } else if (e.key === 'Escape') {
-      e.currentTarget.blur();
-    } else if ((e.metaKey || e.ctrlKey) && e.key === '.') {
-      e.preventDefault();
-      setSelected(task.id);
-    }
-  };
-  const onDragEnd = ({ active, over }: DragEndEvent) => {
-    if (!over || active.id === over.id) return;
-    const task = tasks.find((t) => t.id === active.id),
-      target = tasks.find((t) => t.id === over.id);
-    if (
-      !task ||
-      !target ||
-      descendants(tasks, task.id).some((t) => t.id === target.id)
-    )
-      return;
-    const siblings = children(tasks, target.parentId).filter(
-      (t) => t.id !== task.id,
-    );
-    const i = siblings.findIndex((t) => t.id === target.id);
-    const movingDown =
-      rows.findIndex((r) => r.task.id === task.id) <
-      rows.findIndex((r) => r.task.id === target.id);
-    const position = movingDown
-      ? target.position +
-        ((siblings[i + 1]?.position ?? target.position + 2048) -
-          target.position) /
-          2
-      : ((siblings[i - 1]?.position ?? target.position - 2048) +
-          target.position) /
-        2;
-    patch(task.id, { parentId: target.parentId, position });
-  };
-  const addSubtask = () => {
-    if (!current || !subtaskTitle.trim()) return;
-    patch(current.id, { collapsed: 0 });
-    create(current.id, undefined, subtaskTitle.trim());
-    setSubtaskTitle('');
+    setWeek(value);
   };
   useEffect(() => {
     if (!notice) return;
-    const timer = setTimeout(() => setNotice(''), 4500);
+    const timer = setTimeout(() => setNotice(''), 5000);
     return () => clearTimeout(timer);
   }, [notice]);
-  const actionsRef = useRef({ tasks, create, toggle, navigate });
+  const open = (id: string) => {
+    setConfirmDelete(false);
+    select(id);
+  };
+  const toolsState = useRef({ tasks, week });
   useEffect(() => {
-    actionsRef.current = { tasks, create, toggle, navigate };
-  });
+    toolsState.current = { tasks, week };
+  }, [tasks, week]);
   useEffect(() => {
     const context = (
       document as Document & {
@@ -421,497 +531,465 @@ export default function Page() {
       }
     ).modelContext;
     if (!context?.registerTool) return;
-    const controller = new AbortController();
-    const register = (tool: unknown) => {
-      try {
-        void Promise.resolve(
-          context.registerTool(tool, { signal: controller.signal }),
-        ).catch(() => {});
-      } catch {}
-    };
-    register({
-      name: 'list_week_tasks',
-      description: 'Read the tasks in the currently displayed week.',
-      inputSchema: {
-        type: 'object',
-        properties: {},
-        additionalProperties: false,
-      },
-      annotations: { readOnlyHint: true, untrustedContentHint: true },
-      execute: () => ({
-        week,
-        tasks: actionsRef.current.tasks.map(
-          ({ id, title, parentId, completedDate }) => ({
-            id,
-            title,
-            parentId,
-            completedDate,
-          }),
+    const lifecycle = new AbortController();
+    try {
+      void Promise.resolve(
+        context.registerTool(
+          {
+            name: 'list_week_tasks',
+            description: 'Read the current weekly tasks and Some day list.',
+            inputSchema: {
+              type: 'object',
+              properties: {},
+              additionalProperties: false,
+            },
+            annotations: { readOnlyHint: true, untrustedContentHint: true },
+            execute: (input: unknown) => {
+              if (
+                input === null ||
+                typeof input !== 'object' ||
+                Object.keys(input).length
+              )
+                throw new Error('Expected an empty object.');
+              return {
+                week: toolsState.current.week,
+                tasks: toolsState.current.tasks.map(
+                  ({
+                    id,
+                    title,
+                    parentId,
+                    completedDate,
+                    assignedDate,
+                    week,
+                  }) => ({
+                    id,
+                    title,
+                    parentId,
+                    completedDate,
+                    assignedDate,
+                    week,
+                  }),
+                ),
+              };
+            },
+          },
+          { signal: lifecycle.signal },
         ),
-      }),
+      ).catch(() => {});
+    } catch {}
+    return () => lifecycle.abort();
+  }, []);
+  function move(
+    task: Task,
+    target: string,
+    parentId: string | null = null,
+    position?: number,
+  ) {
+    patch(task.id, {
+      week: target,
+      parentId,
+      position:
+        position ??
+        nextPosition(
+          tasks.filter((t) => t.week === target),
+          parentId,
+        ),
+      ...(target === 'someday' ? { assignedDate: null } : {}),
     });
-    return () => controller.abort();
-  }, [week]);
+  }
+  function dragEnd({ active: a, over }: DragEndEvent) {
+    setActive(null);
+    if (!over || a.id === over.id) return;
+    const source = tasks.find((t) => t.id === a.id);
+    if (!source) return;
+    if (String(over.id).startsWith('section:')) {
+      move(source, String(over.id).slice(8));
+      return;
+    }
+    const target = tasks.find((t) => t.id === over.id);
+    if (
+      !target ||
+      descendants(tasks, source.id).some((t) => t.id === target.id)
+    )
+      return;
+    const siblings = children(
+        tasks.filter((t) => t.week === target.week && t.id !== source.id),
+        target.parentId,
+      ),
+      i = siblings.findIndex((t) => t.id === target.id);
+    const translated = a.rect.current.translated,
+      targetRect = over.rect;
+    const after = translated
+      ? translated.top + translated.height / 2 >
+        targetRect.top + targetRect.height / 2
+      : true;
+    const position = after
+      ? nextPosition(siblings, target.parentId, target.id)
+      : ((siblings[i - 1]?.position ?? target.position - 2048) +
+          target.position) /
+        2;
+    move(source, target.week, target.parentId, position);
+  }
+  function assignDate(value: string) {
+    if (!current) return;
+    if (!value) {
+      patch(current.id, { assignedDate: null });
+      return;
+    }
+    const target = monday(parseDate(value));
+    patch(current.id, {
+      assignedDate: value,
+      ...(target !== current.week ? { week: target, parentId: null } : {}),
+    });
+    if (target !== week) {
+      select(null);
+      setNotice(
+        `Moved to the week of ${parseDate(target).toLocaleDateString('en', { day: 'numeric', month: 'short' })}.`,
+      );
+    }
+  }
   return (
-    <MotionConfig reducedMotion="user">
-      <main className="planner-shell">
-        <header className="app-header">
-          <Link href="/" className="wordmark">
-            weeknote<span>.</span>
-          </Link>
-          <div className="header-right">
-            <output className={`sync-status ${error ? 'sync-error' : ''}`}>
-              {saving ? (
-                <LoaderCircle size={14} className="spin" />
-              ) : (
-                <Cloud size={14} />
-              )}
-              <span>
-                {error
-                  ? 'Changes need attention'
-                  : saving
-                    ? 'Saving…'
-                    : loading
-                      ? 'Loading…'
-                      : 'All changes saved'}
-              </span>
-            </output>
-            <span className="avatar" title="Your personal space">
-              P
-            </span>
-          </div>
-        </header>
-        <section className="week-header">
-          <div>
-            <p className="eyebrow">Your week, at your pace</p>
-            <Popover>
-              <PopoverTrigger className="week-title-button">
-                <h1>
-                  {weekTitle(week)}
-                  <span>{parseDate(week).getFullYear()}</span>
-                </h1>
-                <ChevronDown size={18} />
-              </PopoverTrigger>
-              <PopoverContent className="week-picker">
-                <label htmlFor="jump-week">Jump to a week</label>
-                <input
-                  id="jump-week"
-                  type="date"
-                  value={week}
-                  onChange={(e) => {
-                    if (e.target.value)
-                      navigate(monday(parseDate(e.target.value)));
-                  }}
-                />
-                <p>Select any date to open its week.</p>
-              </PopoverContent>
-            </Popover>
-          </div>
-          <nav className="week-navigation" aria-label="Week navigation">
-            <button
-              aria-label="Previous week"
-              disabled={saving}
-              onClick={() => navigate(shiftWeek(week, -1))}
+    <main className="planner-shell">
+      <header className="week-header">
+        <div className="week-heading">
+          <h1>
+            Week {weekNumber(week)}
+            <span
+              className={`current-week-dot ${week === monday() ? 'visible' : ''}`}
+              title="Current week"
+              aria-hidden="true"
+            />
+          </h1>
+          <p>{weekRange(week)}</p>
+        </div>
+        <nav className="week-navigation" aria-label="Week navigation">
+          <button
+            className="icon-button"
+            aria-label="Previous week"
+            onClick={() => navigate(shiftWeek(week, -1))}
+          >
+            <ChevronLeft size={21} />
+          </button>
+          <button
+            className={`today-button ${week === monday() ? 'is-current' : ''}`}
+            onClick={() => navigate(monday())}
+          >
+            This week
+          </button>
+          <button
+            className="icon-button"
+            aria-label="Next week"
+            onClick={() => navigate(shiftWeek(week, 1))}
+          >
+            <ChevronRight size={21} />
+          </button>
+          <Popover>
+            <PopoverTrigger
+              className="icon-button account-button"
+              aria-label="Account"
             >
-              <ChevronLeft size={17} />
-            </button>
-            <button
-              onClick={() => navigate(monday())}
-              disabled={saving || week === monday()}
-            >
-              This week
-            </button>
-            <button
-              aria-label="Next week"
-              disabled={saving}
-              onClick={() => navigate(shiftWeek(week, 1))}
-            >
-              <ChevronRight size={17} />
-            </button>
-          </nav>
-        </section>
-        {error && (
-          <div className="error-banner" role="alert">
-            <span>{error} Your edits stay here until they save.</span>
-            <button onClick={planner.retry}>Retry</button>
+              <UserRound size={19} />
+            </PopoverTrigger>
+            <PopoverContent align="end" className="account-menu">
+              <span>{email}</span>
+              <button
+                onClick={() => {
+                  if (planner.hasPending())
+                    setNotice(
+                      'Wait for your changes to save before signing out.',
+                    );
+                  else signOut();
+                }}
+              >
+                Sign out
+              </button>
+            </PopoverContent>
+          </Popover>
+        </nav>
+      </header>
+      {error && (
+        <div className="error-banner" role="alert">
+          <span>{error}</span>
+          <button onClick={planner.retry}>Retry</button>
+        </div>
+      )}
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragStart={(e) => setActive(String(e.active.id))}
+        onDragEnd={dragEnd}
+        onDragCancel={() => setActive(null)}
+      >
+        {loading ? (
+          <div className="week-loading">
+            <LoaderCircle size={19} className="spin" />
+            <span>Opening your week…</span>
           </div>
+        ) : (
+          <>
+            <TaskSection
+              week={week}
+              tasks={tasks.filter((t) => t.week === week)}
+              onAdd={(title) => create(null, undefined, title, week)}
+              {...{ patch, toggle, open }}
+            />
+            <TaskSection
+              week="someday"
+              someday
+              tasks={tasks.filter((t) => t.week === 'someday')}
+              onAdd={(title) => create(null, undefined, title, 'someday')}
+              {...{ patch, toggle, open }}
+            />
+          </>
         )}
-        <section className="paper" aria-label="Weekly task planner">
-          <div className="paper-toolbar">
-            <span>
-              <ListTree size={16} />
-              {week === monday() ? 'This week' : 'Weekly tasks'}
-            </span>
-            <div className="progress-area">
-              <span>
-                {completed} of {tasks.length} complete
+        <DragOverlay>
+          {dragged && (
+            <div className="drag-preview">
+              {dragged.assignedDate && (
+                <span>{completionLabel(dragged.assignedDate)}</span>
+              )}
+              {dragged.title}
+              <span className="check-circle">
+                <Check size={14} />
               </span>
-              <div className="progress-track" aria-hidden="true">
-                <motion.div
-                  animate={{
-                    width: `${tasks.length ? (completed / tasks.length) * 100 : 0}%`,
-                  }}
-                  transition={{ duration: 0.3 }}
-                />
-              </div>
             </div>
-          </div>
-          {loading ? (
-            <div className="loading-state" aria-label="Loading your tasks">
-              <div />
-              <div />
-              <div />
-            </div>
-          ) : (
+          )}
+        </DragOverlay>
+      </DndContext>
+      <footer className="planner-footer">
+        <span>Type, then press Enter.</span>
+        <span className="save-status" aria-live="polite">
+          {saving ? 'Saving…' : error ? 'Not saved' : ''}
+        </span>
+      </footer>
+      <AnimatePresence>
+        {notice && (
+          <motion.output
+            className="toast"
+            initial={{ y: 10, opacity: 0 }}
+            animate={{ y: 0, opacity: 1 }}
+            exit={{ opacity: 0 }}
+          >
+            {notice}
+            <button aria-label="Dismiss" onClick={() => setNotice('')}>
+              <X size={16} />
+            </button>
+          </motion.output>
+        )}
+      </AnimatePresence>
+      <Sheet
+        open={!!current}
+        onOpenChange={(value) => {
+          if (!value) select(null);
+        }}
+      >
+        <SheetContent
+          side="bottom"
+          showCloseButton={false}
+          className="task-drawer"
+        >
+          {current && (
             <>
-              {!tasks.length ? (
-                <div className="empty-state">
-                  <div className="empty-icon">
-                    <CornerDownRight size={24} />
-                  </div>
-                  <h2>A little space for what’s next.</h2>
-                  <p>Add a task. Break it down. Make it your week.</p>
+              <div className="drawer-grip" aria-hidden="true" />
+              <SheetTitle className="sr-only">Edit task</SheetTitle>
+              <SheetDescription className="sr-only">
+                Edit title, notes, date and subtasks. Changes save
+                automatically.
+              </SheetDescription>
+              <div className="drawer-top">
+                <Popover>
+                  <PopoverTrigger className="date-trigger">
+                    <CalendarDays size={17} />
+                    {current.assignedDate
+                      ? parseDate(current.assignedDate).toLocaleDateString(
+                          'en',
+                          {
+                            weekday: 'short',
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          },
+                        )
+                      : 'Assign a date'}
+                  </PopoverTrigger>
+                  <PopoverContent className="date-picker">
+                    <label htmlFor="assigned-date">Schedule task</label>
+                    <input
+                      id="assigned-date"
+                      aria-label="Assigned date"
+                      type="date"
+                      value={current.assignedDate ?? ''}
+                      onChange={(e) => assignDate(e.target.value)}
+                    />
+                    {current.assignedDate && (
+                      <button onClick={() => assignDate('')}>
+                        Remove date
+                      </button>
+                    )}
+                  </PopoverContent>
+                </Popover>
+                <button
+                  className="icon-button"
+                  aria-label="Close task details"
+                  onClick={() => select(null)}
+                >
+                  <X size={20} />
+                </button>
+              </div>
+              <div className="drawer-scroll">
+                <div className="drawer-title-row">
+                  <AutoText
+                    key={current.id + '-title'}
+                    value={current.title}
+                    onCommit={(title) => patch(current.id, { title })}
+                    className="drawer-title"
+                    placeholder="Untitled task"
+                    aria-label="Edit task title"
+                    maxLength={500}
+                  />
+                  <Complete task={current} toggle={() => toggle(current)} />
+                </div>
+                <AutoText
+                  key={current.id + '-notes'}
+                  className="notes-input"
+                  value={current.notes}
+                  onCommit={(notes) => patch(current.id, { notes })}
+                  aria-label="Task notes"
+                  placeholder="Add a few notes…"
+                  maxLength={20000}
+                />
+                <div className="drawer-subtasks">
+                  {children(tasks, current.id).map((child) => (
+                    <div className="drawer-subtask" key={child.id}>
+                      <ArrowDownLeft size={13} className="subtask-branch" />
+                      <button
+                        className={`subtask-title ${child.completedAt ? 'struck' : ''}`}
+                        onClick={() => open(child.id)}
+                      >
+                        {child.title || 'Untitled subtask'}
+                      </button>
+                      <button
+                        className="subtask-delete"
+                        aria-label={`Delete subtask ${child.title}`}
+                        onClick={() => remove(child.id)}
+                      >
+                        <Trash2 size={14} />
+                      </button>
+                      <Complete task={child} toggle={() => toggle(child)} />
+                    </div>
+                  ))}
+                  <TaskInput
+                    key={current.id}
+                    label="New subtask"
+                    placeholder="Add a subtask…"
+                    onAdd={(title) => {
+                      patch(current.id, { collapsed: 0 });
+                      create(current.id, undefined, title);
+                    }}
+                  />
+                </div>
+              </div>
+              <div className="drawer-footer">
+                <div className="drawer-actions">
                   <button
-                    className="add-task"
-                    disabled={!!error}
-                    onClick={() => add()}
+                    className="quiet-button delete-task"
+                    onClick={() => setConfirmDelete(true)}
+                    aria-label="Delete task"
                   >
-                    <Plus size={17} /> Add your first task
+                    <Trash2 size={17} />
                   </button>
-                  <div className="empty-rules" aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
+                  <Popover>
+                    <PopoverTrigger
+                      className="quiet-button move-trigger"
+                      aria-label="Move task"
+                    >
+                      <CalendarDays size={17} />
+                    </PopoverTrigger>
+                    <PopoverContent className="move-menu">
+                      <button
+                        onClick={() => {
+                          move(current, week);
+                          select(null);
+                        }}
+                      >
+                        Move to this week
+                      </button>
+                      <button
+                        onClick={() => {
+                          move(current, shiftWeek(week, 1));
+                          select(null);
+                          setNotice('Moved to next week.');
+                        }}
+                      >
+                        Move to next week
+                      </button>
+                      <button
+                        onClick={() => {
+                          move(current, 'someday');
+                          select(null);
+                        }}
+                      >
+                        Move to Some day
+                      </button>
+                      {current.parentId && (
+                        <button
+                          onClick={() =>
+                            patch(current.id, {
+                              parentId: null,
+                              position: nextPosition(
+                                tasks.filter((t) => t.week === current.week),
+                                null,
+                              ),
+                            })
+                          }
+                        >
+                          Make a main task
+                        </button>
+                      )}
+                    </PopoverContent>
+                  </Popover>
+                  <div className="color-picker">
+                    {colors.map((color) => (
+                      <button
+                        key={color}
+                        className={`color-swatch swatch-${color} ${current.color === color ? 'selected' : ''}`}
+                        onClick={() => patch(current.id, { color })}
+                        aria-label={`${color === 'none' ? 'No' : color} highlight`}
+                        aria-pressed={current.color === color}
+                      />
+                    ))}
                   </div>
                 </div>
-              ) : (
-                <div className="task-list">
-                  <DndContext
-                    sensors={sensors}
-                    collisionDetection={closestCenter}
-                    onDragEnd={onDragEnd}
+                <span>
+                  {saving ? 'Saving…' : error ? 'Not saved' : 'Saved'}
+                </span>
+              </div>
+              {confirmDelete && (
+                <div className="delete-confirm" role="alert">
+                  <p>
+                    Delete this task
+                    {children(tasks, current.id).length
+                      ? ' and its subtasks'
+                      : ''}
+                    ?
+                  </p>
+                  <button onClick={() => setConfirmDelete(false)}>Keep</button>
+                  <button
+                    className="confirm-delete"
+                    onClick={() => {
+                      remove(current.id);
+                      select(null);
+                      setConfirmDelete(false);
+                    }}
                   >
-                    <SortableContext
-                      items={rows.map((r) => r.task.id)}
-                      strategy={verticalListSortingStrategy}
-                    >
-                      {rows.map(({ task, depth }) => (
-                        <Block
-                          key={task.id}
-                          task={task}
-                          depth={depth}
-                          all={tasks}
-                          patch={patch}
-                          toggle={toggle}
-                          open={setSelected}
-                          onKeys={onKeys}
-                        />
-                      ))}
-                    </SortableContext>
-                  </DndContext>
-                  {rows.length === 0 && (
-                    <p className="all-done">
-                      A clear list. A little room to breathe.
-                    </p>
-                  )}
-                  <button className="add-block" onClick={() => add()}>
-                    <Plus size={16} /> Add a task<span>↵</span>
+                    Delete
                   </button>
                 </div>
               )}
             </>
           )}
-          <div className="paper-bottom">
-            <label htmlFor="hide-completed">
-              <Checkbox
-                id="hide-completed"
-                checked={hideCompleted}
-                onCheckedChange={(value) => setHideCompleted(!!value)}
-              />{' '}
-              Hide completed
-            </label>
-            <span>
-              {tasks.length
-                ? `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}, one week`
-                : 'One week. A fresh page.'}
-            </span>
-          </div>
-        </section>
-        <footer className="planner-footer">
-          <span>
-            <kbd>Enter</kbd> new block <span>·</span>
-            <kbd>Tab</kbd> nest <span>·</span>
-            <kbd>Shift Tab</kbd> unnest
-          </span>
-          <Popover>
-            <PopoverTrigger className="help-button">
-              <HelpCircle size={15} /> A few shortcuts
-            </PopoverTrigger>
-            <PopoverContent className="shortcuts">
-              <strong>Make yourself at home</strong>
-              <p>
-                <span>New task below</span>
-                <kbd>Enter</kbd>
-              </p>
-              <p>
-                <span>Nest under previous task</span>
-                <kbd>Tab</kbd>
-              </p>
-              <p>
-                <span>Move one level up</span>
-                <kbd>Shift Tab</kbd>
-              </p>
-              <p>
-                <span>Complete / reopen</span>
-                <kbd>⌘ / Ctrl Enter</kbd>
-              </p>
-              <p>
-                <span>Open task details</span>
-                <kbd>⌘ / Ctrl .</kbd>
-              </p>
-              <p className="shortcut-note">
-                Drag the handle to reorder a task and its subtasks.
-              </p>
-            </PopoverContent>
-          </Popover>
-        </footer>
-        <AnimatePresence>
-          {notice && (
-            <motion.output
-              initial={{ opacity: 0, y: 10 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0 }}
-              className="toast"
-            >
-              {notice}
-              <button aria-label="Dismiss" onClick={() => setNotice('')}>
-                <X size={14} />
-              </button>
-            </motion.output>
-          )}
-        </AnimatePresence>
-        <Sheet
-          open={!!current}
-          onOpenChange={(open) => {
-            if (!open) {
-              setSelected(null);
-              setSubtaskTitle('');
-            }
-          }}
-        >
-          <SheetContent
-            className={`task-drawer drawer-${current?.color ?? 'none'}`}
-            showCloseButton={false}
-          >
-            {current && (
-              <>
-                <div className="drawer-top">
-                  <span>
-                    <PanelRight size={15} /> Task details
-                  </span>
-                  <button
-                    aria-label="Close task details"
-                    onClick={() => setSelected(null)}
-                  >
-                    <X size={20} />
-                  </button>
-                </div>
-                <SheetTitle className="sr-only">Task details</SheetTitle>
-                <SheetDescription className="sr-only">
-                  Edit the task, notes, color, week, and subtasks.
-                </SheetDescription>
-                <div className="drawer-scroll">
-                  <div className="drawer-week">
-                    <CalendarDays size={15} />
-                    <label htmlFor="task-week">Week of</label>
-                    <input
-                      id="task-week"
-                      type="date"
-                      value={current.week}
-                      disabled={saving}
-                      onChange={(e) => {
-                        if (e.target.value) {
-                          const next = monday(parseDate(e.target.value));
-                          if (next !== current.week) {
-                            patch(current.id, { week: next, parentId: null });
-                            setSelected(null);
-                            setNotice(
-                              `Moved to the week of ${parseDate(next).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}, including subtasks.`,
-                            );
-                          }
-                        }
-                      }}
-                    />
-                  </div>
-                  <AutoText
-                    value={current.title}
-                    className="drawer-title"
-                    placeholder="Untitled task"
-                    aria-label="Edit task title"
-                    maxLength={500}
-                    onCommit={(title) => patch(current.id, { title })}
-                  />
-                  <button
-                    className={`drawer-completion ${current.completedAt ? 'done' : ''}`}
-                    onClick={() => toggle(current)}
-                  >
-                    {current.completedDate ? (
-                      <>
-                        <span className="date-chip">
-                          {completionLabel(current.completedDate)}
-                        </span>
-                        <span>Completed · click to reopen</span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="empty-checkbox" />
-                        <span>Mark complete</span>
-                      </>
-                    )}
-                  </button>
-                  <div
-                    className="color-picker"
-                    aria-label="Task highlight color"
-                  >
-                    <span>Highlight</span>
-                    <div>
-                      {colors.map((color) => (
-                        <button
-                          key={color}
-                          className={`color-swatch swatch-${color} ${color === current.color ? 'selected' : ''}`}
-                          aria-label={`${color === 'none' ? 'No' : color} highlight`}
-                          aria-pressed={color === current.color}
-                          onClick={() => patch(current.id, { color })}
-                        >
-                          {color === 'none' && <span />}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <section className="notes-section">
-                    <h3>
-                      <StickyNote size={15} /> Notes
-                    </h3>
-                    <AutoText
-                      value={current.notes}
-                      className="notes-input"
-                      placeholder="A thought, a link, a little more context…"
-                      aria-label="Task notes"
-                      maxLength={20000}
-                      onCommit={(notes) => patch(current.id, { notes })}
-                    />
-                  </section>
-                  <section className="subtasks-section">
-                    <h3>
-                      <ListTree size={16} /> Subtasks
-                      <span>{children(tasks, current.id).length}</span>
-                    </h3>
-                    {children(tasks, current.id).map((child) => (
-                      <div className="drawer-subtask" key={child.id}>
-                        <CompleteButton
-                          task={child}
-                          toggle={() => toggle(child)}
-                        />
-                        <button
-                          className={child.completedAt ? 'struck' : ''}
-                          onClick={() => setSelected(child.id)}
-                        >
-                          {child.title || 'Untitled task'}
-                        </button>
-                        <button
-                          aria-label={`Open ${child.title || 'subtask'}`}
-                          onClick={() => setSelected(child.id)}
-                        >
-                          <ChevronRight size={14} />
-                        </button>
-                      </div>
-                    ))}
-                    <form
-                      className="subtask-form"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        addSubtask();
-                      }}
-                    >
-                      <Plus size={16} />
-                      <input
-                        aria-label="New subtask"
-                        placeholder="Add a subtask…"
-                        value={subtaskTitle}
-                        maxLength={500}
-                        onChange={(e) => setSubtaskTitle(e.target.value)}
-                      />
-                      <button
-                        type="submit"
-                        disabled={!subtaskTitle.trim()}
-                        aria-label="Create subtask"
-                      >
-                        ↵
-                      </button>
-                    </form>
-                  </section>
-                  <div className="block-actions">
-                    <button onClick={() => indent(current)}>
-                      <IndentIncrease size={16} /> Nest task
-                    </button>
-                    {current.parentId && (
-                      <button onClick={() => outdent(current)}>
-                        <IndentDecrease size={16} /> Unnest task
-                      </button>
-                    )}
-                  </div>
-                </div>
-                <div className="drawer-footer">
-                  <button
-                    className="delete-task"
-                    onClick={() => setDeleting(current.id)}
-                  >
-                    <Trash2 size={15} /> Delete task
-                  </button>
-                  <span>
-                    {saving
-                      ? 'Saving…'
-                      : error
-                        ? 'Not saved'
-                        : 'Saved automatically'}
-                  </span>
-                </div>
-              </>
-            )}
-          </SheetContent>
-        </Sheet>
-        <AlertDialog
-          open={!!deleting}
-          onOpenChange={(open) => {
-            if (!open) setDeleting(null);
-          }}
-        >
-          <AlertDialogContent>
-            <AlertDialogTitle>Delete this task?</AlertDialogTitle>
-            <AlertDialogDescription>
-              {deleting && descendants(tasks, deleting).length > 1
-                ? 'This will also delete its nested subtasks. '
-                : ' '}
-              This can’t be undone.
-            </AlertDialogDescription>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Keep task</AlertDialogCancel>
-              <AlertDialogAction
-                className="bg-destructive text-white"
-                onClick={() => {
-                  if (deleting) {
-                    remove(deleting);
-                    if (selected === deleting) setSelected(null);
-                    setDeleting(null);
-                  }
-                }}
-              >
-                Delete task
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      </main>
-    </MotionConfig>
+        </SheetContent>
+      </Sheet>
+    </main>
   );
 }

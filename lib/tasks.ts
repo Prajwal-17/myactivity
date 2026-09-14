@@ -10,6 +10,7 @@ export type Color = (typeof colors)[number];
 export interface Task {
   id: string;
   week: string;
+  assignedDate: string | null;
   parentId: string | null;
   title: string;
   notes: string;
@@ -25,7 +26,14 @@ export interface Task {
 export type TaskPatch = Partial<
   Pick<
     Task,
-    'title' | 'notes' | 'week' | 'parentId' | 'color' | 'position' | 'collapsed'
+    | 'title'
+    | 'notes'
+    | 'week'
+    | 'assignedDate'
+    | 'parentId'
+    | 'color'
+    | 'position'
+    | 'collapsed'
   >
 > & { completed?: boolean; completedDate?: string };
 export function dateKey(date: Date): string {
@@ -53,7 +61,9 @@ export function isDate(value: unknown): value is string {
   );
 }
 export function isWeek(value: unknown): value is string {
-  return isDate(value) && parseDate(value).getDay() === 1;
+  return (
+    value === 'someday' || (isDate(value) && parseDate(value).getDay() === 1)
+  );
 }
 export function completionLabel(date: string): string {
   const d = parseDate(date);
@@ -87,6 +97,20 @@ export function flatten(
     { task, depth },
     ...(task.collapsed ? [] : flatten(tasks, task.id, depth + 1)),
   ]);
+}
+export function visibleTasks(tasks: Task[], hideCompleted: boolean) {
+  if (!hideCompleted) return flatten(tasks);
+  const keep = new Set<string>();
+  const byId = new Map(tasks.map((task) => [task.id, task]));
+  for (const task of tasks) {
+    if (task.completedAt) continue;
+    let current: Task | undefined = task;
+    while (current && !keep.has(current.id)) {
+      keep.add(current.id);
+      current = current.parentId ? byId.get(current.parentId) : undefined;
+    }
+  }
+  return flatten(tasks).filter(({ task }) => keep.has(task.id));
 }
 export function nextPosition(
   tasks: Task[],
