@@ -6,28 +6,27 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { Check, StickyNote } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { StickyNote } from 'lucide-react';
+import { Checkbox } from '@/components/ui/checkbox';
 import { TaskEditor } from '@/components/task-editor';
 import { completionLabel, dateKey, type Task } from '@/lib/tasks';
 import { outlineRows, type DropPlan } from '@/lib/task-tree';
 
 export function Complete({ task, toggle }: { task: Task; toggle: () => void }) {
   return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className={`complete ${task.completedAt ? 'completed' : ''}`}
-      onClick={toggle}
-      aria-label={`${task.completedAt ? 'Reopen' : 'Complete'} ${task.title || 'task'}`}
-      title={
-        task.completedDate ? `Completed ${task.completedDate}` : 'Mark complete'
-      }
-    >
-      <span className="check-circle">
-        <Check size={13} strokeWidth={2.4} />
-      </span>
-    </Button>
+    <span className="complete-hitbox">
+      <Checkbox
+        className="complete"
+        checked={Boolean(task.completedAt)}
+        onCheckedChange={toggle}
+        aria-label={`${task.completedAt ? 'Reopen' : 'Complete'} ${task.title || 'task'}`}
+        title={
+          task.completedDate
+            ? `Completed ${task.completedDate}`
+            : 'Mark complete'
+        }
+      />
+    </span>
   );
 }
 export function CompletionDate({ task }: { task: Task }) {

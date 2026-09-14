@@ -540,8 +540,11 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
         >
           {dragged && (
             <div className="drag-preview flex items-center gap-3">
-              <span className="check-circle">
-                <Check size={13} />
+              <span
+                className={`check-preview ${dragged.completedAt ? 'checked' : ''}`}
+                aria-hidden="true"
+              >
+                {dragged.completedAt && <Check size={12} strokeWidth={2.5} />}
               </span>
               <span className="whitespace-pre-wrap">{dragged.title}</span>
               {draggedIds.size > 1 && (
@@ -761,7 +764,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                   </Popover>
                 </div>
                 <span>
-                  {saving ? 'Saving…' : error ? 'Not saved' : 'Saved'}
+                  {saving ? 'Saving…' : error ? 'Not saved' : ''}
                 </span>
               </div>
               {confirmDelete && (
