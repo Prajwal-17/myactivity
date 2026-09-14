@@ -712,6 +712,13 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                     )}
                     align="start"
                   >
+                    <button
+                      className="mb-1 flex w-full items-center justify-between rounded-md px-3 py-2 text-sm text-[#c4c4cd] hover:bg-[#303035]"
+                      onClick={() => assignDate(dateKey(new Date()))}
+                    >
+                      <span>Today</span>
+                      <span className="text-primary">{new Date().toLocaleDateString('en', { day: 'numeric', month: 'short', weekday: 'short' })}</span>
+                    </button>
                     <Calendar
                       mode="single"
                       weekStartsOn={1}
@@ -723,7 +730,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                       defaultMonth={
                         current.assignedDate
                           ? parseDate(current.assignedDate)
-                          : parseDate(week)
+                          : new Date()
                       }
                       onSelect={(date) => {
                         if (date) assignDate(dateKey(date));
@@ -754,7 +761,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
               >
                 <div
                   className={cn(
-                    'drawer-title-row flex items-start gap-1 border-b border-b-[#494950] pb-2.5 [&_.complete-hitbox]:h-9 [&_.complete-hitbox]:min-w-7.5 [&_.complete-hitbox]:w-7.5 [&_.complete-hitbox]:pr-2.25 [&_.completion-date]:mt-1.5 max-[700px]:[&_.completion-date]:mt-1.25',
+                    'drawer-title-row flex items-start gap-1 pb-2.5 [&_.complete-hitbox]:h-9 [&_.complete-hitbox]:min-w-7.5 [&_.complete-hitbox]:w-7.5 [&_.complete-hitbox]:pr-2.25 [&_.completion-date]:mt-1.5 max-[700px]:[&_.completion-date]:mt-1.25',
                   )}
                 >
                   <Complete task={current} toggle={() => toggle(current)} />
@@ -791,7 +798,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                   {children(tasks, current.id).map((child) => (
                     <div
                       className={cn(
-                        'drawer-subtask flex items-start border-b border-b-[#313138] min-h-10.5 gap-0 [&_.complete-hitbox]:h-10.5 [&:hover_.subtask-delete]:opacity-100',
+                        'drawer-subtask flex items-start rounded-md hover:bg-[#252529] min-h-10.5 gap-0 [&_.complete-hitbox]:h-10.5 [&:hover_.subtask-delete]:opacity-100',
                       )}
                       key={child.id}
                     >
@@ -829,7 +836,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
               </div>
               <div
                 className={cn(
-                  'drawer-footer flex items-center justify-between pt-3 pr-6.25 pb-4.5 pl-6.25 pb-[max(18px,_env(safe-area-inset-bottom))] border-t border-t-[#303036] [&>span]:text-xs [&>span]:text-[#9999a3] max-[700px]:pt-2.25 max-[700px]:pr-4 max-[700px]:pb-3.75 max-[700px]:pl-4 max-[700px]:pb-[max(15px,_env(safe-area-inset-bottom))]',
+                  'drawer-footer flex items-center justify-between pt-3 pr-6.25 pb-4.5 pl-6.25 pb-[max(18px,_env(safe-area-inset-bottom))]  [&>span]:text-xs [&>span]:text-[#9999a3] max-[700px]:pt-2.25 max-[700px]:pr-4 max-[700px]:pb-3.75 max-[700px]:pl-4 max-[700px]:pb-[max(15px,_env(safe-area-inset-bottom))]',
                 )}
               >
                 <div className={cn('drawer-actions flex items-center gap-2')}>

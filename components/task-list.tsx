@@ -96,7 +96,7 @@ function TaskRow({
     <div
       ref={setNodeRef}
       className={cn(
-        `task-row relative min-h-11 pl-[calc(var(--depth)*var(--indent))] border-b border-b-[var(--line)] bg-black gap-0 hover:bg-[#08080a] [&.dragging]:opacity-18 [&.dragging]:pointer-events-none max-[700px]:min-h-10.5 group flex items-start ${task.completedAt ? 'finished [&_.task-label]:line-through [&_.task-label]:text-[#7d7d86] [&_.task-label]:decoration-[#696972]' : ''} ${ghost ? 'dragging' : ''}`,
+        `task-row relative min-h-11 pl-[calc(var(--depth)*var(--indent))] rounded-md bg-black gap-0 hover:bg-[#101012] [&.dragging]:opacity-18 [&.dragging]:pointer-events-none max-[700px]:min-h-10.5 group flex items-start ${task.completedAt ? 'finished [&_.task-label]:line-through [&_.task-label]:text-[#7d7d86] [&_.task-label]:decoration-[#696972]' : ''} ${ghost ? 'dragging' : ''}`,
       )}
       style={{ '--depth': depth } as React.CSSProperties}
       data-task-id={task.id}
@@ -121,6 +121,15 @@ function TaskRow({
         onClick={() => open(task.id)}
         aria-label={`Open ${task.title || 'untitled task'}`}
       >
+        {task.notes && (
+          <StickyNote
+            size={16}
+            className={cn(
+              'note-indicator text-[#b3b3bd] shrink-0',
+            )}
+            aria-label="Has notes"
+          />
+        )}
         <span
           className={cn(
             'task-label text-base max-w-[95ch] max-[700px]:text-base whitespace-pre-wrap break-words',
@@ -128,15 +137,7 @@ function TaskRow({
         >
           {task.title || 'Untitled task'}
         </span>
-        {task.notes && (
-          <StickyNote
-            size={12}
-            className={cn(
-              'note-indicator text-[#74747e] max-[700px]:hidden shrink-0',
-            )}
-            aria-label="Has notes"
-          />
-        )}
+
       </button>
       <CompletionDate task={task} />
     </div>
@@ -156,7 +157,7 @@ export function TaskInput({
   return (
     <div
       className={cn(
-        `task-input border-b border-b-[var(--line)] pl-8.75 min-h-11 [&_textarea]:w-full [&_textarea]:pt-2.75 [&_textarea]:pr-0 [&_textarea]:pb-2.75 [&_textarea]:pl-0 [&_textarea]:text-base [&_textarea]:leading-[1.45] [&_textarea]:min-h-10.75 [&_textarea]:outline-none [&_textarea::placeholder]:text-[#797983] focus-within:border-b-[#62626d] max-[700px]:pl-7.5 max-[700px]:min-h-10.5 max-[700px]:[&_textarea]:min-h-10.25 max-[700px]:[&_textarea]:py-2.5 ${className}`,
+        `task-input pl-8.75 min-h-11 [&_textarea]:w-full [&_textarea]:pt-2.75 [&_textarea]:pr-0 [&_textarea]:pb-2.75 [&_textarea]:pl-0 [&_textarea]:text-base [&_textarea]:leading-[1.45] [&_textarea]:min-h-10.75 [&_textarea]:outline-none [&_textarea::placeholder]:text-[#797983]  max-[700px]:pl-7.5 max-[700px]:min-h-10.5 max-[700px]:[&_textarea]:min-h-10.25 max-[700px]:[&_textarea]:py-2.5 ${className}`,
       )}
     >
       <TaskEditor
@@ -198,7 +199,7 @@ export function TaskSection({
     <section
       ref={setNodeRef}
       className={cn(
-        `task-section relative ${someday ? 'someday mt-9 [&_h2]:text-[21px] [&_h2]:leading-[1.3] [&_h2]:mt-0 [&_h2]:mr-0 [&_h2]:mb-3 [&_h2]:ml-0 [&_h2]:tracking-[-0.5px] [&_.task-rows]:border-t [&_.task-rows]:border-t-[#45454d] max-[700px]:mt-7 max-[700px]:[&_h2]:text-xl max-[700px]:[&_h2]:mb-2.75' : 'this-week border-t border-t-[#85858c]'}`,
+        `task-section relative ${someday ? 'someday mt-9 [&_h2]:text-[21px] [&_h2]:leading-[1.3] [&_h2]:mt-0 [&_h2]:mr-0 [&_h2]:mb-3 [&_h2]:ml-0 [&_h2]:tracking-[-0.5px]  max-[700px]:mt-7 max-[700px]:[&_h2]:text-xl max-[700px]:[&_h2]:mb-2.75' : 'this-week'}`,
       )}
       aria-label={someday ? 'Some day' : 'Weekly tasks'}
     >
@@ -235,7 +236,7 @@ export function TaskSection({
               type="button"
               aria-label="Write a task on this line"
               className={cn(
-                'blank-line h-11 w-full block cursor-text border-b border-b-[var(--line)] focus-visible:outline-offset-[-2px] max-[700px]:h-10.5',
+                'blank-line h-11 w-full block cursor-text focus-visible:outline-offset-[-2px] max-[700px]:h-10.5',
               )}
               onClick={() =>
                 inputRef.current?.querySelector('textarea')?.focus()
