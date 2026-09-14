@@ -1,4 +1,4 @@
-# Deploy Weeknote to your Cloudflare account
+# Deploy Arc to your Cloudflare account
 
 This is one full-stack **Cloudflare Worker** with a **D1 database**, not a static Pages site. React/Vinext builds the UI; Hono serves the API; Better Auth stores accounts and sessions in D1. Start with a fresh database: no old tasks or account are imported.
 
@@ -17,12 +17,12 @@ pnpm exec wrangler login
 pnpm exec wrangler whoami
 ```
 
-If you already have the checkout, pull `master` instead of cloning. In Cloudflare, find your Workers subdomain under **Workers & Pages**; the initial address will be `https://weeknote.YOUR-SUBDOMAIN.workers.dev`.
+If you already have the checkout, pull `master` instead of cloning. If you already provisioned resources under the old name, retain their real D1 ID and R2 bucket name in `wrangler.jsonc`; renaming the app does not migrate storage. Update the Google Console redirect URI when changing the Worker URL. In Cloudflare, find your Workers subdomain under **Workers & Pages**; the initial address will be `https://arc.YOUR-SUBDOMAIN.workers.dev`.
 
 ## 2. Create a new D1 database
 
 ```sh
-pnpm exec wrangler d1 create weeknote
+pnpm exec wrangler d1 create arc
 ```
 
 In `wrangler.jsonc`, replace the placeholder `database_id` with the ID returned by the command. Keep `binding` as `DB`. Set `BETTER_AUTH_URL` to your actual HTTPS origin (no trailing slash or path), and verify `OWNER_EMAIL`. The default owner is `prajwalreddy.dev@gmail.com`.
@@ -36,7 +36,7 @@ This applies the checked-in `drizzle/*.sql` migrations to your remote database. 
 ## 3. Create private image storage and set secrets
 
 ```sh
-pnpm exec wrangler r2 bucket create weeknote-images
+pnpm exec wrangler r2 bucket create arc-images
 pnpm exec wrangler secret put BETTER_AUTH_SECRET --config wrangler.jsonc
 pnpm exec wrangler secret put GOOGLE_CLIENT_ID --config wrangler.jsonc
 pnpm exec wrangler secret put GOOGLE_CLIENT_SECRET --config wrangler.jsonc
@@ -52,14 +52,14 @@ Create a **Web application** OAuth client in [Google Cloud Console](https://cons
 
 ```text
 http://localhost:3000
-https://weeknote.YOUR-SUBDOMAIN.workers.dev
+https://arc.YOUR-SUBDOMAIN.workers.dev
 ```
 
 **Authorized redirect URIs:**
 
 ```text
 http://localhost:3000/api/auth/callback/google
-https://weeknote.YOUR-SUBDOMAIN.workers.dev/api/auth/callback/google
+https://arc.YOUR-SUBDOMAIN.workers.dev/api/auth/callback/google
 ```
 
 Replace the production origin with your actual address; for a custom domain use `https://YOUR-DOMAIN/api/auth/callback/google`. The callback origin must exactly match `BETTER_AUTH_URL`. There is no trailing slash on the callback URL. Google client credentials are runtime secrets, never `VITE_` variables.
@@ -93,7 +93,7 @@ Keep your actual database ID and origin configured when pulling changes. Never r
 
 ## Old OpenAI hosting: deletion still pending
 
-The code no longer uses the Sites build plugin, hosting manifest, or ChatGPT identity headers. The old site has been restricted to its owner, removing public access. The available Sites tools do **not** support deleting the site or its database, so those hosted resources have **not** been deleted. Complete their deletion through the hosting management UI if available, or ask OpenAI support to remove the Weeknote site and its associated database. Removing a local manifest or restricting access is not resource deletion.
+The code no longer uses the Sites build plugin, hosting manifest, or ChatGPT identity headers. The old site has been restricted to its owner, removing public access. The available Sites tools do **not** support deleting the site or its database, so those hosted resources have **not** been deleted. Complete their deletion through the hosting management UI if available, or ask OpenAI support to remove the Arc site and its associated database. Removing a local manifest or restricting access is not resource deletion.
 
 ## Troubleshooting
 

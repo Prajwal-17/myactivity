@@ -15,7 +15,7 @@ export function getAuth(env: Bindings) {
   if (!env.BETTER_AUTH_SECRET || !env.BETTER_AUTH_URL || !env.OWNER_EMAIL)
     throw new Error('Authentication environment is missing.');
   return betterAuth({
-    appName: 'Weeknote',
+    appName: 'Arc',
     secret: env.BETTER_AUTH_SECRET,
     baseURL: env.BETTER_AUTH_URL,
     trustedOrigins: [env.BETTER_AUTH_URL],

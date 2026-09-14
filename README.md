@@ -1,4 +1,4 @@
-# Weeknote
+# Arc
 
 A personal, dark weekly planner inspired by Tweek. The product name is used in the browser tab only. The working surface is one continuous weekly outline, with a shared **Some day** list below it.
 
@@ -48,7 +48,7 @@ pnpm build
 
 `wrangler.jsonc` configures Cloudflare. The build emits `dist/server/index.js`, `dist/server/wrangler.json`, and static assets. SQL migrations stay in `drizzle/` and are applied separately.
 
-The API tests expect local `OWNER_EMAIL=owner@weeknote.test`, seed a signed local test session, and use temporary tasks in 2035, cleaning them up afterwards. They exercise authentication, validation, nested persistence, dates, revision conflicts, atomic tree moves, and deletion. The planner tests exercise request ordering and failure recovery. Browser QA was performed with a local Chromium on desktop and mobile viewports; screenshot artifacts are outside the source checkout.
+The API tests expect local `OWNER_EMAIL=owner@arc.test`, seed a signed local test session, and use temporary tasks in 2035, cleaning them up afterwards. They exercise authentication, validation, nested persistence, dates, revision conflicts, atomic tree moves, and deletion. The planner tests exercise request ordering and failure recovery. Browser QA was performed with a local Chromium on desktop and mobile viewports; screenshot artifacts are outside the source checkout.
 
 Schema changes belong in `db/schema.ts`. Run `pnpm db:generate` and inspect each new migration. Never rewrite migrations that have already been deployed.
 
@@ -57,3 +57,7 @@ Schema changes belong in `db/schema.ts`. Run `pnpm db:generate` and inspect each
 Follow [CLOUDFLARE.md](CLOUDFLARE.md) for a fresh database, secrets, account setup, deployment, and custom domains. No OpenAI hosting integration is required. R2 stores private task images; KV and queues are unnecessary.
 
 An optional feature-detected WebMCP `list_week_tasks` tool reads the current week and Some day state. Browsers without WebMCP are unaffected. No native WebMCP validation context was available during this build.
+
+## Brand
+
+Arc uses a simple open arc with a violet endpoint. Vector assets: [logo](public/arc.svg) and [favicon](public/favicon.svg). The planner keeps its working surface free of product branding.

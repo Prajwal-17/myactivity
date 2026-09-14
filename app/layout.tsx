@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import '@fontsource-variable/inter';
 import './globals.css';
 export const metadata: Metadata = {
-  title: 'Weeknote',
-  icons: { icon: '/favicon.svg' },
+  title: 'Arc',
+  icons: { icon: '/favicon.svg', apple: '/apple-touch-icon.png' },
   description:
     'A quiet weekly planner with nested tasks, thoughtful details, and a record of what you finish.',
 };
