@@ -20,6 +20,7 @@ import {
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import {
+  Calendar as CalendarIcon,
   CalendarDays,
   Check,
   ChevronLeft,
@@ -448,10 +449,15 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
             <ChevronLeft size={21} />
           </button>
           <button
-            className={`today-button ${week === monday() ? 'is-current' : ''}`}
+            className={`icon-button today-button ${week === monday() ? 'is-current' : ''}`}
+            aria-label="Go to today's week"
+            title="Go to today's week"
             onClick={() => navigate(monday())}
           >
-            This week
+            <span className="today-calendar" aria-hidden="true">
+              <CalendarIcon size={22} strokeWidth={1.6} />
+              <span>{new Date().getDate()}</span>
+            </span>
           </button>
           <button
             className="icon-button"

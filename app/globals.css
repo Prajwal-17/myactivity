@@ -77,8 +77,8 @@ svg {
   background: #626ba752;
 }
 .planner-shell {
-  max-width: 1640px;
-  padding: 38px 48px 26px;
+  max-width: 1200px;
+  padding: 38px 32px 26px;
   min-height: 100dvh;
 }
 .week-header {
@@ -117,9 +117,20 @@ svg {
   background: #19191c;
 }
 .today-button {
-  font-size: 13px;
-  padding: 9px 13px;
   color: #a8a8b0;
+}
+.today-calendar {
+  position: relative;
+  display: inline-flex;
+}
+.today-calendar span {
+  position: absolute;
+  inset: 8px 0 0;
+  text-align: center;
+  font-size: 9px;
+  line-height: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 .today-button.is-current {
   color: var(--blue);
@@ -704,12 +715,6 @@ svg {
     transform: rotate(360deg);
   }
 }
-@media (min-width: 1800px) {
-  .planner-shell {
-    max-width: 1760px;
-    padding-inline: 60px;
-  }
-}
 @media (max-width: 700px) {
   :root {
     --indent: 22px;
@@ -739,9 +744,6 @@ svg {
   .icon-button {
     width: 32px;
     height: 32px;
-  }
-  .today-button {
-    display: none;
   }
   .account-button {
     margin-left: 5px;
