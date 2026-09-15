@@ -198,7 +198,11 @@ export function usePlanner(week: string) {
       afterId?: string,
       title = '',
       targetWeek?: string,
+      assignedDate: string | null = null,
     ) => {
+      const parent = tasksRef.current.find((t) => t.id === parentId);
+      if (parent?.parentId)
+        throw new Error('Subtasks cannot contain more subtasks.');
       const now = new Date().toISOString();
       const task: Task = {
         id: crypto.randomUUID(),
@@ -206,7 +210,12 @@ export function usePlanner(week: string) {
           targetWeek ??
           tasksRef.current.find((t) => t.id === parentId)?.week ??
           weekRef.current,
-        assignedDate: null,
+        assignedDate: parent
+          ? parent.assignedDate
+          : (assignedDate ??
+            ((targetWeek ?? weekRef.current) === 'someday'
+              ? null
+              : (targetWeek ?? weekRef.current))),
         parentId,
         title,
         notes: '',
@@ -230,14 +239,19 @@ export function usePlanner(week: string) {
       const old = tasksRef.current.find((t) => t.id === id);
       if (!old) return;
       const moving = patch.week && patch.week !== old.week;
-      const subtree = moving
-        ? new Set(descendants(tasksRef.current, id).map((t) => t.id))
-        : new Set<string>();
+      const subtree =
+        moving || patch.assignedDate !== undefined
+          ? new Set(descendants(tasksRef.current, id).map((t) => t.id))
+          : new Set<string>();
       replace(
         tasksRef.current.map((t) => {
           if (t.id !== id)
             return subtree.has(t.id)
-              ? { ...t, week: patch.week!, assignedDate: null }
+              ? {
+                  ...t,
+                  week: patch.week ?? t.week,
+                  assignedDate: patch.assignedDate ?? null,
+                }
               : t;
           const next = { ...t, ...patch, updatedAt: new Date().toISOString() };
           if (moving && patch.parentId === undefined) next.parentId = null;
@@ -259,17 +273,23 @@ export function usePlanner(week: string) {
     [replace, enqueue],
   );
   const paste = useCallback(
-    (text: string, parentId: string | null = null, targetWeek?: string) => {
+    (
+      text: string,
+      parentId: string | null = null,
+      targetWeek?: string,
+      assignedDate: string | null = null,
+    ) => {
       // Validate everything before enqueueing anything; a failed paste never partially imports.
       const parsed = parseTaskPaste(text);
       return batch(() => {
         const ids: string[] = [];
         for (const item of parsed) {
           const id = create(
-            item.parentIndex === null ? parentId : ids[item.parentIndex],
+            parentId,
             undefined,
             item.title,
             targetWeek,
+            assignedDate,
           );
           ids.push(id);
           if (item.completed)

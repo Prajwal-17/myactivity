@@ -1,20 +1,22 @@
 # Arc
 
-A personal, dark weekly planner inspired by Tweek. The product name is used in the browser tab only. The working surface is one continuous weekly outline, with a shared **Some day** list below it.
+A personal, dark weekly planner inspired by Tweek. The product name is used in the browser tab only. The working surface is a ruled weekly calendar: Monday–Friday columns, a stacked weekend, and a shared **Someday** list. Days stack vertically on mobile.
 
 Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Hono, Better Auth, Drizzle, Cloudflare Workers, and D1. Vinext provides the React build and routing integration. The app deploys directly to your own Cloudflare Worker and D1 database.
 
 ## Use
 
-- Type on a blank line and press Enter or move focus away to save. Ctrl+Enter (or Cmd+Enter) adds a line within the same task. Task titles in the drawer use the same behavior; notes use normal Enter for paragraphs.
-- Paste plain text into an empty task input or onto the planner to create tasks. Markdown bullets, numbered lists, nested indentation, and `- [x]` completion are preserved. Paste inside task details to add subtasks; title and note editing keep normal text paste. Imports accept up to 100 tasks, with 500 characters per title.
-- Click a task to open a centered dialog on desktop or a bottom drawer on mobile. Edit its title and notes, assign a date, add or delete subtasks, move it, or delete it.
-- Drag the task text to reorder it. On touch screens, hold for a quarter second, then drag. Move horizontally while dragging to choose nesting depth. A single insertion line names the parent or shows “Main task.” Keyboard users can focus a task, press Space, use up/down to move and left/right to change depth, then press Space to drop; Escape cancels.
-- Subtasks in the dialog/drawer use the same draggable outline, including nested children. Moving an entire branch keeps its children attached; a drop at the shallowest level remains a child of the open task.
-- The completion check is on the left. Completed tasks show the actual local completion day, such as **22 Tue**, in an accent date label on the right. Click to reopen.
-- Assigned dates appear on the left. Assigning a date in another week moves the task and its descendants to that week. Moving an entire tree to a different week clears its old dates; an explicitly assigned date is kept on the root.
-- **Some day** is shared across all weeks. Its tasks can be dragged into the selected week, and weekly tasks can be dragged into Some day.
-- Titles save on Enter, blur, or drawer close. Notes save on blur or drawer close. Failed changes stay in memory with a Retry action. Keep the page open until changes save; this is not an offline-first app.
+- Type on a blank line and press Enter or move focus away to save. Ctrl/Cmd+Enter adds a line within a task.
+- Paste a task, list, or Markdown into a blank task input. Every nonempty line becomes a peer task; indentation never creates nesting. Bullets, headings, and checked Markdown items are understood. Paste on the calendar background goes to Someday.
+- Click a task to open its compact editor. Edit the title and notes, attach images, select a date, or manage subtasks. Notes and image icons appear next to the task on the calendar.
+- Subtasks have exactly one level and appear only in the editor. A circular progress indicator on the parent shows completed and remaining subtasks.
+- Drag tasks to reorder or move between days and Someday. Subtasks stay attached and inherit scheduling. Drag subtasks to reorder within the editor. Keyboard users press Space, use arrow keys, then Space to drop or Escape to cancel.
+- Completion controls sit on the right. Completed titles are struck through; the control's tooltip records the completion date. Click the control to reopen. Use the account menu to hide completed tasks.
+- Changes save to browser storage and sync automatically. Explicit Retry resolves paused conflicts; sign-in and existing offline/image support are retained.
+
+### Calendar migration
+
+Migration `0004_weekly_canvas.sql` preserves all tasks, notes, completion history, and image links. It moves existing tasks to Someday and flattens deeper descendants under their original root. Database triggers and API checks enforce one level for subsequent writes. Apply this migration once before deploying the new interface.
 
 ## Authentication
 
@@ -50,7 +52,7 @@ pnpm build
 
 `wrangler.jsonc` configures Cloudflare. The build emits `dist/server/index.js`, `dist/server/wrangler.json`, and static assets. SQL migrations stay in `drizzle/` and are applied separately.
 
-The API tests expect local `OWNER_EMAIL=owner@arc.test`, seed a signed local test session, and use temporary tasks in 2035, cleaning them up afterwards. They exercise authentication, validation, nested persistence, dates, revision conflicts, atomic tree moves, and deletion. The planner tests exercise request ordering and failure recovery. Browser QA was performed with a local Chromium on desktop and mobile viewports; screenshot artifacts are outside the source checkout.
+The API tests expect local `OWNER_EMAIL=owner@arc.test`, seed a signed local test session, and use temporary tasks in 2035, cleaning them up afterwards. They exercise authentication, validation, nested persistence, dates, revision conflicts, atomic tree moves, and deletion. The planner tests exercise request ordering and failure recovery. The calendar redesign is covered by state, day-drop, paste, migration, and API regression checks. Earlier browser suites target the previous outline UI and are retained as historical coverage; they have not validated this redesign.
 
 Schema changes belong in `db/schema.ts`. Run `pnpm db:generate` and inspect each new migration. Never rewrite migrations that have already been deployed.
 

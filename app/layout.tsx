@@ -1,6 +1,7 @@
 import { OfflineRegistration } from '@/components/offline-status';
 import type { Metadata } from 'next';
 import '@fontsource-variable/inter';
+import '@fontsource-variable/manrope';
 import './globals.css';
 export const metadata: Metadata = {
   title: 'Arc',
@@ -12,7 +13,7 @@ export const metadata: Metadata = {
   },
   icons: { icon: '/favicon.svg', apple: '/apple-touch-icon.png' },
   description:
-    'A quiet weekly planner with nested tasks, thoughtful details, and a record of what you finish.',
+    'A minimal weekly planner with daily lists, simple subtasks, notes, and images.',
 };
 export const viewport = {
   themeColor: '#000000',

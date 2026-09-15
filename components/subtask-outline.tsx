@@ -33,7 +33,7 @@ import {
   selectionRoots,
   selectionSubtree,
   groupPositions,
-  projectDrop,
+  projectDayDrop,
   type DropPlan,
 } from '@/lib/task-tree';
 
@@ -60,7 +60,7 @@ export function SubtaskOutline({
 }) {
   // Scope the projection to this editor's descendants. A root drop stays a child of the open task.
   const scoped = descendants(tasks, parent.id)
-    .filter((t) => t.id !== parent.id)
+    .filter((t) => t.parentId === parent.id)
     .map((t) => (t.parentId === parent.id ? { ...t, parentId: null } : t));
   const rows = outlineRows(scoped);
   const selection = useSelection();
@@ -75,20 +75,7 @@ export function SubtaskOutline({
     scoped,
     roots.map((t) => t.id),
   );
-  const indent = () => (window.innerWidth <= 700 ? 20 : 24);
-  const coordinates: KeyboardCoordinateGetter = (event, args) => {
-    if (event.code === 'ArrowRight' || event.code === 'ArrowLeft') {
-      event.preventDefault();
-      return {
-        ...args.currentCoordinates,
-        x:
-          args.currentCoordinates.x +
-          (event.code === 'ArrowRight' ? indent() : -indent()),
-      };
-    }
-    const next = sortableKeyboardCoordinates(event, args);
-    return next ? { ...next, x: args.currentCoordinates.x } : undefined;
-  };
+  const coordinates: KeyboardCoordinateGetter = sortableKeyboardCoordinates;
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, {
@@ -130,15 +117,13 @@ export function SubtaskOutline({
         ? rows.findIndex((r) => r.task.id === event.over!.id) >
           rows.findIndex((r) => r.task.id === event.active.id)
         : y >= event.over.rect.top + event.over.rect.height / 2;
-    return projectDrop(
+    return projectDayDrop(
       scoped,
       roots.find((t) =>
         descendants(scoped, t.id).some((child) => child.id === event.active.id),
       )?.id || String(event.active.id),
       String(event.over.id),
       after,
-      event.delta.x,
-      indent(),
       excluded,
     );
   }
@@ -148,7 +133,7 @@ export function SubtaskOutline({
       haptic();
       batch(() => {
         for (const { task, position } of groupPositions(scoped, roots, next))
-          patch(task.id, { parentId: next.parentId ?? parent.id, position });
+          patch(task.id, { position });
       });
     }
     setActive(null);
@@ -177,7 +162,7 @@ export function SubtaskOutline({
         accessibility={{
           screenReaderInstructions: {
             draggable:
-              'Press Space to move a subtask. Use up and down to reorder, left and right to change nesting. Press Space to drop or Escape to cancel.',
+              'Press Space to move a subtask. Use up and down to reorder, Press Space to drop or Escape to cancel.',
           },
         }}
       >
@@ -203,7 +188,6 @@ export function SubtaskOutline({
                 open={open}
                 ghost={excluded.has(task.id)}
                 onDelete={remove}
-                hasChildren={tasks.some((t) => t.parentId === task.id)}
               />
             </div>
           ))}

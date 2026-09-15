@@ -15,10 +15,22 @@ await build({
   platform: 'node',
   external: ['react'],
   logLevel: 'silent',
-  plugins: [{ name: 'local-transport', setup(build) {
-    build.onResolve({ filter: /lib\/offline$/ }, () => ({ path: 'transport', namespace: 'test' }));
-    build.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: 'export const offlineFetch = (...args) => globalThis.fetch(...args); export const watchOffline = () => () => {}; export const undoOffline = async () => false;', loader: 'js' }));
-  } }],
+  plugins: [
+    {
+      name: 'local-transport',
+      setup(build) {
+        build.onResolve({ filter: /lib\/offline$/ }, () => ({
+          path: 'transport',
+          namespace: 'test',
+        }));
+        build.onLoad({ filter: /.*/, namespace: 'test' }, () => ({
+          contents:
+            'export const offlineFetch = (...args) => globalThis.fetch(...args); export const watchOffline = () => () => {}; export const undoOffline = async () => false;',
+          loader: 'js',
+        }));
+      },
+    },
+  ],
 });
 const { usePlanner } = await import(
   pathToFileURL(resolve('.wrangler/tests/use-planner.mjs')).href
@@ -73,9 +85,15 @@ async function setup(refreshDuringLoad = false) {
     });
   };
   if (refreshDuringLoad) {
-    await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+    await act(async () =>
+      document.dispatchEvent(new Event('visibilitychange')),
+    );
     await reply(1, { tasks: [task()] });
-    assert.equal(latest.loading, false, 'A background refresh that wins the initial load must dismiss loading');
+    assert.equal(
+      latest.loading,
+      false,
+      'A background refresh that wins the initial load must dismiss loading',
+    );
   }
   await reply(0, { tasks: [task()] });
   return {
@@ -185,7 +203,7 @@ try {
   });
   assert.equal(
     pasted.current.tasks.find((t) => t.id === imported[1]).parentId,
-    imported[0],
+    'parent',
   );
   assert.equal(
     pasted.current.tasks.find((t) => t.id === imported[2]).parentId,
@@ -201,7 +219,7 @@ try {
   assert.equal(release.title, 'Release');
   await pasted.reply(1, { task: { ...release, revision: 0 } });
   const tests = JSON.parse(pasted.requests[2].options.body);
-  assert.equal(tests.parentId, release.id);
+  assert.equal(tests.parentId, 'parent');
   await pasted.reply(2, { error: 'Offline' }, 503);
   assert.equal(
     pasted.current.tasks.length,
@@ -241,7 +259,8 @@ try {
     'unfinished children retain completed parent context',
   );
   assert.equal(visibleTasks([parent, done], true).length, 0);
-  const initialRace=await setup(true); await initialRace.close();
+  const initialRace = await setup(true);
+  await initialRace.close();
   console.log(
     'PASS: initial-load refresh race, stale refresh protection, stable editors, focused draft protection, week navigation races, explicit conflict retry, queued edit coalescing, and unfinished subtask visibility.',
   );

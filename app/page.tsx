@@ -14,7 +14,6 @@ import {
   closestCenter,
   pointerWithin,
   type CollisionDetection,
-  type KeyboardCoordinateGetter,
   type DragMoveEvent,
   type DragOverEvent,
   useSensor,
@@ -62,19 +61,20 @@ import { SubtaskOutline } from '@/components/subtask-outline';
 import { TaskImages } from '@/components/task-images';
 import { Button } from '@/components/ui/button';
 import { TaskEditor as AutoText } from '@/components/task-editor';
-import { Complete, CompletionDate, TaskSection } from '@/components/task-list';
+import { Complete, TaskSection } from '@/components/task-list';
 import {
   outlineRows,
   selectionRoots,
   selectionSubtree,
   groupPositions,
-  projectDrop,
+  projectDayDrop,
   type DropPlan,
 } from '@/lib/task-tree';
 import { authClient } from '@/lib/auth-client';
 import {
   clearOffline,
   readOffline,
+  materialize,
   rememberOwner,
   syncOffline,
   watchOffline,
@@ -294,9 +294,14 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
       error,
     } = planner;
   const pasteTasks = useCallback(
-    (text: string, parentId: string | null = null, targetWeek?: string) => {
+    (
+      text: string,
+      parentId: string | null = null,
+      targetWeek?: string,
+      date: string | null = null,
+    ) => {
       try {
-        return pasteOutline(text, parentId, targetWeek).length > 0;
+        return pasteOutline(text, parentId, targetWeek, date).length > 0;
       } catch (error) {
         toast.error(
           error instanceof Error ? error.message : 'Could not paste tasks.',
@@ -317,8 +322,35 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
     [dropPlan, setDropPlan] = useState<DropPlan | null>(null),
     [optionsOpen, setOptionsOpen] = useState(false),
     [accountOpen, setAccountOpen] = useState(false),
+    [weekPickerOpen, setWeekPickerOpen] = useState(false),
     [calendarOpen, setCalendarOpen] = useState(false),
     [confirmDelete, setConfirmDelete] = useState(false);
+  const [hideCompleted, setHideCompleted] = useState(false);
+  const [imageTaskIds, setImageTaskIds] = useState<Set<string>>(new Set());
+  useEffect(() => {
+    let alive = true;
+    const refresh = () => {
+      void readOffline()
+        .then((state) => {
+          if (alive)
+            setImageTaskIds(
+              new Set(materialize(state).images.map((i) => i.taskId)),
+            );
+        })
+        .catch(() => {});
+    };
+    refresh();
+    const unwatch = watchOffline(refresh);
+    return () => {
+      alive = false;
+      unwatch();
+    };
+  }, []);
+  const dates = Array.from({ length: 7 }, (_, i) => {
+    const d = parseDate(week);
+    d.setDate(d.getDate() + i);
+    return dateKey(d);
+  });
   const current = tasks.find((t) => t.id === selected),
     dragged = tasks.find((t) => t.id === active);
   const selectionOrder = current
@@ -326,8 +358,16 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
         (r) => r.task.id,
       )
     : [
-        ...outlineRows(tasks.filter((t) => t.week === week)),
-        ...outlineRows(tasks.filter((t) => t.week === 'someday')),
+        ...dates.flatMap((date) =>
+          outlineRows(
+            tasks.filter(
+              (t) => t.week === week && !t.parentId && t.assignedDate === date,
+            ),
+          ),
+        ),
+        ...outlineRows(
+          tasks.filter((t) => t.week === 'someday' && !t.parentId),
+        ),
       ].map((r) => r.task.id);
   const selection = useTaskSelection(
     selectionOrder,
@@ -365,32 +405,24 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
       const text = event.clipboardData?.getData('text/plain');
       if (!text?.trim()) return;
       event.preventDefault();
-      pasteTasks(text, current?.id ?? null, current?.week ?? week);
+      pasteTasks(
+        text,
+        current ? (current.parentId ?? current.id) : null,
+        current?.week ?? 'someday',
+        current?.assignedDate ?? null,
+      );
     };
     window.addEventListener('paste', paste);
     return () => window.removeEventListener('paste', paste);
   }, [current, week, loading, pasteTasks]);
-  const indentWidth = () =>
-    typeof window !== 'undefined' && window.innerWidth <= 700 ? 20 : 24;
-  const keyboardCoordinates: KeyboardCoordinateGetter = (event, args) => {
-    if (event.code === 'ArrowRight' || event.code === 'ArrowLeft') {
-      event.preventDefault();
-      return {
-        ...args.currentCoordinates,
-        x:
-          args.currentCoordinates.x +
-          (event.code === 'ArrowRight' ? indentWidth() : -indentWidth()),
-      };
-    }
-    const next = sortableKeyboardCoordinates(event, args);
-    return next ? { ...next, x: args.currentCoordinates.x } : undefined;
-  };
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
     useSensor(TouchSensor, {
       activationConstraint: { delay: 200, tolerance: 6 },
     }),
-    useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
   );
   const dragRoots = selectionRoots(
     tasks,
@@ -467,7 +499,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
         context.registerTool(
           {
             name: 'list_week_tasks',
-            description: 'Read the current weekly tasks and Some day list.',
+            description: 'Read the current weekly tasks and Someday list.',
             inputSchema: {
               type: 'object',
               properties: {},
@@ -514,6 +546,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
     target: string,
     parentId: string | null = null,
     position?: number,
+    assignedDate: string | null = null,
   ) {
     patch(task.id, {
       week: target,
@@ -524,7 +557,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
           tasks.filter((t) => t.week === target),
           parentId,
         ),
-      ...(target === 'someday' ? { assignedDate: null } : {}),
+      assignedDate,
     });
   }
   function projection(event: DragMoveEvent | DragOverEvent | DragEndEvent) {
@@ -545,15 +578,13 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
           ? rect.top + rect.height / 2
           : 0;
     const after = y >= event.over.rect.top + event.over.rect.height / 2;
-    return projectDrop(
-      tasks,
+    return projectDayDrop(
+      tasks.filter((t) => !t.parentId),
       dragRoots.find((t) =>
         descendants(tasks, t.id).some((child) => child.id === event.active.id),
       )?.id || String(event.active.id),
       String(event.over.id),
       after,
-      event.delta.x,
-      indentWidth(),
       draggedIds,
     );
   }
@@ -568,16 +599,22 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
           dragRoots,
           destination,
         ))
-          move(task, destination.week, destination.parentId, position);
+          move(
+            task,
+            destination.week,
+            destination.parentId,
+            position,
+            destination.assignedDate,
+          );
       });
   }
   function assignDate(value: string) {
-    if (!current || current.completedAt) return;
+    if (!current || current.parentId) return;
     haptic();
     setOptionsOpen(false);
     setCalendarOpen(false);
     if (!value) {
-      patch(current.id, { assignedDate: null });
+      move(current, 'someday');
       return;
     }
     const target = monday(parseDate(value));
@@ -594,12 +631,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
   }
   return (
     <TaskSelectionContext.Provider value={selection}>
-      <main
-        data-dragging={Boolean(active)}
-        className={cn(
-          'planner-shell max-w-192 pt-9.5 pr-8 pb-6.5 pl-8 min-h-dvh max-[700px]:pt-4.5 max-[700px]:pr-4 max-[700px]:pb-4.5 max-[700px]:pl-4 mx-auto w-full',
-        )}
-      >
+      <main data-dragging={Boolean(active)} className={cn('planner-shell')}>
         <header
           className={cn(
             'week-header gap-6 mb-5 min-h-10.5 max-[700px]:gap-2.5 max-[700px]:mb-4.5 max-[700px]:min-h-8.5 flex items-center justify-between',
@@ -611,9 +643,35 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
             )}
           >
             <h1 className={cn('font-semibold tracking-tight')}>
-              W-{weekNumber(week)}
+              <Popover open={weekPickerOpen} onOpenChange={setWeekPickerOpen}>
+                <PopoverTrigger
+                  aria-label="Choose a week"
+                  className="month-picker-trigger"
+                >
+                  {parseDate(week).toLocaleDateString('en', {
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </PopoverTrigger>
+                <PopoverContent
+                  align="start"
+                  className="w-auto p-2 bg-popover border-border"
+                >
+                  <Calendar
+                    mode="single"
+                    weekStartsOn={1}
+                    selected={parseDate(week)}
+                    defaultMonth={parseDate(week)}
+                    onSelect={(date) => {
+                      if (date) {
+                        navigate(monday(date));
+                        setWeekPickerOpen(false);
+                      }
+                    }}
+                  />
+                </PopoverContent>
+              </Popover>
             </h1>
-            <p>{weekRange(week)}</p>
           </div>
           <nav
             className={cn(
@@ -666,6 +724,9 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                 )}
               >
                 <span>{email}</span>
+                <button onClick={() => setHideCompleted((v) => !v)}>
+                  {hideCompleted ? 'Show completed' : 'Hide completed'}
+                </button>
                 <button
                   onClick={() => {
                     selection.start();
@@ -734,21 +795,59 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
             </div>
           ) : (
             <>
-              <TaskSection
-                week={week}
-                tasks={tasks.filter((t) => t.week === week)}
-                onAdd={(title) => create(null, undefined, title, week)}
-                onPasteTasks={(text) => pasteTasks(text, null, week)}
-                {...{ toggle, open, draggedIds }}
-                plan={dropPlan}
-              />
+              <div className="week-grid">
+                {dates.slice(0, 5).map((date) => (
+                  <TaskSection
+                    key={date}
+                    week={week}
+                    date={date}
+                    tasks={tasks}
+                    onAdd={(title) =>
+                      create(null, undefined, title, week, date)
+                    }
+                    onPasteTasks={(text) => pasteTasks(text, null, week, date)}
+                    {...{
+                      toggle,
+                      open,
+                      draggedIds,
+                      imageTaskIds,
+                      hideCompleted,
+                    }}
+                    plan={dropPlan}
+                  />
+                ))}
+                <div className="weekend">
+                  {dates.slice(5).map((date) => (
+                    <TaskSection
+                      key={date}
+                      week={week}
+                      date={date}
+                      tasks={tasks}
+                      onAdd={(title) =>
+                        create(null, undefined, title, week, date)
+                      }
+                      onPasteTasks={(text) =>
+                        pasteTasks(text, null, week, date)
+                      }
+                      {...{
+                        toggle,
+                        open,
+                        draggedIds,
+                        imageTaskIds,
+                        hideCompleted,
+                      }}
+                      plan={dropPlan}
+                    />
+                  ))}
+                </div>
+              </div>
               <TaskSection
                 week="someday"
                 someday
-                tasks={tasks.filter((t) => t.week === 'someday')}
+                tasks={tasks}
                 onAdd={(title) => create(null, undefined, title, 'someday')}
                 onPasteTasks={(text) => pasteTasks(text, null, 'someday')}
-                {...{ toggle, open, draggedIds }}
+                {...{ toggle, open, draggedIds, imageTaskIds, hideCompleted }}
                 plan={dropPlan}
               />
             </>
@@ -829,12 +928,20 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                     'drawer-top flex items-center justify-between gap-1.5 pt-2.5 pr-4 pb-2.5 pl-5 max-[700px]:pt-2.25 max-[700px]:pr-4 max-[700px]:pb-3.25 max-[700px]:pl-4',
                   )}
                 >
+                  {current.parentId && (
+                    <button
+                      className="back-to-task"
+                      onClick={() => open(current.parentId!)}
+                    >
+                      <ChevronLeft size={16} /> Back
+                    </button>
+                  )}
                   <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
                     <PopoverTrigger
-                      disabled={Boolean(current.completedAt)}
+                      disabled={Boolean(current.parentId)}
                       title={
-                        current.completedAt
-                          ? 'Reopen this task to change its date'
+                        current.parentId
+                          ? 'Subtasks follow their parent’s date'
                           : undefined
                       }
                       className={cn(
@@ -852,7 +959,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                               year: 'numeric',
                             },
                           )
-                        : 'Assign a date'}
+                        : 'Someday'}
                     </PopoverTrigger>
                     <PopoverContent
                       className={cn(
@@ -886,7 +993,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                       />
                       {current.assignedDate && (
                         <Button variant="ghost" onClick={() => assignDate('')}>
-                          Remove date
+                          Move to Someday
                         </Button>
                       )}
                     </PopoverContent>
@@ -923,7 +1030,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                           )}
                         >
                           <button
-                            disabled={Boolean(current.completedAt)}
+                            disabled={Boolean(current.parentId)}
                             onClick={() => {
                               const tomorrow = new Date();
                               tomorrow.setDate(tomorrow.getDate() + 1);
@@ -933,22 +1040,22 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                             Tomorrow
                           </button>
                           <button
-                            disabled={Boolean(current.completedAt)}
+                            disabled={Boolean(current.parentId)}
                             onClick={() => assignDate(shiftWeek(monday(), 1))}
                           >
                             Next week
                           </button>
                           <button
-                            disabled={Boolean(current.completedAt)}
+                            disabled={Boolean(current.parentId)}
                             onClick={() => {
                               haptic();
                               move(current, 'someday');
                               setOptionsOpen(false);
                               select(null);
-                              toast('Moved to Some day.');
+                              toast('Moved to Someday.');
                             }}
                           >
-                            Some day
+                            Someday
                           </button>
                           <button
                             onClick={() => {
@@ -1038,7 +1145,6 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                       'drawer-title-row flex items-start gap-0 pb-0 [&_.complete-hitbox]:h-9 [&_.complete-hitbox]:min-w-8 [&_.complete-hitbox]:w-8 [&_.completion-date]:mt-1.5 max-[700px]:[&_.completion-date]:mt-1.25',
                     )}
                   >
-                    <Complete task={current} toggle={() => toggle(current)} />
                     <AutoText
                       key={current.id + '-title'}
                       value={current.title}
@@ -1052,7 +1158,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                       aria-label="Edit task title"
                       maxLength={500}
                     />
-                    <CompletionDate task={current} />
+                    <Complete task={current} toggle={() => toggle(current)} />
                   </div>
                   <AutoText
                     key={current.id + '-notes'}
@@ -1066,19 +1172,28 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                     placeholder="Add a few notes…"
                     maxLength={20000}
                   />
-                  <SubtaskOutline
-                    key={current.id}
-                    tasks={tasks}
-                    parent={current}
-                    toggle={toggle}
-                    open={open}
-                    remove={remove}
-                    patch={patch}
-                    batch={planner.batch}
-                    add={(title) => create(current.id, undefined, title)}
-                    paste={(text) => pasteTasks(text, current.id, current.week)}
-                  />
-                  <div className="ml-8 mt-1">
+                  {!current.parentId && (
+                    <SubtaskOutline
+                      key={current.id}
+                      tasks={tasks}
+                      parent={current}
+                      toggle={toggle}
+                      open={open}
+                      remove={remove}
+                      patch={patch}
+                      batch={planner.batch}
+                      add={(title) => create(current.id, undefined, title)}
+                      paste={(text) =>
+                        pasteTasks(
+                          text,
+                          current.id,
+                          current.week,
+                          current.assignedDate,
+                        )
+                      }
+                    />
+                  )}
+                  <div className="task-attachments mt-4">
                     <TaskImages
                       key={current.id + '-images'}
                       taskId={current.id}

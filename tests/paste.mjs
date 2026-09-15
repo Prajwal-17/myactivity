@@ -5,20 +5,20 @@ const parsed = parseTaskPaste(
 );
 assert.deepEqual(parsed, [
   { title: 'Ship Arc', parentIndex: null, completed: false },
-  { title: 'Keyboard controls', parentIndex: 0, completed: true },
-  { title: 'Touch support', parentIndex: 1, completed: false },
-  { title: 'Test mobile', parentIndex: 0, completed: false },
+  { title: 'Keyboard controls', parentIndex: null, completed: true },
+  { title: 'Touch support', parentIndex: null, completed: false },
+  { title: 'Test mobile', parentIndex: null, completed: false },
   { title: 'Deploy', parentIndex: null, completed: true },
 ]);
 assert.deepEqual(
   parseTaskPaste('Parent\n\tChild\n\t\tGrandchild\nSibling').map(
     (t) => t.parentIndex,
   ),
-  [null, 0, 1, null],
+  [null, null, null, null],
 );
 assert.equal(
   parseTaskPaste('- A task\n  with a continuation')[0].title,
-  'A task\nwith a continuation',
+  'A task',
 );
 assert.deepEqual(
   parseTaskPaste('[x] Done\n[ ] Later').map((t) => t.completed),
@@ -36,8 +36,13 @@ assert.throws(
 );
 assert.equal(
   parseTaskPaste('  - first\n    - nested\n  - sibling')[1].parentIndex,
-  0,
+  null,
 );
 console.log(
-  'PASS: clipboard task hierarchy, checked items, tabs, list continuations, CRLF, URLs, and atomic validation limits.',
+  'PASS: flat clipboard tasks, checked items, tabs, list continuations, CRLF, URLs, and atomic validation limits.',
+);
+
+assert.deepEqual(
+  parseTaskPaste('# Heading\n  - child\nPlain text').map((t) => t.title),
+  ['Heading', 'child', 'Plain text'],
 );

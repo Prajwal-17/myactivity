@@ -1,4 +1,4 @@
-import { children, descendants, type Task } from './tasks';
+import { children, descendants, monday, parseDate, type Task } from './tasks';
 export type OutlineRow = { task: Task; depth: number };
 export function outlineRows(
   tasks: Task[],
@@ -12,6 +12,7 @@ export function outlineRows(
 }
 export type DropPlan = {
   week: string;
+  assignedDate?: string | null;
   parentId: string | null;
   parentTitle: string | null;
   depth: number;
@@ -131,4 +132,54 @@ export function groupPositions(tasks: Task[], roots: Task[], plan: DropPlan) {
     task,
     position: plan.position + index * step,
   }));
+}
+
+/** Reorder peers within a day or move the whole task group to another day. */
+export function projectDayDrop(
+  tasks: Task[],
+  activeId: string,
+  overId: string,
+  after: boolean,
+  excluded = new Set([activeId]),
+): DropPlan | null {
+  const active = tasks.find((t) => t.id === activeId);
+  const target = tasks.find((t) => t.id === overId);
+  if (!active || excluded.has(overId)) return null;
+  const section = overId.startsWith('section:') ? overId.slice(8) : null;
+  const date =
+    section === 'someday' ? null : (section ?? target?.assignedDate ?? null);
+  const week =
+    section === 'someday'
+      ? 'someday'
+      : section
+        ? monday(parseDate(section))
+        : target?.week;
+  if (!week) return null;
+  const rows = children(tasks, null).filter(
+    (t) =>
+      t.week === week &&
+      (t.assignedDate ?? null) === date &&
+      !excluded.has(t.id),
+  );
+  const targetIndex = target ? rows.findIndex((t) => t.id === target.id) : -1;
+  if (target && targetIndex < 0) return null;
+  const index = target ? targetIndex + (after ? 1 : 0) : rows.length;
+  const previous = rows[index - 1],
+    next = rows[index];
+  return {
+    week,
+    assignedDate: date,
+    parentId: null,
+    parentTitle: null,
+    depth: 0,
+    position:
+      previous && next
+        ? (previous.position + next.position) / 2
+        : previous
+          ? previous.position + 1024
+          : next
+            ? next.position - 1024
+            : 1024,
+    beforeId: next?.id ?? null,
+  };
 }

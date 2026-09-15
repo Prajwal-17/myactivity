@@ -166,6 +166,27 @@ function validatePatch(v: Record<string, unknown>): TaskPatch {
   }
   return p;
 }
+
+const replayFields = [
+  'title',
+  'notes',
+  'week',
+  'assignedDate',
+  'parentId',
+  'color',
+  'position',
+  'collapsed',
+] as const;
+function patchAlreadyApplied(task: Task, patch: TaskPatch): boolean {
+  if (
+    replayFields.some((field) => field in patch && task[field] !== patch[field])
+  )
+    return false;
+  if (patch.completed === undefined) return true;
+  if (patch.completed !== Boolean(task.completedAt)) return false;
+  return !patch.completed || task.completedDate === patch.completedDate;
+}
+
 api.get('/tasks', async (c) => {
   if (c.req.query('all') === '1') {
     const [tasks, images] = await Promise.all([
@@ -195,7 +216,11 @@ api.post('/tasks', async (c) => {
   if (p.parentId) {
     const parent = await get(c.env.DB, p.parentId);
     if (parent.week !== p.week) fail('Parent must be in the same week.');
+    if (parent.parentId) fail('Subtasks cannot contain more subtasks.');
+    p.assignedDate = parent.assignedDate;
   }
+  if (!p.parentId && !p.assignedDate && p.week !== 'someday')
+    p.assignedDate = p.week;
   const now = new Date().toISOString();
   await c.env.DB.prepare(
     'INSERT INTO tasks (id, week, assigned_date, parent_id, title, notes, color, position, collapsed, completed_at, completed_date, revision, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, NULL, NULL, 0, ?, ?) ON CONFLICT(id) DO NOTHING',
@@ -227,12 +252,12 @@ api.patch('/tasks/:id', async (c) => {
       : null;
   if (
     mutationId &&
-    (await c.env.DB.prepare(
-      'SELECT id FROM tasks WHERE id=? AND last_mutation_id=?',
-    )
-      .bind(id, mutationId)
-      .first())
+    Number.isInteger(v.revision) &&
+    (v.revision as number) < previous.revision &&
+    patchAlreadyApplied(previous, p)
   ) {
+    // A retry after a lost response is already complete. Compare requested
+    // values instead of depending on a newly migrated database column.
     return c.json({
       task: previous,
       tasks: descendants(await list(c.env.DB, previous.week), id),
@@ -247,12 +272,6 @@ api.patch('/tasks/:id', async (c) => {
       },
       409,
     );
-  if (
-    previous.completedAt &&
-    p.completed !== false &&
-    p.assignedDate !== undefined
-  )
-    fail('Reopen this task before changing its date.');
   const all = await list(c.env.DB, previous.week);
   const subtree = descendants(all, id);
   const next = { ...previous, ...p };
@@ -260,6 +279,8 @@ api.patch('/tasks/:id', async (c) => {
     if (p.parentId === undefined) next.parentId = null;
     if (p.assignedDate === undefined) next.assignedDate = null;
   }
+  if (!next.parentId && !next.assignedDate && next.week !== 'someday')
+    next.assignedDate = next.week;
   if (next.assignedDate && monday(parseDate(next.assignedDate)) !== next.week)
     fail('The assigned date must belong to this week.');
   if (next.parentId) {
@@ -267,6 +288,9 @@ api.patch('/tasks/:id', async (c) => {
       fail('A task cannot be nested inside itself.');
     const parent = await get(c.env.DB, next.parentId);
     if (parent.week !== next.week) fail('Parent must be in the same week.');
+    if (parent.parentId || subtree.length > 1)
+      fail('Subtasks cannot contain more subtasks.');
+    next.assignedDate = parent.assignedDate;
   }
   const now = new Date().toISOString();
   const completedAt =
@@ -281,7 +305,7 @@ api.patch('/tasks/:id', async (c) => {
     SELECT id FROM tasks WHERE id=? AND revision=?
     UNION ALL SELECT t.id FROM tasks t JOIN subtree s ON t.parent_id=s.id WHERE ?=1
   ) UPDATE tasks SET week=?,
-    assigned_date=CASE WHEN id=? THEN ? WHEN ?=1 THEN NULL ELSE assigned_date END,
+    assigned_date=CASE WHEN id=? THEN ? WHEN ?=1 THEN ? ELSE assigned_date END,
     parent_id=CASE WHEN id=? THEN ? ELSE parent_id END,
     title=CASE WHEN id=? THEN ? ELSE title END,
     notes=CASE WHEN id=? THEN ? ELSE notes END,
@@ -290,16 +314,20 @@ api.patch('/tasks/:id', async (c) => {
     collapsed=CASE WHEN id=? THEN ? ELSE collapsed END,
     completed_at=CASE WHEN id=? THEN ? ELSE completed_at END,
     completed_date=CASE WHEN id=? THEN ? ELSE completed_date END,
-    last_mutation_id=CASE WHEN id=? THEN ? ELSE last_mutation_id END,
     revision=revision+1, updated_at=? WHERE id IN (SELECT id FROM subtree) RETURNING id`)
     .bind(
       id,
       previous.revision,
-      next.week !== previous.week ? 1 : 0,
+      next.week !== previous.week || next.assignedDate !== previous.assignedDate
+        ? 1
+        : 0,
       next.week,
       id,
       next.assignedDate,
-      next.week !== previous.week ? 1 : 0,
+      next.week !== previous.week || next.assignedDate !== previous.assignedDate
+        ? 1
+        : 0,
+      next.assignedDate,
       id,
       next.parentId,
       id,
@@ -316,8 +344,6 @@ api.patch('/tasks/:id', async (c) => {
       completedAt,
       id,
       completedDate,
-      id,
-      mutationId,
       now,
     )
     .first();
@@ -333,7 +359,7 @@ api.patch('/tasks/:id', async (c) => {
   return c.json({
     task: await get(c.env.DB, id),
     tasks: (await list(c.env.DB, next.week)).filter((t) =>
-      next.week !== previous.week
+      next.week !== previous.week || next.assignedDate !== previous.assignedDate
         ? subtree.some((child) => child.id === t.id)
         : t.id === id,
     ),

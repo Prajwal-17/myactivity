@@ -19,7 +19,7 @@ async function req(path, method = 'GET', data, status = 200, headers = {}) {
     method,
     headers: data
       ? { 'Content-Type': 'application/json', Cookie: cookie, ...headers }
-      : {Cookie: cookie, ...headers},
+      : { Cookie: cookie, ...headers },
     body: data ? JSON.stringify(data) : undefined,
   });
   const text = await r.text();
@@ -52,10 +52,20 @@ try {
   await req('/tasks', 'POST', { week, title: 'x' }, 403, {
     Origin: 'https://another.example',
   });
-  assert.equal((await fetch(base + '/api/tasks?week=' + week)).status, 401, 'tasks require authentication');
+  assert.equal(
+    (await fetch(base + '/api/tasks?week=' + week)).status,
+    401,
+    'tasks require authentication',
+  );
   let root = await create('Plan the project');
   let child = await create('Build the editor', root.id);
-  let grandchild = await create('Keyboard nesting', child.id);
+  await req(
+    '/tasks',
+    'POST',
+    { week, parentId: child.id, title: 'Too deep' },
+    400,
+  );
+  let grandchild = await create('Keyboard reordering', root.id);
   const retry = await req(
     '/tasks',
     'POST',
@@ -67,7 +77,7 @@ try {
   assert.equal(state.tasks.filter((t) => ids.includes(t.id)).length, 3);
   assert.deepEqual(
     flatten(state.tasks.filter((t) => ids.includes(t.id))).map((r) => r.depth),
-    [0, 1, 2],
+    [0, 1, 1],
   );
   await req(
     '/tasks/' + root.id,
@@ -84,15 +94,24 @@ try {
   ).task;
   assert.equal(root.notes, 'Notes survive reloads');
   assert.equal(root.color, 'lavender');
-  const mutationId=randomUUID(), revisionBefore=root.revision;
-  const patch={title:'Retry-safe edit',revision:revisionBefore,mutationId};
-  root=(await req('/tasks/'+root.id,'PATCH',patch)).task;
-  const replay=(await req('/tasks/'+root.id,'PATCH',patch)).task;
-  assert.equal(replay.revision,root.revision,'A lost acknowledgement must not apply a patch twice');
-  const all=await req('/tasks?all=1');
-  assert(all.tasks.some(t=>t.id===root.id));
+  const mutationId = randomUUID(),
+    revisionBefore = root.revision;
+  const patch = {
+    title: 'Retry-safe edit',
+    revision: revisionBefore,
+    mutationId,
+  };
+  root = (await req('/tasks/' + root.id, 'PATCH', patch)).task;
+  const replay = (await req('/tasks/' + root.id, 'PATCH', patch)).task;
+  assert.equal(
+    replay.revision,
+    root.revision,
+    'A lost acknowledgement must not apply a patch twice',
+  );
+  const all = await req('/tasks?all=1');
+  assert(all.tasks.some((t) => t.id === root.id));
   assert(Array.isArray(all.images));
-  assert.equal((await fetch(base+'/api/tasks?all=1')).status,401);
+  assert.equal((await fetch(base + '/api/tasks?all=1')).status, 401);
   await req('/tasks/' + root.id, 'PATCH', { title: 'stale', revision: 0 }, 409);
   root = (
     await req('/tasks/' + root.id, 'PATCH', {
@@ -103,7 +122,17 @@ try {
   ).task;
   assert.equal(root.completedDate, '2026-09-22');
   assert.ok(root.completedAt);
-  await req('/tasks/' + root.id, 'PATCH', { assignedDate: week, revision: root.revision }, 400);
+  root = (
+    await req('/tasks/' + root.id, 'PATCH', {
+      assignedDate: week,
+      revision: root.revision,
+    })
+  ).task;
+  assert.equal(
+    root.completedDate,
+    '2026-09-22',
+    'Scheduling does not rewrite completion history',
+  );
   root = (
     await req('/tasks/' + root.id, 'PATCH', {
       completed: false,
@@ -138,14 +167,45 @@ try {
       revision: child.revision,
     })
   ).task;
-  root = (await req('/tasks/' + root.id, 'PATCH', {assignedDate:'2035-01-09',revision:root.revision})).task;
+  const dayMoved = await req('/tasks/' + root.id, 'PATCH', {
+    assignedDate: '2035-01-09',
+    revision: root.revision,
+  });
+  assert.equal(
+    dayMoved.tasks.length,
+    3,
+    'Same-week day moves return updated child revisions',
+  );
+  root = dayMoved.task;
   assert.equal(root.assignedDate, '2035-01-09');
-  const later = await req('/tasks/' + root.id, 'PATCH', {week:'someday',revision:root.revision});
+  const scheduled = await req('/tasks?week=' + next);
+  assert.ok(
+    scheduled.tasks
+      .filter((t) => ids.includes(t.id))
+      .every((t) => t.assignedDate === '2035-01-09'),
+    'Subtasks follow their parent date',
+  );
+  await req(
+    '/tasks/' + grandchild.id,
+    'PATCH',
+    {
+      parentId: child.id,
+      revision: scheduled.tasks.find((t) => t.id === grandchild.id).revision,
+    },
+    400,
+  );
+  const later = await req('/tasks/' + root.id, 'PATCH', {
+    week: 'someday',
+    revision: root.revision,
+  });
   root = later.task;
   assert.equal(root.assignedDate, null);
   assert.equal(later.tasks.length, 3);
-  assert.ok(later.tasks.every(t => t.week === 'someday'));
-  assert.ok((await req('/tasks?week=' + week)).tasks.some(t => t.id === root.id), 'Some day is shared across weeks');
+  assert.ok(later.tasks.every((t) => t.week === 'someday'));
+  assert.ok(
+    (await req('/tasks?week=' + week)).tasks.some((t) => t.id === root.id),
+    'Some day is shared across weeks',
+  );
   await req('/tasks/' + root.id + '?revision=' + root.revision, 'DELETE');
   state = await req('/tasks?week=' + next);
   assert.ok(state.tasks.every((t) => !ids.includes(t.id)));

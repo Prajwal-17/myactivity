@@ -15,7 +15,7 @@
     "check": "tsc --noEmit && oxlint app components/task-editor.tsx components/task-list.tsx components/subtask-outline.tsx lib/parse-task-paste.ts components/task-images.tsx lib/compress-image.ts hooks/use-planner.ts lib/offline.ts components/offline-status.tsx lib/tasks.ts lib/task-tree.ts lib/task-history.ts lib/auth-origins.ts components/task-selection.tsx server db/schema.ts",
     "test:api": "node tests/api.mjs",
     "db:local": "wrangler d1 migrations apply DB --local --config wrangler.jsonc",
-    "test": "node tests/task-tree.mjs && node tests/planner.mjs && node tests/google-auth.mjs && node tests/paste.mjs && node tests/auth-origins.mjs && node tests/offline.mjs && node tests/extension.mjs && node tests/task-history.mjs",
+    "test": "node tests/calendar.mjs && node tests/task-tree.mjs && node tests/planner.mjs && node tests/google-auth.mjs && node tests/paste.mjs && node tests/auth-origins.mjs && node tests/offline.mjs && node tests/extension.mjs && node tests/task-history.mjs",
     "db:remote": "wrangler d1 migrations apply DB --remote --config wrangler.jsonc",
     "deploy": "pnpm build && wrangler deploy --config dist/server/wrangler.json",
     "test:offline:browser": "node tests/browser-offline.mjs",

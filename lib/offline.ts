@@ -150,15 +150,17 @@ export function materialize(state: OfflineState) {
       const old = tasks.find((t) => t.id === job.id);
       const moving = old && job.patch.week && job.patch.week !== old.week;
       const subtree = new Set(
-        moving ? descendants(tasks, job.id).map((t) => t.id) : [],
+        moving || job.patch.assignedDate !== undefined
+          ? descendants(tasks, job.id).map((t) => t.id)
+          : [],
       );
       tasks = tasks.map((task) => {
         if (task.id !== job.id)
           return subtree.has(task.id)
             ? {
                 ...task,
-                week: job.patch.week!,
-                assignedDate: null,
+                week: job.patch.week ?? task.week,
+                assignedDate: job.patch.assignedDate ?? null,
                 revision: task.revision + 1,
               }
             : task;

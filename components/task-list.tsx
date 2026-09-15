@@ -7,23 +7,29 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { StickyNote, Trash2 } from 'lucide-react';
+import { StickyNote, ImageIcon, Trash2 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { TaskEditor } from '@/components/task-editor';
-import { completionLabel, dateKey, type Task } from '@/lib/tasks';
-import { outlineRows, type DropPlan } from '@/lib/task-tree';
+import {
+  completionLabel,
+  children,
+  dateKey,
+  parseDate,
+  type Task,
+} from '@/lib/tasks';
+import { type DropPlan } from '@/lib/task-tree';
 
 export function Complete({ task, toggle }: { task: Task; toggle: () => void }) {
   return (
-    <span className="complete-hitbox inline-flex h-[var(--row-height,40px)] w-8 shrink-0 items-center pl-0.5">
+    <span className="complete-hitbox">
       <Checkbox
-        className="complete"
+        className="complete rounded-full"
         checked={Boolean(task.completedAt)}
         onCheckedChange={toggle}
         aria-label={`${task.completedAt ? 'Reopen' : 'Complete'} ${task.title || 'task'}`}
         title={
           task.completedDate
-            ? `Completed ${task.completedDate}`
+            ? `Completed ${completionLabel(task.completedDate)} · click to reopen`
             : 'Mark complete'
         }
       />
@@ -70,7 +76,8 @@ export function TaskRow({
   open,
   ghost,
   onDelete,
-  hasChildren = false,
+  subtasks = [],
+  hasImage = false,
 }: {
   task: Task;
   depth: number;
@@ -78,7 +85,8 @@ export function TaskRow({
   open: (id: string) => void;
   ghost: boolean;
   onDelete?: (id: string) => void;
-  hasChildren?: boolean;
+  subtasks?: Task[];
+  hasImage?: boolean;
 }) {
   const { attributes, listeners, setNodeRef } = useSortable({ id: task.id });
   const selection = useSelection();
@@ -101,18 +109,6 @@ export function TaskRow({
       data-task-id={task.id}
       data-depth={depth}
     >
-      <Complete task={task} toggle={() => toggle(task)} />
-      {task.assignedDate && (
-        <span
-          className={cn(
-            'assigned-date shrink-0 pt-[var(--row-pad)] pr-2 text-xs leading-[22px] whitespace-nowrap text-muted-foreground tabular-nums',
-            task.assignedDate === dateKey(new Date()) &&
-              'today-date text-primary',
-          )}
-        >
-          {completionLabel(task.assignedDate)}
-        </span>
-      )}
       <button
         className="task-body flex min-w-0 flex-1 cursor-grab touch-pan-y items-start gap-1.5 self-stretch py-[var(--row-pad)] text-left leading-[22px] select-none active:cursor-grabbing focus:outline-none [&:focus-visible_.task-label]:underline [&:focus-visible_.task-label]:decoration-primary/60 [&:focus-visible_.task-label]:underline-offset-4"
         {...attributes}
@@ -144,20 +140,13 @@ export function TaskRow({
         }}
         aria-label={`Open ${task.title || 'untitled task'}`}
       >
-        {task.notes && (
-          <StickyNote
-            size={14}
-            className="note-indicator mt-1 shrink-0 text-muted-foreground"
-            aria-label="Has notes"
-          />
-        )}
         <span
           className={cn(
             'task-label max-w-[80ch] whitespace-pre-wrap wrap-anywhere transition-colors',
             nested
               ? 'text-[15px] text-[#cdcdd1]'
               : 'text-base/[22px] text-foreground',
-            hasChildren && 'font-medium text-foreground',
+
             task.completedAt &&
               'text-muted-foreground/70 line-through decoration-muted-foreground/40',
           )}
@@ -165,7 +154,16 @@ export function TaskRow({
           {task.title || 'Untitled task'}
         </span>
       </button>
-      <CompletionDate task={task} />
+      <button
+        className="task-details-indicators"
+        onClick={() => open(task.id)}
+        aria-label={`Details for ${task.title || 'task'}`}
+      >
+        {task.notes && <StickyNote size={14} aria-label="Has notes" />}
+        {hasImage && <ImageIcon size={14} aria-label="Has images" />}
+        {subtasks.length > 0 && <SubtaskProgress tasks={subtasks} />}
+      </button>
+      <Complete task={task} toggle={() => toggle(task)} />
       {onDelete && (
         <button
           className="subtask-delete ml-1 flex h-[var(--row-height)] w-6 shrink-0 items-center justify-center text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-60"
@@ -211,8 +209,46 @@ export function TaskInput({
     </div>
   );
 }
+export function SubtaskProgress({ tasks }: { tasks: Task[] }) {
+  const done = tasks.filter((t) => t.completedAt).length;
+  return (
+    <span
+      className="subtask-progress"
+      title={`${done} of ${tasks.length} subtasks complete`}
+    >
+      <svg
+        viewBox="0 0 20 20"
+        width="19"
+        height="19"
+        aria-label={`${done} of ${tasks.length} subtasks complete, ${tasks.length - done} remaining`}
+      >
+        <circle
+          cx="10"
+          cy="10"
+          r="7"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          opacity="0.25"
+        />
+        <circle
+          cx="10"
+          cy="10"
+          r="7"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2"
+          pathLength="100"
+          strokeDasharray={`${(done / tasks.length) * 100} 100`}
+          transform="rotate(-90 10 10)"
+        />
+      </svg>
+    </span>
+  );
+}
 export function TaskSection({
   week,
+  date = null,
   tasks,
   onAdd,
   onPasteTasks,
@@ -221,8 +257,11 @@ export function TaskSection({
   someday = false,
   plan,
   draggedIds,
+  imageTaskIds = new Set(),
+  hideCompleted = false,
 }: {
   week: string;
+  date?: string | null;
   tasks: Task[];
   onAdd: (title: string) => void;
   onPasteTasks?: (text: string) => boolean;
@@ -231,57 +270,95 @@ export function TaskSection({
   someday?: boolean;
   plan: DropPlan | null;
   draggedIds: Set<string>;
+  imageTaskIds?: Set<string>;
+  hideCompleted?: boolean;
 }) {
-  const { setNodeRef } = useDroppable({ id: `section:${week}` });
-  const rows = outlineRows(tasks),
-    guide = plan?.week === week ? plan : null;
+  const { setNodeRef, isOver } = useDroppable({
+    id: `section:${someday ? 'someday' : date}`,
+  });
+  const rows = children(tasks, null).filter(
+    (t) =>
+      t.week === week &&
+      (someday || t.assignedDate === date) &&
+      (!hideCompleted ||
+        !t.completedAt ||
+        children(tasks, t.id).some((c) => !c.completedAt)),
+  );
+  const guide =
+    plan?.week === week && (plan.assignedDate ?? null) === date ? plan : null;
+  const day = date ? parseDate(date) : null;
+  const title = day
+    ? day.toLocaleDateString('en', { day: 'numeric', month: 'short' })
+    : 'Someday';
   return (
     <section
       ref={setNodeRef}
       className={cn(
-        'task-section relative',
-        someday ? 'someday mt-7 max-[700px]:mt-5' : 'this-week',
+        'task-section',
+        someday && 'someday',
+        date === dateKey(new Date()) && 'is-today',
+        isOver && 'drop-active',
       )}
-      aria-label={someday ? 'Some day' : 'Weekly tasks'}
+      aria-label={
+        someday
+          ? 'Someday'
+          : day!.toLocaleDateString('en', {
+              weekday: 'long',
+              month: 'short',
+              day: 'numeric',
+            })
+      }
     >
-      {someday && (
-        <h2 className="mb-1.5 px-2 text-base font-medium tracking-[-0.3px] text-muted-foreground">
-          Some day
-        </h2>
-      )}
-      <div className="task-rows relative">
+      <h2 className="day-heading">
+        <span>{title}</span>
+        {day && (
+          <span className="day-name">
+            {day.toLocaleDateString('en', { weekday: 'short' })}
+          </span>
+        )}
+      </h2>
+      <div className="task-rows">
         <SortableContext
-          items={rows.map((r) => r.task.id)}
+          items={rows.map((t) => t.id)}
           strategy={verticalListSortingStrategy}
         >
-          {rows.map(({ task, depth }, index) => (
-            <div
-              key={task.id}
-              className={cn(
-                'relative',
-                depth === 0 &&
-                  index > 0 &&
-                  (rows[index - 1].depth > 0 ? 'mt-3' : 'mt-1'),
+          {rows.map((task) => (
+            <div key={task.id} className="relative">
+              {guide?.beforeId === task.id && (
+                <DropGuide plan={guide} rootLabel={title} />
               )}
-            >
-              {guide?.beforeId === task.id && <DropGuide plan={guide} />}
               <TaskRow
-                {...{ task, depth, toggle, open }}
-                hasChildren={tasks.some((t) => t.parentId === task.id)}
+                task={task}
+                depth={0}
+                toggle={toggle}
+                open={open}
                 ghost={draggedIds.has(task.id)}
+                subtasks={children(tasks, task.id)}
+                hasImage={imageTaskIds.has(task.id)}
               />
             </div>
           ))}
         </SortableContext>
         <div className="relative">
-          {guide && !guide.beforeId && <DropGuide plan={guide} />}
+          {guide && !guide.beforeId && (
+            <DropGuide plan={guide} rootLabel={title} />
+          )}
           <TaskInput
             onAdd={onAdd}
             onPasteTasks={onPasteTasks}
-            label={someday ? 'New some day task' : 'New weekly task'}
-            placeholder={someday ? 'Something for later…' : 'Write a task…'}
+            label={someday ? 'New someday task' : `New task for ${title}`}
+            placeholder="Add a task…"
           />
         </div>
+        <div
+          className="empty-rules"
+          style={
+            {
+              '--empty-lines': Math.max(0, (someday ? 3 : 8) - rows.length - 1),
+            } as React.CSSProperties
+          }
+          aria-hidden="true"
+        />
       </div>
     </section>
   );
