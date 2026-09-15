@@ -6,9 +6,10 @@
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
     {
-      "binding": "arc",
+      "binding": "DB",
       "database_name": "arc",
       "database_id": "33abcc92-5a02-4069-817d-785f220e6f0c",
+      "migrations_dir": "drizzle",
     },
   ],
   "r2_buckets": [
