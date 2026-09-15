@@ -26,7 +26,6 @@ import {
   Calendar as CalendarIcon,
   CalendarDays,
   MoreHorizontal,
-  Check,
   ChevronLeft,
   ChevronRight,
   LoaderCircle,
@@ -57,6 +56,7 @@ import {
   shiftWeek,
   type Task,
 } from '@/lib/tasks';
+import { CheckboxMark } from '@/components/ui/checkbox';
 import { Calendar } from '@/components/ui/calendar';
 import { SubtaskOutline } from '@/components/subtask-outline';
 import { TaskImages } from '@/components/task-images';
@@ -500,13 +500,13 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
         </div>
         <nav
           className={cn(
-            'week-navigation flex items-center gap-1 [&>.icon-button]:bg-accent/40 [&_.today-button]:w-auto [&_.today-button]:min-w-17.5 [&_.today-button]:pt-0 [&_.today-button]:pr-2.25 [&_.today-button]:pb-0 [&_.today-button]:pl-2.25 [&_.today-button]:mr-1.25 [&_.today-button]:rounded-[10px] [&_.today-button]:gap-1.5 [&_.today-button]:text-muted-foreground max-[700px]:gap-0.75',
+            'week-navigation flex items-center gap-1 [&_.today-button]:w-auto [&_.today-button]:min-w-17.5 [&_.today-button]:pt-0 [&_.today-button]:pr-2.25 [&_.today-button]:pb-0 [&_.today-button]:pl-2.25 [&_.today-button]:mr-1.25 [&_.today-button]:rounded-[4px] [&_.today-button]:gap-1.5 [&_.today-button]:text-muted-foreground max-[700px]:gap-0.75',
           )}
           aria-label="Week navigation"
         >
           <button
             className={cn(
-              `icon-button inline-flex items-center justify-center rounded-full w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8 today-button [&_span]:text-[11px] [&_span]:font-[550] [&_span]:tabular-nums [&_span]:whitespace-nowrap [&.is-current]:text-primary ${week === runningWeek ? 'is-current' : ''}`,
+              `icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8 today-button [&_span]:text-[11px] [&_span]:font-[550] [&_span]:tabular-nums [&_span]:whitespace-nowrap [&.is-current]:text-primary ${week === runningWeek ? 'is-current' : ''}`,
             )}
             aria-label={`Back to current week, W-${weekNumber(runningWeek)}`}
             title={`This week · ${weekRange(runningWeek)}`}
@@ -517,7 +517,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
           </button>
           <button
             className={cn(
-              'icon-button inline-flex items-center justify-center rounded-full w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8',
+              'icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8',
             )}
             aria-label="Previous week"
             onClick={() => navigate(shiftWeek(week, -1))}
@@ -526,7 +526,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
           </button>
           <button
             className={cn(
-              'icon-button inline-flex items-center justify-center rounded-full w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8',
+              'icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8',
             )}
             aria-label="Next week"
             onClick={() => navigate(shiftWeek(week, 1))}
@@ -536,7 +536,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
           <Popover>
             <PopoverTrigger
               className={cn(
-                'icon-button inline-flex items-center justify-center rounded-full w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8 account-button ml-3.25 max-[700px]:ml-1.25',
+                'icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8 account-button ml-3.25 max-[700px]:ml-1.25',
               )}
               aria-label="Account"
             >
@@ -627,17 +627,10 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
           {dragged && (
             <div
               className={cn(
-                'drag-preview text-base leading-[1.45] bg-popover text-foreground border-0 rounded-[5px] py-2.75 px-3.5 shadow-[0_10px_32px_#0007] max-w-160 cursor-grabbing flex items-center gap-3',
+                'drag-preview text-base leading-[1.45] bg-popover text-foreground border-0 rounded-[4px] py-2.75 px-3.5 shadow-[0_10px_32px_#0007] max-w-160 cursor-grabbing flex items-center gap-3',
               )}
             >
-              <span
-                className={cn(
-                  `check-preview w-4.5 h-4.5 shrink-0 border border-checkbox-border rounded-[5px] bg-checkbox shadow-[inset_0_1px_1px_#ffffff08] [transition:background_150ms_ease,_border-color_150ms_ease,_transform_150ms_ease] [&.checked]:bg-primary [&.checked]:border-primary [&.checked]:text-primary-foreground [&.checked]:shadow-[0_1px_3px_#0004] max-[700px]:w-4.5 max-[700px]:h-4.5 inline-flex items-center justify-center ${dragged.completedAt ? 'checked' : ''}`,
-                )}
-                aria-hidden="true"
-              >
-                {dragged.completedAt && <Check size={12} strokeWidth={2.5} />}
-              </span>
+              <CheckboxMark checked={Boolean(dragged.completedAt)} />
               <span className={cn('whitespace-pre-wrap')}>{dragged.title}</span>
               {draggedIds.size > 1 && (
                 <span
@@ -677,7 +670,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
           }}
           showCloseButton={false}
           className={cn(
-            'task-drawer flex flex-col bg-popover w-[min(560px,_calc(100vw_-_48px))] max-w-none max-h-[min(720px,_calc(100dvh_-_80px))] top-[50%] left-[50%] [translate:-50%_-50%] my-0 mx-0 py-0 px-0 border-0 rounded-[20px] ring-0 gap-0 shadow-[0_20px_80px_#0006] outline-none overflow-hidden animate-none [transition:opacity_150ms_ease,_scale_150ms_ease,_translate_180ms_ease] data-starting-style:opacity-0 data-starting-style:scale-98 data-ending-style:opacity-0 data-ending-style:scale-98 [&_textarea]:outline-none [&_textarea]:border-0 [&_textarea]:shadow-none [&_textarea:focus]:outline-none [&_textarea:focus]:border-0 [&_textarea:focus]:shadow-none [&_textarea:focus-visible]:outline-none [&_textarea:focus-visible]:border-0 [&_textarea:focus-visible]:shadow-none [&_.subtask-title:focus-visible]:outline-none [&_.subtask-title:focus-visible]:shadow-none [&_.subtask-title:focus-visible]:underline [&_.subtask-title:focus-visible]:underline-offset-4 [&_.subtask-title:focus-visible]:decoration-primary/60 max-[700px]:top-auto max-[700px]:bottom-0 max-[700px]:left-0 max-[700px]:[translate:0_0] max-[700px]:w-full max-[700px]:max-h-[90dvh] max-[700px]:rounded-t-[20px] max-[700px]:rounded-b-none max-[700px]:data-starting-style:[translate:0_30px] max-[700px]:data-starting-style:scale-100 max-[700px]:data-ending-style:[translate:0_30px] max-[700px]:data-ending-style:scale-100 sm:max-w-none data-open:animate-none data-closed:animate-none',
+            'task-drawer flex flex-col bg-popover w-[min(560px,_calc(100vw_-_48px))] max-w-none max-h-[min(720px,_calc(100dvh_-_80px))] top-[50%] left-[50%] [translate:-50%_-50%] my-0 mx-0 py-0 px-0 border-0 rounded-[12px] ring-0 gap-0 shadow-[0_20px_80px_#0006] outline-none overflow-hidden animate-none [transition:opacity_150ms_ease,_scale_150ms_ease,_translate_180ms_ease] data-starting-style:opacity-0 data-starting-style:scale-98 data-ending-style:opacity-0 data-ending-style:scale-98 [&_textarea]:outline-none [&_textarea]:border-0 [&_textarea]:shadow-none [&_textarea:focus]:outline-none [&_textarea:focus]:border-0 [&_textarea:focus]:shadow-none [&_textarea:focus-visible]:outline-none [&_textarea:focus-visible]:border-0 [&_textarea:focus-visible]:shadow-none [&_.subtask-title:focus-visible]:outline-none [&_.subtask-title:focus-visible]:shadow-none [&_.subtask-title:focus-visible]:underline [&_.subtask-title:focus-visible]:underline-offset-4 [&_.subtask-title:focus-visible]:decoration-primary/60 max-[700px]:top-auto max-[700px]:bottom-0 max-[700px]:left-0 max-[700px]:[translate:0_0] max-[700px]:w-full max-[700px]:max-h-[90dvh] max-[700px]:rounded-t-[16px] max-[700px]:rounded-b-none max-[700px]:data-starting-style:[translate:0_30px] max-[700px]:data-starting-style:scale-100 max-[700px]:data-ending-style:[translate:0_30px] max-[700px]:data-ending-style:scale-100 sm:max-w-none data-open:animate-none data-closed:animate-none',
           )}
         >
           {current && (
@@ -871,7 +864,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
                 </div>
                 <button
                   className={cn(
-                    'icon-button inline-flex items-center justify-center rounded-full w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8',
+                    'icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8',
                   )}
                   aria-label="Close task details"
                   onClick={() => select(null)}
@@ -886,7 +879,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
               >
                 <div
                   className={cn(
-                    'drawer-title-row flex items-start gap-0 pb-0 [&_.complete-hitbox]:h-9 [&_.complete-hitbox]:min-w-8 [&_.complete-hitbox]:w-8 [&_.complete-hitbox]:pr-2.25 [&_.completion-date]:mt-1.5 max-[700px]:[&_.completion-date]:mt-1.25',
+                    'drawer-title-row flex items-start gap-0 pb-0 [&_.complete-hitbox]:h-9 [&_.complete-hitbox]:min-w-8 [&_.complete-hitbox]:w-8 [&_.completion-date]:mt-1.5 max-[700px]:[&_.completion-date]:mt-1.25',
                   )}
                 >
                   <Complete task={current} toggle={() => toggle(current)} />

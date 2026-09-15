@@ -14,9 +14,9 @@ import { outlineRows, type DropPlan } from '@/lib/task-tree';
 
 export function Complete({ task, toggle }: { task: Task; toggle: () => void }) {
   return (
-    <span className="complete-hitbox inline-flex h-10 w-8 shrink-0 items-center pl-0.5">
+    <span className="complete-hitbox inline-flex h-[var(--row-height,40px)] w-8 shrink-0 items-center pl-0.5">
       <Checkbox
-        className="complete size-[18px] rounded-[6px] border border-checkbox-border bg-checkbox shadow-[inset_0_1px_2px_#0003,inset_0_1px_0_#ffffff08] transition-[background,border-color,transform,box-shadow] duration-150 hover:border-primary/70 hover:bg-primary/10 active:scale-[0.88] data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-checked:shadow-[0_1px_4px_#0003,inset_0_1px_0_#ffffff30] focus-visible:ring-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary/60 focus-visible:outline-offset-3 after:-inset-1.5 dark:bg-checkbox dark:data-checked:bg-primary [&_[data-slot=checkbox-indicator]]:animate-[check-in_160ms_ease-out] [&_svg]:size-3 [&_svg]:stroke-[2.5]"
+        className="complete"
         checked={Boolean(task.completedAt)}
         onCheckedChange={toggle}
         aria-label={`${task.completedAt ? 'Reopen' : 'Complete'} ${task.title || 'task'}`}
@@ -32,7 +32,7 @@ export function Complete({ task, toggle }: { task: Task; toggle: () => void }) {
 export function CompletionDate({ task }: { task: Task }) {
   return task.completedDate ? (
     <span
-      className="completion-date mt-2.5 ml-2 shrink-0 whitespace-nowrap text-xs leading-5 text-primary/90 tabular-nums"
+      className="completion-date mt-[calc(var(--row-pad,9px)+1px)] ml-2 shrink-0 whitespace-nowrap text-xs leading-5 text-primary/90 tabular-nums"
       title={`Completed ${task.completedDate}`}
     >
       {completionLabel(task.completedDate)}
@@ -54,7 +54,7 @@ export function DropGuide({
       data-drop-parent={plan.parentId ?? 'root'}
     >
       <span className="relative block h-0.5 rounded-full bg-primary before:absolute before:-left-0.5 before:-top-0.5 before:size-1.5 before:rounded-full before:bg-primary" />
-      <span className="absolute right-1 bottom-1.5 max-w-[75%] truncate rounded-md bg-accent px-2 py-1 text-xs text-foreground shadow-lg">
+      <span className="absolute right-1 bottom-1.5 max-w-[75%] truncate rounded-sm bg-accent px-2 py-1 text-xs text-foreground shadow-lg">
         {plan.parentId
           ? `Subtask of ${plan.parentTitle || 'untitled task'}`
           : rootLabel}
@@ -69,6 +69,7 @@ export function TaskRow({
   open,
   ghost,
   onDelete,
+  hasChildren = false,
 }: {
   task: Task;
   depth: number;
@@ -76,13 +77,18 @@ export function TaskRow({
   open: (id: string) => void;
   ghost: boolean;
   onDelete?: (id: string) => void;
+  hasChildren?: boolean;
 }) {
   const { attributes, listeners, setNodeRef } = useSortable({ id: task.id });
+  const nested = depth > 0 || Boolean(onDelete);
   return (
     <div
       ref={setNodeRef}
       className={cn(
-        'task-row group relative ml-[calc(var(--depth)*var(--indent))] flex min-h-10 items-start rounded-lg px-2 transition-colors duration-100 hover:bg-accent/60',
+        'task-row group relative ml-[calc(var(--depth)*var(--indent))] flex min-h-[var(--row-height)] items-start px-2 transition-colors duration-100 hover:bg-accent/50',
+        nested
+          ? '[--row-height:32px] [--row-pad:5px]'
+          : '[--row-height:40px] [--row-pad:9px]',
         ghost && 'dragging pointer-events-none opacity-20',
         task.completedAt && 'finished',
       )}
@@ -94,7 +100,7 @@ export function TaskRow({
       {task.assignedDate && (
         <span
           className={cn(
-            'assigned-date shrink-0 pt-[9px] pr-2 text-xs leading-[22px] whitespace-nowrap text-muted-foreground tabular-nums',
+            'assigned-date shrink-0 pt-[var(--row-pad)] pr-2 text-xs leading-[22px] whitespace-nowrap text-muted-foreground tabular-nums',
             task.assignedDate === dateKey(new Date()) &&
               'today-date text-primary',
           )}
@@ -103,7 +109,7 @@ export function TaskRow({
         </span>
       )}
       <button
-        className="task-body flex min-w-0 flex-1 cursor-grab touch-pan-y items-start gap-1.5 self-stretch py-[9px] text-left leading-[22px] select-none active:cursor-grabbing focus:outline-none [&:focus-visible_.task-label]:underline [&:focus-visible_.task-label]:decoration-primary/60 [&:focus-visible_.task-label]:underline-offset-4"
+        className="task-body flex min-w-0 flex-1 cursor-grab touch-pan-y items-start gap-1.5 self-stretch py-[var(--row-pad)] text-left leading-[22px] select-none active:cursor-grabbing focus:outline-none [&:focus-visible_.task-label]:underline [&:focus-visible_.task-label]:decoration-primary/60 [&:focus-visible_.task-label]:underline-offset-4"
         {...attributes}
         {...listeners}
         onClick={() => open(task.id)}
@@ -118,7 +124,9 @@ export function TaskRow({
         )}
         <span
           className={cn(
-            'task-label max-w-[80ch] text-[15px] whitespace-pre-wrap wrap-anywhere transition-colors',
+            'task-label max-w-[80ch] whitespace-pre-wrap wrap-anywhere transition-colors',
+            nested ? 'text-[15px] text-[#cdcdd1]' : 'text-base/[22px] text-foreground',
+            hasChildren && 'font-medium text-foreground',
             task.completedAt &&
               'text-muted-foreground/70 line-through decoration-muted-foreground/40',
           )}
@@ -129,7 +137,7 @@ export function TaskRow({
       <CompletionDate task={task} />
       {onDelete && (
         <button
-          className="subtask-delete ml-1 flex h-10 w-6 shrink-0 items-center justify-center text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-60"
+          className="subtask-delete ml-1 flex h-[var(--row-height)] w-6 shrink-0 items-center justify-center text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-60"
           aria-label={`Delete subtask ${task.title}`}
           onClick={() => onDelete(task.id)}
         >
@@ -155,7 +163,7 @@ export function TaskInput({
   return (
     <div
       className={cn(
-        'task-input min-h-10 pl-10 [&_textarea]:min-h-10 [&_textarea]:w-full [&_textarea]:py-[9px] [&_textarea]:text-[15px] [&_textarea]:leading-[22px] [&_textarea]:outline-none [&_textarea::placeholder]:text-muted-foreground/75 max-[700px]:[&_textarea]:text-base',
+        'task-input min-h-8 pl-10 [&_textarea]:min-h-8 [&_textarea]:w-full [&_textarea]:py-[5px] [&_textarea]:text-[15px] [&_textarea]:leading-[22px] [&_textarea]:outline-none [&_textarea::placeholder]:text-muted-foreground/75 max-[700px]:[&_textarea]:text-base',
         className,
       )}
     >
@@ -215,11 +223,20 @@ export function TaskSection({
           items={rows.map((r) => r.task.id)}
           strategy={verticalListSortingStrategy}
         >
-          {rows.map(({ task, depth }) => (
-            <div key={task.id} className="relative">
+          {rows.map(({ task, depth }, index) => (
+            <div
+              key={task.id}
+              className={cn(
+                'relative',
+                depth === 0 &&
+                  index > 0 &&
+                  (rows[index - 1].depth > 0 ? 'mt-3' : 'mt-1'),
+              )}
+            >
               {guide?.beforeId === task.id && <DropGuide plan={guide} />}
               <TaskRow
                 {...{ task, depth, toggle, open }}
+                hasChildren={tasks.some((t) => t.parentId === task.id)}
                 ghost={draggedIds.has(task.id)}
               />
             </div>

@@ -1,32 +1,32 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @theme inline {
-  --color-background: #141518;
-  --color-foreground: #e7e8ed;
-  --color-popover: #1d1f24;
-  --color-popover-foreground: #e7e8ed;
-  --color-muted: #272a31;
-  --color-muted-foreground: #9a9eab;
-  --color-border: #343740;
-  --color-primary: #aea8eb;
-  --color-primary-foreground: #242033;
-  --color-accent: #272a31;
-  --color-accent-foreground: #e7e8ed;
-  --color-ring: #86829f;
+  --color-background: #000000;
+  --color-foreground: #f4f4f5;
+  --color-popover: #202022;
+  --color-popover-foreground: #f4f4f5;
+  --color-muted: #29292c;
+  --color-muted-foreground: #a0a0a5;
+  --color-border: #353538;
+  --color-primary: #7886ff;
+  --color-primary-foreground: #080a18;
+  --color-accent: #29292c;
+  --color-accent-foreground: #f4f4f5;
+  --color-ring: #7c7c82;
   --color-destructive: #ed9a9a;
-  --color-checkbox: #202228;
-  --color-checkbox-border: #696d7b;
+  --color-checkbox: #202022;
+  --color-checkbox-border: #77777d;
   --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
-  --radius-xl: 18px;
+  --radius-md: 4px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
   --font-sans: 'Inter Variable', 'Helvetica Neue', Arial, sans-serif;
 }
 :root {
   color-scheme: dark;
-  --ink: #e7e8ed;
-  --muted: #9a9eab;
-  --blue: #aea8eb;
+  --ink: #f4f4f5;
+  --muted: #a0a0a5;
+  --blue: #7886ff;
   --indent: 24px;
 }
 @layer base {
@@ -75,7 +75,7 @@
   }
   button:focus-visible,
   a:focus-visible {
-    outline: 1px solid #86829f;
+    outline: 1px solid #7c7c82;
     outline-offset: 3px;
     box-shadow: none;
   }
@@ -91,16 +91,6 @@
     background: #626ba752;
   }
 }
-@keyframes check-in {
-  from {
-    opacity: 0;
-    transform: scale(0.6);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
 .planner-toast[data-sonner-toast][data-styled='true'] {
   padding: 16px 42px 16px 16px;
   background: var(--color-popover);
@@ -108,7 +98,7 @@
   color: #ededf2;
   font-family: var(--font-sans);
   font-size: 14px;
-  border-radius: 12px;
+  border-radius: 6px;
   box-shadow: 0 8px 28px #0005;
 }
 [data-sonner-toast].planner-toast [data-close-button] {

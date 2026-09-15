@@ -1,28 +1,50 @@
 'use client';
-
 import { Checkbox as CheckboxPrimitive } from '@base-ui/react/checkbox';
-
-import { cn } from '@/lib/utils';
 import { CheckIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
 
+// The interactive checkbox and drag preview use exactly the same fixed geometry.
+const checkboxVisual =
+  'inline-flex box-border size-[18px] min-h-[18px] min-w-[18px] max-h-[18px] max-w-[18px] shrink-0 items-center justify-center rounded-[2px] border border-checkbox-border bg-transparent text-[#202022] data-checked:border-[#c8c8cc] data-checked:bg-[#c8c8cc]';
+function Tick() {
+  return (
+    <CheckIcon
+      size={12}
+      strokeWidth={2.2}
+      className="size-3 shrink-0"
+      aria-hidden="true"
+    />
+  );
+}
 function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
   return (
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        'peer relative flex size-4 shrink-0 items-center justify-center rounded-[4px] border border-input transition-colors outline-none group-has-disabled/field:opacity-50 group-has-[:focus-visible]/field-label:ring-0 group-has-[:focus-visible]/field-label:not-data-checked:border-input after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20 aria-invalid:aria-checked:border-primary dark:bg-input/30 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground group-has-[:focus-visible]/field-label:data-checked:border-primary dark:data-checked:bg-primary',
+        checkboxVisual,
+        'peer relative cursor-pointer outline-none transition-colors duration-100 hover:border-[#b0b0b5] after:absolute after:-inset-1.5 focus-visible:outline focus-visible:outline-1 focus-visible:outline-ring focus-visible:outline-offset-3 disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
       {...props}
     >
       <CheckboxPrimitive.Indicator
         data-slot="checkbox-indicator"
-        className="grid place-content-center text-current transition-none [&>svg]:size-3.5"
+        className="grid place-items-center"
       >
-        <CheckIcon />
+        <Tick />
       </CheckboxPrimitive.Indicator>
     </CheckboxPrimitive.Root>
   );
 }
-
-export { Checkbox };
+function CheckboxMark({ checked }: { checked: boolean }) {
+  return (
+    <span
+      aria-hidden="true"
+      data-checked={checked ? '' : undefined}
+      className={cn(checkboxVisual, 'check-preview')}
+    >
+      {checked && <Tick />}
+    </span>
+  );
+}
+export { Checkbox, CheckboxMark };

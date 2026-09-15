@@ -23,6 +23,8 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
+import { CheckboxMark } from './ui/checkbox';
+import { cn } from '@/lib/utils';
 import { TaskRow, TaskInput, DropGuide } from './task-list';
 import { descendants, type Task, type TaskPatch } from '@/lib/tasks';
 import { outlineRows, projectDrop, type DropPlan } from '@/lib/task-tree';
@@ -136,7 +138,7 @@ export function SubtaskOutline({
   return (
     <div
       data-dragging={Boolean(active)}
-      className="drawer-subtasks ml-6 mt-1 min-w-0 max-[700px]:ml-5"
+      className="drawer-subtasks ml-6 mt-3 min-w-0 max-[700px]:ml-5"
     >
       <DndContext
         sensors={sensors}
@@ -163,8 +165,14 @@ export function SubtaskOutline({
           items={rows.map((r) => r.task.id)}
           strategy={verticalListSortingStrategy}
         >
-          {rows.map(({ task, depth }) => (
-            <div key={task.id} className="relative">
+          {rows.map(({ task, depth }, index) => (
+            <div
+              key={task.id}
+              className={cn(
+                'relative',
+                depth === 0 && index > 0 && rows[index - 1].depth > 0 && 'mt-2',
+              )}
+            >
               {plan?.beforeId === task.id && (
                 <DropGuide plan={plan} rootLabel="Subtask" />
               )}
@@ -175,6 +183,7 @@ export function SubtaskOutline({
                 open={open}
                 ghost={excluded.has(task.id)}
                 onDelete={remove}
+                hasChildren={tasks.some((t) => t.parentId === task.id)}
               />
             </div>
           ))}
@@ -198,7 +207,12 @@ export function SubtaskOutline({
             }
           >
             {active && (
-              <div className="max-w-100 rounded-lg bg-accent px-3 py-2 text-[15px] leading-[22px] text-foreground shadow-xl whitespace-pre-wrap wrap-anywhere">
+              <div className="flex items-start gap-2 max-w-100 rounded-sm bg-popover px-3 py-2 text-[15px] leading-[22px] text-foreground shadow-xl whitespace-pre-wrap wrap-anywhere">
+                <CheckboxMark
+                  checked={Boolean(
+                    tasks.find((t) => t.id === active)?.completedAt,
+                  )}
+                />
                 {tasks.find((t) => t.id === active)?.title}
               </div>
             )}
