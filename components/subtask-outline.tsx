@@ -1,0 +1,211 @@
+'use client';
+import { useState } from 'react';
+import { useReducedMotion } from 'motion/react';
+import { haptic } from '@/lib/haptics';
+import { createPortal } from 'react-dom';
+import {
+  DndContext,
+  DragOverlay,
+  KeyboardSensor,
+  MouseSensor,
+  TouchSensor,
+  closestCenter,
+  pointerWithin,
+  useSensor,
+  useSensors,
+  type CollisionDetection,
+  type DragMoveEvent,
+  type DragEndEvent,
+  type KeyboardCoordinateGetter,
+} from '@dnd-kit/core';
+import {
+  SortableContext,
+  sortableKeyboardCoordinates,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { TaskRow, TaskInput, DropGuide } from './task-list';
+import { descendants, type Task, type TaskPatch } from '@/lib/tasks';
+import { outlineRows, projectDrop, type DropPlan } from '@/lib/task-tree';
+
+export function SubtaskOutline({
+  tasks,
+  parent,
+  toggle,
+  open,
+  remove,
+  patch,
+  add,
+  paste,
+}: {
+  tasks: Task[];
+  parent: Task;
+  toggle: (task: Task) => void;
+  open: (id: string) => void;
+  remove: (id: string) => void;
+  patch: (id: string, patch: TaskPatch) => void;
+  add: (title: string) => void;
+  paste: (text: string) => boolean;
+}) {
+  // Scope the projection to this editor's descendants. A root drop stays a child of the open task.
+  const scoped = descendants(tasks, parent.id)
+    .filter((t) => t.id !== parent.id)
+    .map((t) => (t.parentId === parent.id ? { ...t, parentId: null } : t));
+  const rows = outlineRows(scoped);
+  const reducedMotion = useReducedMotion();
+  const [active, setActive] = useState<string | null>(null),
+    [plan, setPlan] = useState<DropPlan | null>(null);
+  const excluded = new Set(
+    active ? descendants(scoped, active).map((t) => t.id) : [],
+  );
+  const indent = () => (window.innerWidth <= 700 ? 20 : 24);
+  const coordinates: KeyboardCoordinateGetter = (event, args) => {
+    if (event.code === 'ArrowRight' || event.code === 'ArrowLeft') {
+      event.preventDefault();
+      return {
+        ...args.currentCoordinates,
+        x:
+          args.currentCoordinates.x +
+          (event.code === 'ArrowRight' ? indent() : -indent()),
+      };
+    }
+    const next = sortableKeyboardCoordinates(event, args);
+    return next ? { ...next, x: args.currentCoordinates.x } : undefined;
+  };
+  const sensors = useSensors(
+    useSensor(MouseSensor, { activationConstraint: { distance: 5 } }),
+    useSensor(TouchSensor, {
+      activationConstraint: { delay: 200, tolerance: 6 },
+    }),
+    useSensor(KeyboardSensor, { coordinateGetter: coordinates }),
+  );
+  const collisionDetection: CollisionDetection = (args) => {
+    const valid = args.droppableContainers.filter(
+      (c) => !excluded.has(String(c.id)),
+    );
+    if (args.pointerCoordinates)
+      return pointerWithin({ ...args, droppableContainers: valid });
+    return closestCenter({
+      ...args,
+      droppableContainers: args.droppableContainers.filter(
+        (c) => !excluded.has(String(c.id)) || c.id === active,
+      ),
+    });
+  };
+  function projection(event: DragMoveEvent | DragEndEvent) {
+    if (!event.over) return null;
+    const activator = event.activatorEvent;
+    const start =
+      'clientY' in activator
+        ? Number(activator.clientY)
+        : 'touches' in activator
+          ? (activator as TouchEvent).touches[0]?.clientY
+          : undefined;
+    const rect = event.active.rect.current.translated;
+    const y =
+      start !== undefined
+        ? start + event.delta.y
+        : rect
+          ? rect.top + rect.height / 2
+          : 0;
+    const after =
+      activator.type === 'keydown'
+        ? rows.findIndex((r) => r.task.id === event.over!.id) >
+          rows.findIndex((r) => r.task.id === event.active.id)
+        : y >= event.over.rect.top + event.over.rect.height / 2;
+    return projectDrop(
+      scoped,
+      String(event.active.id),
+      String(event.over.id),
+      after,
+      event.delta.x,
+      indent(),
+    );
+  }
+  function finish(event: DragEndEvent) {
+    const next = projection(event);
+    if (next) {
+      haptic();
+      patch(String(event.active.id), {
+        parentId: next.parentId ?? parent.id,
+        position: next.position,
+      });
+    }
+    setActive(null);
+    setPlan(null);
+  }
+  return (
+    <div
+      data-dragging={Boolean(active)}
+      className="drawer-subtasks ml-6 mt-1 min-w-0 max-[700px]:ml-5"
+    >
+      <DndContext
+        sensors={sensors}
+        collisionDetection={collisionDetection}
+        onDragStart={(e) => {
+          haptic();
+          setActive(String(e.active.id));
+        }}
+        onDragMove={(e) => setPlan(projection(e))}
+        onDragOver={(e) => setPlan(projection(e))}
+        onDragEnd={finish}
+        onDragCancel={() => {
+          setActive(null);
+          setPlan(null);
+        }}
+        accessibility={{
+          screenReaderInstructions: {
+            draggable:
+              'Press Space to move a subtask. Use up and down to reorder, left and right to change nesting. Press Space to drop or Escape to cancel.',
+          },
+        }}
+      >
+        <SortableContext
+          items={rows.map((r) => r.task.id)}
+          strategy={verticalListSortingStrategy}
+        >
+          {rows.map(({ task, depth }) => (
+            <div key={task.id} className="relative">
+              {plan?.beforeId === task.id && (
+                <DropGuide plan={plan} rootLabel="Subtask" />
+              )}
+              <TaskRow
+                task={task}
+                depth={depth}
+                toggle={toggle}
+                open={open}
+                ghost={excluded.has(task.id)}
+                onDelete={remove}
+              />
+            </div>
+          ))}
+        </SortableContext>
+        <div className="relative">
+          {plan && !plan.beforeId && (
+            <DropGuide plan={plan} rootLabel="Subtask" />
+          )}
+          <TaskInput
+            label="New subtask"
+            placeholder="Add a subtask…"
+            onAdd={add}
+            onPasteTasks={paste}
+          />
+        </div>
+        {createPortal(
+          <DragOverlay
+            zIndex={100}
+            dropAnimation={
+              reducedMotion ? null : { duration: 140, easing: 'ease-out' }
+            }
+          >
+            {active && (
+              <div className="max-w-100 rounded-lg bg-accent px-3 py-2 text-[15px] leading-[22px] text-foreground shadow-xl whitespace-pre-wrap wrap-anywhere">
+                {tasks.find((t) => t.id === active)?.title}
+              </div>
+            )}
+          </DragOverlay>,
+          document.body,
+        )}
+      </DndContext>
+    </div>
+  );
+}

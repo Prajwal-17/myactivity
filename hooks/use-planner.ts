@@ -8,6 +8,8 @@ import {
   type TaskPatch,
 } from '@/lib/tasks';
 
+import { parseTaskPaste } from '@/lib/parse-task-paste';
+
 type Job =
   | { kind: 'create'; task: Task }
   | { kind: 'patch'; id: string; patch: TaskPatch }
@@ -230,6 +232,26 @@ export function usePlanner(week: string) {
     },
     [replace, enqueue],
   );
+  const paste = useCallback(
+    (text: string, parentId: string | null = null, targetWeek?: string) => {
+      // Validate everything before enqueueing anything; a failed paste never partially imports.
+      const parsed = parseTaskPaste(text);
+      const ids: string[] = [];
+      for (const item of parsed) {
+        const id = create(
+          item.parentIndex === null ? parentId : ids[item.parentIndex],
+          undefined,
+          item.title,
+          targetWeek,
+        );
+        ids.push(id);
+        if (item.completed)
+          patch(id, { completed: true, completedDate: dateKey(new Date()) });
+      }
+      return ids;
+    },
+    [create, patch],
+  );
   const remove = useCallback(
     (id: string) => {
       const ids = new Set(descendants(tasksRef.current, id).map((t) => t.id));
@@ -266,6 +288,7 @@ export function usePlanner(week: string) {
     tasks: tasks.filter((t) => t.week === week || t.week === 'someday'),
     tasksRef,
     create,
+    paste,
     patch,
     remove,
     loading,

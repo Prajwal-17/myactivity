@@ -1,13 +1,12 @@
 'use client';
 import { cn } from '@/lib/utils';
-import { useRef } from 'react';
 import { useDroppable } from '@dnd-kit/core';
 import {
   SortableContext,
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { StickyNote } from 'lucide-react';
+import { StickyNote, Trash2 } from 'lucide-react';
 import { Checkbox } from '@/components/ui/checkbox';
 import { TaskEditor } from '@/components/task-editor';
 import { completionLabel, dateKey, type Task } from '@/lib/tasks';
@@ -15,15 +14,9 @@ import { outlineRows, type DropPlan } from '@/lib/task-tree';
 
 export function Complete({ task, toggle }: { task: Task; toggle: () => void }) {
   return (
-    <span
-      className={cn(
-        'complete-hitbox inline-flex items-center shrink-0 w-8.75 h-11 pt-0 pr-2.75 pb-0 pl-0.75 max-[700px]:w-7.5 max-[700px]:min-w-7.5 max-[700px]:h-10.5 max-[700px]:pt-0 max-[700px]:pr-2.25 max-[700px]:pb-0 max-[700px]:pl-0',
-      )}
-    >
+    <span className="complete-hitbox inline-flex h-10 w-8 shrink-0 items-center pl-0.5">
       <Checkbox
-        className={cn(
-          'complete w-4.5 h-4.5 shrink-0 border border-[#65656d] rounded-[5px] bg-[#0b0b0d] shadow-[inset_0_1px_1px_#ffffff08] [transition:background_150ms_ease,_border-color_150ms_ease,_transform_150ms_ease] hover:border-[#a8a8b0] hover:bg-[#18181c] active:scale-90 data-checked:bg-[#dddde3] data-checked:border-[#dddde3] data-checked:text-[#202024] data-checked:shadow-[0_1px_3px_#0004] focus-visible:outline focus-visible:outline-1 focus-visible:outline-[#666670] focus-visible:outline-offset-4 focus-visible:shadow-none [&_[data-slot=checkbox-indicator]]:[animation:check-in_160ms_ease-out] [&_[data-slot=checkbox-indicator]_svg]:w-3 [&_[data-slot=checkbox-indicator]_svg]:h-3 [&_[data-slot=checkbox-indicator]_svg]:stroke-[2.5] focus-visible:ring-0 dark:bg-[#0b0b0d] dark:data-checked:bg-[#dddde3]',
-        )}
+        className="complete size-[18px] rounded-[6px] border border-checkbox-border bg-checkbox shadow-[inset_0_1px_2px_#0003,inset_0_1px_0_#ffffff08] transition-[background,border-color,transform,box-shadow] duration-150 hover:border-primary/70 hover:bg-primary/10 active:scale-[0.88] data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground data-checked:shadow-[0_1px_4px_#0003,inset_0_1px_0_#ffffff30] focus-visible:ring-0 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary/60 focus-visible:outline-offset-3 after:-inset-1.5 dark:bg-checkbox dark:data-checked:bg-primary [&_[data-slot=checkbox-indicator]]:animate-[check-in_160ms_ease-out] [&_svg]:size-3 [&_svg]:stroke-[2.5]"
         checked={Boolean(task.completedAt)}
         onCheckedChange={toggle}
         aria-label={`${task.completedAt ? 'Reopen' : 'Complete'} ${task.title || 'task'}`}
@@ -39,64 +32,59 @@ export function Complete({ task, toggle }: { task: Task; toggle: () => void }) {
 export function CompletionDate({ task }: { task: Task }) {
   return task.completedDate ? (
     <span
-      className={cn(
-        'completion-date self-start text-[13px] leading-[20px] text-primary py-0.5 px-1.5 bg-[#8a95ff10] rounded-[4px] mt-2.5 mr-0.25 mb-0 ml-3 whitespace-nowrap tabular-nums max-[700px]:text-xs max-[700px]:pt-0.25 max-[700px]:pr-1 max-[700px]:pb-0.25 max-[700px]:pl-1 max-[700px]:mt-2.75 max-[700px]:mr-0 max-[700px]:mb-0 max-[700px]:ml-1.5',
-      )}
+      className="completion-date mt-2.5 ml-2 shrink-0 whitespace-nowrap text-xs leading-5 text-primary/90 tabular-nums"
       title={`Completed ${task.completedDate}`}
     >
       {completionLabel(task.completedDate)}
     </span>
   ) : null;
 }
-function DropGuide({ plan }: { plan: DropPlan }) {
+export function DropGuide({
+  plan,
+  rootLabel = 'Main task',
+}: {
+  plan: DropPlan;
+  rootLabel?: string;
+}) {
   return (
     <output
-      className={cn(
-        'drop-guide absolute inset-x-0 top-[-1px] z-10 pointer-events-none pl-[calc(var(--depth)*var(--indent)_+_11px)] h-0.5',
-      )}
+      className="drop-guide pointer-events-none absolute inset-x-0 -top-px z-10 h-0.5 pl-[calc(var(--depth)*var(--indent)+10px)]"
       style={{ '--depth': plan.depth } as React.CSSProperties}
       data-drop-depth={plan.depth}
       data-drop-parent={plan.parentId ?? 'root'}
     >
-      <span
-        className={cn(
-          'drop-guide-line block h-0.5 bg-[#b5b5c0] relative shadow-[0_0_0_2px_#000]',
-        )}
-      />
-      <span
-        className={cn(
-          'drop-guide-label absolute right-1 bottom-1.25 max-w-[min(65%,_360px)] overflow-hidden text-ellipsis whitespace-nowrap py-1 px-1.75 rounded-[4px] bg-[#26262c] text-[#e8e8ed] text-xs leading-[1.4] shadow-[0_2px_8px_#0009]',
-        )}
-      >
+      <span className="relative block h-0.5 rounded-full bg-primary before:absolute before:-left-0.5 before:-top-0.5 before:size-1.5 before:rounded-full before:bg-primary" />
+      <span className="absolute right-1 bottom-1.5 max-w-[75%] truncate rounded-md bg-accent px-2 py-1 text-xs text-foreground shadow-lg">
         {plan.parentId
           ? `Subtask of ${plan.parentTitle || 'untitled task'}`
-          : 'Main task'}
+          : rootLabel}
       </span>
     </output>
   );
 }
-function TaskRow({
+export function TaskRow({
   task,
   depth,
   toggle,
   open,
   ghost,
+  onDelete,
 }: {
   task: Task;
   depth: number;
   toggle: (task: Task) => void;
   open: (id: string) => void;
   ghost: boolean;
+  onDelete?: (id: string) => void;
 }) {
-  const { attributes, listeners, setNodeRef } = useSortable({
-    id: task.id,
-    disabled: { droppable: ghost },
-  });
+  const { attributes, listeners, setNodeRef } = useSortable({ id: task.id });
   return (
     <div
       ref={setNodeRef}
       className={cn(
-        `task-row relative min-h-11 ml-[calc(var(--depth)*var(--indent))] px-2 rounded-md bg-black gap-0 hover:bg-[#101012] [&.dragging]:opacity-18 [&.dragging]:pointer-events-none max-[700px]:min-h-10.5 group flex items-start ${task.completedAt ? 'finished [&_.task-label]:line-through [&_.task-label]:text-[#7d7d86] [&_.task-label]:decoration-[#696972]' : ''} ${ghost ? 'dragging' : ''}`,
+        'task-row group relative ml-[calc(var(--depth)*var(--indent))] flex min-h-10 items-start rounded-lg px-2 transition-colors duration-100 hover:bg-accent/60',
+        ghost && 'dragging pointer-events-none opacity-20',
+        task.completedAt && 'finished',
       )}
       style={{ '--depth': depth } as React.CSSProperties}
       data-task-id={task.id}
@@ -106,16 +94,16 @@ function TaskRow({
       {task.assignedDate && (
         <span
           className={cn(
-            `assigned-date text-[13px] leading-[23px] text-[#a3a3ab] pt-2.75 pr-2.5 pb-0 pl-0 whitespace-nowrap tabular-nums [&.today-date]:text-primary max-[700px]:pt-2.5 max-[700px]:pr-1.75 max-[700px]:pb-0 max-[700px]:pl-0 max-[700px]:text-xs shrink-0 ${task.assignedDate === dateKey(new Date()) ? 'today-date' : ''}`,
+            'assigned-date shrink-0 pt-[9px] pr-2 text-xs leading-[22px] whitespace-nowrap text-muted-foreground tabular-nums',
+            task.assignedDate === dateKey(new Date()) &&
+              'today-date text-primary',
           )}
         >
           {completionLabel(task.assignedDate)}
         </span>
       )}
       <button
-        className={cn(
-          'task-body pt-2.75 pr-2 pb-2.75 pl-0 leading-[1.45] cursor-grab touch-pan-y select-none self-stretch active:cursor-grabbing focus:outline-none [&:focus-visible_.task-label]:underline [&:focus-visible_.task-label]:decoration-[#85858e] [&:focus-visible_.task-label]:underline-offset-[5px] max-[700px]:py-2.5 flex min-w-0 flex-1 items-start gap-2 text-left',
-        )}
+        className="task-body flex min-w-0 flex-1 cursor-grab touch-pan-y items-start gap-1.5 self-stretch py-[9px] text-left leading-[22px] select-none active:cursor-grabbing focus:outline-none [&:focus-visible_.task-label]:underline [&:focus-visible_.task-label]:decoration-primary/60 [&:focus-visible_.task-label]:underline-offset-4"
         {...attributes}
         {...listeners}
         onClick={() => open(task.id)}
@@ -123,33 +111,43 @@ function TaskRow({
       >
         {task.notes && (
           <StickyNote
-            size={16}
-            className={cn(
-              'note-indicator mt-[3px] text-[#b3b3bd] shrink-0',
-            )}
+            size={14}
+            className="note-indicator mt-1 shrink-0 text-muted-foreground"
             aria-label="Has notes"
           />
         )}
         <span
           className={cn(
-            'task-label text-base max-w-[95ch] max-[700px]:text-base whitespace-pre-wrap break-words',
+            'task-label max-w-[80ch] text-[15px] whitespace-pre-wrap wrap-anywhere transition-colors',
+            task.completedAt &&
+              'text-muted-foreground/70 line-through decoration-muted-foreground/40',
           )}
         >
           {task.title || 'Untitled task'}
         </span>
-
       </button>
       <CompletionDate task={task} />
+      {onDelete && (
+        <button
+          className="subtask-delete ml-1 flex h-10 w-6 shrink-0 items-center justify-center text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-60"
+          aria-label={`Delete subtask ${task.title}`}
+          onClick={() => onDelete(task.id)}
+        >
+          <Trash2 size={13} />
+        </button>
+      )}
     </div>
   );
 }
 export function TaskInput({
   onAdd,
+  onPasteTasks,
   label,
   placeholder,
-  className = '',
+  className,
 }: {
   onAdd: (title: string) => void;
+  onPasteTasks?: (text: string) => boolean;
   label: string;
   placeholder: string;
   className?: string;
@@ -157,12 +155,14 @@ export function TaskInput({
   return (
     <div
       className={cn(
-        `task-input pl-10.75 min-h-11 [&_textarea]:w-full [&_textarea]:pt-2.75 [&_textarea]:pr-0 [&_textarea]:pb-2.75 [&_textarea]:pl-0 [&_textarea]:text-base [&_textarea]:leading-[1.45] [&_textarea]:min-h-10.75 [&_textarea]:outline-none [&_textarea::placeholder]:text-[#797983]  max-[700px]:pl-9.5 max-[700px]:min-h-10.5 max-[700px]:[&_textarea]:min-h-10.25 max-[700px]:[&_textarea]:py-2.5 ${className}`,
+        'task-input min-h-10 pl-10 [&_textarea]:min-h-10 [&_textarea]:w-full [&_textarea]:py-[9px] [&_textarea]:text-[15px] [&_textarea]:leading-[22px] [&_textarea]:outline-none [&_textarea::placeholder]:text-muted-foreground/75 max-[700px]:[&_textarea]:text-base',
+        className,
       )}
     >
       <TaskEditor
         value=""
         onCommit={onAdd}
+        onPasteTasks={onPasteTasks}
         clearAfterSave
         aria-label={label}
         placeholder={placeholder}
@@ -176,6 +176,7 @@ export function TaskSection({
   week,
   tasks,
   onAdd,
+  onPasteTasks,
   toggle,
   open,
   someday = false,
@@ -185,6 +186,7 @@ export function TaskSection({
   week: string;
   tasks: Task[];
   onAdd: (title: string) => void;
+  onPasteTasks?: (text: string) => boolean;
   toggle: (task: Task) => void;
   open: (id: string) => void;
   someday?: boolean;
@@ -193,26 +195,28 @@ export function TaskSection({
 }) {
   const { setNodeRef } = useDroppable({ id: `section:${week}` });
   const rows = outlineRows(tasks),
-    inputRef = useRef<HTMLDivElement>(null);
-  const guide = plan?.week === week ? plan : null;
+    guide = plan?.week === week ? plan : null;
   return (
     <section
       ref={setNodeRef}
       className={cn(
-        `task-section relative ${someday ? 'someday mt-9 [&_h2]:text-[21px] [&_h2]:leading-[1.3] [&_h2]:mt-0 [&_h2]:mr-0 [&_h2]:mb-3 [&_h2]:ml-0 [&_h2]:tracking-[-0.5px]  max-[700px]:mt-5 max-[700px]:[&_h2]:text-xl max-[700px]:[&_h2]:mb-2' : 'this-week'}`,
+        'task-section relative',
+        someday ? 'someday mt-7 max-[700px]:mt-5' : 'this-week',
       )}
       aria-label={someday ? 'Some day' : 'Weekly tasks'}
     >
       {someday && (
-        <h2 className={cn('font-semibold tracking-tight')}>Some day</h2>
+        <h2 className="mb-1.5 px-2 text-base font-medium tracking-[-0.3px] text-muted-foreground">
+          Some day
+        </h2>
       )}
-      <div className={cn('task-rows relative [&>.drop-guide]:top-auto')}>
+      <div className="task-rows relative">
         <SortableContext
           items={rows.map((r) => r.task.id)}
           strategy={verticalListSortingStrategy}
         >
           {rows.map(({ task, depth }) => (
-            <div key={task.id} className={cn('relative')}>
+            <div key={task.id} className="relative">
               {guide?.beforeId === task.id && <DropGuide plan={guide} />}
               <TaskRow
                 {...{ task, depth, toggle, open }}
@@ -221,28 +225,15 @@ export function TaskSection({
             </div>
           ))}
         </SortableContext>
-        {guide && !guide.beforeId && <DropGuide plan={guide} />}
-        <div ref={inputRef}>
+        <div className="relative">
+          {guide && !guide.beforeId && <DropGuide plan={guide} />}
           <TaskInput
             onAdd={onAdd}
+            onPasteTasks={onPasteTasks}
             label={someday ? 'New some day task' : 'New weekly task'}
             placeholder={someday ? 'Something for later…' : 'Write a task…'}
           />
         </div>
-        {!someday &&
-          Array.from({ length: Math.max(0, 3 - rows.length) }, (_, i) => (
-            <button
-              key={i}
-              type="button"
-              aria-label="Write a task on this line"
-              className={cn(
-                'blank-line h-11 w-full block cursor-text focus-visible:outline-offset-[-2px] max-[700px]:h-10.5',
-              )}
-              onClick={() =>
-                inputRef.current?.querySelector('textarea')?.focus()
-              }
-            />
-          ))}
       </div>
     </section>
   );

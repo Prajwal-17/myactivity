@@ -1,19 +1,21 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
 @theme inline {
-  --color-background: #000000;
-  --color-foreground: #f1f1f2;
-  --color-popover: #1c1c1f;
-  --color-popover-foreground: #f1f1f2;
-  --color-muted: #252528;
-  --color-muted-foreground: #96969e;
-  --color-border: #29292d;
-  --color-primary: #8a95ff;
-  --color-primary-foreground: #101221;
-  --color-accent: #27272b;
-  --color-accent-foreground: #ffffff;
-  --color-ring: #666670;
+  --color-background: #141518;
+  --color-foreground: #e7e8ed;
+  --color-popover: #1d1f24;
+  --color-popover-foreground: #e7e8ed;
+  --color-muted: #272a31;
+  --color-muted-foreground: #9a9eab;
+  --color-border: #343740;
+  --color-primary: #aea8eb;
+  --color-primary-foreground: #242033;
+  --color-accent: #272a31;
+  --color-accent-foreground: #e7e8ed;
+  --color-ring: #86829f;
   --color-destructive: #ed9a9a;
+  --color-checkbox: #202228;
+  --color-checkbox-border: #696d7b;
   --radius-sm: 4px;
   --radius-md: 6px;
   --radius-lg: 10px;
@@ -22,10 +24,10 @@
 }
 :root {
   color-scheme: dark;
-  --ink: #f1f1f2;
-  --muted: #96969e;
-  --blue: #8a95ff;
-  --indent: 28px;
+  --ink: #e7e8ed;
+  --muted: #9a9eab;
+  --blue: #aea8eb;
+  --indent: 24px;
 }
 @layer base {
   * {
@@ -33,7 +35,7 @@
   }
   body {
     margin: 0;
-    background: #000;
+    background: var(--color-background);
     color: var(--ink);
     font-family: var(--font-sans);
     font-size: 16px;
@@ -73,7 +75,7 @@
   }
   button:focus-visible,
   a:focus-visible {
-    outline: 1px solid #666670;
+    outline: 1px solid #86829f;
     outline-offset: 3px;
     box-shadow: none;
   }
@@ -99,20 +101,10 @@
     transform: scale(1);
   }
 }
-.drop-guide-line::before {
-  content: '';
-  position: absolute;
-  left: -2px;
-  top: -2px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #b5b5c0;
-}
 .planner-toast[data-sonner-toast][data-styled='true'] {
   padding: 16px 42px 16px 16px;
-  background: #242428;
-  border: 1px solid #38383f;
+  background: var(--color-popover);
+  border: 1px solid var(--color-border);
   color: #ededf2;
   font-family: var(--font-sans);
   font-size: 14px;
@@ -135,7 +127,7 @@
 }
 @media (max-width: 700px) {
   :root {
-    --indent: 22px;
+    --indent: 20px;
   }
 }
 @media (prefers-reduced-motion: reduce) {

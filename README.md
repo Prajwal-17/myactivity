@@ -7,8 +7,10 @@ Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Hono, Better Auth, Dri
 ## Use
 
 - Type on a blank line and press Enter or move focus away to save. Ctrl+Enter (or Cmd+Enter) adds a line within the same task. Task titles in the drawer use the same behavior; notes use normal Enter for paragraphs.
+- Paste plain text into an empty task input or onto the planner to create tasks. Markdown bullets, numbered lists, nested indentation, and `- [x]` completion are preserved. Paste inside task details to add subtasks; title and note editing keep normal text paste. Imports accept up to 100 tasks, with 500 characters per title.
 - Click a task to open a centered dialog on desktop or a bottom drawer on mobile. Edit its title and notes, assign a date, add or delete subtasks, move it, or delete it.
 - Drag the task text to reorder it. On touch screens, hold for a quarter second, then drag. Move horizontally while dragging to choose nesting depth. A single insertion line names the parent or shows “Main task.” Keyboard users can focus a task, press Space, use up/down to move and left/right to change depth, then press Space to drop; Escape cancels.
+- Subtasks in the dialog/drawer use the same draggable outline, including nested children. Moving an entire branch keeps its children attached; a drop at the shallowest level remains a child of the open task.
 - The completion check is on the left. Completed tasks show the actual local completion day, such as **22 Tue**, in an accent date label on the right. Click to reopen.
 - Assigned dates appear on the left. Assigning a date in another week moves the task and its descendants to that week. Moving an entire tree to a different week clears its old dates; an explicitly assigned date is kept on the root.
 - **Some day** is shared across all weeks. Its tasks can be dragged into the selected week, and weekly tasks can be dragged into Some day.

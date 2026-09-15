@@ -9,6 +9,7 @@ type Props = Omit<
   onCommit: (value: string) => void;
   enterSaves?: boolean;
   clearAfterSave?: boolean;
+  onPasteTasks?: (text: string) => boolean;
 };
 export function TaskEditor({
   value,
@@ -16,6 +17,8 @@ export function TaskEditor({
   enterSaves = true,
   clearAfterSave = false,
   onKeyDown,
+  onPasteTasks,
+  onPaste,
   ...props
 }: Props) {
   const [draft, setDraft] = useState(value),
@@ -85,6 +88,20 @@ export function TaskEditor({
         setDraft(e.target.value);
       }}
       onBlur={save}
+      onPaste={(e) => {
+        const text = e.clipboardData.getData('text/plain');
+        if (
+          onPasteTasks &&
+          !draft.trim() &&
+          text.trim() &&
+          !e.clipboardData.files.length
+        ) {
+          e.preventDefault();
+          onPasteTasks(text);
+          return;
+        }
+        onPaste?.(e);
+      }}
       onKeyDown={(e) => {
         if (e.nativeEvent.isComposing) return;
         if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) {
