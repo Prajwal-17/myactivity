@@ -1,12 +1,30 @@
 {
   "manifest_version": 3,
   "name": "Arc",
-  "version": "1.0.0",
-  "description": "Open your personal Arc planner in a tab, with the same offline storage and sign-in.",
+  "version": "1.1.0",
+  "description": "Your personal Arc planner in a compact toolbar-launched window, with offline storage and Google sign-in.",
   "permissions": ["storage"],
-  "action": { "default_title": "Open Arc", "default_icon": { "16": "icon-16.png", "32": "icon-32.png", "128": "icon-128.png" } },
-  "icons": { "16": "icon-16.png", "32": "icon-32.png", "128": "icon-128.png" },
-  "background": { "service_worker": "background.js" },
-  "options_ui": { "page": "options.html", "open_in_tab": true },
-  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'none'" }
+  "action": {
+    "default_title": "Open Arc",
+    "default_icon": {
+      "16": "icon-16.png",
+      "32": "icon-32.png",
+      "128": "icon-128.png"
+    }
+  },
+  "icons": {
+    "16": "icon-16.png",
+    "32": "icon-32.png",
+    "128": "icon-128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'"
+  }
 }

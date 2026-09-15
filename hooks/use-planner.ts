@@ -8,15 +8,20 @@ import {
   type TaskPatch,
 } from '@/lib/tasks';
 
-import { offlineFetch as fetch, watchOffline } from '@/lib/offline';
+import {
+  offlineFetch as fetch,
+  watchOffline,
+  undoOffline,
+} from '@/lib/offline';
 import { parseTaskPaste } from '@/lib/parse-task-paste';
 
 // This short queue serializes writes into IndexedDB. Network retries live in the durable outbox.
 // hasPending() only guards edits that have not reached browser storage yet.
-type Job =
+type Job = (
   | { kind: 'create'; task: Task }
   | { kind: 'patch'; id: string; patch: TaskPatch }
-  | { kind: 'delete'; id: string };
+  | { kind: 'delete'; id: string }
+) & { actionId?: string };
 export function usePlanner(week: string) {
   const [tasks, setTasks] = useState<Task[]>([]),
     [loading, setLoading] = useState(true),
@@ -31,6 +36,16 @@ export function usePlanner(week: string) {
     loadVersion = useRef(0),
     weekRef = useRef(week),
     mounted = useRef(true);
+  const actionId = useRef<string | null>(null);
+  const batch = useCallback(<T>(action: () => T): T => {
+    const previous = actionId.current;
+    actionId.current ??= crypto.randomUUID();
+    try {
+      return action();
+    } finally {
+      actionId.current = previous;
+    }
+  }, []);
   const replace = useCallback((value: Task[]) => {
     tasksRef.current = value;
     if (mounted.current) setTasks(value);
@@ -107,13 +122,19 @@ export function usePlanner(week: string) {
         if (job.kind === 'create')
           r = await fetch('/api/tasks', {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Arc-Action': job.actionId!,
+            },
             body: JSON.stringify(job.task),
           });
         else if (job.kind === 'patch')
           r = await fetch(`/api/tasks/${job.id}`, {
             method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
+            headers: {
+              'Content-Type': 'application/json',
+              'X-Arc-Action': job.actionId!,
+            },
             body: JSON.stringify({
               ...job.patch,
               revision: revisions.current.get(job.id) ?? 0,
@@ -122,7 +143,7 @@ export function usePlanner(week: string) {
         else
           r = await fetch(
             `/api/tasks/${job.id}?revision=${revisions.current.get(job.id) ?? 0}`,
-            { method: 'DELETE' },
+            { method: 'DELETE', headers: { 'X-Arc-Action': job.actionId! } },
           );
         const data = (await r.json()) as {
           task?: Task;
@@ -152,12 +173,14 @@ export function usePlanner(week: string) {
   }, []);
   const enqueue = useCallback(
     (job: Job) => {
+      job = { ...job, actionId: actionId.current || crypto.randomUUID() };
       editVersion.current += 1;
       const last = jobs.current.at(-1);
       if (
         job.kind === 'patch' &&
         last?.kind === 'patch' &&
         last.id === job.id &&
+        (!actionId.current || last.actionId === job.actionId) &&
         !(running.current && jobs.current.length === 1)
       ) {
         jobs.current[jobs.current.length - 1] = {
@@ -239,21 +262,23 @@ export function usePlanner(week: string) {
     (text: string, parentId: string | null = null, targetWeek?: string) => {
       // Validate everything before enqueueing anything; a failed paste never partially imports.
       const parsed = parseTaskPaste(text);
-      const ids: string[] = [];
-      for (const item of parsed) {
-        const id = create(
-          item.parentIndex === null ? parentId : ids[item.parentIndex],
-          undefined,
-          item.title,
-          targetWeek,
-        );
-        ids.push(id);
-        if (item.completed)
-          patch(id, { completed: true, completedDate: dateKey(new Date()) });
-      }
-      return ids;
+      return batch(() => {
+        const ids: string[] = [];
+        for (const item of parsed) {
+          const id = create(
+            item.parentIndex === null ? parentId : ids[item.parentIndex],
+            undefined,
+            item.title,
+            targetWeek,
+          );
+          ids.push(id);
+          if (item.completed)
+            patch(id, { completed: true, completedDate: dateKey(new Date()) });
+        }
+        return ids;
+      });
     },
-    [create, patch],
+    [create, patch, batch],
   );
   const remove = useCallback(
     (id: string) => {
@@ -286,9 +311,24 @@ export function usePlanner(week: string) {
     };
     const unwatch = watchOffline(refresh);
     document.addEventListener('visibilitychange', refresh);
-    return () => { unwatch(); document.removeEventListener('visibilitychange', refresh); };
+    return () => {
+      unwatch();
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [load]);
+  const undo = useCallback(async () => {
+    while (jobs.current.length || running.current) {
+      if (paused.current)
+        throw new Error('Finish saving the current change before undoing.');
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+    const changed = await undoOffline();
+    if (changed) await load();
+    return changed;
   }, [load]);
   return {
+    undo,
+    batch,
     tasks: tasks.filter((t) => t.week === week || t.week === 'someday'),
     tasksRef,
     create,

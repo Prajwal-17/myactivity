@@ -17,7 +17,7 @@ await build({
   logLevel: 'silent',
   plugins: [{ name: 'local-transport', setup(build) {
     build.onResolve({ filter: /lib\/offline$/ }, () => ({ path: 'transport', namespace: 'test' }));
-    build.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: 'export const offlineFetch = (...args) => globalThis.fetch(...args); export const watchOffline = () => () => {};', loader: 'js' }));
+    build.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: 'export const offlineFetch = (...args) => globalThis.fetch(...args); export const watchOffline = () => () => {}; export const undoOffline = async () => false;', loader: 'js' }));
   } }],
 });
 const { usePlanner } = await import(

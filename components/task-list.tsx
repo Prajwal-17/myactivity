@@ -1,4 +1,5 @@
 'use client';
+import { useSelection } from './task-selection';
 import { cn } from '@/lib/utils';
 import { useDroppable } from '@dnd-kit/core';
 import {
@@ -80,6 +81,8 @@ export function TaskRow({
   hasChildren?: boolean;
 }) {
   const { attributes, listeners, setNodeRef } = useSortable({ id: task.id });
+  const selection = useSelection();
+  const selected = Boolean(selection?.ids.includes(task.id));
   const nested = depth > 0 || Boolean(onDelete);
   return (
     <div
@@ -89,10 +92,12 @@ export function TaskRow({
         nested
           ? '[--row-height:32px] [--row-pad:5px]'
           : '[--row-height:40px] [--row-pad:9px]',
+        selected && 'bg-white/[0.09] hover:bg-white/[0.12]',
         ghost && 'dragging pointer-events-none opacity-20',
         task.completedAt && 'finished',
       )}
       style={{ '--depth': depth } as React.CSSProperties}
+      data-selected={selected}
       data-task-id={task.id}
       data-depth={depth}
     >
@@ -112,7 +117,31 @@ export function TaskRow({
         className="task-body flex min-w-0 flex-1 cursor-grab touch-pan-y items-start gap-1.5 self-stretch py-[var(--row-pad)] text-left leading-[22px] select-none active:cursor-grabbing focus:outline-none [&:focus-visible_.task-label]:underline [&:focus-visible_.task-label]:decoration-primary/60 [&:focus-visible_.task-label]:underline-offset-4"
         {...attributes}
         {...listeners}
-        onClick={() => open(task.id)}
+        aria-pressed={selected}
+        title="Ctrl/Cmd-click to select; Shift-click to select a range"
+        onKeyDownCapture={(event) => {
+          if (
+            event.code === 'Space' &&
+            (event.ctrlKey || event.metaKey || event.shiftKey)
+          ) {
+            event.preventDefault();
+            event.stopPropagation();
+            selection?.choose(task.id, event);
+          }
+        }}
+        onClick={(event) => {
+          if (
+            selection &&
+            (event.ctrlKey ||
+              event.metaKey ||
+              event.shiftKey ||
+              selection.mode ||
+              selection.ids.length)
+          ) {
+            event.preventDefault();
+            selection.choose(task.id, event);
+          } else open(task.id);
+        }}
         aria-label={`Open ${task.title || 'untitled task'}`}
       >
         {task.notes && (
@@ -125,7 +154,9 @@ export function TaskRow({
         <span
           className={cn(
             'task-label max-w-[80ch] whitespace-pre-wrap wrap-anywhere transition-colors',
-            nested ? 'text-[15px] text-[#cdcdd1]' : 'text-base/[22px] text-foreground',
+            nested
+              ? 'text-[15px] text-[#cdcdd1]'
+              : 'text-base/[22px] text-foreground',
             hasChildren && 'font-medium text-foreground',
             task.completedAt &&
               'text-muted-foreground/70 line-through decoration-muted-foreground/40',

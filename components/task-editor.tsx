@@ -67,10 +67,15 @@ export function TaskEditor({
   );
   useEffect(() => {
     const commitBeforeSleep = () => {
-      if (document.visibilityState === 'hidden' && document.activeElement === ref.current) ref.current?.blur();
+      if (
+        document.visibilityState === 'hidden' &&
+        document.activeElement === ref.current
+      )
+        ref.current?.blur();
     };
     document.addEventListener('visibilitychange', commitBeforeSleep);
-    return () => document.removeEventListener('visibilitychange', commitBeforeSleep);
+    return () =>
+      document.removeEventListener('visibilitychange', commitBeforeSleep);
   }, []);
   function save() {
     const text = clearAfterSave ? draft.trim() : draft;
@@ -87,6 +92,7 @@ export function TaskEditor({
   return (
     <textarea
       {...props}
+      data-task-composer={clearAfterSave ? 'true' : undefined}
       ref={ref}
       rows={1}
       value={draft}

@@ -25,10 +25,12 @@ export function projectDrop(
   after: boolean,
   horizontalOffset: number,
   indent: number,
+  excludedIds?: Set<string>,
 ): DropPlan | null {
   const active = tasks.find((t) => t.id === activeId);
   if (!active) return null;
-  const excluded = new Set(descendants(tasks, activeId).map((t) => t.id));
+  const excluded =
+    excludedIds || new Set(descendants(tasks, activeId).map((t) => t.id));
   if (excluded.has(overId)) return null;
   const target = tasks.find((t) => t.id === overId);
   const week = overId.startsWith('section:') ? overId.slice(8) : target?.week;
@@ -74,4 +76,59 @@ export function projectDrop(
     position,
     beforeId: rows[index]?.task.id ?? null,
   };
+}
+
+// A selected parent carries its subtree once, even when children are also selected.
+export function selectionRoots(tasks: Task[], ids: string[]) {
+  const selected = new Set(ids);
+  const weeks = [...new Set(tasks.map((t) => t.week))].sort((a, b) =>
+    a === b
+      ? 0
+      : a === 'someday'
+        ? 1
+        : b === 'someday'
+          ? -1
+          : a.localeCompare(b),
+  );
+  return weeks
+    .flatMap((week) => outlineRows(tasks.filter((t) => t.week === week)))
+    .map((r) => r.task)
+    .filter((task) => {
+      if (!selected.has(task.id)) return false;
+      let parent = task.parentId;
+      const seen = new Set<string>();
+      while (parent && !seen.has(parent)) {
+        if (selected.has(parent)) return false;
+        seen.add(parent);
+        parent = tasks.find((t) => t.id === parent)?.parentId ?? null;
+      }
+      return true;
+    });
+}
+export function selectionSubtree(tasks: Task[], ids: string[]) {
+  return new Set(
+    selectionRoots(tasks, ids).flatMap((task) =>
+      descendants(tasks, task.id).map((t) => t.id),
+    ),
+  );
+}
+export function groupPositions(tasks: Task[], roots: Task[], plan: DropPlan) {
+  const excluded = selectionSubtree(
+    tasks,
+    roots.map((t) => t.id),
+  );
+  const next = tasks
+    .filter(
+      (t) =>
+        t.week === plan.week &&
+        t.parentId === plan.parentId &&
+        !excluded.has(t.id) &&
+        t.position > plan.position,
+    )
+    .sort((a, b) => a.position - b.position)[0];
+  const step = next ? (next.position - plan.position) / roots.length : 1024;
+  return roots.map((task, index) => ({
+    task,
+    position: plan.position + index * step,
+  }));
 }

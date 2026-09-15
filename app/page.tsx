@@ -63,10 +63,31 @@ import { TaskImages } from '@/components/task-images';
 import { Button } from '@/components/ui/button';
 import { TaskEditor as AutoText } from '@/components/task-editor';
 import { Complete, CompletionDate, TaskSection } from '@/components/task-list';
-import { projectDrop, type DropPlan } from '@/lib/task-tree';
+import {
+  outlineRows,
+  selectionRoots,
+  selectionSubtree,
+  groupPositions,
+  projectDrop,
+  type DropPlan,
+} from '@/lib/task-tree';
 import { authClient } from '@/lib/auth-client';
-import { clearOffline, readOffline, rememberOwner, syncOffline, watchOffline } from '@/lib/offline';
-import { OfflineRegistration, OfflineStatus } from '@/components/offline-status';
+import {
+  clearOffline,
+  readOffline,
+  rememberOwner,
+  syncOffline,
+  watchOffline,
+} from '@/lib/offline';
+import {
+  TaskSelectionContext,
+  SelectionToolbar,
+  useTaskSelection,
+} from '@/components/task-selection';
+import {
+  OfflineRegistration,
+  OfflineStatus,
+} from '@/components/offline-status';
 
 function weekNumber(week: string) {
   const d = parseDate(week);
@@ -161,15 +182,33 @@ export default function Page() {
       try {
         if (session) await rememberOwner(session.user.email);
         const stored = await readOffline();
-        if (alive) { setCachedEmail(stored.email); setStorageReady(true); }
+        if (alive) {
+          setCachedEmail(stored.email);
+          setStorageReady(true);
+        }
         if (session) void syncOffline();
       } catch (error) {
-        if (alive) { setStorageReady(true); toast.error(error instanceof Error ? error.message : 'Browser storage is unavailable.'); }
+        if (alive) {
+          setStorageReady(true);
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : 'Browser storage is unavailable.',
+          );
+        }
       }
     })();
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [session]);
-  useEffect(() => watchOffline(() => { void readOffline().then(stored => setCachedEmail(stored.email)); }), []);
+  useEffect(
+    () =>
+      watchOffline(() => {
+        void readOffline().then((stored) => setCachedEmail(stored.email));
+      }),
+    [],
+  );
   if (!storageReady || (isPending && !cachedEmail))
     return (
       <main
@@ -189,15 +228,24 @@ export default function Page() {
           email={cachedEmail}
           signOut={async () => {
             try {
-              if (!navigator.onLine) throw new Error('Reconnect before signing out.');
+              if (!navigator.onLine)
+                throw new Error('Reconnect before signing out.');
               const stored = await readOffline();
-              if (stored.jobs.length) throw new Error('Your offline changes need to sync before signing out.');
+              if (stored.jobs.length)
+                throw new Error(
+                  'Your offline changes need to sync before signing out.',
+                );
               const result = await authClient.signOut();
-              if (result.error) throw new Error(result.error.message || 'Could not sign out.');
+              if (result.error)
+                throw new Error(result.error.message || 'Could not sign out.');
               await clearOffline();
               setCachedEmail('');
               void refetch();
-            } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not sign out.'); }
+            } catch (error) {
+              toast.error(
+                error instanceof Error ? error.message : 'Could not sign out.',
+              );
+            }
           }}
         />
       ) : (
@@ -264,10 +312,31 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
   const [active, setActive] = useState<string | null>(null),
     [dropPlan, setDropPlan] = useState<DropPlan | null>(null),
     [optionsOpen, setOptionsOpen] = useState(false),
+    [accountOpen, setAccountOpen] = useState(false),
     [calendarOpen, setCalendarOpen] = useState(false),
     [confirmDelete, setConfirmDelete] = useState(false);
   const current = tasks.find((t) => t.id === selected),
     dragged = tasks.find((t) => t.id === active);
+  const selectionOrder = current
+    ? outlineRows(descendants(tasks, current.id), current.id).map(
+        (r) => r.task.id,
+      )
+    : [
+        ...outlineRows(tasks.filter((t) => t.week === week)),
+        ...outlineRows(tasks.filter((t) => t.week === 'someday')),
+      ].map((r) => r.task.id);
+  const selection = useTaskSelection(
+    selectionOrder,
+    current ? `editor:${current.id}` : week,
+    (ids) => {
+      planner.batch(() =>
+        selectionRoots(planner.tasksRef.current, ids).forEach((task) =>
+          remove(task.id),
+        ),
+      );
+    },
+    planner.undo,
+  );
   useEffect(() => {
     const paste = (event: ClipboardEvent) => {
       const target = event.target;
@@ -319,8 +388,13 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
     }),
     useSensor(KeyboardSensor, { coordinateGetter: keyboardCoordinates }),
   );
-  const draggedIds = new Set(
-    active ? descendants(tasks, active).map((t) => t.id) : [],
+  const dragRoots = selectionRoots(
+    tasks,
+    active ? (selection.ids.includes(active) ? selection.ids : [active]) : [],
+  );
+  const draggedIds = selectionSubtree(
+    tasks,
+    dragRoots.map((t) => t.id),
   );
   const collisions: CollisionDetection = (args) => {
     const valid = args.droppableContainers.filter(
@@ -469,20 +543,29 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
     const after = y >= event.over.rect.top + event.over.rect.height / 2;
     return projectDrop(
       tasks,
-      String(event.active.id),
+      dragRoots.find((t) =>
+        descendants(tasks, t.id).some((child) => child.id === event.active.id),
+      )?.id || String(event.active.id),
       String(event.over.id),
       after,
       event.delta.x,
       indentWidth(),
+      draggedIds,
     );
   }
   function dragEnd(event: DragEndEvent) {
     const destination = projection(event);
-    const task = tasks.find((t) => t.id === event.active.id);
     setActive(null);
     setDropPlan(null);
-    if (task && destination)
-      move(task, destination.week, destination.parentId, destination.position);
+    if (destination)
+      planner.batch(() => {
+        for (const { task, position } of groupPositions(
+          tasks,
+          dragRoots,
+          destination,
+        ))
+          move(task, destination.week, destination.parentId, position);
+      });
   }
   function assignDate(value: string) {
     if (!current || current.completedAt) return;
@@ -506,488 +589,533 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
     }
   }
   return (
-    <main
-      className={cn(
-        'planner-shell max-w-192 pt-9.5 pr-8 pb-6.5 pl-8 min-h-dvh max-[700px]:pt-4.5 max-[700px]:pr-4 max-[700px]:pb-4.5 max-[700px]:pl-4 mx-auto w-full',
-      )}
-    >
-      <header
+    <TaskSelectionContext.Provider value={selection}>
+      <main
+        data-dragging={Boolean(active)}
         className={cn(
-          'week-header gap-6 mb-5 min-h-10.5 max-[700px]:gap-2.5 max-[700px]:mb-4.5 max-[700px]:min-h-8.5 flex items-center justify-between',
+          'planner-shell max-w-192 pt-9.5 pr-8 pb-6.5 pl-8 min-h-dvh max-[700px]:pt-4.5 max-[700px]:pr-4 max-[700px]:pb-4.5 max-[700px]:pl-4 mx-auto w-full',
         )}
       >
-        <div
+        <header
           className={cn(
-            'week-heading pl-2 [&_h1]:text-[28px] [&_h1]:leading-[1.15] [&_h1]:mt-0 [&_h1]:mr-0 [&_h1]:mb-0 [&_h1]:ml-0 [&_h1]:tracking-[-1.35px] [&_h1]:font-semibold [&_p]:text-sm [&_p]:text-muted-foreground [&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-0 [&_p]:ml-0 [&_p]:whitespace-nowrap max-[700px]:gap-1 max-[700px]:flex-col max-[700px]:items-start max-[700px]:[&_h1]:text-[25px] max-[700px]:[&_h1]:tracking-[-1.1px] max-[700px]:[&_p]:text-xs flex items-baseline gap-4',
+            'week-header gap-6 mb-5 min-h-10.5 max-[700px]:gap-2.5 max-[700px]:mb-4.5 max-[700px]:min-h-8.5 flex items-center justify-between',
           )}
         >
-          <h1 className={cn('font-semibold tracking-tight')}>
-            W-{weekNumber(week)}
-          </h1>
-          <p>{weekRange(week)}</p>
-        </div>
-        <nav
-          className={cn(
-            'week-navigation flex items-center gap-1 [&_.today-button]:w-auto [&_.today-button]:min-w-17.5 [&_.today-button]:pt-0 [&_.today-button]:pr-2.25 [&_.today-button]:pb-0 [&_.today-button]:pl-2.25 [&_.today-button]:mr-1.25 [&_.today-button]:rounded-[4px] [&_.today-button]:gap-1.5 [&_.today-button]:text-muted-foreground max-[700px]:gap-0.75',
-          )}
-          aria-label="Week navigation"
-        >
-          <button
-            className={cn(
-              `icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8 today-button [&_span]:text-[11px] [&_span]:font-[550] [&_span]:tabular-nums [&_span]:whitespace-nowrap [&.is-current]:text-primary ${week === runningWeek ? 'is-current' : ''}`,
-            )}
-            aria-label={`Back to current week, W-${weekNumber(runningWeek)}`}
-            title={`This week · ${weekRange(runningWeek)}`}
-            onClick={() => navigate(runningWeek)}
-          >
-            <CalendarIcon size={19} strokeWidth={1.6} aria-hidden="true" />
-            <span>W-{weekNumber(runningWeek)}</span>
-          </button>
-          <button
-            className={cn(
-              'icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8',
-            )}
-            aria-label="Previous week"
-            onClick={() => navigate(shiftWeek(week, -1))}
-          >
-            <ChevronLeft size={21} />
-          </button>
-          <button
-            className={cn(
-              'icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8',
-            )}
-            aria-label="Next week"
-            onClick={() => navigate(shiftWeek(week, 1))}
-          >
-            <ChevronRight size={21} />
-          </button>
-          <Popover>
-            <PopoverTrigger
-              className={cn(
-                'icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8 account-button ml-3.25 max-[700px]:ml-1.25',
-              )}
-              aria-label="Account"
-            >
-              <UserRound size={19} />
-            </PopoverTrigger>
-            <PopoverContent
-              align="end"
-              className={cn(
-                'account-menu [&[data-slot=popover-content]]:bg-popover [&[data-slot=popover-content]]:border [&[data-slot=popover-content]]:border-border [&[data-slot=popover-content]]:shadow-[0_12px_40px_#0007] [&[data-slot=popover-content]]:outline-none [&[data-slot=popover-content]]:[--color-background:var(--color-popover)] w-max max-w-[calc(100vw_-_32px)] gap-3 py-3.5 px-3.5 [&_span]:text-[13px] [&_span]:text-muted-foreground [&_span]:wrap-anywhere [&_button]:text-sm [&_button]:text-left',
-              )}
-            >
-              <span>{email}</span>
-              <button
-                onClick={() => {
-                  if (planner.hasPending()) afterSave.current = signOut;
-                  else signOut();
-                }}
-              >
-                Sign out
-              </button>
-            </PopoverContent>
-          </Popover>
-        </nav>
-      </header>
-      <OfflineStatus />
-      {error && (
-        <div
-          className={cn(
-            'error-banner flex items-center justify-between gap-4 rounded-lg bg-[#251719] text-[#f0b5b5] text-sm py-3 px-3.75 mb-4.5 [&_button]:underline',
-          )}
-          role="alert"
-        >
-          <span>{error}</span>
-          <button onClick={planner.retry}>Retry</button>
-        </div>
-      )}
-      <DndContext
-        sensors={sensors}
-        collisionDetection={collisions}
-        onDragStart={(e) => {
-          setActive(String(e.active.id));
-          setDropPlan(null);
-        }}
-        onDragMove={(e) => setDropPlan(projection(e))}
-        onDragOver={(e) => setDropPlan(projection(e))}
-        onDragEnd={dragEnd}
-        onDragCancel={() => {
-          setActive(null);
-          setDropPlan(null);
-        }}
-      >
-        {loading ? (
           <div
             className={cn(
-              'week-loading h-44 flex items-center justify-center gap-2.5 text-sm text-muted-foreground',
+              'week-heading pl-2 [&_h1]:text-[28px] [&_h1]:leading-[1.15] [&_h1]:mt-0 [&_h1]:mr-0 [&_h1]:mb-0 [&_h1]:ml-0 [&_h1]:tracking-[-1.35px] [&_h1]:font-semibold [&_p]:text-sm [&_p]:text-muted-foreground [&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-0 [&_p]:ml-0 [&_p]:whitespace-nowrap max-[700px]:gap-1 max-[700px]:flex-col max-[700px]:items-start max-[700px]:[&_h1]:text-[25px] max-[700px]:[&_h1]:tracking-[-1.1px] max-[700px]:[&_p]:text-xs flex items-baseline gap-4',
             )}
           >
-            <LoaderCircle size={19} className={cn('spin animate-spin')} />
-            <span>Opening your week…</span>
+            <h1 className={cn('font-semibold tracking-tight')}>
+              W-{weekNumber(week)}
+            </h1>
+            <p>{weekRange(week)}</p>
           </div>
-        ) : (
-          <>
-            <TaskSection
-              week={week}
-              tasks={tasks.filter((t) => t.week === week)}
-              onAdd={(title) => create(null, undefined, title, week)}
-              onPasteTasks={(text) => pasteTasks(text, null, week)}
-              {...{ toggle, open, draggedIds }}
-              plan={dropPlan}
-            />
-            <TaskSection
-              week="someday"
-              someday
-              tasks={tasks.filter((t) => t.week === 'someday')}
-              onAdd={(title) => create(null, undefined, title, 'someday')}
-              onPasteTasks={(text) => pasteTasks(text, null, 'someday')}
-              {...{ toggle, open, draggedIds }}
-              plan={dropPlan}
-            />
-          </>
+          <nav
+            className={cn(
+              'week-navigation flex items-center gap-1 [&_.today-button]:w-auto [&_.today-button]:min-w-17.5 [&_.today-button]:pt-0 [&_.today-button]:pr-2.25 [&_.today-button]:pb-0 [&_.today-button]:pl-2.25 [&_.today-button]:mr-1.25 [&_.today-button]:rounded-[4px] [&_.today-button]:gap-1.5 [&_.today-button]:text-muted-foreground max-[700px]:gap-0.75',
+            )}
+            aria-label="Week navigation"
+          >
+            <button
+              className={cn(
+                `icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8 today-button [&_span]:text-[11px] [&_span]:font-[550] [&_span]:tabular-nums [&_span]:whitespace-nowrap [&.is-current]:text-primary ${week === runningWeek ? 'is-current' : ''}`,
+              )}
+              aria-label={`Back to current week, W-${weekNumber(runningWeek)}`}
+              title={`This week · ${weekRange(runningWeek)}`}
+              onClick={() => navigate(runningWeek)}
+            >
+              <CalendarIcon size={19} strokeWidth={1.6} aria-hidden="true" />
+              <span>W-{weekNumber(runningWeek)}</span>
+            </button>
+            <button
+              className={cn(
+                'icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8',
+              )}
+              aria-label="Previous week"
+              onClick={() => navigate(shiftWeek(week, -1))}
+            >
+              <ChevronLeft size={21} />
+            </button>
+            <button
+              className={cn(
+                'icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8',
+              )}
+              aria-label="Next week"
+              onClick={() => navigate(shiftWeek(week, 1))}
+            >
+              <ChevronRight size={21} />
+            </button>
+            <Popover open={accountOpen} onOpenChange={setAccountOpen}>
+              <PopoverTrigger
+                className={cn(
+                  'icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8 account-button ml-3.25 max-[700px]:ml-1.25',
+                )}
+                aria-label="Account"
+              >
+                <UserRound size={19} />
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className={cn(
+                  'account-menu [&[data-slot=popover-content]]:bg-popover [&[data-slot=popover-content]]:border [&[data-slot=popover-content]]:border-border [&[data-slot=popover-content]]:shadow-[0_12px_40px_#0007] [&[data-slot=popover-content]]:outline-none [&[data-slot=popover-content]]:[--color-background:var(--color-popover)] w-max max-w-[calc(100vw_-_32px)] gap-3 py-3.5 px-3.5 [&_span]:text-[13px] [&_span]:text-muted-foreground [&_span]:wrap-anywhere [&_button]:text-sm [&_button]:text-left',
+                )}
+              >
+                <span>{email}</span>
+                <button
+                  onClick={() => {
+                    selection.start();
+                    setAccountOpen(false);
+                  }}
+                >
+                  Select tasks
+                </button>
+                <button
+                  onClick={() => {
+                    setAccountOpen(false);
+                    void selection.undoAction();
+                  }}
+                >
+                  Undo last action
+                </button>
+                <button
+                  onClick={() => {
+                    if (planner.hasPending()) afterSave.current = signOut;
+                    else signOut();
+                  }}
+                >
+                  Sign out
+                </button>
+              </PopoverContent>
+            </Popover>
+          </nav>
+        </header>
+        <OfflineStatus />
+        {!current && <SelectionToolbar />}
+        {error && (
+          <div
+            className={cn(
+              'error-banner flex items-center justify-between gap-4 rounded-lg bg-[#251719] text-[#f0b5b5] text-sm py-3 px-3.75 mb-4.5 [&_button]:underline',
+            )}
+            role="alert"
+          >
+            <span>{error}</span>
+            <button onClick={planner.retry}>Retry</button>
+          </div>
         )}
-        <DragOverlay
-          dropAnimation={
-            reducedMotion
-              ? null
-              : { duration: 160, easing: 'cubic-bezier(.2,.8,.2,1)' }
-          }
+        <DndContext
+          sensors={sensors}
+          collisionDetection={collisions}
+          onDragStart={(e) => {
+            if (!selection.ids.includes(String(e.active.id))) selection.clear();
+            setActive(String(e.active.id));
+            setDropPlan(null);
+          }}
+          onDragMove={(e) => setDropPlan(projection(e))}
+          onDragOver={(e) => setDropPlan(projection(e))}
+          onDragEnd={dragEnd}
+          onDragCancel={() => {
+            setActive(null);
+            setDropPlan(null);
+          }}
         >
-          {dragged && (
+          {loading ? (
             <div
               className={cn(
-                'drag-preview text-base leading-[1.45] bg-popover text-foreground border-0 rounded-[4px] py-2.75 px-3.5 shadow-[0_10px_32px_#0007] max-w-160 cursor-grabbing flex items-center gap-3',
+                'week-loading h-44 flex items-center justify-center gap-2.5 text-sm text-muted-foreground',
               )}
             >
-              <CheckboxMark checked={Boolean(dragged.completedAt)} />
-              <span className={cn('whitespace-pre-wrap')}>{dragged.title}</span>
-              {draggedIds.size > 1 && (
-                <span
-                  className={cn(
-                    'drag-subtasks ml-auto text-muted-foreground text-xs whitespace-nowrap',
-                  )}
-                >
-                  {draggedIds.size - 1} subtasks
-                </span>
-              )}
+              <LoaderCircle size={19} className={cn('spin animate-spin')} />
+              <span>Opening your week…</span>
             </div>
-          )}
-        </DragOverlay>
-      </DndContext>
-      <Dialog
-        open={!!current}
-        onOpenChange={(value, details) => {
-          if (
-            !value &&
-            document.querySelector('.drawer-subtasks[data-dragging="true"]')
-          ) {
-            details.cancel();
-            return;
-          }
-          if (!value) select(null);
-        }}
-      >
-        <DialogContent
-          onKeyDown={(event) => {
-            // Base UI contains arrow keys inside dialogs; let the active drag sensor receive them.
-            if (
-              event.currentTarget.querySelector(
-                '.drawer-subtasks[data-dragging="true"]',
-              )
-            )
-              event.preventBaseUIHandler();
-          }}
-          showCloseButton={false}
-          className={cn(
-            'task-drawer flex flex-col bg-popover w-[min(560px,_calc(100vw_-_48px))] max-w-none max-h-[min(720px,_calc(100dvh_-_80px))] top-[50%] left-[50%] [translate:-50%_-50%] my-0 mx-0 py-0 px-0 border-0 rounded-[12px] ring-0 gap-0 shadow-[0_20px_80px_#0006] outline-none overflow-hidden animate-none [transition:opacity_150ms_ease,_scale_150ms_ease,_translate_180ms_ease] data-starting-style:opacity-0 data-starting-style:scale-98 data-ending-style:opacity-0 data-ending-style:scale-98 [&_textarea]:outline-none [&_textarea]:border-0 [&_textarea]:shadow-none [&_textarea:focus]:outline-none [&_textarea:focus]:border-0 [&_textarea:focus]:shadow-none [&_textarea:focus-visible]:outline-none [&_textarea:focus-visible]:border-0 [&_textarea:focus-visible]:shadow-none [&_.subtask-title:focus-visible]:outline-none [&_.subtask-title:focus-visible]:shadow-none [&_.subtask-title:focus-visible]:underline [&_.subtask-title:focus-visible]:underline-offset-4 [&_.subtask-title:focus-visible]:decoration-primary/60 max-[700px]:top-auto max-[700px]:bottom-0 max-[700px]:left-0 max-[700px]:[translate:0_0] max-[700px]:w-full max-[700px]:max-h-[90dvh] max-[700px]:rounded-t-[16px] max-[700px]:rounded-b-none max-[700px]:data-starting-style:[translate:0_30px] max-[700px]:data-starting-style:scale-100 max-[700px]:data-ending-style:[translate:0_30px] max-[700px]:data-ending-style:scale-100 sm:max-w-none data-open:animate-none data-closed:animate-none',
-          )}
-        >
-          {current && (
+          ) : (
             <>
-              <div
-                className={cn(
-                  'drawer-grip hidden w-7.5 h-0.75 bg-muted-foreground/30 rounded-[3px] mt-2.5 mr-auto mb-0 ml-auto max-[700px]:block',
-                )}
-                aria-hidden="true"
+              <TaskSection
+                week={week}
+                tasks={tasks.filter((t) => t.week === week)}
+                onAdd={(title) => create(null, undefined, title, week)}
+                onPasteTasks={(text) => pasteTasks(text, null, week)}
+                {...{ toggle, open, draggedIds }}
+                plan={dropPlan}
               />
-              <DialogTitle className={cn('sr-only')}>Edit task</DialogTitle>
-              <DialogDescription className={cn('sr-only')}>
-                Edit title, notes, date and subtasks. Changes save
-                automatically.
-              </DialogDescription>
-              <div
-                className={cn(
-                  'drawer-top flex items-center justify-between gap-1.5 pt-2.5 pr-4 pb-2.5 pl-5 max-[700px]:pt-2.25 max-[700px]:pr-4 max-[700px]:pb-3.25 max-[700px]:pl-4',
-                )}
-              >
-                <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-                  <PopoverTrigger
-                    disabled={Boolean(current.completedAt)}
-                    title={
-                      current.completedAt
-                        ? 'Reopen this task to change its date'
-                        : undefined
-                    }
-                    className={cn(
-                      'date-trigger disabled:cursor-default disabled:opacity-60 inline-flex items-center gap-2 text-sm text-muted-foreground py-1.5 px-0',
-                    )}
-                  >
-                    <CalendarDays size={17} />
-                    {current.assignedDate
-                      ? parseDate(current.assignedDate).toLocaleDateString(
-                          'en',
-                          {
-                            weekday: 'short',
-                            day: 'numeric',
-                            month: 'short',
-                            year: 'numeric',
-                          },
-                        )
-                      : 'Assign a date'}
-                  </PopoverTrigger>
-                  <PopoverContent
-                    className={cn(
-                      'date-picker [&[data-slot=popover-content]]:bg-popover [&[data-slot=popover-content]]:border [&[data-slot=popover-content]]:border-border [&[data-slot=popover-content]]:shadow-[0_12px_40px_#0007] [&[data-slot=popover-content]]:outline-none [&[data-slot=popover-content]]:[--color-background:var(--color-popover)] [&_[data-slot=calendar]]:text-sm [&_[data-slot=calendar]_button]:text-sm [&_[data-selected-single=true]]:bg-primary [&_[data-selected-single=true]]:text-primary-foreground w-auto p-2',
-                    )}
-                    align="start"
-                  >
-                    <Calendar
-                      mode="single"
-                      weekStartsOn={1}
-                      selected={
-                        current.assignedDate
-                          ? parseDate(current.assignedDate)
-                          : undefined
-                      }
-                      defaultMonth={
-                        current.assignedDate
-                          ? parseDate(current.assignedDate)
-                          : new Date()
-                      }
-                      onSelect={(date) => {
-                        if (date) assignDate(dateKey(date));
-                      }}
-                      className="bg-transparent [--cell-size:2rem]"
-                      classNames={{
-                        month: 'flex w-full flex-col gap-2',
-                        week: 'mt-1 flex w-full',
-                        today:
-                          'rounded-md [&_button]:text-primary [&_button]:font-semibold [&_button]:bg-primary/10 [&_button[data-selected-single=true]]:bg-primary [&_button[data-selected-single=true]]:text-primary-foreground',
-                      }}
-                    />
-                    {current.assignedDate && (
-                      <Button variant="ghost" onClick={() => assignDate('')}>
-                        Remove date
-                      </Button>
-                    )}
-                  </PopoverContent>
-                </Popover>
-                <div className={cn('drawer-toolbar ml-auto flex items-center')}>
-                  <div
-                    className={cn('drawer-actions flex items-center gap-0.5')}
-                  >
-                    <button
-                      className={cn(
-                        'quiet-button w-8 h-8 flex items-center justify-center text-muted-foreground rounded-[4px] hover:bg-accent hover:text-foreground delete-task hover:text-[#ef9b9b]',
-                      )}
-                      onClick={() => setConfirmDelete(true)}
-                      aria-label="Delete task"
-                    >
-                      <Trash2 size={17} />
-                    </button>
-                    <Popover open={optionsOpen} onOpenChange={setOptionsOpen}>
-                      <PopoverTrigger
-                        className={cn(
-                          'quiet-button w-8 h-8 flex items-center justify-center text-muted-foreground rounded-[4px] hover:bg-accent hover:text-foreground move-trigger',
-                        )}
-                        aria-label="More task options"
-                      >
-                        <MoreHorizontal size={19} />
-                      </PopoverTrigger>
-                      <PopoverContent
-                        side="bottom"
-                        align="end"
-                        className={cn(
-                          'move-menu w-48 gap-0 p-1.5 [&[data-slot=popover-content]]:bg-popover [&[data-slot=popover-content]]:border [&[data-slot=popover-content]]:border-border [&[data-slot=popover-content]]:shadow-[0_12px_40px_#0007] [&[data-slot=popover-content]]:outline-none [&[data-slot=popover-content]]:[--color-background:var(--color-popover)] [&_button]:text-sm [&_button]:text-left [&_button]:pt-2 [&_button]:pr-2 [&_button]:pb-2 [&_button]:pl-2 [&_button]:rounded-[4px] [&_button:not(:disabled):hover]:bg-accent [&_button:disabled]:cursor-default [&_button]:transition-colors [&_button:active]:scale-[0.98]',
-                        )}
-                      >
-                        <button
-                          disabled={Boolean(current.completedAt)}
-                          onClick={() => {
-                            const tomorrow = new Date();
-                            tomorrow.setDate(tomorrow.getDate() + 1);
-                            assignDate(dateKey(tomorrow));
-                          }}
-                        >
-                          Tomorrow
-                        </button>
-                        <button
-                          disabled={Boolean(current.completedAt)}
-                          onClick={() => assignDate(shiftWeek(monday(), 1))}
-                        >
-                          Next week
-                        </button>
-                        <button
-                          disabled={Boolean(current.completedAt)}
-                          onClick={() => {
-                            haptic();
-                            move(current, 'someday');
-                            setOptionsOpen(false);
-                            select(null);
-                            toast('Moved to Some day.');
-                          }}
-                        >
-                          Some day
-                        </button>
-                        <button
-                          onClick={() => {
-                            const source = planner.tasksRef.current;
-                            const copy = (
-                              task: Task,
-                              parentId: string | null,
-                              afterId?: string,
-                            ): string => {
-                              const id = create(
-                                parentId,
-                                afterId,
-                                task.title,
-                                task.week,
-                              );
-                              patch(id, {
-                                notes: task.notes,
-                                assignedDate: task.assignedDate,
-                              });
-                              for (const child of children(source, task.id))
-                                copy(child, id);
-                              return id;
-                            };
-                            const latest = source.find(
-                              (t) => t.id === current.id,
-                            );
-                            if (latest) {
-                              haptic();
-                              open(copy(latest, latest.parentId, latest.id));
-                            }
-                          }}
-                        >
-                          Duplicate
-                        </button>
-                        {current.parentId && (
-                          <button
-                            onClick={() =>
-                              patch(current.id, {
-                                parentId: null,
-                                position: nextPosition(
-                                  tasks.filter((t) => t.week === current.week),
-                                  null,
-                                ),
-                              })
-                            }
-                          >
-                            Make a main task
-                          </button>
-                        )}
-                      </PopoverContent>
-                    </Popover>
-                  </div>
-                </div>
-                <button
-                  className={cn(
-                    'icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8',
-                  )}
-                  aria-label="Close task details"
-                  onClick={() => select(null)}
-                >
-                  <X size={20} />
-                </button>
-              </div>
-              <div
-                className={cn(
-                  'drawer-scroll min-h-0 pt-0 pr-5 pb-2 pl-5 overflow-auto max-[700px]:pt-0 max-[700px]:pr-4 max-[700px]:pb-3.75 max-[700px]:pl-4',
-                )}
-              >
-                <div
-                  className={cn(
-                    'drawer-title-row flex items-start gap-0 pb-0 [&_.complete-hitbox]:h-9 [&_.complete-hitbox]:min-w-8 [&_.complete-hitbox]:w-8 [&_.completion-date]:mt-1.5 max-[700px]:[&_.completion-date]:mt-1.25',
-                  )}
-                >
-                  <Complete task={current} toggle={() => toggle(current)} />
-                  <AutoText
-                    key={current.id + '-title'}
-                    value={current.title}
-                    onCommit={(title) => patch(current.id, { title })}
-                    className={cn(
-                      current.completedAt &&
-                        'line-through text-muted-foreground/70 decoration-muted-foreground/40',
-                      'drawer-title transition-colors duration-150 flex-1 w-full text-[22px] font-medium leading-[1.4] py-0 px-0 tracking-[-0.5px] outline-none max-[700px]:text-[21px]',
-                    )}
-                    placeholder="Untitled task"
-                    aria-label="Edit task title"
-                    maxLength={500}
-                  />
-                  <CompletionDate task={current} />
-                </div>
-                <AutoText
-                  key={current.id + '-notes'}
-                  enterSaves={false}
-                  className={cn(
-                    'notes-input ml-8 w-[calc(100%-2rem)] min-h-10 py-2 text-[15px] leading-6 text-foreground/75 outline-none placeholder:text-muted-foreground/75 max-[700px]:text-base',
-                  )}
-                  value={current.notes}
-                  onCommit={(notes) => patch(current.id, { notes })}
-                  aria-label="Task notes"
-                  placeholder="Add a few notes…"
-                  maxLength={20000}
-                />
-                <SubtaskOutline
-                  key={current.id}
-                  tasks={tasks}
-                  parent={current}
-                  toggle={toggle}
-                  open={open}
-                  remove={remove}
-                  patch={patch}
-                  add={(title) => create(current.id, undefined, title)}
-                  paste={(text) => pasteTasks(text, current.id, current.week)}
-                />
-                <div className="ml-8 mt-1">
-                  <TaskImages
-                    key={current.id + '-images'}
-                    taskId={current.id}
-                  />
-                </div>
-              </div>
-              {confirmDelete && (
-                <div
-                  className={cn(
-                    'delete-confirm flex items-center gap-4 py-3 px-6 bg-[#332326] text-sm [&_p]:flex-1 [&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-0 [&_p]:ml-0 [&_button]:pt-2 [&_button]:pr-0 [&_button]:pb-2 [&_button]:pl-0 max-[700px]:pt-2.5 max-[700px]:pr-4 max-[700px]:pb-2.5 max-[700px]:pl-4 max-[700px]:gap-3',
-                  )}
-                  role="alert"
-                >
-                  <p>
-                    Delete this task
-                    {children(tasks, current.id).length
-                      ? ' and its subtasks'
-                      : ''}
-                    ?
-                  </p>
-                  <button onClick={() => setConfirmDelete(false)}>Keep</button>
-                  <button
-                    className={cn('confirm-delete text-[#ffaaaa]')}
-                    onClick={() => {
-                      remove(current.id);
-                      select(null);
-                      setConfirmDelete(false);
-                    }}
-                  >
-                    Delete
-                  </button>
-                </div>
-              )}
+              <TaskSection
+                week="someday"
+                someday
+                tasks={tasks.filter((t) => t.week === 'someday')}
+                onAdd={(title) => create(null, undefined, title, 'someday')}
+                onPasteTasks={(text) => pasteTasks(text, null, 'someday')}
+                {...{ toggle, open, draggedIds }}
+                plan={dropPlan}
+              />
             </>
           )}
-        </DialogContent>
-      </Dialog>
-    </main>
+          <DragOverlay
+            dropAnimation={
+              reducedMotion
+                ? null
+                : { duration: 160, easing: 'cubic-bezier(.2,.8,.2,1)' }
+            }
+          >
+            {dragged && (
+              <div
+                className={cn(
+                  'drag-preview text-base leading-[1.45] bg-popover text-foreground border-0 rounded-[4px] py-2.75 px-3.5 shadow-[0_10px_32px_#0007] max-w-160 cursor-grabbing flex items-center gap-3',
+                )}
+              >
+                <CheckboxMark checked={Boolean(dragged.completedAt)} />
+                <span className={cn('whitespace-pre-wrap')}>
+                  {dragged.title}
+                </span>
+                {draggedIds.size > 1 && (
+                  <span
+                    className={cn(
+                      'drag-subtasks ml-auto text-muted-foreground text-xs whitespace-nowrap',
+                    )}
+                  >
+                    {draggedIds.size} tasks
+                  </span>
+                )}
+              </div>
+            )}
+          </DragOverlay>
+        </DndContext>
+        <Dialog
+          open={!!current}
+          onOpenChange={(value, details) => {
+            if (
+              !value &&
+              document.querySelector('.drawer-subtasks[data-dragging="true"]')
+            ) {
+              details.cancel();
+              return;
+            }
+            if (!value) select(null);
+          }}
+        >
+          <DialogContent
+            onKeyDown={(event) => {
+              // Base UI contains arrow keys inside dialogs; let the active drag sensor receive them.
+              if (
+                event.currentTarget.querySelector(
+                  '.drawer-subtasks[data-dragging="true"]',
+                )
+              )
+                event.preventBaseUIHandler();
+            }}
+            showCloseButton={false}
+            className={cn(
+              'task-drawer flex flex-col bg-popover w-[min(560px,_calc(100vw_-_48px))] max-w-none max-h-[min(720px,_calc(100dvh_-_80px))] top-[50%] left-[50%] [translate:-50%_-50%] my-0 mx-0 py-0 px-0 border-0 rounded-[12px] ring-0 gap-0 shadow-[0_20px_80px_#0006] outline-none overflow-hidden animate-none [transition:opacity_150ms_ease,_scale_150ms_ease,_translate_180ms_ease] data-starting-style:opacity-0 data-starting-style:scale-98 data-ending-style:opacity-0 data-ending-style:scale-98 [&_textarea]:outline-none [&_textarea]:border-0 [&_textarea]:shadow-none [&_textarea:focus]:outline-none [&_textarea:focus]:border-0 [&_textarea:focus]:shadow-none [&_textarea:focus-visible]:outline-none [&_textarea:focus-visible]:border-0 [&_textarea:focus-visible]:shadow-none [&_.subtask-title:focus-visible]:outline-none [&_.subtask-title:focus-visible]:shadow-none [&_.subtask-title:focus-visible]:underline [&_.subtask-title:focus-visible]:underline-offset-4 [&_.subtask-title:focus-visible]:decoration-primary/60 max-[700px]:top-auto max-[700px]:bottom-0 max-[700px]:left-0 max-[700px]:[translate:0_0] max-[700px]:w-full max-[700px]:max-h-[90dvh] max-[700px]:rounded-t-[16px] max-[700px]:rounded-b-none max-[700px]:data-starting-style:[translate:0_30px] max-[700px]:data-starting-style:scale-100 max-[700px]:data-ending-style:[translate:0_30px] max-[700px]:data-ending-style:scale-100 sm:max-w-none data-open:animate-none data-closed:animate-none',
+            )}
+          >
+            {current && (
+              <>
+                <div
+                  className={cn(
+                    'drawer-grip hidden w-7.5 h-0.75 bg-muted-foreground/30 rounded-[3px] mt-2.5 mr-auto mb-0 ml-auto max-[700px]:block',
+                  )}
+                  aria-hidden="true"
+                />
+                <DialogTitle className={cn('sr-only')}>Edit task</DialogTitle>
+                <DialogDescription className={cn('sr-only')}>
+                  Edit title, notes, date and subtasks. Changes save
+                  automatically.
+                </DialogDescription>
+                <div
+                  className={cn(
+                    'drawer-top flex items-center justify-between gap-1.5 pt-2.5 pr-4 pb-2.5 pl-5 max-[700px]:pt-2.25 max-[700px]:pr-4 max-[700px]:pb-3.25 max-[700px]:pl-4',
+                  )}
+                >
+                  <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
+                    <PopoverTrigger
+                      disabled={Boolean(current.completedAt)}
+                      title={
+                        current.completedAt
+                          ? 'Reopen this task to change its date'
+                          : undefined
+                      }
+                      className={cn(
+                        'date-trigger disabled:cursor-default disabled:opacity-60 inline-flex items-center gap-2 text-sm text-muted-foreground py-1.5 px-0',
+                      )}
+                    >
+                      <CalendarDays size={17} />
+                      {current.assignedDate
+                        ? parseDate(current.assignedDate).toLocaleDateString(
+                            'en',
+                            {
+                              weekday: 'short',
+                              day: 'numeric',
+                              month: 'short',
+                              year: 'numeric',
+                            },
+                          )
+                        : 'Assign a date'}
+                    </PopoverTrigger>
+                    <PopoverContent
+                      className={cn(
+                        'date-picker [&[data-slot=popover-content]]:bg-popover [&[data-slot=popover-content]]:border [&[data-slot=popover-content]]:border-border [&[data-slot=popover-content]]:shadow-[0_12px_40px_#0007] [&[data-slot=popover-content]]:outline-none [&[data-slot=popover-content]]:[--color-background:var(--color-popover)] [&_[data-slot=calendar]]:text-sm [&_[data-slot=calendar]_button]:text-sm [&_[data-selected-single=true]]:bg-primary [&_[data-selected-single=true]]:text-primary-foreground w-auto p-2',
+                      )}
+                      align="start"
+                    >
+                      <Calendar
+                        mode="single"
+                        weekStartsOn={1}
+                        selected={
+                          current.assignedDate
+                            ? parseDate(current.assignedDate)
+                            : undefined
+                        }
+                        defaultMonth={
+                          current.assignedDate
+                            ? parseDate(current.assignedDate)
+                            : new Date()
+                        }
+                        onSelect={(date) => {
+                          if (date) assignDate(dateKey(date));
+                        }}
+                        className="bg-transparent [--cell-size:2rem]"
+                        classNames={{
+                          month: 'flex w-full flex-col gap-2',
+                          week: 'mt-1 flex w-full',
+                          today:
+                            'rounded-md [&_button]:text-primary [&_button]:font-semibold [&_button]:bg-primary/10 [&_button[data-selected-single=true]]:bg-primary [&_button[data-selected-single=true]]:text-primary-foreground',
+                        }}
+                      />
+                      {current.assignedDate && (
+                        <Button variant="ghost" onClick={() => assignDate('')}>
+                          Remove date
+                        </Button>
+                      )}
+                    </PopoverContent>
+                  </Popover>
+                  <div
+                    className={cn('drawer-toolbar ml-auto flex items-center')}
+                  >
+                    <div
+                      className={cn('drawer-actions flex items-center gap-0.5')}
+                    >
+                      <button
+                        className={cn(
+                          'quiet-button w-8 h-8 flex items-center justify-center text-muted-foreground rounded-[4px] hover:bg-accent hover:text-foreground delete-task hover:text-[#ef9b9b]',
+                        )}
+                        onClick={() => setConfirmDelete(true)}
+                        aria-label="Delete task"
+                      >
+                        <Trash2 size={17} />
+                      </button>
+                      <Popover open={optionsOpen} onOpenChange={setOptionsOpen}>
+                        <PopoverTrigger
+                          className={cn(
+                            'quiet-button w-8 h-8 flex items-center justify-center text-muted-foreground rounded-[4px] hover:bg-accent hover:text-foreground move-trigger',
+                          )}
+                          aria-label="More task options"
+                        >
+                          <MoreHorizontal size={19} />
+                        </PopoverTrigger>
+                        <PopoverContent
+                          side="bottom"
+                          align="end"
+                          className={cn(
+                            'move-menu w-48 gap-0 p-1.5 [&[data-slot=popover-content]]:bg-popover [&[data-slot=popover-content]]:border [&[data-slot=popover-content]]:border-border [&[data-slot=popover-content]]:shadow-[0_12px_40px_#0007] [&[data-slot=popover-content]]:outline-none [&[data-slot=popover-content]]:[--color-background:var(--color-popover)] [&_button]:text-sm [&_button]:text-left [&_button]:pt-2 [&_button]:pr-2 [&_button]:pb-2 [&_button]:pl-2 [&_button]:rounded-[4px] [&_button:not(:disabled):hover]:bg-accent [&_button:disabled]:cursor-default [&_button]:transition-colors [&_button:active]:scale-[0.98]',
+                          )}
+                        >
+                          <button
+                            disabled={Boolean(current.completedAt)}
+                            onClick={() => {
+                              const tomorrow = new Date();
+                              tomorrow.setDate(tomorrow.getDate() + 1);
+                              assignDate(dateKey(tomorrow));
+                            }}
+                          >
+                            Tomorrow
+                          </button>
+                          <button
+                            disabled={Boolean(current.completedAt)}
+                            onClick={() => assignDate(shiftWeek(monday(), 1))}
+                          >
+                            Next week
+                          </button>
+                          <button
+                            disabled={Boolean(current.completedAt)}
+                            onClick={() => {
+                              haptic();
+                              move(current, 'someday');
+                              setOptionsOpen(false);
+                              select(null);
+                              toast('Moved to Some day.');
+                            }}
+                          >
+                            Some day
+                          </button>
+                          <button
+                            onClick={() => {
+                              planner.batch(() => {
+                                const source = planner.tasksRef.current;
+                                const copy = (
+                                  task: Task,
+                                  parentId: string | null,
+                                  afterId?: string,
+                                ): string => {
+                                  const id = create(
+                                    parentId,
+                                    afterId,
+                                    task.title,
+                                    task.week,
+                                  );
+                                  patch(id, {
+                                    notes: task.notes,
+                                    assignedDate: task.assignedDate,
+                                  });
+                                  for (const child of children(source, task.id))
+                                    copy(child, id);
+                                  return id;
+                                };
+                                const latest = source.find(
+                                  (t) => t.id === current.id,
+                                );
+                                if (latest) {
+                                  haptic();
+                                  open(
+                                    copy(latest, latest.parentId, latest.id),
+                                  );
+                                }
+                              });
+                            }}
+                          >
+                            Duplicate
+                          </button>
+                          {selectionOrder.length > 0 && (
+                            <button
+                              onClick={() => {
+                                selection.start();
+                                setOptionsOpen(false);
+                              }}
+                            >
+                              Select subtasks
+                            </button>
+                          )}
+                          {current.parentId && (
+                            <button
+                              onClick={() =>
+                                patch(current.id, {
+                                  parentId: null,
+                                  position: nextPosition(
+                                    tasks.filter(
+                                      (t) => t.week === current.week,
+                                    ),
+                                    null,
+                                  ),
+                                })
+                              }
+                            >
+                              Make a main task
+                            </button>
+                          )}
+                        </PopoverContent>
+                      </Popover>
+                    </div>
+                  </div>
+                  <button
+                    className={cn(
+                      'icon-button inline-flex items-center justify-center rounded-[4px] w-9 h-9 text-muted-foreground [transition:background_0.12s] hover:bg-accent hover:text-white max-[700px]:w-8 max-[700px]:h-8',
+                    )}
+                    aria-label="Close task details"
+                    onClick={() => select(null)}
+                  >
+                    <X size={20} />
+                  </button>
+                </div>
+                <div
+                  className={cn(
+                    'drawer-scroll min-h-0 pt-0 pr-5 pb-2 pl-5 overflow-auto max-[700px]:pt-0 max-[700px]:pr-4 max-[700px]:pb-3.75 max-[700px]:pl-4',
+                  )}
+                >
+                  <div
+                    className={cn(
+                      'drawer-title-row flex items-start gap-0 pb-0 [&_.complete-hitbox]:h-9 [&_.complete-hitbox]:min-w-8 [&_.complete-hitbox]:w-8 [&_.completion-date]:mt-1.5 max-[700px]:[&_.completion-date]:mt-1.25',
+                    )}
+                  >
+                    <Complete task={current} toggle={() => toggle(current)} />
+                    <AutoText
+                      key={current.id + '-title'}
+                      value={current.title}
+                      onCommit={(title) => patch(current.id, { title })}
+                      className={cn(
+                        current.completedAt &&
+                          'line-through text-muted-foreground/70 decoration-muted-foreground/40',
+                        'drawer-title transition-colors duration-150 flex-1 w-full text-[22px] font-medium leading-[1.4] py-0 px-0 tracking-[-0.5px] outline-none max-[700px]:text-[21px]',
+                      )}
+                      placeholder="Untitled task"
+                      aria-label="Edit task title"
+                      maxLength={500}
+                    />
+                    <CompletionDate task={current} />
+                  </div>
+                  <AutoText
+                    key={current.id + '-notes'}
+                    enterSaves={false}
+                    className={cn(
+                      'notes-input ml-8 w-[calc(100%-2rem)] min-h-10 py-2 text-[15px] leading-6 text-foreground/75 outline-none placeholder:text-muted-foreground/75 max-[700px]:text-base',
+                    )}
+                    value={current.notes}
+                    onCommit={(notes) => patch(current.id, { notes })}
+                    aria-label="Task notes"
+                    placeholder="Add a few notes…"
+                    maxLength={20000}
+                  />
+                  <SubtaskOutline
+                    key={current.id}
+                    tasks={tasks}
+                    parent={current}
+                    toggle={toggle}
+                    open={open}
+                    remove={remove}
+                    patch={patch}
+                    batch={planner.batch}
+                    add={(title) => create(current.id, undefined, title)}
+                    paste={(text) => pasteTasks(text, current.id, current.week)}
+                  />
+                  <div className="ml-8 mt-1">
+                    <TaskImages
+                      key={current.id + '-images'}
+                      taskId={current.id}
+                    />
+                  </div>
+                </div>
+                <SelectionToolbar inline />
+                {confirmDelete && (
+                  <div
+                    className={cn(
+                      'delete-confirm flex items-center gap-4 py-3 px-6 bg-[#332326] text-sm [&_p]:flex-1 [&_p]:mt-0 [&_p]:mr-0 [&_p]:mb-0 [&_p]:ml-0 [&_button]:pt-2 [&_button]:pr-0 [&_button]:pb-2 [&_button]:pl-0 max-[700px]:pt-2.5 max-[700px]:pr-4 max-[700px]:pb-2.5 max-[700px]:pl-4 max-[700px]:gap-3',
+                    )}
+                    role="alert"
+                  >
+                    <p>
+                      Delete this task
+                      {children(tasks, current.id).length
+                        ? ' and its subtasks'
+                        : ''}
+                      ?
+                    </p>
+                    <button onClick={() => setConfirmDelete(false)}>
+                      Keep
+                    </button>
+                    <button
+                      className={cn('confirm-delete text-[#ffaaaa]')}
+                      onClick={() => {
+                        remove(current.id);
+                        select(null);
+                        setConfirmDelete(false);
+                      }}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                )}
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
+      </main>
+    </TaskSelectionContext.Provider>
   );
 }

@@ -1,6 +1,6 @@
 # Arc on your phone and in Chrome
 
-Arc is now an installable PWA. The personal Chrome extension opens that same planner from its toolbar icon. Both use the browser's local database and Google session on your chosen Arc address. There is no second frontend bundle, iframe, remote extension code, or Chrome Web Store dependency.
+Arc is now an installable PWA. The personal Chrome extension opens that same planner in a compact popup window from its toolbar icon. Both use the browser's local database and Google session on your chosen Arc address. There is no second frontend bundle, iframe, remote extension code, or Chrome Web Store dependency.
 
 ## Deploy this update
 
@@ -18,13 +18,13 @@ The normal build also generates `dist/client/sw.js` and its asset list. Deploy w
 
 ## Install the Chrome extension
 
-1. Run `pnpm extension:package`, then copy `outputs/arc-extension.zip` to your computer and extract it. You can also copy the repository's `extension` directory directly.
-2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the extracted directory containing `manifest.json`.
+1. Pull this repository onto your computer. The `extension` directory is ready to load; no build or ZIP is required.
+2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the repository's `extension` directory containing `manifest.json`.
 3. Pin Arc using Chrome's Extensions menu.
 4. Right-click Arc → **Options** and enter your deployed HTTPS address. The default is `https://arc.prajwalreddy-dev.workers.dev`.
-5. Click Arc's toolbar icon. It opens a regular tab. Sign in with Google once and let your planner download before using it offline.
+5. Click Arc's toolbar icon. It opens a compact 420 × 680 popup window, sized down on smaller screens. Clicking the icon again focuses that window. Sign in with Google once and let your planner download before using it offline.
 
-The extension only requests `storage` permission for the chosen address. It does not replace new tabs, inspect tabs/history, or need new Google OAuth callbacks. Keep the extracted folder in a permanent location. After an extension update, click **Reload** on its card in `chrome://extensions`.
+The extension only requests `storage` permission for the chosen address. It does not replace new tabs, inspect tabs/history, or need new Google OAuth callbacks. Keep the extension folder in a permanent location. After an extension update, click **Reload** on its card in `chrome://extensions`.
 
 ## Install on mobile
 
@@ -65,4 +65,13 @@ To test manually: sign in online, wait for the initial download, turn on airplan
 
 With that preview running, install Chromium with `pnpm exec playwright install chromium` and run `pnpm test:offline:browser`. This tests desktop and mobile viewports, reloads without a network, nested tasks, image persistence, concurrent tabs, database/R2 sync, and expired sessions. Screenshots are written to `outputs/offline-tests`. An existing Chromium binary can be selected with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
 
-Platform references: [Chrome extension tabs API](https://developer.chrome.com/docs/extensions/reference/api/tabs), [service-worker lifecycle and offline caching](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers), [Web Locks across tabs and workers](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API), and [Better Auth session renewal](https://better-auth.com/docs/concepts/session-management).
+Platform references: [Chrome extension windows API](https://developer.chrome.com/docs/extensions/reference/api/windows), [service-worker lifecycle and offline caching](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers), [Web Locks across tabs and workers](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API), and [Better Auth session renewal](https://better-auth.com/docs/concepts/session-management).
+
+## Selection and undo
+
+- **Ctrl/Cmd-click** tasks to select several, or **Shift-click** for a range. **Ctrl/Cmd+A** selects the current list (or the open task's subtasks). Drag any selected task to move the group; a selected parent's children move with it once.
+- **Ctrl/Cmd+Z** undoes the last task action, including an entire pasted Markdown outline, a group move, or deletion. Text fields retain native text undo. The empty task composer can undo a paste that just created tasks.
+- Press **Delete** once for a confirmation hint, then again within 2.5 seconds to delete the selection. Holding the key does not confirm. **Escape** clears selection.
+- On mobile, open the account menu → **Select tasks**, tap tasks, and use the compact selection bar. Inside a task, use its more menu → **Select subtasks**. Tap Delete twice to confirm; Undo is also available after deletion.
+
+Undo retains the most recent 40 actions across open tabs, and only undoes actions from the current tab session. It works before and after syncing. If another device changed the same fields, Arc refuses to overwrite those newer changes.

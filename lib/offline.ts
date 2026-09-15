@@ -1,3 +1,4 @@
+import { applyUndo, recordUndo, type UndoEntry } from './task-history';
 import { descendants, type Task, type TaskPatch } from './tasks';
 
 export type OfflineImage = {
@@ -13,8 +14,13 @@ type Operation =
   | { kind: 'delete'; id: string; revision: number }
   | { kind: 'image'; image: OfflineImage }
   | { kind: 'removeImage'; id: string; taskId: string };
-export type Mutation = Operation & { key: string; at: string };
+export type Mutation = Operation & {
+  key: string;
+  at: string;
+  attempted?: boolean;
+};
 export type OfflineState = {
+  history?: UndoEntry[];
   email: string;
   tasks: Task[];
   images: OfflineImage[];
@@ -25,6 +31,7 @@ export type OfflineState = {
   authRequired: boolean;
 };
 const empty = (): OfflineState => ({
+  history: [],
   email: '',
   tasks: [],
   images: [],
@@ -34,6 +41,7 @@ const empty = (): OfflineState => ({
   conflict: undefined,
   authRequired: false,
 });
+const historyClient = typeof window === 'undefined' ? '' : crypto.randomUUID();
 const databaseName = 'arc-offline-v1';
 let database: Promise<IDBDatabase> | undefined;
 function db() {
@@ -277,11 +285,11 @@ export async function offlineFetch(
       };
       response = { deleted: id };
     }
-    state.jobs.push({
-      ...operation,
-      key: crypto.randomUUID(),
-      at: new Date().toISOString(),
-    });
+    const key = crypto.randomUUID();
+    state.jobs.push({ ...operation, key, at: new Date().toISOString() });
+    const action =
+      new Headers(init.headers).get('X-Arc-Action') || crypto.randomUUID();
+    recordUndo(state, action, historyClient, key, view, materialize(state));
     if (!response) {
       const after = materialize(state);
       response = {
@@ -369,6 +377,10 @@ async function synchronize() {
         path = `/api/tasks/${job.taskId}/images/${job.id}`;
         init = { method: 'DELETE' };
       }
+      await change((s) => {
+        const queued = s.jobs.find((j) => j.key === job.key);
+        if (queued) queued.attempted = true;
+      });
       const response = await fetch(path, {
         ...init,
         headers: init.headers || { 'Content-Type': 'application/json' },
@@ -443,6 +455,11 @@ async function synchronize() {
     await change((s, blobs) => {
       const keep = new Set([
         ...s.images.map((i) => i.id),
+        ...(s.history || []).flatMap((e) =>
+          Object.values(e.images).flatMap((c) =>
+            c.before ? [c.before.id] : [],
+          ),
+        ),
         ...s.jobs.filter((j) => j.kind === 'image').map((j) => j.image.id),
       ]);
       const cursor = blobs.openCursor();
@@ -504,4 +521,36 @@ export function watchOffline(listener: () => void) {
     channel.close();
     window.removeEventListener('arc-storage', listener);
   };
+}
+
+export async function undoOffline() {
+  let undone = false;
+  await navigator.locks.request('arc-sync', async () => {
+    const snapshot = await readOffline();
+    const entry = snapshot.history?.findLast((e) => e.client === historyClient);
+    if (!entry) return;
+    const pending = entry.keys.every((key) =>
+      snapshot.jobs.some((j) => j.key === key && !j.attempted),
+    );
+    if (!pending)
+      for (const { before } of Object.values(entry.images)) {
+        if (
+          before &&
+          !materialize(snapshot).images.some((i) => i.id === before.id) &&
+          !(await imageBlob(before.id))
+        )
+          throw new Error(
+            'This image was not downloaded before deletion, so it cannot be restored offline.',
+          );
+      }
+    await change((state) => {
+      const latest = state.history?.findLast((e) => e.client === historyClient);
+      if (!latest || latest.id !== entry.id)
+        throw new Error('Another action is still finishing. Try undo again.');
+      applyUndo(state, latest, materialize);
+      undone = true;
+    });
+  });
+  if (undone) void requestSync().catch(() => {});
+  return undone;
 }

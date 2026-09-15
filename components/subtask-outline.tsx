@@ -1,4 +1,5 @@
 'use client';
+import { useSelection } from './task-selection';
 import { useState } from 'react';
 import { useReducedMotion } from 'motion/react';
 import { haptic } from '@/lib/haptics';
@@ -27,7 +28,14 @@ import { CheckboxMark } from './ui/checkbox';
 import { cn } from '@/lib/utils';
 import { TaskRow, TaskInput, DropGuide } from './task-list';
 import { descendants, type Task, type TaskPatch } from '@/lib/tasks';
-import { outlineRows, projectDrop, type DropPlan } from '@/lib/task-tree';
+import {
+  outlineRows,
+  selectionRoots,
+  selectionSubtree,
+  groupPositions,
+  projectDrop,
+  type DropPlan,
+} from '@/lib/task-tree';
 
 export function SubtaskOutline({
   tasks,
@@ -36,6 +44,7 @@ export function SubtaskOutline({
   open,
   remove,
   patch,
+  batch,
   add,
   paste,
 }: {
@@ -45,6 +54,7 @@ export function SubtaskOutline({
   open: (id: string) => void;
   remove: (id: string) => void;
   patch: (id: string, patch: TaskPatch) => void;
+  batch: <T>(action: () => T) => T;
   add: (title: string) => void;
   paste: (text: string) => boolean;
 }) {
@@ -53,11 +63,17 @@ export function SubtaskOutline({
     .filter((t) => t.id !== parent.id)
     .map((t) => (t.parentId === parent.id ? { ...t, parentId: null } : t));
   const rows = outlineRows(scoped);
+  const selection = useSelection();
   const reducedMotion = useReducedMotion();
   const [active, setActive] = useState<string | null>(null),
     [plan, setPlan] = useState<DropPlan | null>(null);
-  const excluded = new Set(
-    active ? descendants(scoped, active).map((t) => t.id) : [],
+  const roots = selectionRoots(
+    scoped,
+    active ? (selection?.ids.includes(active) ? selection.ids : [active]) : [],
+  );
+  const excluded = selectionSubtree(
+    scoped,
+    roots.map((t) => t.id),
   );
   const indent = () => (window.innerWidth <= 700 ? 20 : 24);
   const coordinates: KeyboardCoordinateGetter = (event, args) => {
@@ -116,20 +132,23 @@ export function SubtaskOutline({
         : y >= event.over.rect.top + event.over.rect.height / 2;
     return projectDrop(
       scoped,
-      String(event.active.id),
+      roots.find((t) =>
+        descendants(scoped, t.id).some((child) => child.id === event.active.id),
+      )?.id || String(event.active.id),
       String(event.over.id),
       after,
       event.delta.x,
       indent(),
+      excluded,
     );
   }
   function finish(event: DragEndEvent) {
     const next = projection(event);
     if (next) {
       haptic();
-      patch(String(event.active.id), {
-        parentId: next.parentId ?? parent.id,
-        position: next.position,
+      batch(() => {
+        for (const { task, position } of groupPositions(scoped, roots, next))
+          patch(task.id, { parentId: next.parentId ?? parent.id, position });
       });
     }
     setActive(null);
@@ -145,6 +164,7 @@ export function SubtaskOutline({
         collisionDetection={collisionDetection}
         onDragStart={(e) => {
           haptic();
+          if (!selection?.ids.includes(String(e.active.id))) selection?.clear();
           setActive(String(e.active.id));
         }}
         onDragMove={(e) => setPlan(projection(e))}
@@ -214,6 +234,11 @@ export function SubtaskOutline({
                   )}
                 />
                 {tasks.find((t) => t.id === active)?.title}
+                {excluded.size > 1 && (
+                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">
+                    {excluded.size} tasks
+                  </span>
+                )}
               </div>
             )}
           </DragOverlay>,
