@@ -17,7 +17,7 @@
     "db:local": "wrangler d1 migrations apply DB --local --config wrangler.jsonc",
     "test": "node tests/calendar.mjs && node tests/task-tree.mjs && node tests/planner.mjs && node tests/google-auth.mjs && node tests/paste.mjs && node tests/auth-origins.mjs && node tests/offline.mjs && node tests/extension.mjs && node tests/task-history.mjs",
     "db:remote": "wrangler d1 migrations apply DB --remote --config wrangler.jsonc",
-    "deploy": "pnpm build && wrangler deploy --config dist/server/wrangler.json",
+    "deploy": "pnpm db:remote && pnpm build && wrangler deploy --config dist/server/wrangler.json",
     "test:offline:browser": "node tests/browser-offline.mjs",
     "test:selection:browser": "node tests/browser-selection.mjs",
     "test:extension:browser": "node tests/browser-extension.mjs"
