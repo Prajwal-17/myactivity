@@ -25,7 +25,7 @@ If you already have the checkout, pull `master` instead of cloning. If you alrea
 pnpm exec wrangler d1 create arc
 ```
 
-In `wrangler.jsonc`, replace the placeholder `database_id` with the ID returned by the command. Keep `binding` as `DB`. Set `BETTER_AUTH_URL` to your actual HTTPS origin (no trailing slash or path), and verify `OWNER_EMAIL`. The default owner is `prajwalreddy.dev@gmail.com`.
+In `wrangler.jsonc`, replace the placeholder `database_id` with the ID returned by the command. Keep `binding` as `DB`. Set `BETTER_AUTH_URL` to your actual HTTPS origin, or a comma-separated list of all the origins you use (no paths), and verify `OWNER_EMAIL`. The default owner is `prajwalreddy.dev@gmail.com`.
 
 ```sh
 pnpm db:remote
@@ -62,7 +62,7 @@ http://localhost:3000/api/auth/callback/google
 https://arc.YOUR-SUBDOMAIN.workers.dev/api/auth/callback/google
 ```
 
-Replace the production origin with your actual address; for a custom domain use `https://YOUR-DOMAIN/api/auth/callback/google`. The callback origin must exactly match `BETTER_AUTH_URL`. There is no trailing slash on the callback URL. Google client credentials are runtime secrets, never `VITE_` variables.
+Replace the production origin with your actual address. Add **every** origin listed in `BETTER_AUTH_URL` to Authorized JavaScript origins and add each origin followed by `/api/auth/callback/google` to Authorized redirect URIs. Arc sends Google the callback for the address you are currently visiting. There is no trailing slash on the callback URL. Google client credentials are runtime secrets, never `VITE_` variables.
 
 ```sh
 pnpm check
@@ -74,9 +74,31 @@ Open the deployed URL and select **Continue with Google**. Only the verified Goo
 
 The image migration is included in `pnpm db:remote`. Test a photo upload, opening/zooming it, and reloading the task. Images use private R2 storage; D1 stores their metadata. Up to 12 images per task; JPEG, PNG, and WebP inputs up to 20 MB/40 megapixels. Browser compression produces a maximum 2560px long edge at WebP quality 0.92, retaining a smaller original when no resize is needed. Uploaded output must be under 5 MB. This is high-quality lossy compression, not archival lossless storage. Camera capture depends on browser/device support; unsupported HEIC should be exported to JPEG.
 
-## 5. Optional custom domain
+## 5. Use multiple domains at the same time
 
-In Cloudflare, open the Worker → **Settings → Domains & Routes → Add → Custom Domain** and select your domain. Once active, change `BETTER_AUTH_URL` in `wrangler.jsonc` to `https://your-domain` and run `pnpm run deploy` again. Sign in again on the new domain; browser cookies do not transfer between domains.
+Add your custom domains under Worker → **Settings → Domains & Routes → Add → Custom Domain**. Keep the Workers development URL enabled if you also want to use it.
+
+Set the existing `BETTER_AUTH_URL` runtime variable **once** to a comma-separated list. A single URL still works; spaces/newlines between URLs are also accepted.
+
+```text
+https://arc.prajwalreddy-dev.workers.dev,https://YOUR-DOMAIN,https://arc.YOUR-DOMAIN
+```
+
+Replace the example domains with your actual addresses. If you deploy through Wrangler, keep the same list in `wrangler.jsonc` → `vars` so a future deployment does not overwrite the dashboard setting. Never deploy the placeholder names above.
+
+For that list, register these **Authorized redirect URIs** in the same Google OAuth client:
+
+```text
+https://arc.prajwalreddy-dev.workers.dev/api/auth/callback/google
+https://YOUR-DOMAIN/api/auth/callback/google
+https://arc.YOUR-DOMAIN/api/auth/callback/google
+```
+
+Also register the three bare origins under **Authorized JavaScript origins**. After deploying this version and saving the list, you can switch between those addresses without changing configuration. Only adding a new domain requires another configuration update.
+
+Arc selects the base URL from the actual incoming request after checking it against the list. It never uses arbitrary `Host` or `X-Forwarded-Host` values to choose an OAuth callback. Unknown origins are rejected. Use full HTTPS origins without paths or wildcards; HTTP loopback addresses are supported for local development only.
+
+All domains connect to the same Worker, D1 database and R2 bucket, so they show the same account and tasks. Browser cookies remain scoped to each host: sign in once on each domain. OAuth must start and finish on the same domain. Signing out on one host does not sign out independent sessions on the others.
 
 ## Later updates
 
@@ -89,7 +111,7 @@ pnpm db:remote
 pnpm run deploy
 ```
 
-Keep your actual database ID and origin configured when pulling changes. Never replace an existing D1 database for a routine code update. Keep `.dev.vars` for localhost values only; it is ignored by Git and does not deploy your secrets.
+Keep your actual database ID and origin list configured when pulling changes. Never replace an existing D1 database for a routine code update. Keep `.dev.vars` for localhost values only; it is ignored by Git and does not deploy your secrets.
 
 ## Old OpenAI hosting: deletion still pending
 
@@ -100,6 +122,6 @@ The code no longer uses the Sites build plugin, hosting manifest, or ChatGPT ide
 - **No such table:** run `pnpm db:remote` against the database ID in `wrangler.jsonc`.
 - **Authentication environment is missing:** verify both runtime vars and the `BETTER_AUTH_SECRET` secret.
 - **Google sign-in fails:** check the client ID/secret, exact redirect URI, consent-screen test users, and verified owner email. Live OAuth requires real Google credentials.
-- **Origin/auth errors:** ensure `BETTER_AUTH_URL` exactly matches the origin you are visiting.
+- **Origin/auth errors:** ensure the origin you are visiting is included in `BETTER_AUTH_URL`; register its matching Google callback URL too.
 
 References: [Cloudflare Vite deployment](https://developers.cloudflare.com/workers/vite-plugin/get-started/), [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/), [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/), [Custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).

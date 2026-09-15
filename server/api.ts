@@ -38,10 +38,10 @@ api.on(['GET', 'POST'], '/auth/*', async (c) => {
     return c.json({ message: 'Use Google to sign in.' }, 404);
   if (c.req.path === '/api/auth/sign-in/social' && (!c.env.GOOGLE_CLIENT_ID || !c.env.GOOGLE_CLIENT_SECRET))
     return c.json({ message: 'Google sign-in is not configured yet.' }, 503);
-  return getAuth(c.env).handler(c.req.raw);
+  return getAuth(c.env, c.req.raw).handler(c.req.raw);
 });
 api.use('/tasks*', async (c, next) => {
-  const session = await getAuth(c.env).api.getSession({
+  const session = await getAuth(c.env, c.req.raw).api.getSession({
     headers: c.req.raw.headers,
   });
   if (
