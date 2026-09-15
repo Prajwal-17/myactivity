@@ -22,6 +22,13 @@
       "when": 1789415762275,
       "tag": "0002_shallow_skaar",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1789458689059,
+      "tag": "0003_fast_trauma",
+      "breakpoints": true
     }
   ]
 }

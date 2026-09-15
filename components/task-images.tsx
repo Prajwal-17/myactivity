@@ -6,9 +6,11 @@ import { TransformWrapper, TransformComponent, type ReactZoomPanPinchRef } from 
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from './ui/dialog';
 import { Kbd } from './ui/kbd';
 import { compressImage } from '@/lib/compress-image';
+import { offlineFetch as fetch, imageBlob, watchOffline } from '@/lib/offline';
 import { toast } from 'sonner';
 type TaskImage = { id:string;name:string;mime:string;size:number };
 export function TaskImages({taskId}:{taskId:string}) {
+  const [sources,setSources] = useState<Record<string,string>>({});
   const [images,setImages] = useState<TaskImage[]>([]);
   const [viewerVersion,setViewerVersion] = useState(0);
   const [active,setActive] = useState<TaskImage|null>(null);
@@ -28,12 +30,33 @@ export function TaskImages({taskId}:{taskId:string}) {
     return () => window.removeEventListener('keydown', key, true);
   }, [active]);
   const endpoint = `/api/tasks/${taskId}/images`;
-  const url = (image:TaskImage) => `${endpoint}/${image.id}`;
+  const url = (image:TaskImage) => sources[image.id];
+  useEffect(() => {
+    let alive = true;
+    const urls = new Set<string>();
+    const loaded = new Map<string,string>();
+    const load = async () => {
+      const entries = await Promise.all(images.map(async image => {
+        if (loaded.has(image.id)) return [image.id, loaded.get(image.id)!] as const;
+        const blob = await imageBlob(image.id);
+        if (loaded.has(image.id)) return [image.id, loaded.get(image.id)!] as const;
+        const url = blob ? URL.createObjectURL(blob) : '';
+        if (url) { urls.add(url); loaded.set(image.id, url); }
+        return [image.id, url] as const;
+      }));
+      if (alive) setSources(current => entries.every(([id,url]) => current[id] === url) && Object.keys(current).length === entries.length ? current : Object.fromEntries(entries));
+      else for (const url of urls) URL.revokeObjectURL(url);
+    };
+    void load();
+    const unwatch = watchOffline(() => void load());
+    return () => { alive = false; unwatch(); for (const url of urls) URL.revokeObjectURL(url); };
+  }, [images]);
   useEffect(()=>{
     alive.current=true;
     const controller=new AbortController();
-    fetch(endpoint,{signal:controller.signal}).then(async r=>{if(!r.ok)throw new Error('Could not load images.');return r.json() as Promise<{images:TaskImage[]}>;}).then(data=>setImages(data.images)).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
-    return ()=>{alive.current=false;controller.abort();};
+    const load = () => fetch(endpoint,{signal:controller.signal}).then(async r=>{if(!r.ok)throw new Error('Could not load images.');return r.json() as Promise<{images:TaskImage[]}>;}).then(data=>{if(!controller.signal.aborted)setImages(current=>JSON.stringify(current)===JSON.stringify(data.images)?current:data.images);}).catch(e=>{if(!controller.signal.aborted)setError(e.message);});
+    void load(); const unwatch = watchOffline(() => void load());
+    return ()=>{alive.current=false;controller.abort();unwatch();};
   },[endpoint]);
   async function upload(files:FileList|null) {
     if(!files?.length || uploading.current)return;
@@ -44,7 +67,7 @@ export function TaskImages({taskId}:{taskId:string}) {
         const blob=await compressImage(f);
         const response=await fetch(`${endpoint}?name=${encodeURIComponent(f.name)}`,{method:'POST',headers:{'Content-Type':blob.type},body:blob});
         const data=await response.json() as {image:TaskImage;error?:string};if(!response.ok)throw new Error(data.error||'Could not upload image.');
-        if(alive.current)setImages(items=>[...items,data.image]);
+        if(alive.current)setImages(items=>items.some(i=>i.id===data.image.id)?items:[...items,data.image]);
       }
     }catch(e){const message=e instanceof Error?e.message:'Could not upload image.';if(alive.current)setError(message);else toast.error(message);}
     finally {uploading.current=false;if(alive.current)setBusy(false);if(file.current)file.current.value='';if(camera.current)camera.current.value='';}
@@ -52,11 +75,11 @@ export function TaskImages({taskId}:{taskId:string}) {
   return <div className="mt-1">
     {images.length>0 && <div className="flex gap-2 overflow-x-auto py-2" aria-label="Task images">
       {images.map(image=><div key={image.id} className="group relative shrink-0">
-        <button className="block rounded-lg overflow-hidden focus-visible:ring-2 focus-visible:ring-primary" onClick={()=>setActive(image)} aria-label={`View ${image.name}`}>
-          <img src={url(image)} alt={image.name} className="h-20 w-24 object-cover transition-opacity hover:opacity-80 sm:h-22 sm:w-28" loading="lazy" />
+        <button className="block rounded-lg overflow-hidden focus-visible:ring-2 focus-visible:ring-primary" disabled={!url(image)} onClick={()=>setActive(image)} aria-label={`View ${image.name}`}>
+          {url(image) ? <img src={url(image)} alt={image.name} className="h-20 w-24 object-cover transition-opacity hover:opacity-80 sm:h-22 sm:w-28" loading="lazy" /> : <span className="grid h-20 w-24 place-items-center bg-white/5 px-2 text-xs text-muted-foreground sm:h-22 sm:w-28">Connect to download</span>}
         </button>
         <button aria-label={`Remove ${image.name}`} className="absolute right-1 top-1 grid size-6 place-items-center rounded-full bg-black/75 text-white opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100" onClick={async()=>{
-          try {const r=await fetch(url(image),{method:'DELETE'});if(!r.ok)throw new Error();setImages(items=>items.filter(i=>i.id!==image.id));}
+          try {const r=await fetch(`${endpoint}/${image.id}`,{method:'DELETE'});if(!r.ok)throw new Error();setImages(items=>items.filter(i=>i.id!==image.id));}
           catch {setError('Could not remove image. Try again.');}
         }}><X size={12}/></button>
       </div>)}
@@ -77,7 +100,7 @@ export function TaskImages({taskId}:{taskId:string}) {
             <TransformComponent wrapperStyle={{width:'100vw',height:'100dvh'}} contentStyle={{width:'100%',height:'100%',display:'flex',alignItems:'center',justifyContent:'center'}}>
               <div className="relative flex h-full w-full items-center justify-center">
                 <button className="absolute inset-0 cursor-default" aria-label="Close image viewer" onClick={()=>setActive(null)}/>
-                <img src={url(active)} alt={active.name} draggable={false} className="relative max-h-[82dvh] max-w-[94vw] select-none object-contain"/>
+                <img src={url(active) || undefined} alt={active.name} draggable={false} className="relative max-h-[82dvh] max-w-[94vw] select-none object-contain"/>
               </div>
             </TransformComponent>
             <div className="pointer-events-none absolute bottom-[max(24px,env(safe-area-inset-bottom))] left-0 right-0 flex justify-center gap-4 text-xs text-zinc-400">

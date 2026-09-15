@@ -65,6 +65,8 @@ import { TaskEditor as AutoText } from '@/components/task-editor';
 import { Complete, CompletionDate, TaskSection } from '@/components/task-list';
 import { projectDrop, type DropPlan } from '@/lib/task-tree';
 import { authClient } from '@/lib/auth-client';
+import { clearOffline, readOffline, rememberOwner, syncOffline, watchOffline } from '@/lib/offline';
+import { OfflineRegistration, OfflineStatus } from '@/components/offline-status';
 
 function weekNumber(week: string) {
   const d = parseDate(week);
@@ -151,7 +153,24 @@ function SignIn() {
 
 export default function Page() {
   const { data: session, isPending, refetch } = authClient.useSession();
-  if (isPending)
+  const [cachedEmail, setCachedEmail] = useState('');
+  const [storageReady, setStorageReady] = useState(false);
+  useEffect(() => {
+    let alive = true;
+    void (async () => {
+      try {
+        if (session) await rememberOwner(session.user.email);
+        const stored = await readOffline();
+        if (alive) { setCachedEmail(stored.email); setStorageReady(true); }
+        if (session) void syncOffline();
+      } catch (error) {
+        if (alive) { setStorageReady(true); toast.error(error instanceof Error ? error.message : 'Browser storage is unavailable.'); }
+      }
+    })();
+    return () => { alive = false; };
+  }, [session]);
+  useEffect(() => watchOffline(() => { void readOffline().then(stored => setCachedEmail(stored.email)); }), []);
+  if (!storageReady || (isPending && !cachedEmail))
     return (
       <main
         className={cn(
@@ -164,12 +183,21 @@ export default function Page() {
     );
   return (
     <MotionConfig reducedMotion="user">
-      {session ? (
+      <OfflineRegistration />
+      {cachedEmail ? (
         <Planner
-          email={session.user.email}
+          email={cachedEmail}
           signOut={async () => {
-            await authClient.signOut();
-            void refetch();
+            try {
+              if (!navigator.onLine) throw new Error('Reconnect before signing out.');
+              const stored = await readOffline();
+              if (stored.jobs.length) throw new Error('Your offline changes need to sync before signing out.');
+              const result = await authClient.signOut();
+              if (result.error) throw new Error(result.error.message || 'Could not sign out.');
+              await clearOffline();
+              setCachedEmail('');
+              void refetch();
+            } catch (error) { toast.error(error instanceof Error ? error.message : 'Could not sign out.'); }
           }}
         />
       ) : (
@@ -561,6 +589,7 @@ function Planner({ email, signOut }: { email: string; signOut: () => void }) {
           </Popover>
         </nav>
       </header>
+      <OfflineStatus />
       {error && (
         <div
           className={cn(

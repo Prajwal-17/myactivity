@@ -125,3 +125,7 @@ The code no longer uses the Sites build plugin, hosting manifest, or ChatGPT ide
 - **Origin/auth errors:** ensure the origin you are visiting is included in `BETTER_AUTH_URL`; register its matching Google callback URL too.
 
 References: [Cloudflare Vite deployment](https://developers.cloudflare.com/workers/vite-plugin/get-started/), [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/), [Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/), [Custom domains](https://developers.cloudflare.com/workers/configuration/routing/custom-domains/).
+
+## Offline app and personal Chrome extension
+
+See [OFFLINE.md](./OFFLINE.md) for this update’s D1 migration, mobile installation, unpacked Chrome extension, offline sync behavior, and 20-day session settings.

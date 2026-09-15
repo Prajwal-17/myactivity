@@ -146,6 +146,13 @@ function validatePatch(v: Record<string, unknown>): TaskPatch {
   return p;
 }
 api.get('/tasks', async (c) => {
+  if (c.req.query('all') === '1') {
+    const [tasks, images] = await Promise.all([
+      c.env.DB.prepare(`SELECT ${selection} FROM tasks ORDER BY position, id`).all<Task>(),
+      c.env.DB.prepare('SELECT i.id, i.task_id AS taskId, i.name, i.mime, i.size FROM task_images i JOIN tasks t ON t.id=i.task_id ORDER BY i.created_at, i.id').all(),
+    ]);
+    return c.json({ tasks: tasks.results, images: images.results });
+  }
   const week = c.req.query('week');
   if (!isWeek(week)) fail('Choose a valid week.');
   return c.json({ tasks: await list(c.env.DB, week) });
@@ -188,6 +195,10 @@ api.patch('/tasks/:id', async (c) => {
   const v = await body(c.req.raw);
   const p = validatePatch(v);
   const previous = await get(c.env.DB, id);
+  const mutationId = typeof v.mutationId === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(v.mutationId) ? v.mutationId : null;
+  if (mutationId && await c.env.DB.prepare('SELECT id FROM tasks WHERE id=? AND last_mutation_id=?').bind(id, mutationId).first()) {
+    return c.json({ task: previous, tasks: descendants(await list(c.env.DB, previous.week), id) });
+  }
   if (!Number.isInteger(v.revision) || v.revision !== previous.revision)
     return c.json(
       {
@@ -236,6 +247,7 @@ api.patch('/tasks/:id', async (c) => {
     collapsed=CASE WHEN id=? THEN ? ELSE collapsed END,
     completed_at=CASE WHEN id=? THEN ? ELSE completed_at END,
     completed_date=CASE WHEN id=? THEN ? ELSE completed_date END,
+    last_mutation_id=CASE WHEN id=? THEN ? ELSE last_mutation_id END,
     revision=revision+1, updated_at=? WHERE id IN (SELECT id FROM subtree) RETURNING id`)
     .bind(
       id,
@@ -261,6 +273,8 @@ api.patch('/tasks/:id', async (c) => {
       completedAt,
       id,
       completedDate,
+      id,
+      mutationId,
       now,
     )
     .first();

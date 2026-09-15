@@ -6,7 +6,7 @@ import React from 'react';
 import { create, act } from 'react-test-renderer';
 import { visibleTasks } from '../lib/tasks.ts';
 
-// This exercises React state and network ordering without a browser or DOM.
+// Exercise React state and local persistence ordering. The durable transport is tested separately.
 await build({
   entryPoints: ['hooks/use-planner.ts'],
   outfile: '.wrangler/tests/use-planner.mjs',
@@ -15,6 +15,10 @@ await build({
   platform: 'node',
   external: ['react'],
   logLevel: 'silent',
+  plugins: [{ name: 'local-transport', setup(build) {
+    build.onResolve({ filter: /lib\/offline$/ }, () => ({ path: 'transport', namespace: 'test' }));
+    build.onLoad({ filter: /.*/, namespace: 'test' }, () => ({ contents: 'export const offlineFetch = (...args) => globalThis.fetch(...args); export const watchOffline = () => () => {};', loader: 'js' }));
+  } }],
 });
 const { usePlanner } = await import(
   pathToFileURL(resolve('.wrangler/tests/use-planner.mjs')).href
@@ -39,7 +43,7 @@ const task = (overrides = {}) => ({
   updatedAt: '2026-09-14T00:00:00Z',
   ...overrides,
 });
-async function setup() {
+async function setup(refreshDuringLoad = false) {
   const requests = [];
   let latest, renderer;
   globalThis.window = new EventTarget();
@@ -68,6 +72,11 @@ async function setup() {
       );
     });
   };
+  if (refreshDuringLoad) {
+    await act(async () => document.dispatchEvent(new Event('visibilitychange')));
+    await reply(1, { tasks: [task()] });
+    assert.equal(latest.loading, false, 'A background refresh that wins the initial load must dismiss loading');
+  }
   await reply(0, { tasks: [task()] });
   return {
     requests,
@@ -232,8 +241,9 @@ try {
     'unfinished children retain completed parent context',
   );
   assert.equal(visibleTasks([parent, done], true).length, 0);
+  const initialRace=await setup(true); await initialRace.close();
   console.log(
-    'PASS: stale refresh protection, stable editors, focused draft protection, week navigation races, explicit conflict retry, queued edit coalescing, and unfinished subtask visibility.',
+    'PASS: initial-load refresh race, stale refresh protection, stable editors, focused draft protection, week navigation races, explicit conflict retry, queued edit coalescing, and unfinished subtask visibility.',
   );
 } finally {
   globalThis.fetch = originalFetch;

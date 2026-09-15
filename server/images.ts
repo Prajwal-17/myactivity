@@ -22,13 +22,19 @@ export function registerImages(api: Hono<{Bindings:Bindings}>) {
   api.post('/tasks/:id/images', async c => {
     const taskId = c.req.param('id');
     if (!await c.env.DB.prepare('SELECT id FROM tasks WHERE id=?').bind(taskId).first()) return c.json({ error:'Task is still saving. Try uploading again.' },409);
+    const suppliedId = c.req.query('id');
+    if (suppliedId && !/^[a-zA-Z0-9-]{1,80}$/.test(suppliedId)) return c.json({error:'Invalid image ID.'},400);
+    if (suppliedId) {
+      const existing = await c.env.DB.prepare('SELECT id, task_id AS taskId, name, mime, size FROM task_images WHERE id=?').bind(suppliedId).first<{id:string;taskId:string}>();
+      if (existing) return existing.taskId === taskId ? c.json({image:existing}) : c.json({error:'Image ID already exists.'},409);
+    }
     const count = await c.env.DB.prepare('SELECT COUNT(*) AS total FROM task_images WHERE task_id=?').bind(taskId).first<{total:number}>();
     if ((count?.total ?? 0) >= 12) return c.json({error:'Keep up to 12 images per task.'},400);
     const bytes = await c.req.arrayBuffer();
     if (!bytes.byteLength || bytes.byteLength > 5*1024*1024) return c.json({error:'Images must be under 5 MB.'},413);
     const mime = imageMime(new Uint8Array(bytes));
     if (!mime || mime !== c.req.header('content-type')) return c.json({error:'Choose a JPEG, PNG, or WebP image.'},415);
-    const id = crypto.randomUUID();
+    const id = suppliedId || crypto.randomUUID();
     const name = (c.req.query('name') || 'Image').slice(0,160);
     await purgeOrphanImages(c.env);
     await c.env.IMAGES.put(id, bytes, {httpMetadata:{contentType:mime}});

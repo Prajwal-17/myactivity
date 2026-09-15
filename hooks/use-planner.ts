@@ -8,8 +8,11 @@ import {
   type TaskPatch,
 } from '@/lib/tasks';
 
+import { offlineFetch as fetch, watchOffline } from '@/lib/offline';
 import { parseTaskPaste } from '@/lib/parse-task-paste';
 
+// This short queue serializes writes into IndexedDB. Network retries live in the durable outbox.
+// hasPending() only guards edits that have not reached browser storage yet.
 type Job =
   | { kind: 'create'; task: Task }
   | { kind: 'patch'; id: string; patch: TaskPatch }
@@ -78,7 +81,7 @@ export function usePlanner(week: string) {
             e instanceof Error ? e.message : 'Could not load your week.',
           );
       } finally {
-        if (isCurrent() && !background) setLoading(false);
+        if (isCurrent()) setLoading(false);
       }
     },
     [week, replace],
@@ -281,8 +284,9 @@ export function usePlanner(week: string) {
       if (!jobs.current.length && document.visibilityState === 'visible')
         void load(undefined, true);
     };
+    const unwatch = watchOffline(refresh);
     document.addEventListener('visibilitychange', refresh);
-    return () => document.removeEventListener('visibilitychange', refresh);
+    return () => { unwatch(); document.removeEventListener('visibilitychange', refresh); };
   }, [load]);
   return {
     tasks: tasks.filter((t) => t.week === week || t.week === 'someday'),

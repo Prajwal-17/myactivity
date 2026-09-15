@@ -63,6 +63,8 @@ for (const origin of origins) {
     Host: 'evil.example',
   });
   const options = getAuth(env, req).options;
+  assert.equal(options.session.expiresIn, 20 * 24 * 60 * 60);
+  assert.equal(options.session.updateAge, 24 * 60 * 60);
   assert.equal(options.baseURL, origin);
   assert.deepEqual(options.trustedOrigins, origins);
   // Exercise Better Auth's real OAuth URL + state-cookie creation without contacting Google.

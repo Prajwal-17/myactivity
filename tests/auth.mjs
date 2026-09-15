@@ -15,5 +15,11 @@ export async function login(){
  await writeFile(file,`INSERT OR IGNORE INTO user(id,name,email,email_verified,created_at,updated_at) VALUES('test-owner','Owner','owner@arc.test',1,${now},${now});\nUPDATE user SET email_verified=1 WHERE email='owner@arc.test';\nINSERT INTO session(id,token,user_id,expires_at,created_at,updated_at) VALUES('${id}','${token}',(SELECT id FROM user WHERE email='owner@arc.test'),${now+3600000},${now},${now});`);
  execFileSync('pnpm',['exec','wrangler','d1','execute','DB','--local','--config','wrangler.jsonc','--file',file.pathname],{cwd:new URL('..',import.meta.url),stdio:'pipe'});
  await unlink(file);
- return 'better-auth.session_token='+encodeURIComponent(token+'.'+createHmac('sha256',secret).update(token).digest('base64'));
+ const cookie='better-auth.session_token='+encodeURIComponent(token+'.'+createHmac('sha256',secret).update(token).digest('base64'));
+ // Wrangler can restart after local D1 commands; wait for a verified session before mutation tests.
+ for(let attempt=0;attempt<20;attempt++){
+   await new Promise(resolve=>setTimeout(resolve,1000));
+   try {const response=await fetch(base+'/api/auth/get-session',{headers:{Cookie:cookie}});const session=await response.json();if(response.ok&&session?.user?.email===email)return cookie;} catch {}
+ }
+ throw new Error('Local test session did not become available.');
 }

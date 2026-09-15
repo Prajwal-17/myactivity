@@ -121,6 +121,6 @@ export function getAuth(env: Bindings, request: Request) {
       max: 60,
       customRules: { '/sign-in/social': { window: 60, max: 8 } },
     },
-    session: { expiresIn: 60 * 60 * 24 * 30, updateAge: 60 * 60 * 24 },
+    session: { expiresIn: 60 * 60 * 24 * 20, updateAge: 60 * 60 * 24 },
   });
 }

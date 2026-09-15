@@ -65,6 +65,13 @@ export function TaskEditor({
     },
     [clearAfterSave],
   );
+  useEffect(() => {
+    const commitBeforeSleep = () => {
+      if (document.visibilityState === 'hidden' && document.activeElement === ref.current) ref.current?.blur();
+    };
+    document.addEventListener('visibilitychange', commitBeforeSleep);
+    return () => document.removeEventListener('visibilitychange', commitBeforeSleep);
+  }, []);
   function save() {
     const text = clearAfterSave ? draft.trim() : draft;
     if (text !== saved.current && (!clearAfterSave || text)) {

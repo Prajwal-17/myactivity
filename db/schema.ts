@@ -23,6 +23,7 @@ export const tasks = sqliteTable(
     completedAt: text('completed_at'),
     completedDate: text('completed_date'),
     revision: integer('revision').notNull().default(0),
+    lastMutationId: text('last_mutation_id'),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },

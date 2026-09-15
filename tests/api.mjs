@@ -84,6 +84,15 @@ try {
   ).task;
   assert.equal(root.notes, 'Notes survive reloads');
   assert.equal(root.color, 'lavender');
+  const mutationId=randomUUID(), revisionBefore=root.revision;
+  const patch={title:'Retry-safe edit',revision:revisionBefore,mutationId};
+  root=(await req('/tasks/'+root.id,'PATCH',patch)).task;
+  const replay=(await req('/tasks/'+root.id,'PATCH',patch)).task;
+  assert.equal(replay.revision,root.revision,'A lost acknowledgement must not apply a patch twice');
+  const all=await req('/tasks?all=1');
+  assert(all.tasks.some(t=>t.id===root.id));
+  assert(Array.isArray(all.images));
+  assert.equal((await fetch(base+'/api/tasks?all=1')).status,401);
   await req('/tasks/' + root.id, 'PATCH', { title: 'stale', revision: 0 }, 409);
   root = (
     await req('/tasks/' + root.id, 'PATCH', {
