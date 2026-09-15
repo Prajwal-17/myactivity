@@ -129,3 +129,7 @@ References: [Cloudflare Vite deployment](https://developers.cloudflare.com/worke
 ## Offline app and personal Chrome extension
 
 See [OFFLINE.md](./OFFLINE.md) for this update’s D1 migration, mobile installation, unpacked Chrome extension, offline sync behavior, and 20-day session settings.
+
+### Multiple app addresses
+
+`BETTER_AUTH_URL` accepts a single origin, comma/newline-separated origins, or a JSON array (including arrays configured in `wrangler.jsonc`). Server rendering and API authentication use the same parser. Register `/api/auth/callback/google` for each HTTPS origin in Google Console. Never include paths or wildcard hosts in this setting.

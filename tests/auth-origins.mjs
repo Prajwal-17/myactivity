@@ -44,12 +44,22 @@ for (const invalid of [
   'https://*.workers.dev',
   'http://example.com',
   'javascript:alert(1)',
+  null,
+  undefined,
+  42,
+  {},
+  [],
+  [42],
+  [['https://example.com']],
+  '[invalid',
 ])
   assert.throws(() => authOrigins(invalid), /BETTER_AUTH_URL/);
 assert.deepEqual(authOrigins('http://127.0.0.1:3000,http://[::1]:3000'), [
   'http://127.0.0.1:3000',
   'http://[::1]:3000',
 ]);
+assert.deepEqual(authOrigins(origins), origins);
+assert.deepEqual(authOrigins(JSON.stringify(origins)), origins);
 const request = (origin, extra = {}) =>
   new Request(origin + '/api/auth/sign-in/social', {
     method: 'POST',
@@ -62,7 +72,7 @@ for (const origin of origins) {
     'X-Forwarded-Proto': 'http',
     Host: 'evil.example',
   });
-  const options = getAuth(env, req).options;
+  const options = getAuth({ ...env, BETTER_AUTH_URL: origins }, req).options;
   assert.equal(options.session.expiresIn, 20 * 24 * 60 * 60);
   assert.equal(options.session.updateAge, 24 * 60 * 60);
   assert.equal(options.baseURL, origin);
@@ -136,7 +146,7 @@ assert.equal(
   'task API same-origin guard is preserved',
 );
 const previousURL = process.env.BETTER_AUTH_URL;
-process.env.BETTER_AUTH_URL = env.BETTER_AUTH_URL;
+process.env.BETTER_AUTH_URL = JSON.stringify(origins);
 try {
   await build({
     entryPoints: ['lib/auth-client.ts'],

@@ -53,7 +53,7 @@ export function OfflineStatus() {
     state?.error ||
     (!online
       ? 'Offline · Changes stay on this device until you reconnect.'
-      : '');
+      : state?.syncError || '');
   if (!message) return null;
   return (
     <div
@@ -65,6 +65,14 @@ export function OfflineStatus() {
         <button
           className="text-primary hover:underline"
           onClick={async () => {
+            if (window.self !== window.top) {
+              window.open(
+                window.location.origin + '/',
+                '_blank',
+                'noopener,noreferrer',
+              );
+              return;
+            }
             const result = await authClient.signIn.social({
               provider: 'google',
               callbackURL: '/',
@@ -99,15 +107,18 @@ export function OfflineStatus() {
           </button>
         </details>
       )}
-      {online && state?.error && !state.authRequired && !state.conflict && (
-        <button
-          className="text-primary hover:underline"
-          onClick={() => void retryOffline()}
-        >
-          Retry
-        </button>
-      )}
-      {!!state?.jobs.length && state.error && (
+      {online &&
+        (state?.error || state?.syncError) &&
+        !state.authRequired &&
+        !state.conflict && (
+          <button
+            className="text-primary hover:underline"
+            onClick={() => void retryOffline()}
+          >
+            Retry
+          </button>
+        )}
+      {!!state?.jobs.length && (state.error || state.syncError) && (
         <button
           className="hover:text-foreground"
           onClick={() => {
@@ -144,7 +155,7 @@ export function OfflineRegistration() {
     )
       return;
     void navigator.serviceWorker
-      .register('/sw.js')
+      .register('/sw.js', { updateViaCache: 'none' })
       .then(() => navigator.storage?.persist?.())
       .catch((error) => console.error('Offline installation failed', error));
   }, []);

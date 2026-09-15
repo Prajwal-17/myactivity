@@ -84,10 +84,7 @@ import {
   SelectionToolbar,
   useTaskSelection,
 } from '@/components/task-selection';
-import {
-  OfflineRegistration,
-  OfflineStatus,
-} from '@/components/offline-status';
+import { OfflineStatus } from '@/components/offline-status';
 
 function weekNumber(week: string) {
   const d = parseDate(week);
@@ -130,6 +127,14 @@ function SignIn() {
           disabled={busy}
           className="flex w-full items-center justify-center gap-3 rounded-lg bg-[#e6e6eb] px-5 py-3 text-sm font-medium text-[#17171a] transition-colors hover:bg-white disabled:opacity-60"
           onClick={async () => {
+            if (window.self !== window.top) {
+              window.open(
+                window.location.origin + '/',
+                '_blank',
+                'noopener,noreferrer',
+              );
+              return;
+            }
             setBusy(true);
             setError('');
             try {
@@ -222,7 +227,6 @@ export default function Page() {
     );
   return (
     <MotionConfig reducedMotion="user">
-      <OfflineRegistration />
       {cachedEmail ? (
         <Planner
           email={cachedEmail}

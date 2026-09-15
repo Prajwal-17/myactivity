@@ -1,6 +1,6 @@
 # Arc on your phone and in Chrome
 
-Arc is now an installable PWA. The personal Chrome extension opens that same planner in a compact popup window from its toolbar icon. Both use the browser's local database and Google session on your chosen Arc address. There is no second frontend bundle, iframe, remote extension code, or Chrome Web Store dependency.
+Arc is an installable PWA. The personal Chrome extension displays the same planner in a **toolbar panel over the current website**. Clicking the icon opens the panel; clicking outside closes it. It does not open a separate browser window or replace the current tab. The panel embeds your Arc address with narrowly scoped host permissions so it can share the website's sign-in session and offline database.
 
 ## Deploy this update
 
@@ -21,14 +21,14 @@ The normal build also generates `dist/client/sw.js` and its asset list. Deploy w
 1. Pull this repository onto your computer. The `extension` directory is ready to load; no build or ZIP is required.
 2. Open `chrome://extensions`, enable **Developer mode**, choose **Load unpacked**, and select the repository's `extension` directory containing `manifest.json`.
 3. Pin Arc using Chrome's Extensions menu.
-4. Right-click Arc → **Options** and enter your deployed HTTPS address. The default is `https://arc.prajwalreddy-dev.workers.dev`.
-5. Click Arc's toolbar icon. It opens a compact 420 × 680 popup window, sized down on smaller screens. Clicking the icon again focuses that window. Sign in with Google once and let your planner download before using it offline.
+4. Right-click Arc → **Options** and choose `https://arc.prajwal.sh` (the default) or `https://arc.prajwalreddy-dev.workers.dev`. Use the same address as your normal Arc browser tab.
+5. Sign in to that Arc address in a normal browser tab once and let your planner download. Click Arc's toolbar icon to open the 420 × 580 panel. If sign-in is needed, the Google button opens the website for authentication; reopen the panel afterward.
 
-The extension only requests `storage` permission for the chosen address. It does not replace new tabs, inspect tabs/history, or need new Google OAuth callbacks. Keep the extension folder in a permanent location. After an extension update, click **Reload** on its card in `chrome://extensions`.
+The extension uses `storage` and host permissions only for those two Arc domains. It does not inspect other websites or browsing history, and needs no new Google OAuth callbacks. Chrome may ask you to re-enable the extension after this permissions update. To use another domain later, update `extension/origin.js` and the manifest's host permissions and `frame-src` list together. Keep the extension folder in a permanent location. After an extension update, click **Reload** on its card in `chrome://extensions`.
 
 ## Install on mobile
 
-- **Android / Chrome:** open your deployed Arc address, sign in, then use the browser menu → **Add to home screen** / **Install app**.
+- **Android / Chrome or Brave:** open `https://arc.prajwal.sh` in a normal tab, sign in, then choose the browser menu → **Add to home screen** → **Install** (wording varies by browser). Use the app option when offered, rather than creating a bookmark shortcut. Open its home-screen icon afterward; Arc should launch without the browser address bar.
 - **iPhone / Safari:** open the same address, use **Share → Add to Home Screen**, and open Arc from that icon. Sign in there if iOS asks again.
 
 Open the installed app online once to download the app shell, all task weeks, notes, subtasks, and existing images. The browser downloads images after the task snapshot; large libraries need more time on the first visit. Keep the app open until that first download completes before testing airplane mode.
@@ -65,7 +65,7 @@ To test manually: sign in online, wait for the initial download, turn on airplan
 
 With that preview running, install Chromium with `pnpm exec playwright install chromium` and run `pnpm test:offline:browser`. This tests desktop and mobile viewports, reloads without a network, nested tasks, image persistence, concurrent tabs, database/R2 sync, and expired sessions. Screenshots are written to `outputs/offline-tests`. An existing Chromium binary can be selected with `PLAYWRIGHT_CHROMIUM_EXECUTABLE`.
 
-Platform references: [Chrome extension windows API](https://developer.chrome.com/docs/extensions/reference/api/windows), [service-worker lifecycle and offline caching](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers), [Web Locks across tabs and workers](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API), and [Better Auth session renewal](https://better-auth.com/docs/concepts/session-management).
+Platform references: [Chrome toolbar panels](https://developer.chrome.com/docs/extensions/develop/ui/add-popup), [extension storage and cookies](https://developer.chrome.com/docs/extensions/develop/concepts/storage-and-cookies), [service-worker lifecycle and offline caching](https://developer.mozilla.org/en-US/docs/Web/API/Service_Worker_API/Using_Service_Workers), [Web Locks across tabs and workers](https://developer.mozilla.org/en-US/docs/Web/API/Web_Locks_API), and [Better Auth session renewal](https://better-auth.com/docs/concepts/session-management).
 
 ## Selection and undo
 
@@ -75,3 +75,11 @@ Platform references: [Chrome extension windows API](https://developer.chrome.com
 - On mobile, open the account menu → **Select tasks**, tap tasks, and use the compact selection bar. Inside a task, use its more menu → **Select subtasks**. Tap Delete twice to confirm; Undo is also available after deletion.
 
 Undo retains the most recent 40 actions across open tabs, and only undoes actions from the current tab session. It works before and after syncing. If another device changed the same fields, Arc refuses to overwrite those newer changes.
+
+## Recovering from the URL configuration failure
+
+`BETTER_AUTH_URL` now accepts a single URL, comma/newline-separated text, a Cloudflare JSON array, or a JSON-serialized array. The same normalization is used during server rendering and authentication. An array previously caused `.split()` errors in auth and an invalid auth base URL during rendering. This made `/api/auth/get-session`, task updates, and the homepage return 500; the service worker then refused to cache the failed homepage.
+
+After pulling and deploying the fix yourself, reopen **the same origin in the same browser/profile where you made the edits**. Pending edits in IndexedDB will retry automatically; use **Retry** if an older error remains. Do not clear site data or uninstall with data removal before those edits sync. Existing queued tasks are preserved; this fix does not require a new database migration.
+
+For mobile installation, close the old Arc tabs after sync, reopen the site online, and use Install again. Chrome's installation criteria and service-worker activation are covered by the browser test, but Android's actual installer still runs on your phone. If it stays on “Installing” after the server fix, record the Chrome/Brave version and whether launching the resulting icon shows an address bar.

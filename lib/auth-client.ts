@@ -1,3 +1,4 @@
+import { authOrigins } from './auth-origins';
 import { createAuthClient } from 'better-auth/react';
 
 export const authClient = createAuthClient({
@@ -6,5 +7,7 @@ export const authClient = createAuthClient({
   baseURL:
     typeof window !== 'undefined'
       ? window.location.origin
-      : process.env.BETTER_AUTH_URL?.split(/[,\s]+/).find(Boolean),
+      : process.env.BETTER_AUTH_URL
+        ? authOrigins(process.env.BETTER_AUTH_URL)[0]
+        : undefined,
 });

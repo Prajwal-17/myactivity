@@ -17,7 +17,14 @@ import {
 const selection =
   'id, week, assigned_date AS assignedDate, parent_id AS parentId, title, notes, color, position, collapsed, completed_at AS completedAt, completed_date AS completedDate, revision, created_at AS createdAt, updated_at AS updatedAt';
 export const api = new Hono<{ Bindings: Bindings }>().basePath('/api');
-api.use('*', async (c, next) => bodyLimit({ maxSize: c.req.path.endsWith('/images') && c.req.method === 'POST' ? 5 * 1024 * 1024 : 64 * 1024 })(c, next));
+api.use('*', async (c, next) =>
+  bodyLimit({
+    maxSize:
+      c.req.path.endsWith('/images') && c.req.method === 'POST'
+        ? 5 * 1024 * 1024
+        : 64 * 1024,
+  })(c, next),
+);
 api.use('*', async (c, next) => {
   c.header('Cache-Control', 'no-store');
   if (!['GET', 'HEAD'].includes(c.req.method)) {
@@ -27,16 +34,25 @@ api.use('*', async (c, next) => {
     if (
       c.req.method !== 'DELETE' &&
       !c.req.header('content-type')?.includes('application/json') &&
-      !(c.req.path.endsWith('/images') && c.req.method === 'POST' && /^image\/(jpeg|png|webp)$/.test(c.req.header('content-type') || ''))
+      !(
+        c.req.path.endsWith('/images') &&
+        c.req.method === 'POST' &&
+        /^image\/(jpeg|png|webp)$/.test(c.req.header('content-type') || '')
+      )
     )
       return c.json({ error: 'Expected JSON.' }, 415);
   }
   await next();
 });
 api.on(['GET', 'POST'], '/auth/*', async (c) => {
-  if (['/api/auth/sign-up/email', '/api/auth/sign-in/email'].includes(c.req.path))
+  if (
+    ['/api/auth/sign-up/email', '/api/auth/sign-in/email'].includes(c.req.path)
+  )
     return c.json({ message: 'Use Google to sign in.' }, 404);
-  if (c.req.path === '/api/auth/sign-in/social' && (!c.env.GOOGLE_CLIENT_ID || !c.env.GOOGLE_CLIENT_SECRET))
+  if (
+    c.req.path === '/api/auth/sign-in/social' &&
+    (!c.env.GOOGLE_CLIENT_ID || !c.env.GOOGLE_CLIENT_SECRET)
+  )
     return c.json({ message: 'Google sign-in is not configured yet.' }, 503);
   return getAuth(c.env, c.req.raw).handler(c.req.raw);
 });
@@ -54,7 +70,12 @@ api.use('/tasks*', async (c, next) => {
 api.onError((error, c) => {
   if (error instanceof HTTPException)
     return c.json({ error: error.message }, error.status);
-  console.error('Task API error', error);
+  console.error('Arc API error', {
+    method: c.req.method,
+    path: c.req.path,
+    name: error.name,
+    message: error.message.split('\n')[0],
+  });
   return c.json(
     { error: 'Could not save your changes. Please try again.' },
     500,
@@ -148,8 +169,12 @@ function validatePatch(v: Record<string, unknown>): TaskPatch {
 api.get('/tasks', async (c) => {
   if (c.req.query('all') === '1') {
     const [tasks, images] = await Promise.all([
-      c.env.DB.prepare(`SELECT ${selection} FROM tasks ORDER BY position, id`).all<Task>(),
-      c.env.DB.prepare('SELECT i.id, i.task_id AS taskId, i.name, i.mime, i.size FROM task_images i JOIN tasks t ON t.id=i.task_id ORDER BY i.created_at, i.id').all(),
+      c.env.DB.prepare(
+        `SELECT ${selection} FROM tasks ORDER BY position, id`,
+      ).all<Task>(),
+      c.env.DB.prepare(
+        'SELECT i.id, i.task_id AS taskId, i.name, i.mime, i.size FROM task_images i JOIN tasks t ON t.id=i.task_id ORDER BY i.created_at, i.id',
+      ).all(),
     ]);
     return c.json({ tasks: tasks.results, images: images.results });
   }
@@ -195,9 +220,23 @@ api.patch('/tasks/:id', async (c) => {
   const v = await body(c.req.raw);
   const p = validatePatch(v);
   const previous = await get(c.env.DB, id);
-  const mutationId = typeof v.mutationId === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(v.mutationId) ? v.mutationId : null;
-  if (mutationId && await c.env.DB.prepare('SELECT id FROM tasks WHERE id=? AND last_mutation_id=?').bind(id, mutationId).first()) {
-    return c.json({ task: previous, tasks: descendants(await list(c.env.DB, previous.week), id) });
+  const mutationId =
+    typeof v.mutationId === 'string' &&
+    /^[a-zA-Z0-9-]{1,80}$/.test(v.mutationId)
+      ? v.mutationId
+      : null;
+  if (
+    mutationId &&
+    (await c.env.DB.prepare(
+      'SELECT id FROM tasks WHERE id=? AND last_mutation_id=?',
+    )
+      .bind(id, mutationId)
+      .first())
+  ) {
+    return c.json({
+      task: previous,
+      tasks: descendants(await list(c.env.DB, previous.week), id),
+    });
   }
   if (!Number.isInteger(v.revision) || v.revision !== previous.revision)
     return c.json(
@@ -208,7 +247,11 @@ api.patch('/tasks/:id', async (c) => {
       },
       409,
     );
-  if (previous.completedAt && p.completed !== false && p.assignedDate !== undefined)
+  if (
+    previous.completedAt &&
+    p.completed !== false &&
+    p.assignedDate !== undefined
+  )
     fail('Reopen this task before changing its date.');
   const all = await list(c.env.DB, previous.week);
   const subtree = descendants(all, id);
@@ -303,7 +346,10 @@ api.delete('/tasks/:id', async (c) => {
   )
     .bind(id)
     .first<Task>();
-  if (!task) { await purgeOrphanImages(c.env); return c.json({ deleted: id }); }
+  if (!task) {
+    await purgeOrphanImages(c.env);
+    return c.json({ deleted: id });
+  }
   const revision = Number(c.req.query('revision'));
   if (!Number.isInteger(revision)) fail('Revision is required.');
   const result = await c.env.DB.prepare(

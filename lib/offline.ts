@@ -21,6 +21,7 @@ export type Mutation = Operation & {
 };
 export type OfflineState = {
   history?: UndoEntry[];
+  syncError?: string;
   email: string;
   tasks: Task[];
   images: OfflineImage[];
@@ -386,7 +387,13 @@ async function synchronize() {
         headers: init.headers || { 'Content-Type': 'application/json' },
         signal: AbortSignal.timeout(20000),
       });
-      if (response.status >= 500 || response.status === 429) return;
+      if (response.status >= 500 || response.status === 429) {
+        await change((s) => {
+          s.syncError =
+            'Cloud sync is unavailable. Your edits are on this device and will retry automatically.';
+        });
+        return;
+      }
       const data = (await response.json()) as {
         task?: Task;
         tasks?: Task[];
@@ -411,6 +418,7 @@ async function synchronize() {
           s.tasks = [...s.tasks.filter((t) => t.id !== task.id), task];
         s.jobs.shift();
         s.error = '';
+        s.syncError = '';
         s.authRequired = false;
       });
     }
@@ -418,6 +426,11 @@ async function synchronize() {
       signal: AbortSignal.timeout(20000),
     });
     if (!response.ok) {
+      if (response.status >= 500 || response.status === 429)
+        await change((s) => {
+          s.syncError =
+            'Cloud sync is unavailable. Your edits are on this device and will retry automatically.';
+        });
       if (response.status === 401)
         await change((s) => {
           s.authRequired = true;
@@ -437,6 +450,7 @@ async function synchronize() {
       s.images = data.images;
       s.hydrated = true;
       s.error = '';
+      s.syncError = '';
       s.authRequired = false;
     });
     for (const image of data.images) {

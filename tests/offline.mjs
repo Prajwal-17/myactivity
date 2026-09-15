@@ -147,6 +147,7 @@ assert.equal(
   '',
   'HTML gateway errors must retry automatically',
 );
+assert.match((await readOffline()).syncError, /retry automatically/);
 await syncOffline();
 assert.equal(
   (await readOffline()).jobs.length,
@@ -155,6 +156,7 @@ assert.equal(
 );
 await syncOffline();
 assert.equal((await readOffline()).jobs.length, 0);
+assert.equal((await readOffline()).syncError, '');
 assert.equal(remote.length, 2, 'Retried create is not duplicated');
 assert.equal((await readOffline()).hydrated, true);
 assert.equal((await readOffline()).images.length, 1);

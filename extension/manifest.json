@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Arc",
-  "version": "1.1.0",
-  "description": "Your personal Arc planner in a compact toolbar-launched window, with offline storage and Google sign-in.",
+  "version": "1.2.0",
+  "description": "Your Arc planner in a toolbar panel over the current website, with offline editing.",
   "permissions": ["storage"],
   "action": {
     "default_title": "Open Arc",
@@ -10,21 +10,23 @@
       "16": "icon-16.png",
       "32": "icon-32.png",
       "128": "icon-128.png"
-    }
+    },
+    "default_popup": "popup.html"
   },
   "icons": {
     "16": "icon-16.png",
     "32": "icon-32.png",
     "128": "icon-128.png"
   },
-  "background": {
-    "service_worker": "background.js"
-  },
   "options_ui": {
     "page": "options.html",
     "open_in_tab": true
   },
   "content_security_policy": {
-    "extension_pages": "script-src 'self'; object-src 'none'"
-  }
+    "extension_pages": "script-src 'self'; object-src 'none'; frame-src https://arc.prajwal.sh https://arc.prajwalreddy-dev.workers.dev"
+  },
+  "host_permissions": [
+    "https://arc.prajwal.sh/*",
+    "https://arc.prajwalreddy-dev.workers.dev/*"
+  ]
 }
