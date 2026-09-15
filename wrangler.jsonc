@@ -18,8 +18,18 @@
       "bucket_name": "arc-images",
     },
   ],
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true,
+    },
+  },
   "vars": {
-    "BETTER_AUTH_URL": "https://arc.prajwalreddy-dev.workers.dev",
+    "BETTER_AUTH_URL": [
+      "https://arc.prajwal.sh",
+      "https://arc.prajwalreddy-dev.workers.dev",
+    ],
     "OWNER_EMAIL": "prajwalreddy.dev@gmail.com",
   },
 }
