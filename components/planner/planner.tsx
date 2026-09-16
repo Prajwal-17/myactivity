@@ -49,6 +49,7 @@ import { LoaderCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
+import { useScrollToToday } from '@/hooks/use-scroll-to-today';
 import { usePlannerTools } from '@/hooks/use-planner-tools';
 import { TaskDialog } from './task-dialog';
 import { WeekHeader } from './week-header';
@@ -289,6 +290,7 @@ export function Planner({
     return () => clearTimeout(timer);
   }, [drawerNotice]);
   usePlannerTools(tasks, week);
+  useScrollToToday(week, loading, Boolean(current));
   function move(
     task: Task,
     target: string,

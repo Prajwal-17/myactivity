@@ -136,7 +136,7 @@ export function OfflineStatus() {
             );
             const link = document.createElement('a');
             link.href = url;
-            link.download = 'arc-offline-backup.json';
+            link.download = 'todo-offline-backup.json';
             link.click();
             setTimeout(() => URL.revokeObjectURL(url), 1000);
           }}

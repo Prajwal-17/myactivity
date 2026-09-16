@@ -28,7 +28,7 @@ export async function handle(
     return response;
   } catch (error) {
     if (!(error instanceof ApiError))
-      console.error('Arc API error', {
+      console.error('ToDo API error', {
         method: request.method,
         path: new URL(request.url).pathname,
         message:

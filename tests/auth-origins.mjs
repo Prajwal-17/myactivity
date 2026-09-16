@@ -15,9 +15,9 @@ const { getAuth, authOrigins } =
   await import('../.wrangler/tests/origins/auth.js');
 const { verifyRequest } = await import('../.wrangler/tests/origins/http.js');
 const origins = [
-  'https://arc.example.com',
+  'https://todo.example.com',
   'https://example.com',
-  'https://arc.test-account.workers.dev',
+  'https://todo.test-account.workers.dev',
   'http://localhost:3000',
 ];
 const env = {
@@ -30,7 +30,7 @@ const env = {
 };
 assert.deepEqual(
   authOrigins(
-    ' https://EXAMPLE.com/,\nhttps://arc.example.com\nhttps://example.com ',
+    ' https://EXAMPLE.com/,\nhttps://todo.example.com\nhttps://example.com ',
   ),
   origins.slice(0, 2).reverse(),
 );
@@ -128,8 +128,8 @@ assert.throws(
     getAuth(
       env,
       request('https://unlisted.example', {
-        'X-Forwarded-Host': 'arc.example.com',
-        Host: 'arc.example.com',
+        'X-Forwarded-Host': 'todo.example.com',
+        Host: 'todo.example.com',
       }),
     ),
   (error) => error.status === 403,

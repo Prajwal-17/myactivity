@@ -43,6 +43,7 @@ const empty = (): OfflineState => ({
   authRequired: false,
 });
 const historyClient = typeof window === 'undefined' ? '' : crypto.randomUUID();
+// Keep the storage identity across rebrands so unsynced edits survive updates.
 const databaseName = 'arc-offline-v2';
 let database: Promise<IDBDatabase> | undefined;
 function db() {
@@ -210,7 +211,7 @@ export async function offlineFetch(
   input: string,
   init: RequestInit = {},
 ): Promise<Response> {
-  const url = new URL(input, 'https://arc.local');
+  const url = new URL(input, 'https://todo.local');
   const parts = url.pathname.split('/').filter(Boolean);
   const id = parts[2],
     imageId = parts[4],
@@ -224,7 +225,7 @@ export async function offlineFetch(
       const latest = await readOffline();
       if (!latest.hydrated)
         throw new Error(
-          latest.error || 'Open Arc online once to download your planner.',
+          latest.error || 'Open ToDo online once to download your planner.',
         );
       return offlineFetch(input, init);
     }
@@ -291,7 +292,7 @@ export async function offlineFetch(
     const key = crypto.randomUUID();
     state.jobs.push({ ...operation, key, at: new Date().toISOString() });
     const action =
-      new Headers(init.headers).get('X-Arc-Action') || crypto.randomUUID();
+      new Headers(init.headers).get('X-ToDo-Action') || crypto.randomUUID();
     recordUndo(state, action, historyClient, key, view, materialize(state));
     if (!response) {
       const after = materialize(state);

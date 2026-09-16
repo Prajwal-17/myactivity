@@ -1,4 +1,5 @@
 'use client';
+import Image from 'next/image';
 import { authClient } from '@/lib/auth-client';
 import { LoaderCircle } from 'lucide-react';
 import { useSearchParams } from 'next/navigation';
@@ -16,6 +17,13 @@ export function SignIn() {
   return (
     <main className="min-h-dvh grid place-items-center px-6">
       <div className="w-full max-w-80 -mt-[6vh]">
+        <Image
+          src="/todo.svg"
+          width={48}
+          height={48}
+          alt="ToDo"
+          className="mb-6"
+        />
         <h1 className="text-[30px] font-semibold leading-tight tracking-tight">
           A little space for your week.
         </h1>

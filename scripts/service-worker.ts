@@ -3,7 +3,7 @@ import { readOffline, syncOffline } from '../lib/offline';
 declare const self: ServiceWorkerGlobalScope;
 declare const __ASSETS__: string[];
 declare const __BUILD__: string;
-const cacheName = `arc-shell-${__BUILD__}`;
+const cacheName = `todo-shell-${__BUILD__}`;
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -24,7 +24,10 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       for (const key of await caches.keys())
-        if (key.startsWith('arc-shell-') && key !== cacheName)
+        if (
+          (key.startsWith('todo-shell-') || key.startsWith('arc-shell-')) &&
+          key !== cacheName
+        )
           await caches.delete(key);
       await self.clients.claim();
     })(),

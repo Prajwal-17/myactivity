@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { parseTaskPaste } from '../lib/parse-task-paste.ts';
 const parsed = parseTaskPaste(
-  '- [ ] Ship Arc\r\n  - [x] Keyboard controls\r\n    * Touch support\r\n  1. Test mobile\r\n- [X] Deploy',
+  '- [ ] Ship ToDo\r\n  - [x] Keyboard controls\r\n    * Touch support\r\n  1. Test mobile\r\n- [X] Deploy',
 );
 assert.deepEqual(parsed, [
-  { title: 'Ship Arc', parentIndex: null, completed: false },
+  { title: 'Ship ToDo', parentIndex: null, completed: false },
   { title: 'Keyboard controls', parentIndex: null, completed: true },
   { title: 'Touch support', parentIndex: null, completed: false },
   { title: 'Test mobile', parentIndex: null, completed: false },

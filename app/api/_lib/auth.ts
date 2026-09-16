@@ -18,7 +18,7 @@ export function getAuth(env: Bindings, request: Request) {
       'This app address is not configured. Add its origin to BETTER_AUTH_URL.',
     );
   return betterAuth({
-    appName: 'Arc',
+    appName: 'ToDo',
     secret: env.BETTER_AUTH_SECRET,
     // This auth instance belongs to this request, including server-side getSession calls.
     baseURL: origin,

@@ -1,4 +1,6 @@
 'use client';
+/* eslint-disable jsx-a11y/prefer-tag-over-role -- Task triggers contain native links; buttons cannot contain anchors. */
+import { TaskText } from './task-text';
 import { useSelection } from './task-selection';
 import { cn } from '@/lib/utils';
 import { useDroppable } from '@dnd-kit/core';
@@ -108,10 +110,13 @@ export function TaskRow({
       data-depth={depth}
     >
       {nested && <Complete task={task} toggle={() => toggle(task)} />}
-      <button
+      <div
         className="task-body"
         {...attributes}
         {...listeners}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(event) => listeners?.onKeyDown?.(event)}
         aria-pressed={selected}
         title={
           selection?.enabled
@@ -119,6 +124,12 @@ export function TaskRow({
             : undefined
         }
         onKeyDownCapture={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (event.key === 'Enter') {
+            event.preventDefault();
+            open(task.id);
+            return;
+          }
           if (
             selection?.enabled &&
             event.code === 'Space' &&
@@ -152,8 +163,10 @@ export function TaskRow({
             aria-label="Has notes"
           />
         )}
-        <span className="task-label">{task.title || 'Untitled task'}</span>
-      </button>
+        <span className="task-label">
+          <TaskText text={task.title || 'Untitled task'} />
+        </span>
+      </div>
       <button
         className="task-details-indicators"
         onClick={() => open(task.id)}
@@ -286,6 +299,7 @@ export function TaskSection({
   return (
     <section
       ref={setNodeRef}
+      data-date={date ?? undefined}
       className={cn(
         'task-section',
         someday && 'someday',

@@ -11,7 +11,7 @@ await build({
 const { verifyRequest, readBytes, readJson } =
   await import('../.wrangler/tests/http.mjs');
 const request = (body, headers = {}) =>
-  new Request('https://arc.test/api/tasks', {
+  new Request('https://todo.test/api/tasks', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...headers },
     body,

@@ -1,5 +1,5 @@
 {
-  "name": "arc",
+  "name": "todo",
   "version": "0.1.0",
   "private": true,
   "engines": {
@@ -7,20 +7,22 @@
   },
   "scripts": {
     "dev": "vinext dev",
+    "icons": "node scripts/build-icons.mjs",
     "build": "vinext build && node scripts/build-offline.mjs",
     "start": "wrangler dev --config dist/server/wrangler.json",
     "lint": "oxlint",
     "format": "oxfmt",
     "db:generate": "drizzle-kit generate",
-    "check": "tsc --noEmit && oxlint app components/planner hooks/use-planner-tools.ts components/task-editor.tsx components/task-list.tsx components/subtask-outline.tsx lib/parse-task-paste.ts components/task-images.tsx lib/compress-image.ts hooks/use-planner.ts lib/offline.ts components/offline-status.tsx lib/tasks.ts lib/task-tree.ts lib/task-history.ts lib/auth-origins.ts components/task-selection.tsx db",
+    "check": "tsc --noEmit && oxlint app components/task-text.tsx lib/task-links.ts hooks/use-scroll-to-today.ts components/planner hooks/use-planner-tools.ts components/task-editor.tsx components/task-list.tsx components/subtask-outline.tsx lib/parse-task-paste.ts components/task-images.tsx lib/compress-image.ts hooks/use-planner.ts lib/offline.ts components/offline-status.tsx lib/tasks.ts lib/task-tree.ts lib/task-history.ts lib/auth-origins.ts components/task-selection.tsx db",
     "test:api": "node tests/api.mjs",
     "db:local": "wrangler d1 migrations apply DB --local --config wrangler.jsonc",
-    "test": "node tests/calendar.mjs && node tests/planner.mjs && node tests/google-auth.mjs && node tests/paste.mjs && node tests/auth-origins.mjs && node tests/offline.mjs && node tests/extension.mjs && node tests/task-history.mjs && node tests/http.mjs",
+    "test": "node tests/task-links.mjs && node tests/calendar.mjs && node tests/planner.mjs && node tests/google-auth.mjs && node tests/paste.mjs && node tests/auth-origins.mjs && node tests/offline.mjs && node tests/extension.mjs && node tests/task-history.mjs && node tests/http.mjs",
     "db:remote": "wrangler d1 migrations apply DB --remote --config wrangler.jsonc",
     "deploy": "pnpm db:remote && pnpm build && wrangler deploy --config dist/server/wrangler.json",
     "test:offline:browser": "node tests/browser-offline.mjs",
     "test:selection:browser": "node tests/browser-selection.mjs",
     "test:extension:browser": "node tests/browser-extension.mjs",
+    "test:todo:browser": "node tests/browser-todo.mjs",
     "test:ui:browser": "node tests/browser-polish.mjs"
   },
   "dependencies": {

@@ -53,7 +53,7 @@ const task = (id, parentId = null) => ({
 });
 const send = (path, method, body) =>
   offlineFetch(path, { method, body: JSON.stringify(body) });
-await rememberOwner('owner@arc.test');
+await rememberOwner('owner@todo.test');
 await send('/api/tasks', 'POST', task('root'));
 await send('/api/tasks', 'POST', task('child', 'root'));
 await send('/api/tasks/child', 'PATCH', {

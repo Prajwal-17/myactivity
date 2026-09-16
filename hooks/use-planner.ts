@@ -124,7 +124,7 @@ export function usePlanner(week: string) {
             method: 'POST',
             headers: {
               'Content-Type': 'application/json',
-              'X-Arc-Action': job.actionId!,
+              'X-ToDo-Action': job.actionId!,
             },
             body: JSON.stringify(job.task),
           });
@@ -133,7 +133,7 @@ export function usePlanner(week: string) {
             method: 'PATCH',
             headers: {
               'Content-Type': 'application/json',
-              'X-Arc-Action': job.actionId!,
+              'X-ToDo-Action': job.actionId!,
             },
             body: JSON.stringify({
               ...job.patch,
@@ -143,7 +143,7 @@ export function usePlanner(week: string) {
         else
           r = await fetch(
             `/api/tasks/${job.id}?revision=${revisions.current.get(job.id) ?? 0}`,
-            { method: 'DELETE', headers: { 'X-Arc-Action': job.actionId! } },
+            { method: 'DELETE', headers: { 'X-ToDo-Action': job.actionId! } },
           );
         const data = (await r.json()) as {
           task?: Task;

@@ -10,7 +10,7 @@ import {
   flatten,
   nextPosition,
 } from '../lib/tasks.ts';
-const base = process.env.ARC_TEST_URL || 'http://localhost:3000';
+const base = process.env.TODO_TEST_URL || 'http://localhost:3000';
 const week = '2035-01-01',
   next = '2035-01-08';
 const ids = [];

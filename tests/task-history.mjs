@@ -69,18 +69,18 @@ assert(positions[0].position < positions[1].position);
 const end = projectDayDrop(list, 'a', 'section:someday', true, excluded);
 assert.equal(end.week, 'someday');
 assert.equal(end.parentId, null);
-await rememberOwner('owner@arc.test');
+await rememberOwner('owner@todo.test');
 const post = (value, action) =>
   offlineFetch('/api/tasks', {
     method: 'POST',
-    headers: { 'X-Arc-Action': action },
+    headers: { 'X-ToDo-Action': action },
     body: JSON.stringify(value),
   });
 await post(task('paste-root'), 'paste');
 await post(task('paste-child', 'paste-root'), 'paste');
 await offlineFetch('/api/tasks/paste-child', {
   method: 'PATCH',
-  headers: { 'X-Arc-Action': 'paste' },
+  headers: { 'X-ToDo-Action': 'paste' },
   body: JSON.stringify({
     notes: 'Pasted notes',
     completed: true,
@@ -101,11 +101,11 @@ await post(task('keep-edit'), 'create-keep');
 await post(task('restore-me'), 'create-restore');
 await offlineFetch('/api/tasks/restore-me', {
   method: 'DELETE',
-  headers: { 'X-Arc-Action': 'specific-delete' },
+  headers: { 'X-ToDo-Action': 'specific-delete' },
 });
 await offlineFetch('/api/tasks/keep-edit', {
   method: 'PATCH',
-  headers: { 'X-Arc-Action': 'later-edit' },
+  headers: { 'X-ToDo-Action': 'later-edit' },
   body: JSON.stringify({ title: 'Keep this newer edit' }),
 });
 assert.equal(await undoOffline('specific-delete'), true);
@@ -135,7 +135,7 @@ const image = {
   size: 10,
 };
 const make = () => ({
-  email: 'owner@arc.test',
+  email: 'owner@todo.test',
   tasks: structuredClone(base),
   images: [image],
   jobs: [],

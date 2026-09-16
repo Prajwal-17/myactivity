@@ -3,12 +3,12 @@ import type { Metadata } from 'next';
 import '@fontsource-variable/inter';
 import './globals.css';
 export const metadata: Metadata = {
-  title: 'Arc',
+  title: 'ToDo',
   manifest: '/manifest.webmanifest',
   appleWebApp: {
     capable: true,
     statusBarStyle: 'black-translucent',
-    title: 'Arc',
+    title: 'ToDo',
   },
   icons: { icon: '/favicon.svg', apple: '/apple-touch-icon.png' },
   description:

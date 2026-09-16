@@ -2,7 +2,7 @@
 import { readFile, writeFile, mkdir, unlink } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { createHmac, randomUUID } from 'node:crypto';
-export const base = process.env.ARC_TEST_URL || 'http://localhost:3000';
+export const base = process.env.TODO_TEST_URL || 'http://localhost:3000';
 export async function login() {
   if (!['localhost', '127.0.0.1'].includes(new URL(base).hostname))
     throw new Error('Fixtures only run against localhost.');
@@ -12,7 +12,7 @@ export async function login() {
     ?.trim()
     .replace(/^['"]|['"]$/g, '');
   const email = vars.match(/^OWNER_EMAIL=(.+)$/m)?.[1]?.trim();
-  if (email !== 'owner@arc.test' || !secret)
+  if (email !== 'owner@todo.test' || !secret)
     throw new Error('Use the documented local test owner and secret.');
   const token = randomUUID(),
     now = Date.now(),
@@ -26,7 +26,7 @@ export async function login() {
   );
   await writeFile(
     file,
-    `INSERT OR IGNORE INTO user(id,name,email,email_verified,created_at,updated_at) VALUES('test-owner','Owner','owner@arc.test',1,${now},${now});\nUPDATE user SET email_verified=1 WHERE email='owner@arc.test';\nINSERT INTO session(id,token,user_id,expires_at,created_at,updated_at) VALUES('${id}','${token}',(SELECT id FROM user WHERE email='owner@arc.test'),${now + 3600000},${now},${now});`,
+    `INSERT OR IGNORE INTO user(id,name,email,email_verified,created_at,updated_at) VALUES('test-owner','Owner','owner@todo.test',1,${now},${now});\nUPDATE user SET email_verified=1 WHERE email='owner@todo.test';\nINSERT INTO session(id,token,user_id,expires_at,created_at,updated_at) VALUES('${id}','${token}',(SELECT id FROM user WHERE email='owner@todo.test'),${now + 3600000},${now},${now});`,
   );
   execFileSync(
     'pnpm',

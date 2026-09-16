@@ -314,6 +314,7 @@ export function TaskDialog({
             <div className={cn('drawer-scroll')}>
               <div className={cn('drawer-title-row')}>
                 <AutoText
+                  linkPreview
                   key={current.id + '-title'}
                   value={current.title}
                   onCommit={(title) => patch(current.id, { title })}
@@ -329,6 +330,7 @@ export function TaskDialog({
                 <Complete task={current} toggle={() => toggle(current)} />
               </div>
               <AutoText
+                linkPreview
                 key={current.id + '-notes'}
                 enterSaves={false}
                 className={cn('notes-input')}

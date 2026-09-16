@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { login, base } from './auth.mjs';
 
 // Only the copied test extension is pointed at this local HTTPS proxy.
-const tmp = await mkdtemp('/tmp/arc-panel-test-');
+const tmp = await mkdtemp('/tmp/todo-panel-test-');
 let context, server;
 let disconnected = false;
 const title = 'Toolbar fixture ' + crypto.randomUUID();
@@ -93,7 +93,7 @@ try {
   await writeFile(
     extension + '/origin.js',
     (await readFile(extension + '/origin.js', 'utf8')).replaceAll(
-      'https://arc.prajwal.sh',
+      'https://todo.prajwal.sh',
       origin,
     ),
   );

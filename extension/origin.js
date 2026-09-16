@@ -1,12 +1,18 @@
-export const defaultOrigin = 'https://arc.prajwal.sh';
+export const defaultOrigin = 'https://todo.prajwal.sh';
 export const allowedOrigins = [
   defaultOrigin,
-  'https://arc.prajwalreddy-dev.workers.dev',
+  'https://todo.prajwalreddy-dev.workers.dev',
 ];
 export function appOrigin(value = defaultOrigin) {
   const url = new URL(value.trim());
+  // Translate saved settings from the old brand without granting old-host access.
+  const origin =
+    {
+      'https://arc.prajwal.sh': allowedOrigins[0],
+      'https://arc.prajwalreddy-dev.workers.dev': allowedOrigins[1],
+    }[url.origin] || url.origin;
   if (
-    !allowedOrigins.includes(url.origin) ||
+    !allowedOrigins.includes(origin) ||
     url.username ||
     url.password ||
     url.pathname !== '/' ||
@@ -14,7 +20,7 @@ export function appOrigin(value = defaultOrigin) {
     url.hash
   )
     throw new Error(
-      'Choose arc.prajwal.sh or arc.prajwalreddy-dev.workers.dev.',
+      'Choose todo.prajwal.sh or todo.prajwalreddy-dev.workers.dev.',
     );
-  return url.origin;
+  return origin;
 }

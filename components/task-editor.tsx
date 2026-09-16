@@ -1,10 +1,14 @@
 'use client';
+/* eslint-disable jsx-a11y/prefer-tag-over-role -- The preview contains native links and switches to a textarea when activated. */
+import { TaskText } from './task-text';
+import { taskLinks } from '@/lib/task-links';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 type Props = Omit<
   React.TextareaHTMLAttributes<HTMLTextAreaElement>,
   'onChange'
 > & {
+  linkPreview?: boolean;
   value: string;
   onCommit: (value: string) => void;
   enterSaves?: boolean;
@@ -13,6 +17,7 @@ type Props = Omit<
 };
 export function TaskEditor({
   value,
+  linkPreview = false,
   onCommit,
   enterSaves = true,
   clearAfterSave = false,
@@ -21,6 +26,7 @@ export function TaskEditor({
   onPaste,
   ...props
 }: Props) {
+  const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(value),
     [source, setSource] = useState(value);
   const ref = useRef<HTMLTextAreaElement>(null),
@@ -54,7 +60,7 @@ export function TaskEditor({
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [draft, value]);
+  }, [draft, value, editing]);
   useEffect(
     () => () => {
       if (
@@ -77,6 +83,9 @@ export function TaskEditor({
     return () =>
       document.removeEventListener('visibilitychange', commitBeforeSleep);
   }, []);
+  useEffect(() => {
+    if (editing) ref.current?.focus();
+  }, [editing]);
   function save() {
     const text = clearAfterSave ? draft.trim() : draft;
     if (text !== saved.current && (!clearAfterSave || text)) {
@@ -89,6 +98,25 @@ export function TaskEditor({
       setDraft('');
     }
   }
+  if (linkPreview && !editing && taskLinks(draft).some((part) => part.href))
+    return (
+      <div
+        className={`${props.className ?? ''} linked-editor`}
+        role="button"
+        aria-label={props['aria-label']}
+        tabIndex={0}
+        onClick={() => setEditing(true)}
+        onKeyDown={(event) => {
+          if (event.target !== event.currentTarget) return;
+          if (event.key === 'Enter' || event.key === ' ') {
+            event.preventDefault();
+            setEditing(true);
+          }
+        }}
+      >
+        <TaskText text={draft} />
+      </div>
+    );
   return (
     <textarea
       {...props}
@@ -100,7 +128,10 @@ export function TaskEditor({
         latest.current = e.target.value;
         setDraft(e.target.value);
       }}
-      onBlur={save}
+      onBlur={() => {
+        save();
+        setEditing(false);
+      }}
       onPaste={(e) => {
         const text = e.clipboardData.getData('text/plain');
         if (

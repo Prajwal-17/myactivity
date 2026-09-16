@@ -8,7 +8,7 @@ export function Checkbox({
   return (
     <CheckboxPrimitive.Root
       data-slot="checkbox"
-      className={cn('arc-checkbox', className)}
+      className={cn('todo-checkbox', className)}
       {...props}
     >
       <svg

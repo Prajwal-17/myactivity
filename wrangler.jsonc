@@ -1,14 +1,15 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "arc",
+  "name": "todo",
   "main": "vinext/server/fetch-handler",
   "compatibility_date": "2026-05-15",
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "arc",
-      "database_id": "c8f751e4-2072-450a-a1cd-ed077c7d2f45",
+      "database_name": "todo",
+      // Replace with the ID returned by: pnpm exec wrangler d1 create todo
+      "database_id": "REPLACE_WITH_TODO_DATABASE_ID",
       "migrations_dir": "drizzle",
       "remote": true,
     },
@@ -16,7 +17,7 @@
   "r2_buckets": [
     {
       "binding": "IMAGES",
-      "bucket_name": "arc-images",
+      "bucket_name": "todo-images",
     },
   ],
   "observability": {
@@ -28,8 +29,8 @@
   },
   "vars": {
     "BETTER_AUTH_URL": [
-      "https://arc.prajwal.sh",
-      "https://arc.prajwalreddy-dev.workers.dev",
+      "https://todo.prajwal.sh",
+      "https://todo.prajwalreddy-dev.workers.dev",
     ],
     "OWNER_EMAIL": "prajwalreddy.dev@gmail.com",
   },

@@ -13,15 +13,20 @@ assert.deepEqual(
   manifest.host_permissions,
   allowedOrigins.map((origin) => origin + '/*'),
 );
-assert.equal(appOrigin(), 'https://arc.prajwal.sh');
+assert.equal(appOrigin(), 'https://todo.prajwal.sh');
+assert.equal(appOrigin('https://arc.prajwal.sh'), 'https://todo.prajwal.sh');
+assert.equal(
+  appOrigin('https://arc.prajwalreddy-dev.workers.dev'),
+  'https://todo.prajwalreddy-dev.workers.dev',
+);
 for (const origin of allowedOrigins)
   assert.equal(appOrigin(origin + '/'), origin);
 for (const bad of [
   'javascript:alert(1)',
   'https://unrelated.example',
-  'http://arc.prajwal.sh',
-  'https://user:pass@arc.prajwal.sh',
-  'https://arc.prajwal.sh/?x=1',
+  'http://todo.prajwal.sh',
+  'https://user:pass@todo.prajwal.sh',
+  'https://todo.prajwal.sh/?x=1',
 ])
   assert.throws(() => appOrigin(bad));
 for (const file of [
@@ -39,5 +44,5 @@ const popup = await readFile('extension/popup.js', 'utf8');
 assert(!popup.includes('windows.create'));
 assert(!popup.includes('tabs.create'));
 console.log(
-  'PASS: native toolbar panel, no window/tab launcher, exact Arc host permissions, origin validation, and extension assets.',
+  'PASS: native toolbar panel, no window/tab launcher, exact ToDo host permissions, origin validation, and extension assets.',
 );

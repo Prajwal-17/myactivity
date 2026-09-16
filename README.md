@@ -1,4 +1,4 @@
-# Arc
+# ToDo
 
 A personal, dark weekly planner inspired by Tweek. The product name is used in the browser tab only. The working surface is a ruled weekly calendar: Monday–Friday columns, a stacked weekend, and a shared **Someday** list. Days stack vertically on mobile.
 
@@ -47,7 +47,7 @@ pnpm db:local
 pnpm dev
 ```
 
-The local database lives in `.wrangler/`; `.dev.vars` is ignored. Local development never connects to your remote D1 database.
+The local database lives in `.wrangler/`; `.dev.vars` is ignored. The existing `remote: true` D1 development preference is retained. **For local development and integration tests, set the D1 binding’s `remote` to `false` before starting the server**; otherwise development uses the configured remote D1 database and requires Cloudflare authentication. `pnpm db:local` always migrates local storage.
 
 ```sh
 pnpm check
@@ -55,12 +55,13 @@ pnpm test
 pnpm test:api  # Requires the local dev server
 node tests/images.mjs # Private image API integration checks
 pnpm test:ui:browser # Chromium; requires local dev server
+pnpm test:todo:browser # Today positioning and clickable links
 pnpm build
 ```
 
 `wrangler.jsonc` configures Cloudflare. The build emits `dist/server/index.js`, `dist/server/wrangler.json`, and static assets. SQL migrations stay in `drizzle/` and are applied separately.
 
-The API tests expect local `OWNER_EMAIL=owner@arc.test`, seed a signed local test session, and use temporary tasks in 2035, cleaning them up afterwards. They exercise authentication, validation, nested persistence, dates, revision conflicts, atomic tree moves, and deletion. The planner tests exercise request ordering and failure recovery. The calendar redesign is covered by state, day-drop, paste, migration, and API regression checks. `pnpm test:ui:browser` exercises the current calendar in Chromium: completion/reopening, separate subtask actions, mouse and touch reordering, cross-day subtree moves, deletion/Undo (including later edits), mobile selection removal, and responsive layout. It writes screenshots to `/tmp/arc-polish`. Install Chromium with `pnpm exec playwright install chromium` first. Older selection/offline browser suites contain selectors from the previous outline UI.
+The API tests expect local `OWNER_EMAIL=owner@todo.test`, seed a signed local test session, and use temporary tasks in 2035, cleaning them up afterwards. They exercise authentication, validation, nested persistence, dates, revision conflicts, atomic tree moves, and deletion. The planner tests exercise request ordering and failure recovery. The calendar redesign is covered by state, day-drop, paste, migration, and API regression checks. `pnpm test:ui:browser` exercises the current calendar in Chromium: completion/reopening, separate subtask actions, mouse and touch reordering, cross-day subtree moves, deletion/Undo (including later edits), mobile selection removal, and responsive layout. It writes screenshots to `/tmp/todo-polish`. Install Chromium with `pnpm exec playwright install chromium` first. Older selection/offline browser suites contain selectors from the previous outline UI.
 
 Schema changes belong in `db/schema.ts`. Run `pnpm db:generate` and inspect each new migration. Never rewrite migrations that have already been deployed.
 
@@ -72,7 +73,7 @@ An optional feature-detected WebMCP `list_week_tasks` tool reads the current wee
 
 ## Brand
 
-Arc uses a simple open arc with a violet endpoint. Vector assets: [logo](public/arc.svg) and [favicon](public/favicon.svg). The planner keeps its working surface free of product branding.
+ToDo uses a warm-white lowercase t on a blue rounded square. Vector assets: [logo](public/todo.svg) and [favicon](public/favicon.svg). Run `pnpm icons` to regenerate all website, Apple, maskable and Chrome extension icons from the shared SVG. The planner keeps its working surface free of product branding.
 
 ### Typography
 
@@ -80,4 +81,12 @@ The font stack prefers locally installed SuisseIntl Regular/Bold and falls back 
 
 ## Browser extension
 
-See [extension/README.md](extension/README.md) to install or reload the Arc toolbar panel after deployment. The panel uses the live app; no separate UI build is needed.
+See [extension/README.md](extension/README.md) to install or reload the ToDo toolbar panel after deployment. The panel uses the live app; no separate UI build is needed.
+
+## Narrow screens and links
+
+Up to 900px wide, the week is stacked and opens at today’s heading after tasks/fonts load. It positions once per visit to the current week, without moving the page on edits or scrolling other weeks. Desktop keeps the calendar grid.
+
+HTTP(S) and `www.` links in task titles, subtasks and notes use a dotted underline. Ctrl-click (Cmd-click on Mac) opens a new tab; a regular click edits. Tab to a link and press Enter for keyboard access. Description/title editors show linked text when unfocused and plain editable text while typing.
+
+The ToDo deployment configuration uses `todo`, `todo-images`, and the `todo.prajwal.sh` / `todo.prajwalreddy-dev.workers.dev` domains. **Cloudflare resources are not renamed by changing this file.** Follow [CLOUDFLARE.md](CLOUDFLARE.md) to provision the fresh database and configure secrets/domain/OAuth before deployment. The stable browser storage identity is retained to preserve pending edits on an existing origin.

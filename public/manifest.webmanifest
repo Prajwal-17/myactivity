@@ -1,7 +1,7 @@
 {
   "id": "/",
-  "name": "Arc",
-  "short_name": "Arc",
+  "name": "ToDo",
+  "short_name": "ToDo",
   "description": "A quiet weekly planner. Ready when you are, even offline.",
   "start_url": "/",
   "scope": "/",

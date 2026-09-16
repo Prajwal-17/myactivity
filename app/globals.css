@@ -340,7 +340,7 @@
   min-height: 44px;
 }
 /* One optical shape for both states; a full hit area without a second CSS ring. */
-.arc-checkbox {
+.todo-checkbox {
   display: grid;
   place-items: center;
   flex-shrink: 0;
@@ -361,38 +361,38 @@
   fill: transparent;
   transition: fill 120ms;
 }
-.arc-checkbox[data-checked] {
+.todo-checkbox[data-checked] {
   color: #686868;
 }
-.arc-checkbox[data-checked] .completion-ring {
+.todo-checkbox[data-checked] .completion-ring {
   fill: currentColor;
 }
-.arc-checkbox[data-checked] .completion-tick {
+.todo-checkbox[data-checked] .completion-tick {
   stroke: #000;
 }
 @media (hover: hover) and (pointer: fine) {
-  .arc-checkbox:hover {
+  .todo-checkbox:hover {
     color: #fff;
   }
-  .arc-checkbox[data-checked]:hover {
+  .todo-checkbox[data-checked]:hover {
     color: #a4a4a4;
   }
   .subtask-delete:hover {
     color: #e5a0a0;
   }
 }
-.arc-checkbox:active .completion-glyph {
+.todo-checkbox:active .completion-glyph {
   transform: scale(0.94);
 }
 @media (hover: hover) and (pointer: fine) {
-  .task-row:not(.subtask-row) .arc-checkbox {
+  .task-row:not(.subtask-row) .todo-checkbox {
     opacity: 0;
   }
-  .task-row:not(.subtask-row):hover .arc-checkbox,
-  .task-row:not(.subtask-row):focus-within .arc-checkbox {
+  .task-row:not(.subtask-row):hover .todo-checkbox,
+  .task-row:not(.subtask-row):focus-within .todo-checkbox {
     opacity: 1;
   }
-  .task-row:focus-within .arc-checkbox {
+  .task-row:focus-within .todo-checkbox {
     transition: none;
   }
 }
@@ -720,7 +720,7 @@
   font-size: 13px;
   font-weight: 500;
 }
-@media (min-width: 701px) and (max-width: 1150px) {
+@media (min-width: 901px) and (max-width: 1150px) {
   .week-grid {
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 36px 28px;
@@ -729,11 +729,17 @@
     height: 96px;
   }
 }
+/* Match useScrollToToday: narrow tablets share the stacked weekly layout. */
+@media (max-width: 900px) {
+  .week-grid { display: flex; flex-direction: column; gap: 30px; }
+  .weekend { gap: 30px; }
+  .task-section { scroll-margin-top: 20px; }
+}
 @media (pointer: coarse) {
   .task-input textarea::placeholder {
     opacity: 1;
   }
-  .arc-checkbox,
+  .todo-checkbox,
   .subtask-delete {
     width: 44px;
     height: 44px;
@@ -879,3 +885,17 @@
     height: 34px;
   }
 }
+
+.task-link {
+  color: inherit;
+  text-decoration-line: underline;
+  text-decoration-style: dotted;
+  text-decoration-color: #85858c;
+  text-underline-offset: 4px;
+  text-decoration-thickness: 1px;
+}
+.task-link:hover { text-decoration-style: solid; text-decoration-color: currentColor; }
+.task-link:focus-visible { outline: none; text-decoration-style: solid; text-decoration-thickness: 2px; }
+.linked-editor { white-space: pre-wrap; overflow-wrap: anywhere; cursor: text; }
+.linked-editor:focus-visible { outline: none; }
+.linked-editor:focus-visible .task-link { text-decoration-style: solid; }

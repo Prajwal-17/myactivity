@@ -79,7 +79,7 @@ async function synced(p = page) {
     'outbox did not sync',
   );
 }
-await mkdir('/tmp/arc-polish', { recursive: true });
+await mkdir('/tmp/todo-polish', { recursive: true });
 try {
   const root = await create(
     'Design a quieter workspace',
@@ -152,12 +152,16 @@ try {
       ),
     'note icon precedes title',
   );
-  await page.screenshot({ path: '/tmp/arc-polish/desktop.png' });
+  await page.screenshot({ path: '/tmp/todo-polish/desktop.png' });
   await row(root.id).locator('.task-body').click();
   const dialog = page.getByRole('dialog', { name: 'Edit task', exact: true });
   await dialog.waitFor();
   const sub = row(child.id, dialog),
-    check = sub.getByRole('checkbox');
+    check = sub.getByRole('checkbox'),
+    bin = sub.getByRole('button', {
+      name: 'Delete subtask Review the completion controls',
+      exact: true,
+    });
   assert(await check.isVisible());
   assert.equal(await check.evaluate((el) => getComputedStyle(el).opacity), '1');
   // Read all positions in one animation frame while the drawer enters.
@@ -181,7 +185,7 @@ try {
     'subtask reopen',
   );
   await page.waitForTimeout(180);
-  await page.screenshot({ path: '/tmp/arc-polish/drawer.png' });
+  await page.screenshot({ path: '/tmp/todo-polish/drawer.png' });
   // Subtask drag within the editor.
   const source = await sub.locator('.task-body').boundingBox(),
     target = await row(child2.id, dialog).boundingBox();
@@ -227,7 +231,7 @@ try {
     ['rgb(0, 0, 0)', '0px', 'none', '0px'],
   );
   assert.equal(await page.locator('.drop-guide').innerText(), '');
-  await page.screenshot({ path: '/tmp/arc-polish/drag.png' });
+  await page.screenshot({ path: '/tmp/todo-polish/drag.png' });
   await page.mouse.up();
   await synced();
   await until(async () => {
@@ -335,7 +339,7 @@ try {
     [40, 40],
     [40, 40],
   ]);
-  await header.screenshot({ path: '/tmp/arc-polish/mobile-header.png' });
+  await header.screenshot({ path: '/tmp/todo-polish/mobile-header.png' });
   await phone.getByRole('button', { name: 'Account', exact: true }).click();
   assert.equal(
     await phone
@@ -368,7 +372,7 @@ try {
     'mobile drawer fits viewport',
   );
   await phone.waitForTimeout(250);
-  await phone.screenshot({ path: '/tmp/arc-polish/mobile-drawer.png' });
+  await phone.screenshot({ path: '/tmp/todo-polish/mobile-drawer.png' });
   const notes = mobileDialog.locator('.notes-input');
   await notes.fill(
     Array.from({ length: 28 }, (_, i) => `Scrollable note line ${i + 1}`).join(
@@ -434,7 +438,7 @@ try {
   await mobileDialog.waitFor({ state: 'hidden' });
   await phone.waitForTimeout(250);
   await phone.screenshot({
-    path: '/tmp/arc-polish/mobile.png',
+    path: '/tmp/todo-polish/mobile.png',
     fullPage: true,
   });
   assert.equal(
@@ -469,7 +473,7 @@ try {
     'PASS: desktop completion/reopen, visible subtask checks, separated actions, mouse reorder, day moves with children, delete/Undo retention, mobile selection removal, touch drag, responsive layout, and no browser errors.',
   );
 } catch (e) {
-  await page.screenshot({ path: '/tmp/arc-polish/failure.png' });
+  await page.screenshot({ path: '/tmp/todo-polish/failure.png' });
   throw e;
 } finally {
   for (const t of (await api('/tasks?all=1')).tasks.filter(
