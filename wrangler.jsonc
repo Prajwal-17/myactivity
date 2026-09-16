@@ -8,8 +8,9 @@
     {
       "binding": "DB",
       "database_name": "arc",
-      "database_id": "33abcc92-5a02-4069-817d-785f220e6f0c",
+      "database_id": "c8f751e4-2072-450a-a1cd-ed077c7d2f45",
       "migrations_dir": "drizzle",
+      "remote": true,
     },
   ],
   "r2_buckets": [
