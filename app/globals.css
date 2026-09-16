@@ -345,6 +345,8 @@
 }
 .subtask-progress {
   display: flex;
+  flex-shrink: 0;
+  margin-left: 8px;
   color: #adaeb9;
 }
 .complete-hitbox {

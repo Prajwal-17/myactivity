@@ -166,6 +166,7 @@ export function TaskRow({
         <span className="task-label">
           <TaskText text={task.title || 'Untitled task'} />
         </span>
+        {subtasks.length > 0 && <SubtaskProgress tasks={subtasks} />}
       </div>
       <button
         className="task-details-indicators"
@@ -173,7 +174,6 @@ export function TaskRow({
         aria-label={`Details for ${task.title || 'task'}`}
       >
         {hasImage && <ImageIcon size={14} aria-label="Has images" />}
-        {subtasks.length > 0 && <SubtaskProgress tasks={subtasks} />}
       </button>
       {!nested && <Complete task={task} toggle={() => toggle(task)} />}
       {onDelete && (
