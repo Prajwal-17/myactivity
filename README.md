@@ -73,7 +73,7 @@ An optional feature-detected WebMCP `list_week_tasks` tool reads the current wee
 
 ## Brand
 
-ToDo uses a warm-white lowercase t on a blue rounded square. Vector assets: [logo](public/todo.svg) and [favicon](public/favicon.svg). Run `pnpm icons` to regenerate all website, Apple, maskable and Chrome extension icons from the shared SVG. The planner keeps its working surface free of product branding.
+ToDo uses a near-black lowercase t on a lavender rounded square, matching the planner’s account button. Vector assets: [logo](public/todo.svg) and [favicon](public/favicon.svg). Run `pnpm icons` to regenerate all website, Apple, maskable and Chrome extension icons from the shared SVG. The planner keeps its working surface free of product branding.
 
 ### Typography
 
@@ -85,7 +85,7 @@ See [extension/README.md](extension/README.md) to install or reload the ToDo too
 
 ## Narrow screens and links
 
-Up to 900px wide, the week is stacked and opens at today’s heading after tasks/fonts load. It positions once per visit to the current week, without moving the page on edits or scrolling other weeks. Desktop keeps the calendar grid.
+Up to 900px wide, the week is stacked and opens at today’s heading after tasks/fonts load. It positions once per visit to the current week, clearing the pinned translucent toolbar with a soft background blur, without moving the page on edits or scrolling other weeks. Desktop keeps the calendar grid.
 
 HTTP(S) and `www.` links in task titles, subtasks and notes use a dotted underline. Ctrl-click (Cmd-click on Mac) opens a new tab; a regular click edits. Tab to a link and press Enter for keyboard access. Description/title editors show linked text when unfocused and plain editable text while typing.
 

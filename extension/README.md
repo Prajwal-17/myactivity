@@ -1,4 +1,4 @@
-# ToDo browser extension · 1.4.0
+# ToDo browser extension · 1.4.1
 
 The toolbar panel embeds the live ToDo app, so it receives the same typography, task dialog, week navigation and account menu as the website. There is no second planner build to maintain.
 
