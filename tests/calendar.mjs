@@ -102,32 +102,31 @@ assert(markup.includes('Has images'));
 assert(!markup.includes('data-task-id="child"'));
 assert(!markup.includes('data-task-id="remaining"'));
 assert(markup.indexOf('task-body') < markup.indexOf('complete-hitbox'));
-// Exercise the real migration against a deep tree and retained image metadata.
+// Exercise the fresh schema, retained notes/images, and one-level constraints.
 const db = new DatabaseSync(':memory:');
-for (const f of [
-  '0000_harsh_timeslip',
-  '0001_acoustic_franklin_richards',
-  '0002_shallow_skaar',
-  '0003_fast_trauma',
+db.exec('PRAGMA foreign_keys = ON');
+db.exec(readFileSync('drizzle/0000_initial.sql', 'utf8'));
+for (const table of [
+  'tasks',
+  'task_images',
+  'user',
+  'session',
+  'account',
+  'verification',
+  'rate_limit',
 ])
-  db.exec(readFileSync(`drizzle/${f}.sql`, 'utf8'));
+  assert(
+    db
+      .prepare("SELECT name FROM sqlite_master WHERE type='table' AND name=?")
+      .get(table),
+  );
 const insert = db.prepare(
-  "INSERT INTO tasks(id,week,parent_id,title,notes,created_at,updated_at) VALUES(?,'2026-09-14',?,?,?,'now','now')",
+  "INSERT INTO tasks(id,week,parent_id,title,notes,created_at,updated_at) VALUES(?,'someday',?,?,?,'now','now')",
 );
 insert.run('root', null, 'Root', 'Keep notes');
 insert.run('child', 'root', 'Child', '');
-insert.run('deep', 'child', 'Deep', '');
 db.exec(
-  "INSERT INTO task_images(id,task_id,name,mime,size,created_at) VALUES('image','deep','photo','image/png',123,'now')",
-);
-db.exec(readFileSync('drizzle/0004_weekly_canvas.sql', 'utf8'));
-assert.equal(
-  db.prepare("SELECT parent_id FROM tasks WHERE id='deep'").get().parent_id,
-  'root',
-);
-assert.equal(
-  db.prepare("SELECT COUNT(*) AS n FROM tasks WHERE week='someday'").get().n,
-  3,
+  "INSERT INTO task_images(id,task_id,name,mime,size,created_at) VALUES('image','child','photo','image/png',123,'now')",
 );
 assert.equal(
   db.prepare("SELECT notes FROM tasks WHERE id='root'").get().notes,
@@ -135,14 +134,21 @@ assert.equal(
 );
 assert.equal(
   db.prepare('SELECT task_id FROM task_images').get().task_id,
-  'deep',
+  'child',
+);
+assert.equal(
+  db.prepare("SELECT assigned_date FROM tasks WHERE id='root'").get()
+    .assigned_date,
+  null,
 );
 assert.throws(() => insert.run('too-deep', 'child', 'No', ''), /Subtasks/);
 assert.throws(
   () => db.exec("UPDATE tasks SET parent_id='child' WHERE id='root'"),
   /Subtasks/,
 );
+db.exec("DELETE FROM tasks WHERE id='root'");
+assert.equal(db.prepare('SELECT COUNT(*) AS n FROM tasks').get().n, 0);
 db.close();
 console.log(
-  'PASS: day and Someday drops, subtask reordering, hidden children, progress/attachment indicators, right-side completion, migration data retention, and database nesting limits.',
+  'PASS: day and Someday drops, subtask reordering, hidden children, progress/attachment indicators, right-side completion, initial schema, and database nesting limits.',
 );

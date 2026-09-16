@@ -3,7 +3,7 @@ import { build } from 'esbuild';
 import { betterAuth } from 'better-auth';
 import { memoryAdapter } from 'better-auth/adapters/memory';
 await build({
-  entryPoints: ['server/auth.ts', 'server/api.ts'],
+  entryPoints: ['app/api/_lib/auth.ts', 'app/api/_lib/http.ts'],
   bundle: true,
   platform: 'node',
   format: 'esm',
@@ -13,7 +13,7 @@ await build({
 });
 const { getAuth, authOrigins } =
   await import('../.wrangler/tests/origins/auth.js');
-const { api } = await import('../.wrangler/tests/origins/api.js');
+const { verifyRequest } = await import('../.wrangler/tests/origins/http.js');
 const origins = [
   'https://arc.example.com',
   'https://example.com',
@@ -134,16 +134,9 @@ assert.throws(
     ),
   (error) => error.status === 403,
 );
-const rejected = await api.fetch(request('https://unlisted.example'), env);
-assert.equal(rejected.status, 403);
-const crossOrigin = await api.fetch(
-  request(origins[0], { Origin: origins[1] }),
-  env,
-);
-assert.equal(
-  crossOrigin.status,
-  403,
-  'task API same-origin guard is preserved',
+assert.throws(
+  () => verifyRequest(request(origins[0], { Origin: origins[1] })),
+  (error) => error.status === 403,
 );
 const previousURL = process.env.BETTER_AUTH_URL;
 process.env.BETTER_AUTH_URL = JSON.stringify(origins);

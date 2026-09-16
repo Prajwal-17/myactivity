@@ -1,1 +1,0 @@
-ALTER TABLE `tasks` ADD `last_mutation_id` text;

@@ -5,36 +5,8 @@
     {
       "idx": 0,
       "version": "6",
-      "when": 1789386969392,
-      "tag": "0000_harsh_timeslip",
-      "breakpoints": true
-    },
-    {
-      "idx": 1,
-      "version": "6",
-      "when": 1789403224132,
-      "tag": "0001_acoustic_franklin_richards",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "6",
-      "when": 1789415762275,
-      "tag": "0002_shallow_skaar",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "6",
-      "when": 1789458689059,
-      "tag": "0003_fast_trauma",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "6",
-      "when": 1789500000000,
-      "tag": "0004_weekly_canvas",
+      "when": 1789555152497,
+      "tag": "0000_initial",
       "breakpoints": true
     }
   ]

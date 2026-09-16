@@ -11,12 +11,15 @@ export function useTaskSelection(
   scope: string,
   remove: (ids: string[]) => void,
   undo: () => Promise<boolean>,
+  enabled = true,
 ) {
   const [ids, setIds] = useState<string[]>([]),
     [mode, setMode] = useState(false),
     [armed, setArmed] = useState(false),
-    [previousScope, setPreviousScope] = useState(scope);
-  if (scope !== previousScope) {
+    [previousScope, setPreviousScope] = useState(scope),
+    [previousEnabled, setPreviousEnabled] = useState(enabled);
+  if (scope !== previousScope || enabled !== previousEnabled) {
+    setPreviousEnabled(enabled);
     setPreviousScope(scope);
     setIds([]);
     setMode(false);
@@ -55,6 +58,7 @@ export function useTaskSelection(
       metaKey?: boolean;
     } = {},
   ) {
+    if (!enabled) return;
     if (
       modifiers.shiftKey &&
       anchor.current &&
@@ -117,6 +121,7 @@ export function useTaskSelection(
   }
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
+      if (!enabled) return;
       const target = event.target instanceof Element ? event.target : null;
       const input = target?.closest(
         'input, textarea, [contenteditable="true"], [role="textbox"]',
@@ -192,20 +197,24 @@ export function useTaskSelection(
     };
   });
   return {
-    ids: ids.filter((id) => order.includes(id)),
+    enabled,
+    ids: enabled ? ids.filter((id) => order.includes(id)) : [],
     mode,
     armed,
     choose,
     clear,
     undoAction,
     deletePress,
-    start: () => setMode(true),
+    start: () => {
+      if (enabled) setMode(true);
+    },
     setIds,
   };
 }
 export function SelectionToolbar({ inline = false }: { inline?: boolean }) {
   const selection = useSelection();
-  if (!selection || (!selection.ids.length && !selection.mode)) return null;
+  if (!selection?.enabled || (!selection.ids.length && !selection.mode))
+    return null;
   return (
     <div
       className={

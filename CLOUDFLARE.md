@@ -1,14 +1,14 @@
 # Deploy Arc to your Cloudflare account
 
-This is one full-stack **Cloudflare Worker** with a **D1 database**, not a static Pages site. React/Vinext builds the UI; Hono serves the API; Better Auth stores accounts and sessions in D1. Start with a fresh database: no old tasks or account are imported.
+This is one full-stack **Cloudflare Worker** with a **D1 database**, not a static Pages site. React/Vinext builds the UI; native `app/api` route handlers serve the API through Drizzle; Better Auth stores accounts and sessions in D1. Start with a fresh database: no old tasks or account are imported.
 
 ## 1. Install and log in
 
 Use Node 22.13+ and pnpm 12.4.1.
 
 ```sh
-git clone git@github.com:Prajwal-17/todo.git
-cd todo
+git clone git@github.com:Prajwal-17/arc.git
+cd arc
 git checkout master
 corepack enable
 corepack prepare pnpm@12.4.1 --activate
@@ -31,7 +31,7 @@ In `wrangler.jsonc`, replace the placeholder `database_id` with the ID returned 
 pnpm db:remote
 ```
 
-This applies the checked-in `drizzle/*.sql` migrations to your remote database. No database export from the old host is needed.
+This applies the single `drizzle/0000_initial.sql` baseline to an empty remote database. Do not apply it over the previous schema; dropping task rows alone is not a reset. Recreate the database (or clear all old tables, including migration history) first. No database export from the old host is needed.
 
 ## 3. Create private image storage and set secrets
 

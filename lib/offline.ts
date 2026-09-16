@@ -43,7 +43,7 @@ const empty = (): OfflineState => ({
   authRequired: false,
 });
 const historyClient = typeof window === 'undefined' ? '' : crypto.randomUUID();
-const databaseName = 'arc-offline-v1';
+const databaseName = 'arc-offline-v2';
 let database: Promise<IDBDatabase> | undefined;
 function db() {
   return (database ??= new Promise((resolve, reject) => {
@@ -539,11 +539,13 @@ export function watchOffline(listener: () => void) {
   };
 }
 
-export async function undoOffline() {
+export async function undoOffline(action?: string) {
   let undone = false;
   await navigator.locks.request('arc-sync', async () => {
     const snapshot = await readOffline();
-    const entry = snapshot.history?.findLast((e) => e.client === historyClient);
+    const entry = snapshot.history?.findLast(
+      (e) => e.client === historyClient && (!action || e.id === action),
+    );
     if (!entry) return;
     const pending = entry.keys.every((key) =>
       snapshot.jobs.some((j) => j.key === key && !j.attempted),
@@ -560,7 +562,9 @@ export async function undoOffline() {
           );
       }
     await change((state) => {
-      const latest = state.history?.findLast((e) => e.client === historyClient);
+      const latest = state.history?.findLast(
+        (e) => e.client === historyClient && (!action || e.id === action),
+      );
       if (!latest || latest.id !== entry.id)
         throw new Error('Another action is still finishing. Try undo again.');
       applyUndo(state, latest, materialize);

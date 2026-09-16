@@ -28,7 +28,7 @@ await build({
 });
 const { readOffline, offlineFetch, undoOffline, rememberOwner, materialize } =
   await import('../.wrangler/tests/history.mjs');
-const { selectionRoots, selectionSubtree, projectDrop, groupPositions } =
+const { selectionRoots, selectionSubtree, projectDayDrop, groupPositions } =
   await import('../.wrangler/tests/history/task-tree.mjs');
 const { recordUndo, applyUndo } =
   await import('../.wrangler/tests/history/task-history.mjs');
@@ -61,12 +61,12 @@ assert.deepEqual(
 );
 const excluded = selectionSubtree(list, ['a', 'b']);
 assert.deepEqual([...excluded], ['a', 'a-child', 'b']);
-assert.equal(projectDrop(list, 'a', 'a-child', true, 0, 24, excluded), null);
-const plan = projectDrop(list, 'a', 'c', true, 24, 24, excluded);
-assert.equal(plan.parentId, 'c');
+assert.equal(projectDayDrop(list, 'a', 'a-child', true, excluded), null);
+const plan = projectDayDrop(list, 'a', 'c', true, excluded);
+assert.equal(plan.parentId, null);
 const positions = groupPositions(list, selectionRoots(list, ['a', 'b']), plan);
 assert(positions[0].position < positions[1].position);
-const end = projectDrop(list, 'a', 'section:someday', true, 0, 24, excluded);
+const end = projectDayDrop(list, 'a', 'section:someday', true, excluded);
 assert.equal(end.week, 'someday');
 assert.equal(end.parentId, null);
 await rememberOwner('owner@arc.test');
@@ -96,6 +96,32 @@ assert.equal(
   'Unsent pasted outline is cancelled as one action',
 );
 assert.equal(await undoOffline(), false);
+// A deletion's Undo targets that action, preserving edits made afterward.
+await post(task('keep-edit'), 'create-keep');
+await post(task('restore-me'), 'create-restore');
+await offlineFetch('/api/tasks/restore-me', {
+  method: 'DELETE',
+  headers: { 'X-Arc-Action': 'specific-delete' },
+});
+await offlineFetch('/api/tasks/keep-edit', {
+  method: 'PATCH',
+  headers: { 'X-Arc-Action': 'later-edit' },
+  body: JSON.stringify({ title: 'Keep this newer edit' }),
+});
+assert.equal(await undoOffline('specific-delete'), true);
+assert(
+  materialize(await readOffline()).tasks.some((t) => t.id === 'restore-me'),
+);
+assert.equal(
+  materialize(await readOffline()).tasks.find((t) => t.id === 'keep-edit')
+    .title,
+  'Keep this newer edit',
+);
+assert.equal(
+  await undoOffline('specific-delete'),
+  false,
+  'Repeated Undo must not undo another action',
+);
 // Inverse operations after synchronization: preserve hierarchy, dates, completion and image metadata.
 const base = list.map((t) => ({ ...t }));
 base[1].assignedDate = '2026-09-16';

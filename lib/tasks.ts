@@ -127,3 +127,12 @@ export function nextPosition(
       2
   );
 }
+
+/** A consistent day-first label, including “Sep” rather than locale-dependent “Sept”. */
+export function calendarDate(date: Date, detailed = false) {
+  const month = date.toLocaleDateString('en', { month: 'short' });
+  const label = `${date.getDate()} ${month}`;
+  return detailed
+    ? `${date.toLocaleDateString('en', { weekday: 'short' })}, ${label} ${date.getFullYear()}`
+    : label;
+}

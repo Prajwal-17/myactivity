@@ -12,6 +12,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { TaskEditor } from '@/components/task-editor';
 import {
   completionLabel,
+  calendarDate,
   children,
   dateKey,
   parseDate,
@@ -23,7 +24,7 @@ export function Complete({ task, toggle }: { task: Task; toggle: () => void }) {
   return (
     <span className="complete-hitbox">
       <Checkbox
-        className="complete rounded-full"
+        className="complete"
         checked={Boolean(task.completedAt)}
         onCheckedChange={toggle}
         aria-label={`${task.completedAt ? 'Reopen' : 'Complete'} ${task.title || 'task'}`}
@@ -36,37 +37,37 @@ export function Complete({ task, toggle }: { task: Task; toggle: () => void }) {
     </span>
   );
 }
-export function CompletionDate({ task }: { task: Task }) {
-  return task.completedDate ? (
-    <span
-      className="completion-date mt-[calc(var(--row-pad,9px)+1px)] ml-2 shrink-0 whitespace-nowrap text-xs leading-5 text-primary/90 tabular-nums"
-      title={`Completed ${task.completedDate}`}
-    >
-      {completionLabel(task.completedDate)}
-    </span>
-  ) : null;
-}
 export function DropGuide({
   plan,
-  rootLabel = 'Main task',
+  rootLabel = 'Task',
 }: {
   plan: DropPlan;
   rootLabel?: string;
 }) {
   return (
     <output
-      className="drop-guide pointer-events-none absolute inset-x-0 -top-px z-10 h-0.5 pl-[calc(var(--depth)*var(--indent)+10px)]"
-      style={{ '--depth': plan.depth } as React.CSSProperties}
-      data-drop-depth={plan.depth}
+      className="drop-guide"
+      aria-label={`Drop ${rootLabel.toLowerCase()} here`}
       data-drop-parent={plan.parentId ?? 'root'}
     >
-      <span className="relative block h-0.5 rounded-full bg-primary before:absolute before:-left-0.5 before:-top-0.5 before:size-1.5 before:rounded-full before:bg-primary" />
-      <span className="absolute right-1 bottom-1.5 max-w-[75%] truncate rounded-sm bg-accent px-2 py-1 text-xs text-foreground shadow-lg">
-        {plan.parentId
-          ? `Subtask of ${plan.parentTitle || 'untitled task'}`
-          : rootLabel}
-      </span>
+      <span />
     </output>
+  );
+}
+export function DragPreview({
+  task,
+  count = 1,
+}: {
+  task: Task;
+  count?: number;
+}) {
+  return (
+    <div className="drag-preview">
+      <span className="drag-preview-title">
+        {task.title || 'Untitled task'}
+      </span>
+      {count > 1 && <span className="drag-count">{count}</span>}
+    </div>
   );
 }
 export function TaskRow({
@@ -96,27 +97,30 @@ export function TaskRow({
     <div
       ref={setNodeRef}
       className={cn(
-        'task-row group relative ml-[calc(var(--depth)*var(--indent))] flex min-h-[var(--row-height)] items-start px-2 transition-colors duration-100 hover:bg-accent/50',
-        nested
-          ? '[--row-height:32px] [--row-pad:5px]'
-          : '[--row-height:40px] [--row-pad:9px]',
-        selected && 'bg-white/[0.09] hover:bg-white/[0.12]',
-        ghost && 'dragging pointer-events-none opacity-20',
+        'task-row',
+        nested && 'subtask-row',
+        selected && 'is-selected',
+        ghost && 'is-drag-source',
         task.completedAt && 'finished',
       )}
-      style={{ '--depth': depth } as React.CSSProperties}
       data-selected={selected}
       data-task-id={task.id}
       data-depth={depth}
     >
+      {nested && <Complete task={task} toggle={() => toggle(task)} />}
       <button
-        className="task-body flex min-w-0 flex-1 cursor-grab touch-pan-y items-start gap-1.5 self-stretch py-[var(--row-pad)] text-left leading-[22px] select-none active:cursor-grabbing focus:outline-none [&:focus-visible_.task-label]:underline [&:focus-visible_.task-label]:decoration-primary/60 [&:focus-visible_.task-label]:underline-offset-4"
+        className="task-body"
         {...attributes}
         {...listeners}
         aria-pressed={selected}
-        title="Ctrl/Cmd-click to select; Shift-click to select a range"
+        title={
+          selection?.enabled
+            ? 'Ctrl/Cmd-click to select; Shift-click to select a range'
+            : undefined
+        }
         onKeyDownCapture={(event) => {
           if (
+            selection?.enabled &&
             event.code === 'Space' &&
             (event.ctrlKey || event.metaKey || event.shiftKey)
           ) {
@@ -127,7 +131,7 @@ export function TaskRow({
         }}
         onClick={(event) => {
           if (
-            selection &&
+            selection?.enabled &&
             (event.ctrlKey ||
               event.metaKey ||
               event.shiftKey ||
@@ -140,37 +144,33 @@ export function TaskRow({
         }}
         aria-label={`Open ${task.title || 'untitled task'}`}
       >
-        <span
-          className={cn(
-            'task-label max-w-[80ch] whitespace-pre-wrap wrap-anywhere transition-colors',
-            nested
-              ? 'text-[15px] text-[#cdcdd1]'
-              : 'text-base/[22px] text-foreground',
-
-            task.completedAt &&
-              'text-muted-foreground/70 line-through decoration-muted-foreground/40',
-          )}
-        >
-          {task.title || 'Untitled task'}
-        </span>
+        {task.notes && (
+          <StickyNote
+            className="task-note-icon"
+            size={14}
+            strokeWidth={1.7}
+            aria-label="Has notes"
+          />
+        )}
+        <span className="task-label">{task.title || 'Untitled task'}</span>
       </button>
       <button
         className="task-details-indicators"
         onClick={() => open(task.id)}
         aria-label={`Details for ${task.title || 'task'}`}
       >
-        {task.notes && <StickyNote size={14} aria-label="Has notes" />}
         {hasImage && <ImageIcon size={14} aria-label="Has images" />}
         {subtasks.length > 0 && <SubtaskProgress tasks={subtasks} />}
       </button>
-      <Complete task={task} toggle={() => toggle(task)} />
+      {!nested && <Complete task={task} toggle={() => toggle(task)} />}
       {onDelete && (
         <button
-          className="subtask-delete ml-1 flex h-[var(--row-height)] w-6 shrink-0 items-center justify-center text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 hover:text-destructive focus-visible:opacity-100 [@media(pointer:coarse)]:opacity-60"
-          aria-label={`Delete subtask ${task.title}`}
+          className="subtask-delete"
+          aria-label={`Delete subtask ${task.title || 'Untitled task'}`}
+          title="Delete subtask"
           onClick={() => onDelete(task.id)}
         >
-          <Trash2 size={13} />
+          <Trash2 size={17} strokeWidth={1.6} />
         </button>
       )}
     </div>
@@ -190,12 +190,7 @@ export function TaskInput({
   className?: string;
 }) {
   return (
-    <div
-      className={cn(
-        'task-input min-h-8 pl-10 [&_textarea]:min-h-8 [&_textarea]:w-full [&_textarea]:py-[5px] [&_textarea]:text-[15px] [&_textarea]:leading-[22px] [&_textarea]:outline-none [&_textarea::placeholder]:text-muted-foreground/75 max-[700px]:[&_textarea]:text-base',
-        className,
-      )}
-    >
+    <div className={cn('task-input', className)}>
       <TaskEditor
         value=""
         onCommit={onAdd}
@@ -287,9 +282,7 @@ export function TaskSection({
   const guide =
     plan?.week === week && (plan.assignedDate ?? null) === date ? plan : null;
   const day = date ? parseDate(date) : null;
-  const title = day
-    ? day.toLocaleDateString('en', { day: 'numeric', month: 'short' })
-    : 'Someday';
+  const title = day ? calendarDate(day) : 'Someday';
   return (
     <section
       ref={setNodeRef}
@@ -323,7 +316,7 @@ export function TaskSection({
           strategy={verticalListSortingStrategy}
         >
           {rows.map((task) => (
-            <div key={task.id} className="relative">
+            <div key={task.id} className="task-row-slot">
               {guide?.beforeId === task.id && (
                 <DropGuide plan={guide} rootLabel={title} />
               )}

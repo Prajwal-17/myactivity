@@ -98,6 +98,7 @@ try {
     ),
   );
   context = await chromium.launchPersistentContext(tmp + '/profile', {
+    channel: 'chromium',
     executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE || undefined,
     viewport: null,
     args: [
@@ -157,10 +158,22 @@ try {
   await panel.goto(popupURL);
   const frame = panel.frameLocator('#planner');
   await frame.getByRole('button', { name: 'Account', exact: true }).waitFor();
+  await frame.getByRole('button', { name: 'Account', exact: true }).click();
+  for (const name of ['Select tasks', 'Undo last action'])
+    assert.equal(
+      await frame.getByRole('button', { name, exact: true }).count(),
+      0,
+    );
+  await panel.keyboard.press('Escape');
+  assert.equal(await frame.locator('.drag-handle').count(), 0);
   disconnected = true;
   await context.setOffline(true);
-  await frame.getByPlaceholder('Write a task…').fill(title);
-  await frame.getByPlaceholder('Write a task…').press('Enter');
+  await frame
+    .getByRole('textbox', { name: 'New someday task', exact: true })
+    .fill(title);
+  await frame
+    .getByRole('textbox', { name: 'New someday task', exact: true })
+    .press('Enter');
   await frame.getByText(title, { exact: true }).waitFor();
   await page.getByText(title, { exact: true }).waitFor();
   // Closing the native popup must not discard the durable outbox.
@@ -177,7 +190,7 @@ try {
   await page.waitForFunction(
     () =>
       new Promise((resolve) => {
-        const r = indexedDB.open('arc-offline-v1');
+        const r = indexedDB.open('arc-offline-v2');
         r.onsuccess = () => {
           const q = r.result
             .transaction('state')

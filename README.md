@@ -2,25 +2,32 @@
 
 A personal, dark weekly planner inspired by Tweek. The product name is used in the browser tab only. The working surface is a ruled weekly calendar: Monday–Friday columns, a stacked weekend, and a shared **Someday** list. Days stack vertically on mobile.
 
-Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Hono, Better Auth, Drizzle, Cloudflare Workers, and D1. Vinext provides the React build and routing integration. The app deploys directly to your own Cloudflare Worker and D1 database.
+Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Better Auth, Drizzle, Cloudflare Workers, and D1. Native route handlers in `app/api/` provide the backend; Drizzle queries the D1 binding directly. Vinext provides the React build and Next.js App Router integration. The app deploys directly to your own Cloudflare Worker and D1 database.
 
 ## Use
 
 - Type on a blank line and press Enter or move focus away to save. Ctrl/Cmd+Enter adds a line within a task.
 - Paste a task, list, or Markdown into a blank task input. Every nonempty line becomes a peer task; indentation never creates nesting. Bullets, headings, and checked Markdown items are understood. Paste on the calendar background goes to Someday.
-- Click a task to open its compact editor. Edit the title and notes, attach images, select a date, or manage subtasks. Notes and image icons appear next to the task on the calendar.
+- Task rows stay on one line and truncate long titles with an ellipsis. A note icon appears before the title. Click a task to open its compact editor. Edit the title and notes, attach images, select a date, or manage subtasks. Notes and image icons appear next to the task on the calendar.
 - Subtasks have exactly one level and appear only in the editor. A circular progress indicator on the parent shows completed and remaining subtasks.
-- Drag tasks to reorder or move between days and Someday. Subtasks stay attached and inherit scheduling. Drag subtasks to reorder within the editor. Keyboard users press Space, use arrow keys, then Space to drop or Escape to cancel.
-- Completion controls sit on the right. Completed titles are struck through; the control's tooltip records the completion date. Click the control to reopen. Use the account menu to hide completed tasks.
+- Drag task text to reorder or move between days and Someday; on touchscreens, hold the text briefly before dragging. Subtasks stay attached and inherit scheduling. Drag subtasks to reorder within the editor. Keyboard users press Space, use arrow keys, then Space to drop or Escape to cancel.
+- Delete from the task editor or the bin on the right of a subtask. Undo stays inside the editor for subtasks and appears in a compact notification for tasks. It restores the deletion without reverting later edits. Desktop supports multi-selection; mobile keeps tap-to-open and touch drag.
+- Calendar completion controls sit on the right and appear on hover or keyboard focus on desktop; they stay visible on touch devices. Subtask completion sits on the left, with a separate bin on the right. Completed titles are struck through; the control's tooltip records the completion date. Click the control to reopen. Use the account menu to hide completed tasks.
 - Changes save to browser storage and sync automatically. Explicit Retry resolves paused conflicts; sign-in and existing offline/image support are retained.
 
-### Calendar migration
+### Fresh database baseline
 
-Migration `0004_weekly_canvas.sql` preserves all tasks, notes, completion history, and image links. It moves existing tasks to Someday and flattens deeper descendants under their original root. Database triggers and API checks enforce one level for subsequent writes. Apply this migration once before deploying the new interface.
+`drizzle/0000_initial.sql` is the single initial migration for a **new, empty D1 database**. It creates the current task, image metadata and authentication schema, including one-level subtask triggers. It replaces the previous migration history and must not be applied over the old schema. The reset also starts a new browser offline storage namespace so old queued edits are not restored into the fresh database.
+
+If you recreate D1, update `database_id` in `wrangler.jsonc` before running `pnpm deploy`. This command applies the migration, builds and deploys in that order. Sign in again after the reset. Keep the existing Worker secrets and R2 binding.
+
+### Planner modules
+
+`app/page.tsx` is the route entry. `components/planner/` separates the session/offline gate (`planner-app`), Google sign-in (`sign-in`), navigation/account menu (`week-header`), task editor (`task-dialog`), and weekly orchestration (`planner`). Persistence remains in `hooks/use-planner.ts`; optional browser tool registration lives in `hooks/use-planner-tools.ts`.
 
 ## Authentication
 
-Google OAuth is provided by Better Auth. `BETTER_AUTH_URL` accepts a comma-separated list of app origins, so custom domains and the Workers URL can be used simultaneously; sign-in stays on the domain you opened. Register each Google callback once. See [CLOUDFLARE.md](CLOUDFLARE.md#5-use-multiple-domains-at-the-same-time). Only the verified Google email matching `OWNER_EMAIL` can register or access the planner. Password login and account creation are disabled. No setup key is needed. Existing password credentials and sessions are removed by the new migration; tasks are preserved.
+Google OAuth is provided by Better Auth. `BETTER_AUTH_URL` accepts a comma-separated list of app origins, so custom domains and the Workers URL can be used simultaneously; sign-in stays on the domain you opened. Register each Google callback once. See [CLOUDFLARE.md](CLOUDFLARE.md#5-use-multiple-domains-at-the-same-time). Only the verified Google email matching `OWNER_EMAIL` can register or access the planner. Password login and account creation are disabled. No setup key is needed. The fresh database starts with no accounts, sessions or tasks.
 
 ## Images
 
@@ -28,7 +35,7 @@ Attach images or take a photo from the mobile editor. A compact thumbnail strip 
 
 ## Local development
 
-Requires Node 22.13+ and pnpm 12.4.1. This is a single application: React/Vinext UI and Hono API, with no monorepo build layer. Development uses Node; production runs on Cloudflare Workers.
+Requires Node 22.13+ and pnpm 12.4.1. This is a single application: React/Vinext UI and native `app/api` route handlers, with no monorepo build layer. Development uses Node; production runs on Cloudflare Workers.
 
 ```sh
 corepack enable
@@ -47,12 +54,13 @@ pnpm check
 pnpm test
 pnpm test:api  # Requires the local dev server
 node tests/images.mjs # Private image API integration checks
+pnpm test:ui:browser # Chromium; requires local dev server
 pnpm build
 ```
 
 `wrangler.jsonc` configures Cloudflare. The build emits `dist/server/index.js`, `dist/server/wrangler.json`, and static assets. SQL migrations stay in `drizzle/` and are applied separately.
 
-The API tests expect local `OWNER_EMAIL=owner@arc.test`, seed a signed local test session, and use temporary tasks in 2035, cleaning them up afterwards. They exercise authentication, validation, nested persistence, dates, revision conflicts, atomic tree moves, and deletion. The planner tests exercise request ordering and failure recovery. The calendar redesign is covered by state, day-drop, paste, migration, and API regression checks. Earlier browser suites target the previous outline UI and are retained as historical coverage; they have not validated this redesign.
+The API tests expect local `OWNER_EMAIL=owner@arc.test`, seed a signed local test session, and use temporary tasks in 2035, cleaning them up afterwards. They exercise authentication, validation, nested persistence, dates, revision conflicts, atomic tree moves, and deletion. The planner tests exercise request ordering and failure recovery. The calendar redesign is covered by state, day-drop, paste, migration, and API regression checks. `pnpm test:ui:browser` exercises the current calendar in Chromium: completion/reopening, separate subtask actions, mouse and touch reordering, cross-day subtree moves, deletion/Undo (including later edits), mobile selection removal, and responsive layout. It writes screenshots to `/tmp/arc-polish`. Install Chromium with `pnpm exec playwright install chromium` first. Older selection/offline browser suites contain selectors from the previous outline UI.
 
 Schema changes belong in `db/schema.ts`. Run `pnpm db:generate` and inspect each new migration. Never rewrite migrations that have already been deployed.
 
@@ -65,3 +73,11 @@ An optional feature-detected WebMCP `list_week_tasks` tool reads the current wee
 ## Brand
 
 Arc uses a simple open arc with a violet endpoint. Vector assets: [logo](public/arc.svg) and [favicon](public/favicon.svg). The planner keeps its working surface free of product branding.
+
+### Typography
+
+The font stack prefers locally installed SuisseIntl Regular/Bold and falls back to bundled Inter. SuisseIntl webfont files are not included; supply those assets to make its appearance consistent across devices. Mobile uses a compact month heading and the calendar button retains the current week number. The task dialog scrolls with its scrollbar hidden.
+
+## Browser extension
+
+See [extension/README.md](extension/README.md) to install or reload the Arc toolbar panel after deployment. The panel uses the live app; no separate UI build is needed.

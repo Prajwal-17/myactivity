@@ -189,6 +189,7 @@ export function usePlanner(week: string) {
         };
       } else jobs.current.push(job);
       void flush();
+      return job.actionId!;
     },
     [flush],
   );
@@ -304,7 +305,7 @@ export function usePlanner(week: string) {
     (id: string) => {
       const ids = new Set(descendants(tasksRef.current, id).map((t) => t.id));
       replace(tasksRef.current.filter((t) => !ids.has(t.id)));
-      enqueue({ kind: 'delete', id });
+      return enqueue({ kind: 'delete', id });
     },
     [replace, enqueue],
   );
@@ -336,16 +337,19 @@ export function usePlanner(week: string) {
       document.removeEventListener('visibilitychange', refresh);
     };
   }, [load]);
-  const undo = useCallback(async () => {
-    while (jobs.current.length || running.current) {
-      if (paused.current)
-        throw new Error('Finish saving the current change before undoing.');
-      await new Promise((resolve) => setTimeout(resolve, 10));
-    }
-    const changed = await undoOffline();
-    if (changed) await load();
-    return changed;
-  }, [load]);
+  const undo = useCallback(
+    async (action?: string) => {
+      while (jobs.current.length || running.current) {
+        if (paused.current)
+          throw new Error('Finish saving the current change before undoing.');
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      const changed = await undoOffline(action);
+      if (changed) await load();
+      return changed;
+    },
+    [load],
+  );
   return {
     undo,
     batch,

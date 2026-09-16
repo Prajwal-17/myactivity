@@ -1,3 +1,4 @@
+import type { Color } from '@/lib/tasks';
 import {
   sqliteTable,
   text,
@@ -17,7 +18,7 @@ export const tasks = sqliteTable(
     }),
     title: text('title').notNull().default(''),
     notes: text('notes').notNull().default(''),
-    color: text('color').notNull().default('none'),
+    color: text('color').$type<Color>().notNull().default('none'),
     position: real('position').notNull().default(0),
     collapsed: integer('collapsed').notNull().default(0),
     completedAt: text('completed_at'),
@@ -105,11 +106,15 @@ export const rateLimit = sqliteTable('rate_limit', {
 });
 
 // Keep metadata until R2 deletion succeeds, even when its task has been deleted.
-export const taskImages = sqliteTable('task_images', {
-  id: text('id').primaryKey(),
-  taskId: text('task_id').notNull(),
-  name: text('name').notNull(),
-  mime: text('mime').notNull(),
-  size: integer('size').notNull(),
-  createdAt: text('created_at').notNull(),
-}, table => [index('idx_task_images_task').on(table.taskId)]);
+export const taskImages = sqliteTable(
+  'task_images',
+  {
+    id: text('id').primaryKey(),
+    taskId: text('task_id').notNull(),
+    name: text('name').notNull(),
+    mime: text('mime').notNull(),
+    size: integer('size').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (table) => [index('idx_task_images_task').on(table.taskId)],
+);

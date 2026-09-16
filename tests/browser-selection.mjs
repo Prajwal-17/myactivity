@@ -52,7 +52,7 @@ const state = () =>
   page.evaluate(
     () =>
       new Promise((resolve) => {
-        const r = indexedDB.open('arc-offline-v1');
+        const r = indexedDB.open('arc-offline-v2');
         r.onsuccess = () => {
           const q = r.result
             .transaction('state')

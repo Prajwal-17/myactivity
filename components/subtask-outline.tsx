@@ -1,7 +1,6 @@
 'use client';
 import { useSelection } from './task-selection';
 import { useState } from 'react';
-import { useReducedMotion } from 'motion/react';
 import { haptic } from '@/lib/haptics';
 import { createPortal } from 'react-dom';
 import {
@@ -24,9 +23,8 @@ import {
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { CheckboxMark } from './ui/checkbox';
 import { cn } from '@/lib/utils';
-import { TaskRow, TaskInput, DropGuide } from './task-list';
+import { TaskRow, TaskInput, DropGuide, DragPreview } from './task-list';
 import { descendants, type Task, type TaskPatch } from '@/lib/tasks';
 import {
   outlineRows,
@@ -64,7 +62,6 @@ export function SubtaskOutline({
     .map((t) => (t.parentId === parent.id ? { ...t, parentId: null } : t));
   const rows = outlineRows(scoped);
   const selection = useSelection();
-  const reducedMotion = useReducedMotion();
   const [active, setActive] = useState<string | null>(null),
     [plan, setPlan] = useState<DropPlan | null>(null);
   const roots = selectionRoots(
@@ -140,10 +137,13 @@ export function SubtaskOutline({
     setPlan(null);
   }
   return (
-    <div
-      data-dragging={Boolean(active)}
-      className="drawer-subtasks ml-6 mt-3 min-w-0 max-[700px]:ml-5"
-    >
+    <div data-dragging={Boolean(active)} className="drawer-subtasks">
+      <div className="subtasks-heading">
+        <span>Subtasks</span>
+        <span>
+          {scoped.filter((t) => t.completedAt).length} / {scoped.length}
+        </span>
+      </div>
       <DndContext
         sensors={sensors}
         collisionDetection={collisionDetection}
@@ -204,26 +204,12 @@ export function SubtaskOutline({
           />
         </div>
         {createPortal(
-          <DragOverlay
-            zIndex={100}
-            dropAnimation={
-              reducedMotion ? null : { duration: 140, easing: 'ease-out' }
-            }
-          >
+          <DragOverlay zIndex={100} dropAnimation={null}>
             {active && (
-              <div className="flex items-start gap-2 max-w-100 rounded-sm bg-popover px-3 py-2 text-[15px] leading-[22px] text-foreground shadow-xl whitespace-pre-wrap wrap-anywhere">
-                <CheckboxMark
-                  checked={Boolean(
-                    tasks.find((t) => t.id === active)?.completedAt,
-                  )}
-                />
-                {tasks.find((t) => t.id === active)?.title}
-                {excluded.size > 1 && (
-                  <span className="ml-auto shrink-0 text-xs text-muted-foreground">
-                    {excluded.size} tasks
-                  </span>
-                )}
-              </div>
+              <DragPreview
+                task={tasks.find((t) => t.id === active)!}
+                count={roots.length}
+              />
             )}
           </DragOverlay>,
           document.body,

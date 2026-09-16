@@ -13,7 +13,7 @@ const read = (page) =>
   page.evaluate(
     () =>
       new Promise((resolve, reject) => {
-        const request = indexedDB.open('arc-offline-v1');
+        const request = indexedDB.open('arc-offline-v2');
         request.onsuccess = () => {
           const query = request.result
             .transaction('state')

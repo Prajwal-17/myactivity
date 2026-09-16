@@ -1,7 +1,6 @@
 import { OfflineRegistration } from '@/components/offline-status';
 import type { Metadata } from 'next';
 import '@fontsource-variable/inter';
-import '@fontsource-variable/manrope';
 import './globals.css';
 export const metadata: Metadata = {
   title: 'Arc',

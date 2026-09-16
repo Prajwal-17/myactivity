@@ -1,29 +1,22 @@
-import { authOrigins } from '../lib/auth-origins';
+import { authOrigins } from '@/lib/auth-origins';
 import { betterAuth } from 'better-auth';
-import { HTTPException } from 'hono/http-exception';
+import { ApiError } from './http';
+import { eq } from 'drizzle-orm';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { drizzle } from 'drizzle-orm/d1';
-import * as schema from '../db/schema';
-export type Bindings = {
-  DB: D1Database;
-  BETTER_AUTH_SECRET: string;
-  BETTER_AUTH_URL: string | string[];
-  OWNER_EMAIL: string;
-  GOOGLE_CLIENT_ID: string;
-  GOOGLE_CLIENT_SECRET: string;
-  IMAGES: R2Bucket;
-};
-export { authOrigins } from '../lib/auth-origins';
+import * as schema from '@/db/schema';
+export type Bindings = Cloudflare.Env;
+export { authOrigins } from '@/lib/auth-origins';
 export function getAuth(env: Bindings, request: Request) {
   if (!env.BETTER_AUTH_SECRET || !env.BETTER_AUTH_URL || !env.OWNER_EMAIL)
     throw new Error('Authentication environment is missing.');
   const origins = authOrigins(env.BETTER_AUTH_URL);
   const origin = new URL(request.url).origin;
   if (!origins.includes(origin))
-    throw new HTTPException(403, {
-      message:
-        'This app address is not configured. Add its origin to BETTER_AUTH_URL.',
-    });
+    throw new ApiError(
+      403,
+      'This app address is not configured. Add its origin to BETTER_AUTH_URL.',
+    );
   return betterAuth({
     appName: 'Arc',
     secret: env.BETTER_AUTH_SECRET,
@@ -63,14 +56,17 @@ export function getAuth(env: Bindings, request: Request) {
       session: {
         create: {
           before: async (session) => {
-            const user = await env.DB.prepare(
-              'SELECT email, email_verified FROM user WHERE id=?',
-            )
-              .bind(session.userId)
-              .first<{ email: string; email_verified: number }>();
+            const user = await drizzle(env.DB)
+              .select({
+                email: schema.user.email,
+                emailVerified: schema.user.emailVerified,
+              })
+              .from(schema.user)
+              .where(eq(schema.user.id, session.userId))
+              .get();
             if (
               !user ||
-              !user.email_verified ||
+              !user.emailVerified ||
               user.email.toLowerCase() !== env.OWNER_EMAIL.toLowerCase()
             )
               return false;
