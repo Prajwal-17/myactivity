@@ -19,6 +19,7 @@ export const tasks = sqliteTable(
     title: text('title').notNull().default(''),
     notes: text('notes').notNull().default(''),
     color: text('color').$type<Color>().notNull().default('none'),
+    snoozedUntil: text('snoozed_until'),
     attention: text('attention').$type<Attention>().notNull().default('next'),
     position: real('position').notNull().default(0),
     collapsed: integer('collapsed').notNull().default(0),

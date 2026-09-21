@@ -23,7 +23,8 @@
     "test:selection:browser": "node tests/browser-selection.mjs",
     "test:extension:browser": "node tests/browser-extension.mjs",
     "test:todo:browser": "node tests/browser-todo.mjs",
-    "test:ui:browser": "node tests/browser-polish.mjs"
+    "test:ui:browser": "node tests/browser-polish.mjs",
+    "test:attention": "node tests/attention.mjs"
   },
   "dependencies": {
     "@base-ui/react": "1.7.0",

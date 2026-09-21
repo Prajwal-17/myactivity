@@ -25,7 +25,7 @@ export function SignIn() {
           className="mb-6"
         />
         <h1 className="text-[30px] font-semibold leading-tight tracking-tight">
-          A little space for your week.
+          A little space for your work.
         </h1>
         <p className="mt-3 mb-7 text-sm text-muted-foreground">
           Your tasks, notes, and everything in between.

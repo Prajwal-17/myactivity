@@ -15,6 +15,13 @@
       "when": 1789981052172,
       "tag": "0001_smooth_klaw",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1790013565347,
+      "tag": "0002_bitter_tana_nile",
+      "breakpoints": true
     }
   ]
 }

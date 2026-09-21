@@ -26,7 +26,6 @@ import {
   calendarDate,
   children,
   dateKey,
-  monday,
   nextPosition,
   parseDate,
   type Task,
@@ -82,7 +81,6 @@ export function TaskDialog({
   open,
   assignDate,
   deleteTask,
-  move,
   planner,
   isMobile,
   selectionOrder,
@@ -145,19 +143,12 @@ export function TaskDialog({
                   <CalendarDays size={17} />
                   {current.assignedDate
                     ? calendarDate(parseDate(current.assignedDate), true)
-                    : current.week === 'someday'
-                      ? 'Someday'
-                      : null}
+                    : null}
                 </PopoverTrigger>
                 <PopoverContent className={cn('date-picker')} align="start">
                   <Calendar
                     mode="single"
                     weekStartsOn={1}
-                    disabled={
-                      current.parentId
-                        ? (date) => monday(date) !== current.week
-                        : undefined
-                    }
                     selected={
                       current.assignedDate
                         ? parseDate(current.assignedDate)
@@ -215,13 +206,16 @@ export function TaskDialog({
                         disabled={Boolean(current.parentId)}
                         onClick={() => {
                           haptic();
-                          move(current, 'someday');
+                          patch(current.id, {
+                            attention: 'parked',
+                            snoozedUntil: null,
+                          });
                           setOptionsOpen(false);
                           select(null);
-                          toast('Moved to Someday.');
+                          toast('Put in Later.');
                         }}
                       >
-                        Someday
+                        Put in Later
                       </button>
                       <button
                         onClick={() => {

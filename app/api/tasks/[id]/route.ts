@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { tasks } from '@/db/schema';
-import { descendants, monday, parseDate } from '@/lib/tasks';
+import { descendants } from '@/lib/tasks';
 import { handle, type TaskParams } from '../../_lib/handler';
 import { fail, readJson } from '../../_lib/http';
 import { validatePatch, patchAlreadyApplied } from '../../_lib/validation';
@@ -43,8 +43,6 @@ export function PATCH(request: Request, context: TaskParams) {
       if (patch.parentId === undefined) next.parentId = null;
       if (patch.assignedDate === undefined) next.assignedDate = null;
     }
-    if (next.assignedDate && monday(parseDate(next.assignedDate)) !== next.week)
-      fail('The assigned date must belong to this week.');
     if (next.parentId) {
       if (subtree.some((t) => t.id === next.parentId))
         fail('A task cannot be nested inside itself.');
@@ -63,11 +61,12 @@ export function PATCH(request: Request, context: TaskParams) {
       .update(tasks)
       .set({
         week: next.week,
-        assignedDate: sql`CASE WHEN ${tasks.id}=${id} THEN ${next.assignedDate} ELSE ${moving ? null : tasks.assignedDate} END`,
+        assignedDate: sql`CASE WHEN ${tasks.id}=${id} THEN ${next.assignedDate} ELSE ${tasks.assignedDate} END`,
         parentId: onlyRoot(tasks.parentId, next.parentId),
         title: onlyRoot(tasks.title, next.title),
         notes: onlyRoot(tasks.notes, next.notes),
         color: onlyRoot(tasks.color, next.color),
+        snoozedUntil: onlyRoot(tasks.snoozedUntil, next.snoozedUntil),
         attention: onlyRoot(tasks.attention, next.attention),
         position: onlyRoot(tasks.position, next.position),
         collapsed: onlyRoot(tasks.collapsed, next.collapsed),

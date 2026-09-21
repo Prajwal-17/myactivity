@@ -18,6 +18,7 @@ export interface Task {
   notes: string;
   color: Color;
   attention: Attention;
+  snoozedUntil: string | null;
   position: number;
   collapsed: number;
   completedAt: string | null;
@@ -36,6 +37,7 @@ export type TaskPatch = Partial<
     | 'parentId'
     | 'color'
     | 'attention'
+    | 'snoozedUntil'
     | 'position'
     | 'collapsed'
   >

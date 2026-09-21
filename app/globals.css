@@ -1131,3 +1131,82 @@
 .linked-editor:focus-visible .task-link {
   text-decoration-style: solid;
 }
+
+/* Current preview: quiet rows, with detail revealed on demand. */
+.view-attention {
+  max-width: 800px;
+}
+.view-attention .week-header {
+  margin-bottom: 24px;
+}
+.current-title {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.task-context {
+  display: block;
+  color: #85858e;
+  font-size: 12px;
+  line-height: 1.65;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.current-empty {
+  color: #85858e;
+  font-size: 14px;
+  padding: 18px 0 28px;
+}
+.week-task:focus-within .week-task-action {
+  opacity: 1;
+}
+.snooze-menu {
+  width: 260px;
+  padding: 6px;
+}
+.snooze-menu button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 10px;
+  border-radius: 5px;
+  text-align: left;
+  font-size: 13px;
+}
+.snooze-menu button:hover {
+  background: #ffffff0c;
+}
+.snooze-menu small {
+  color: #85858e;
+  font-size: 11px;
+}
+.snooze-menu .snooze-later {
+  border-top: 1px solid #ffffff12;
+  margin-top: 5px;
+}
+.snooze-menu form {
+  padding: 8px;
+}
+.snooze-menu label {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+.snooze-menu input {
+  width: 100%;
+  padding: 9px;
+  border: 1px solid #ffffff25;
+  border-radius: 5px;
+  color-scheme: dark;
+}
+.snooze-menu form p {
+  font-size: 12px;
+  color: #ef9b9b;
+  padding-top: 8px;
+}
+.snooze-menu form button {
+  margin-top: 10px;
+  background: #ffffff10;
+  justify-content: center;
+}

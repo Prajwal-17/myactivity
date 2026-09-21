@@ -146,6 +146,7 @@ export async function clearOffline() {
 export function materialize(state: OfflineState) {
   const normalize = (task: Task): Task => ({
     ...task,
+    snoozedUntil: task.snoozedUntil ?? null,
     attention:
       task.attention === 'parked' ||
       (!task.attention && task.week === 'someday')
@@ -171,7 +172,7 @@ export function materialize(state: OfflineState) {
             ? {
                 ...task,
                 week: job.patch.week ?? task.week,
-                assignedDate: null,
+                assignedDate: task.assignedDate,
                 revision: task.revision + 1,
               }
             : task;

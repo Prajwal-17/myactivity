@@ -286,8 +286,7 @@ export function TaskSection({
   });
   const rows = children(tasks, null).filter(
     (t) =>
-      t.week === week &&
-      (someday || t.assignedDate === date) &&
+      (someday ? t.week === week : t.assignedDate === date) &&
       (!hideCompleted ||
         !t.completedAt ||
         children(tasks, t.id).some((c) => !c.completedAt)),
@@ -297,7 +296,6 @@ export function TaskSection({
     : tasks.filter(
         (task) =>
           task.parentId &&
-          task.week === week &&
           task.assignedDate === date &&
           (!hideCompleted || !task.completedAt),
       );

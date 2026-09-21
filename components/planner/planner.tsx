@@ -19,7 +19,6 @@ import {
   type DropPlan,
 } from '@/lib/task-tree';
 import {
-  calendarDate,
   dateKey,
   descendants,
   monday,
@@ -191,7 +190,7 @@ export function Planner({
       pasteTasks(
         text,
         current ? (current.parentId ?? current.id) : null,
-        current?.week ?? 'someday',
+        current?.week ?? monday(),
         current?.assignedDate ?? null,
       );
     };
@@ -374,20 +373,7 @@ export function Planner({
       patch(current.id, { assignedDate: null });
       return;
     }
-    const target = monday(parseDate(value));
-    if (current.parentId && target !== current.week) {
-      toast.error('Choose a day in this feature’s week.');
-      return;
-    }
-    patch(current.id, {
-      assignedDate: value,
-      ...(current.week === 'someday' ? { attention: 'next' as const } : {}),
-      ...(target !== current.week ? { week: target, parentId: null } : {}),
-    });
-    if (target !== week) {
-      select(null);
-      toast(`Moved to the week of ${calendarDate(parseDate(target))}.`);
-    }
+    patch(current.id, { assignedDate: value });
   }
   return (
     <TaskSelectionContext.Provider value={selection}>
@@ -426,11 +412,9 @@ export function Planner({
         )}
         {!loading && view === 'attention' && (
           <AttentionBoard
-            key={week}
-            week={week}
             tasks={tasks}
-            create={(title) => create(null, undefined, title, week, null)}
-            paste={(text) => pasteTasks(text, null, week, null)}
+            create={(title) => create(null, undefined, title, monday(), null)}
+            paste={(text) => pasteTasks(text, null, monday(), null)}
             patch={patch}
             open={open}
             toggle={toggle}
@@ -513,15 +497,6 @@ export function Planner({
                     ))}
                   </div>
                 </div>
-                <TaskSection
-                  week="someday"
-                  someday
-                  tasks={tasks}
-                  onAdd={(title) => create(null, undefined, title, 'someday')}
-                  onPasteTasks={(text) => pasteTasks(text, null, 'someday')}
-                  {...{ toggle, open, draggedIds, imageTaskIds, hideCompleted }}
-                  plan={dropPlan}
-                />
               </>
             )}
             <DragOverlay dropAnimation={null}>

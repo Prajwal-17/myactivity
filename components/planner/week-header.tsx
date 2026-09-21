@@ -69,45 +69,51 @@ export function WeekHeader({
     <header className={cn('week-header')}>
       <div className={cn('week-heading')}>
         <h1 className={cn('font-semibold tracking-tight')}>
-          <Popover open={weekPickerOpen} onOpenChange={setWeekPickerOpen}>
-            <PopoverTrigger
-              aria-label="Choose a week"
-              className="month-picker-trigger"
-              title={`Week ${weekNumber(week)}`}
-            >
-              <span className="month-label-wide">
-                {parseDate(week).toLocaleDateString('en', {
-                  month: 'long',
-                  year: 'numeric',
-                })}
-              </span>
-              <span className="month-label-compact">
-                {parseDate(week).toLocaleDateString('en', {
-                  month: 'short',
-                  year: 'numeric',
-                })}
-              </span>
-            </PopoverTrigger>
-            <PopoverContent
-              align="start"
-              className="w-auto p-2 bg-popover border-border"
-            >
-              <Calendar
-                mode="single"
-                weekStartsOn={1}
-                selected={parseDate(week)}
-                defaultMonth={parseDate(week)}
-                onSelect={(date) => {
-                  if (date) {
-                    navigate(monday(date));
-                    setWeekPickerOpen(false);
-                  }
-                }}
-              />
-            </PopoverContent>
-          </Popover>
+          {view === 'attention' ? (
+            'Current'
+          ) : (
+            <Popover open={weekPickerOpen} onOpenChange={setWeekPickerOpen}>
+              <PopoverTrigger
+                aria-label="Choose a week"
+                className="month-picker-trigger"
+                title={`Week ${weekNumber(week)}`}
+              >
+                <span className="month-label-wide">
+                  {parseDate(week).toLocaleDateString('en', {
+                    month: 'long',
+                    year: 'numeric',
+                  })}
+                </span>
+                <span className="month-label-compact">
+                  {parseDate(week).toLocaleDateString('en', {
+                    month: 'short',
+                    year: 'numeric',
+                  })}
+                </span>
+              </PopoverTrigger>
+              <PopoverContent
+                align="start"
+                className="w-auto p-2 bg-popover border-border"
+              >
+                <Calendar
+                  mode="single"
+                  weekStartsOn={1}
+                  selected={parseDate(week)}
+                  defaultMonth={parseDate(week)}
+                  onSelect={(date) => {
+                    if (date) {
+                      navigate(monday(date));
+                      setWeekPickerOpen(false);
+                    }
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+          )}
         </h1>
-        <p className="selected-week-number">Week {weekNumber(week)}</p>
+        {view === 'calendar' && (
+          <p className="selected-week-number">Week {weekNumber(week)}</p>
+        )}
       </div>
       <nav className={cn('week-navigation')} aria-label="Week navigation">
         <div className="planner-view-switch" aria-label="Planner view">
@@ -115,31 +121,33 @@ export function WeekHeader({
             className={view === 'attention' ? 'selected' : ''}
             onClick={() => setView('attention')}
           >
-            Week
+            Current
           </button>
           <button
             className={view === 'calendar' ? 'selected' : ''}
             onClick={() => setView('calendar')}
           >
-            Days
+            Dates
           </button>
         </div>
-        <button
-          className={cn(
-            'icon-button today-button',
-            week === runningWeek && 'is-current',
-          )}
-          aria-label={`Back to current week, W-${weekNumber(runningWeek)}`}
-          title={`Back to this week · Week ${weekNumber(runningWeek)} · ${weekRange(runningWeek)}`}
-          onClick={() => navigate(runningWeek)}
-        >
-          <span className="current-week-icon" aria-hidden="true">
-            <CalendarIcon size={24} strokeWidth={1.6} />
-            <span className="current-week-number">
-              {weekNumber(runningWeek)}
+        {view === 'calendar' && (
+          <button
+            className={cn(
+              'icon-button today-button',
+              week === runningWeek && 'is-current',
+            )}
+            aria-label={`Back to current week, W-${weekNumber(runningWeek)}`}
+            title={`Back to this week · Week ${weekNumber(runningWeek)} · ${weekRange(runningWeek)}`}
+            onClick={() => navigate(runningWeek)}
+          >
+            <span className="current-week-icon" aria-hidden="true">
+              <CalendarIcon size={24} strokeWidth={1.6} />
+              <span className="current-week-number">
+                {weekNumber(runningWeek)}
+              </span>
             </span>
-          </span>
-        </button>
+          </button>
+        )}
         <Popover open={accountOpen} onOpenChange={setAccountOpen}>
           <PopoverTrigger
             className="icon-button account-button"
@@ -149,9 +157,11 @@ export function WeekHeader({
           </PopoverTrigger>
           <PopoverContent align="end" className={cn('account-menu')}>
             <span>{email}</span>
-            <button onClick={() => setHideCompleted((v) => !v)}>
-              {hideCompleted ? 'Show completed' : 'Hide completed'}
-            </button>
+            {view === 'calendar' && (
+              <button onClick={() => setHideCompleted((v) => !v)}>
+                {hideCompleted ? 'Show completed' : 'Hide completed'}
+              </button>
+            )}
             <button
               onClick={() => {
                 signOut();
@@ -161,20 +171,24 @@ export function WeekHeader({
             </button>
           </PopoverContent>
         </Popover>
-        <button
-          className="icon-button"
-          aria-label="Previous week"
-          onClick={() => navigate(shiftWeek(week, -1))}
-        >
-          <ChevronLeft size={21} />
-        </button>
-        <button
-          className="icon-button"
-          aria-label="Next week"
-          onClick={() => navigate(shiftWeek(week, 1))}
-        >
-          <ChevronRight size={21} />
-        </button>
+        {view === 'calendar' && (
+          <>
+            <button
+              className="icon-button"
+              aria-label="Previous week"
+              onClick={() => navigate(shiftWeek(week, -1))}
+            >
+              <ChevronLeft size={21} />
+            </button>
+            <button
+              className="icon-button"
+              aria-label="Next week"
+              onClick={() => navigate(shiftWeek(week, 1))}
+            >
+              <ChevronRight size={21} />
+            </button>
+          </>
+        )}
       </nav>
     </header>
   );

@@ -212,6 +212,7 @@ export function usePlanner(week: string) {
           tasksRef.current.find((t) => t.id === parentId)?.week ??
           weekRef.current,
         assignedDate: parent ? null : assignedDate,
+        snoozedUntil: null,
         parentId,
         title,
         notes: '',
@@ -249,7 +250,7 @@ export function usePlanner(week: string) {
               ? {
                   ...t,
                   week: patch.week ?? t.week,
-                  assignedDate: null,
+                  assignedDate: t.assignedDate,
                 }
               : t;
           const next = { ...t, ...patch, updatedAt: new Date().toISOString() };

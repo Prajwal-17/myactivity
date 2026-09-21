@@ -1,15 +1,20 @@
 'use client';
-
 import { TaskEditor } from '@/components/task-editor';
-import { Complete } from '@/components/task-list';
-import { offlineFetch } from '@/lib/offline';
-import { type Task, type TaskPatch } from '@/lib/tasks';
-import { Archive, Plus, RotateCcw } from 'lucide-react';
+import { attentionBucket, currentRows, isWorkDay } from '@/lib/attention';
+import {
+  calendarDate,
+  children,
+  dateKey,
+  parseDate,
+  type Task,
+  type TaskPatch,
+} from '@/lib/tasks';
+import { Check, Plus, RotateCcw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
+import { SnoozeMenu } from './snooze-menu';
 
 type Props = {
-  week: string;
   tasks: Task[];
   create: (title: string) => void;
   paste: (text: string) => boolean;
@@ -18,49 +23,7 @@ type Props = {
   toggle: (task: Task) => void;
 };
 
-function TaskLine({
-  task,
-  later,
-  week,
-  patch,
-  open,
-  toggle,
-}: {
-  task: Task;
-  later?: boolean;
-} & Pick<Props, 'week' | 'patch' | 'open' | 'toggle'>) {
-  const change = () => {
-    if (later) {
-      patch(task.id, {
-        attention: 'next',
-        ...(task.week !== week ? { week, assignedDate: null } : {}),
-      });
-    } else {
-      patch(task.id, { attention: 'parked' });
-    }
-  };
-  return (
-    <div className={`week-task${task.completedAt ? ' is-done' : ''}`}>
-      <button className="week-task-body" onClick={() => open(task.id)}>
-        {task.title || 'Untitled task'}
-      </button>
-      {!task.completedAt && (
-        <button
-          className="week-task-action"
-          onClick={change}
-          aria-label={`${later ? 'Return' : 'Put aside'} ${task.title}`}
-          title={later ? 'Return to this week' : 'Put aside'}
-        >
-          {later ? <RotateCcw size={16} /> : <Archive size={16} />}
-        </button>
-      )}
-      <Complete task={task} toggle={() => toggle(task)} />
-    </div>
-  );
-}
-
 export function AttentionBoard({
-  week,
   tasks,
   create,
   paste,
@@ -68,64 +31,117 @@ export function AttentionBoard({
   open,
   toggle,
 }: Props) {
-  const [focus, setFocus] = useState('');
-  const [focusLoaded, setFocusLoaded] = useState(false);
+  const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    let live = true;
-    void offlineFetch(`/api/focus?week=${week}`)
-      .then(async (response) => {
-        const result = (await response.json()) as { statement: string };
-        if (live) {
-          setFocus(result.statement);
-          setFocusLoaded(true);
-        }
-      })
-      .catch(() => {
-        if (live) setFocusLoaded(true);
-      });
+    const refresh = () => setNow(new Date());
+    const timer = setInterval(refresh, 1000);
+    window.addEventListener('focus', refresh);
     return () => {
-      live = false;
+      clearInterval(timer);
+      window.removeEventListener('focus', refresh);
     };
-  }, [week]);
-  const saveFocus = (statement: string) => {
-    setFocus(statement);
-    void offlineFetch('/api/focus', {
-      method: 'PUT',
-      body: JSON.stringify({ week, statement }),
-    }).catch(() => toast.error('Could not save the weekly focus.'));
-  };
+  }, []);
   const roots = tasks.filter((task) => !task.parentId);
-  const active = roots.filter(
-    (task) =>
-      task.week === week && !task.completedAt && task.attention !== 'parked',
+  const active = currentRows(tasks, now);
+  const later = roots.filter((task) => attentionBucket(task, now) === 'later');
+  const settled = roots.filter(
+    (task) => attentionBucket(task, now) === 'settled',
   );
-  const later = roots.filter(
-    (task) =>
-      !task.completedAt &&
-      (task.week === 'someday' ||
-        task.week < week ||
-        (task.week === week && task.attention === 'parked')),
-  );
-  const done = roots.filter((task) => task.week === week && task.completedAt);
-  const lineProps = { week, patch, open, toggle };
+  const line = (task: Task, hidden = false) => {
+    const subtasks = children(tasks, task.id);
+    const next =
+      subtasks.find((child) => !child.completedAt && isWorkDay(child, now)) ??
+      subtasks.find((child) => !child.completedAt);
+    const parent = tasks.find((parent) => parent.id === task.parentId);
+    const restore = () =>
+      patch(task.id, {
+        attention: 'next',
+        snoozedUntil: null,
+        ...(task.completedAt ? { completed: false } : {}),
+      });
+    return (
+      <div
+        key={task.id}
+        className={`week-task${task.completedAt ? ' is-done' : ''}`}
+      >
+        <button className="week-task-body" onClick={() => open(task.id)}>
+          {parent && <span className="task-context">{parent.title}</span>}
+          <span className="current-title">{task.title || 'Untitled task'}</span>
+          {task.assignedDate && (
+            <span className="task-context">
+              {task.assignedDate === dateKey(now)
+                ? 'Today'
+                : calendarDate(parseDate(task.assignedDate), true)}
+            </span>
+          )}
+          {!hidden && next && (
+            <span className="task-context">
+              Next: {next.title}
+              {next.assignedDate
+                ? ` · ${calendarDate(parseDate(next.assignedDate))}`
+                : ''}
+            </span>
+          )}
+          {hidden && task.snoozedUntil && !task.completedAt && (
+            <span className="task-context">
+              Returns{' '}
+              {new Date(task.snoozedUntil).toLocaleString([], {
+                month: 'short',
+                day: 'numeric',
+                hour: 'numeric',
+                minute: '2-digit',
+              })}
+            </span>
+          )}
+        </button>
+        {hidden ? (
+          <button
+            className="week-task-action"
+            onClick={restore}
+            aria-label={`Return ${task.title}`}
+            title="Return to Current"
+          >
+            <RotateCcw size={16} />
+          </button>
+        ) : (
+          <>
+            {!task.parentId && (
+              <SnoozeMenu
+                title={task.title}
+                onSnooze={(until) => {
+                  patch(task.id, { snoozedUntil: until, attention: 'next' });
+                }}
+                onLater={() => {
+                  patch(task.id, { attention: 'parked', snoozedUntil: null });
+                  if (isWorkDay(task, now))
+                    toast(
+                      'This task stays visible because its work day has arrived. Clear its work day to put it aside.',
+                    );
+                }}
+              />
+            )}
+            <button
+              className="week-task-action settle-action"
+              onClick={() => toggle(task)}
+              aria-label={`Settle ${task.title}`}
+              title="Settle"
+            >
+              <Check size={17} />
+            </button>
+          </>
+        )}
+      </div>
+    );
+  };
   return (
     <div className="attention-board">
-      {focusLoaded && (
-        <TaskEditor
-          key={week}
-          className="attention-focus-input"
-          value={focus}
-          onCommit={saveFocus}
-          maxLength={240}
-          placeholder="Focus for this week (optional)"
-          aria-label="Focus for this week"
-        />
-      )}
-      <section className="week-list" aria-label="This week">
-        <h2>This week</h2>
-        {active.map((task) => (
-          <TaskLine key={task.id} task={task} {...lineProps} />
-        ))}
+      <section className="week-list" aria-label="Current tasks">
+        {!active.length && (
+          <p className="current-empty">
+            A little room to think. Add what you want to work on.
+          </p>
+        )}
+        {active.map((task) => line(task))}
         <div className="week-add">
           <Plus size={17} aria-hidden="true" />
           <TaskEditor
@@ -136,8 +152,8 @@ export function AttentionBoard({
             onPasteTasks={paste}
             clearAfterSave
             maxLength={500}
-            placeholder="Add a task"
-            aria-label="Add a task to this week"
+            placeholder="Add something to work on…"
+            aria-label="Add a task"
           />
         </div>
       </section>
@@ -146,19 +162,15 @@ export function AttentionBoard({
           <summary>
             Later <span>{later.length}</span>
           </summary>
-          {later.map((task) => (
-            <TaskLine key={task.id} task={task} later {...lineProps} />
-          ))}
+          {later.map((task) => line(task, true))}
         </details>
       )}
-      {done.length > 0 && (
+      {settled.length > 0 && (
         <details className="week-closed-list">
           <summary>
-            Done <span>{done.length}</span>
+            Settled <span>{settled.length}</span>
           </summary>
-          {done.map((task) => (
-            <TaskLine key={task.id} task={task} {...lineProps} />
-          ))}
+          {settled.map((task) => line(task, true))}
         </details>
       )}
     </div>

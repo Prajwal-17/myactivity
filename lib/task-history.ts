@@ -19,6 +19,7 @@ const fields = [
   'collapsed',
   'color',
   'attention',
+  'snoozedUntil',
   'completedDate',
 ] as const;
 const same = (a: unknown, b: unknown) =>

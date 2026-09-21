@@ -1,6 +1,6 @@
 import { asc, eq } from 'drizzle-orm';
 import { tasks, taskImages, weeklyFocus } from '@/db/schema';
-import { isWeek, monday, parseDate } from '@/lib/tasks';
+import { isWeek } from '@/lib/tasks';
 import { handle } from '../_lib/handler';
 import { fail, readJson } from '../_lib/http';
 import { validatePatch } from '../_lib/validation';
@@ -41,11 +41,6 @@ export function POST(request: Request) {
     const value = await readJson(request),
       patch = validatePatch(value);
     if (!patch.week) fail('A week is required.');
-    if (
-      patch.assignedDate &&
-      monday(parseDate(patch.assignedDate)) !== patch.week
-    )
-      fail('The assigned date must belong to this week.');
     const id =
       typeof value.id === 'string' && /^[a-zA-Z0-9-]{1,80}$/.test(value.id)
         ? value.id
@@ -66,6 +61,7 @@ export function POST(request: Request) {
         title: patch.title ?? '',
         notes: patch.notes ?? '',
         color: patch.color ?? 'none',
+        snoozedUntil: patch.snoozedUntil ?? null,
         attention:
           patch.attention ?? (patch.week === 'someday' ? 'parked' : 'next'),
         position: patch.position ?? 0,

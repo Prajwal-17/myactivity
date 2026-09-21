@@ -1,0 +1,1 @@
+ALTER TABLE `tasks` ADD `snoozed_until` text;

@@ -20,6 +20,18 @@ export function validatePatch(v: Record<string, unknown>): TaskPatch {
     if (!colors.includes(v.color as never)) fail('Invalid color.');
     p.color = v.color as Task['color'];
   }
+  if ('snoozedUntil' in v) {
+    if (
+      v.snoozedUntil !== null &&
+      (typeof v.snoozedUntil !== 'string' ||
+        !Number.isFinite(Date.parse(v.snoozedUntil)))
+    )
+      fail('Choose a valid snooze time.');
+    p.snoozedUntil =
+      v.snoozedUntil === null
+        ? null
+        : new Date(v.snoozedUntil as string).toISOString();
+  }
   if ('attention' in v) {
     if (!attentionStates.includes(v.attention as never))
       fail('Invalid attention state.');
@@ -77,6 +89,7 @@ const replayFields = [
   'position',
   'collapsed',
   'attention',
+  'snoozedUntil',
 ] as const;
 export function patchAlreadyApplied(task: Task, patch: TaskPatch): boolean {
   if (
