@@ -7,6 +7,8 @@ export const colors = [
   'rose',
 ] as const;
 export type Color = (typeof colors)[number];
+export const attentionStates = ['now', 'next', 'parked'] as const;
+export type Attention = (typeof attentionStates)[number];
 export interface Task {
   id: string;
   week: string;
@@ -15,6 +17,10 @@ export interface Task {
   title: string;
   notes: string;
   color: Color;
+  attention: Attention;
+  isCommitment: boolean;
+  dueDate: string | null;
+  snoozedUntil: string | null;
   position: number;
   collapsed: number;
   completedAt: string | null;
@@ -32,6 +38,10 @@ export type TaskPatch = Partial<
     | 'assignedDate'
     | 'parentId'
     | 'color'
+    | 'attention'
+    | 'isCommitment'
+    | 'dueDate'
+    | 'snoozedUntil'
     | 'position'
     | 'collapsed'
   >

@@ -31,6 +31,7 @@ import {
   parseDate,
   shiftWeek,
   type Task,
+  type Attention,
 } from '@/lib/tasks';
 import { cn } from '@/lib/utils';
 import {
@@ -64,6 +65,7 @@ type TaskDialogProps = {
   selectionOrder: string[];
   selection: ReturnType<typeof useTaskSelection>;
   toggle: (task: Task) => void;
+  setAttention: (task: Task, attention: Attention) => void;
   pasteTasks: (
     text: string,
     parentId?: string | null,
@@ -89,6 +91,7 @@ export function TaskDialog({
   selectionOrder,
   selection,
   toggle,
+  setAttention,
   pasteTasks,
   drawerNotice,
   setDrawerNotice,
@@ -138,24 +141,23 @@ export function TaskDialog({
                 </button>
               )}
               <Popover open={calendarOpen} onOpenChange={setCalendarOpen}>
-                <PopoverTrigger
-                  disabled={Boolean(current.parentId)}
-                  title={
-                    current.parentId
-                      ? 'Subtasks follow their parent’s date'
-                      : undefined
-                  }
-                  className={cn('date-trigger')}
-                >
+                <PopoverTrigger className={cn('date-trigger')}>
                   <CalendarDays size={17} />
                   {current.assignedDate
                     ? calendarDate(parseDate(current.assignedDate), true)
-                    : 'Someday'}
+                    : current.week === 'someday'
+                      ? 'Someday'
+                      : 'No work day'}
                 </PopoverTrigger>
                 <PopoverContent className={cn('date-picker')} align="start">
                   <Calendar
                     mode="single"
                     weekStartsOn={1}
+                    disabled={
+                      current.parentId
+                        ? (date) => monday(date) !== current.week
+                        : undefined
+                    }
                     selected={
                       current.assignedDate
                         ? parseDate(current.assignedDate)
@@ -179,7 +181,7 @@ export function TaskDialog({
                   />
                   {current.assignedDate && (
                     <Button variant="ghost" onClick={() => assignDate('')}>
-                      Move to Someday
+                      Clear work day
                     </Button>
                   )}
                 </PopoverContent>
@@ -255,6 +257,10 @@ export function TaskDialog({
                               patch(id, {
                                 notes: task.notes,
                                 assignedDate: task.assignedDate,
+                                attention: task.attention,
+                                isCommitment: task.isCommitment,
+                                dueDate: task.dueDate,
+                                snoozedUntil: task.snoozedUntil,
                               });
                               for (const child of children(source, task.id))
                                 copy(child, id);
@@ -340,6 +346,51 @@ export function TaskDialog({
                 placeholder="Add a few notes…"
                 maxLength={20000}
               />
+              <details className="task-attention-controls">
+                <summary>Planning</summary>
+                <fieldset
+                  className="task-attention-options"
+                  aria-label="Attention state"
+                >
+                  {(['now', 'next', 'parked'] as const).map((state) => (
+                    <button
+                      key={state}
+                      type="button"
+                      className={current.attention === state ? 'selected' : ''}
+                      onClick={() => setAttention(current, state)}
+                    >
+                      {state === 'now'
+                        ? 'Now'
+                        : state === 'next'
+                          ? 'This week'
+                          : 'Later'}
+                    </button>
+                  ))}
+                </fieldset>
+                <label className="task-commitment-toggle">
+                  <input
+                    type="checkbox"
+                    checked={current.isCommitment}
+                    onChange={(event) =>
+                      patch(current.id, { isCommitment: event.target.checked })
+                    }
+                  />
+                  Keep visible until done
+                </label>
+                <label className="task-due-field">
+                  <span>Due date</span>
+                  <input
+                    type="date"
+                    value={current.dueDate ?? ''}
+                    onChange={(event) =>
+                      patch(current.id, {
+                        dueDate: event.target.value || null,
+                        ...(event.target.value ? { isCommitment: true } : {}),
+                      })
+                    }
+                  />
+                </label>
+              </details>
               {!current.parentId && (
                 <SubtaskOutline
                   key={current.id}

@@ -41,6 +41,8 @@ export function WeekHeader({
   hideCompleted,
   setHideCompleted,
   signOut,
+  view,
+  setView,
 }: {
   week: string;
   navigate: (week: string) => void;
@@ -48,6 +50,8 @@ export function WeekHeader({
   hideCompleted: boolean;
   setHideCompleted: React.Dispatch<React.SetStateAction<boolean>>;
   signOut: () => void;
+  view: 'attention' | 'calendar';
+  setView: (view: 'attention' | 'calendar') => void;
 }) {
   const [accountOpen, setAccountOpen] = useState(false);
   const [weekPickerOpen, setWeekPickerOpen] = useState(false);
@@ -106,6 +110,20 @@ export function WeekHeader({
         <p className="selected-week-number">Week {weekNumber(week)}</p>
       </div>
       <nav className={cn('week-navigation')} aria-label="Week navigation">
+        <div className="planner-view-switch" aria-label="Planner view">
+          <button
+            className={view === 'attention' ? 'selected' : ''}
+            onClick={() => setView('attention')}
+          >
+            Week
+          </button>
+          <button
+            className={view === 'calendar' ? 'selected' : ''}
+            onClick={() => setView('calendar')}
+          >
+            Days
+          </button>
+        </div>
         <button
           className={cn(
             'icon-button today-button',

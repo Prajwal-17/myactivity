@@ -43,8 +43,6 @@ export function PATCH(request: Request, context: TaskParams) {
       if (patch.parentId === undefined) next.parentId = null;
       if (patch.assignedDate === undefined) next.assignedDate = null;
     }
-    if (!next.parentId && !next.assignedDate && next.week !== 'someday')
-      next.assignedDate = next.week;
     if (next.assignedDate && monday(parseDate(next.assignedDate)) !== next.week)
       fail('The assigned date must belong to this week.');
     if (next.parentId) {
@@ -54,12 +52,9 @@ export function PATCH(request: Request, context: TaskParams) {
       if (parent.week !== next.week) fail('Parent must be in the same week.');
       if (parent.parentId || subtree.length > 1)
         fail('Subtasks cannot contain more subtasks.');
-      next.assignedDate = parent.assignedDate;
     }
     const now = new Date().toISOString();
-    const moving =
-      next.week !== previous.week ||
-      next.assignedDate !== previous.assignedDate;
+    const moving = next.week !== previous.week;
     const onlyRoot = <T>(column: unknown, value: T) =>
       sql`CASE WHEN ${tasks.id}=${id} THEN ${value} ELSE ${column} END`;
     // One statement gates the whole subtree on the root revision. Concurrent stale
@@ -68,11 +63,15 @@ export function PATCH(request: Request, context: TaskParams) {
       .update(tasks)
       .set({
         week: next.week,
-        assignedDate: next.assignedDate,
+        assignedDate: sql`CASE WHEN ${tasks.id}=${id} THEN ${next.assignedDate} ELSE ${moving ? null : tasks.assignedDate} END`,
         parentId: onlyRoot(tasks.parentId, next.parentId),
         title: onlyRoot(tasks.title, next.title),
         notes: onlyRoot(tasks.notes, next.notes),
         color: onlyRoot(tasks.color, next.color),
+        attention: onlyRoot(tasks.attention, next.attention),
+        isCommitment: onlyRoot(tasks.isCommitment, next.isCommitment),
+        dueDate: onlyRoot(tasks.dueDate, next.dueDate),
+        snoozedUntil: onlyRoot(tasks.snoozedUntil, next.snoozedUntil),
         position: onlyRoot(tasks.position, next.position),
         collapsed: onlyRoot(tasks.collapsed, next.collapsed),
         completedAt: onlyRoot(

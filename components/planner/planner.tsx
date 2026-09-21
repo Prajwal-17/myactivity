@@ -26,6 +26,7 @@ import {
   nextPosition,
   parseDate,
   type Task,
+  type Attention,
 } from '@/lib/tasks';
 import { useUI } from '@/lib/ui-store';
 import { cn } from '@/lib/utils';
@@ -53,6 +54,7 @@ import { useScrollToToday } from '@/hooks/use-scroll-to-today';
 import { usePlannerTools } from '@/hooks/use-planner-tools';
 import { TaskDialog } from './task-dialog';
 import { WeekHeader } from './week-header';
+import { AttentionBoard } from './attention-board';
 export function Planner({
   email,
   signOut,
@@ -106,6 +108,7 @@ export function Planner({
       action: string;
     } | null>(null);
   const [hideCompleted, setHideCompleted] = useState(false);
+  const [view, setView] = useState<'attention' | 'calendar'>('attention');
   const [imageTaskIds, setImageTaskIds] = useState<Set<string>>(new Set());
   useEffect(() => {
     let alive = true;
@@ -290,7 +293,55 @@ export function Planner({
     return () => clearTimeout(timer);
   }, [drawerNotice]);
   usePlannerTools(tasks, week);
-  useScrollToToday(week, loading, Boolean(current));
+  useScrollToToday(week, loading || view !== 'calendar', Boolean(current));
+  function setAttention(task: Task, attention: Attention) {
+    planner.batch(() => {
+      const source = planner.tasksRef.current;
+      const parent = task.parentId
+        ? source.find((item) => item.id === task.parentId)
+        : null;
+      const root = parent ?? task;
+      if (attention === 'now') {
+        for (const other of source.filter(
+          (item) =>
+            item.attention === 'now' &&
+            item.id !== root.id &&
+            item.id !== task.id,
+        ))
+          patch(other.id, { attention: 'next' });
+        patch(root.id, {
+          attention: 'now',
+          snoozedUntil: null,
+          ...(root.week !== week ? { week, assignedDate: null } : {}),
+        });
+        if (parent) patch(task.id, { attention: 'now', snoozedUntil: null });
+      } else {
+        if (
+          parent &&
+          attention === 'next' &&
+          (root.week !== week || root.attention === 'parked')
+        )
+          patch(root.id, {
+            week,
+            ...(root.week !== week ? { assignedDate: null } : {}),
+            attention: 'next',
+            snoozedUntil: null,
+          });
+        patch(task.id, {
+          attention,
+          snoozedUntil: null,
+          ...(!parent && attention === 'next' && root.week !== week
+            ? { week, assignedDate: null }
+            : {}),
+        });
+        if (!parent && attention === 'parked')
+          for (const child of source.filter(
+            (item) => item.parentId === task.id && item.attention === 'now',
+          ))
+            patch(child.id, { attention: 'next' });
+      }
+    });
+  }
   function move(
     task: Task,
     target: string,
@@ -300,6 +351,11 @@ export function Planner({
   ) {
     patch(task.id, {
       week: target,
+      ...(target === 'someday'
+        ? { attention: 'parked' as const }
+        : task.week === 'someday'
+          ? { attention: 'next' as const }
+          : {}),
       parentId,
       position:
         position ??
@@ -359,17 +415,22 @@ export function Planner({
       });
   }
   function assignDate(value: string) {
-    if (!current || current.parentId) return;
+    if (!current) return;
     haptic();
     setOptionsOpen(false);
     setCalendarOpen(false);
     if (!value) {
-      move(current, 'someday');
+      patch(current.id, { assignedDate: null });
       return;
     }
     const target = monday(parseDate(value));
+    if (current.parentId && target !== current.week) {
+      toast.error('Choose a day in this feature’s week.');
+      return;
+    }
     patch(current.id, {
       assignedDate: value,
+      ...(current.week === 'someday' ? { attention: 'next' as const } : {}),
       ...(target !== current.week ? { week: target, parentId: null } : {}),
     });
     if (target !== week) {
@@ -379,12 +440,20 @@ export function Planner({
   }
   return (
     <TaskSelectionContext.Provider value={selection}>
-      <main data-dragging={Boolean(active)} className={cn('planner-shell')}>
+      <main
+        data-dragging={Boolean(active)}
+        className={cn(
+          'planner-shell',
+          view === 'attention' && 'view-attention',
+        )}
+      >
         <WeekHeader
           week={week}
           navigate={navigate}
           email={email}
           hideCompleted={hideCompleted}
+          view={view}
+          setView={setView}
           setHideCompleted={setHideCompleted}
           signOut={() => {
             if (planner.hasPending()) afterSave.current = signOut;
@@ -404,56 +473,49 @@ export function Planner({
             <button onClick={planner.retry}>Retry</button>
           </div>
         )}
-        <DndContext
-          sensors={sensors}
-          collisionDetection={collisions}
-          onDragStart={(e) => {
-            if (!selection.ids.includes(String(e.active.id))) selection.clear();
-            setActive(String(e.active.id));
-            setDropPlan(null);
-          }}
-          onDragMove={(e) => setDropPlan(projection(e))}
-          onDragOver={(e) => setDropPlan(projection(e))}
-          onDragEnd={dragEnd}
-          onDragCancel={() => {
-            setActive(null);
-            setDropPlan(null);
-          }}
-        >
-          {loading ? (
-            <div
-              className={cn(
-                'week-loading h-44 flex items-center justify-center gap-2.5 text-sm text-muted-foreground',
-              )}
-            >
-              <LoaderCircle size={19} className={cn('spin animate-spin')} />
-              <span>Opening your week…</span>
-            </div>
-          ) : (
-            <>
-              <div className="week-grid">
-                {dates.slice(0, 5).map((date) => (
-                  <TaskSection
-                    key={date}
-                    week={week}
-                    date={date}
-                    tasks={tasks}
-                    onAdd={(title) =>
-                      create(null, undefined, title, week, date)
-                    }
-                    onPasteTasks={(text) => pasteTasks(text, null, week, date)}
-                    {...{
-                      toggle,
-                      open,
-                      draggedIds,
-                      imageTaskIds,
-                      hideCompleted,
-                    }}
-                    plan={dropPlan}
-                  />
-                ))}
-                <div className="weekend">
-                  {dates.slice(5).map((date) => (
+        {!loading && view === 'attention' && (
+          <AttentionBoard
+            key={week}
+            week={week}
+            tasks={tasks}
+            create={(title) => create(null, undefined, title, week, null)}
+            patch={patch}
+            setAttention={setAttention}
+            open={open}
+            toggle={toggle}
+          />
+        )}
+        {view === 'calendar' && (
+          <DndContext
+            sensors={sensors}
+            collisionDetection={collisions}
+            onDragStart={(e) => {
+              if (!selection.ids.includes(String(e.active.id)))
+                selection.clear();
+              setActive(String(e.active.id));
+              setDropPlan(null);
+            }}
+            onDragMove={(e) => setDropPlan(projection(e))}
+            onDragOver={(e) => setDropPlan(projection(e))}
+            onDragEnd={dragEnd}
+            onDragCancel={() => {
+              setActive(null);
+              setDropPlan(null);
+            }}
+          >
+            {loading ? (
+              <div
+                className={cn(
+                  'week-loading h-44 flex items-center justify-center gap-2.5 text-sm text-muted-foreground',
+                )}
+              >
+                <LoaderCircle size={19} className={cn('spin animate-spin')} />
+                <span>Opening your week…</span>
+              </div>
+            ) : (
+              <>
+                <div className="week-grid">
+                  {dates.slice(0, 5).map((date) => (
                     <TaskSection
                       key={date}
                       week={week}
@@ -475,23 +537,49 @@ export function Planner({
                       plan={dropPlan}
                     />
                   ))}
+                  <div className="weekend">
+                    {dates.slice(5).map((date) => (
+                      <TaskSection
+                        key={date}
+                        week={week}
+                        date={date}
+                        tasks={tasks}
+                        onAdd={(title) =>
+                          create(null, undefined, title, week, date)
+                        }
+                        onPasteTasks={(text) =>
+                          pasteTasks(text, null, week, date)
+                        }
+                        {...{
+                          toggle,
+                          open,
+                          draggedIds,
+                          imageTaskIds,
+                          hideCompleted,
+                        }}
+                        plan={dropPlan}
+                      />
+                    ))}
+                  </div>
                 </div>
-              </div>
-              <TaskSection
-                week="someday"
-                someday
-                tasks={tasks}
-                onAdd={(title) => create(null, undefined, title, 'someday')}
-                onPasteTasks={(text) => pasteTasks(text, null, 'someday')}
-                {...{ toggle, open, draggedIds, imageTaskIds, hideCompleted }}
-                plan={dropPlan}
-              />
-            </>
-          )}
-          <DragOverlay dropAnimation={null}>
-            {dragged && <DragPreview task={dragged} count={dragRoots.length} />}
-          </DragOverlay>
-        </DndContext>
+                <TaskSection
+                  week="someday"
+                  someday
+                  tasks={tasks}
+                  onAdd={(title) => create(null, undefined, title, 'someday')}
+                  onPasteTasks={(text) => pasteTasks(text, null, 'someday')}
+                  {...{ toggle, open, draggedIds, imageTaskIds, hideCompleted }}
+                  plan={dropPlan}
+                />
+              </>
+            )}
+            <DragOverlay dropAnimation={null}>
+              {dragged && (
+                <DragPreview task={dragged} count={dragRoots.length} />
+              )}
+            </DragOverlay>
+          </DndContext>
+        )}
         <TaskDialog
           current={current}
           select={select}
@@ -508,6 +596,7 @@ export function Planner({
           selectionOrder={selectionOrder}
           selection={selection}
           toggle={toggle}
+          setAttention={setAttention}
           pasteTasks={pasteTasks}
           drawerNotice={drawerNotice}
           setDrawerNotice={setDrawerNotice}

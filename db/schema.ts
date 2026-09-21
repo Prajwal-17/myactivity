@@ -1,4 +1,4 @@
-import type { Color } from '@/lib/tasks';
+import type { Attention, Color } from '@/lib/tasks';
 import {
   sqliteTable,
   text,
@@ -19,6 +19,12 @@ export const tasks = sqliteTable(
     title: text('title').notNull().default(''),
     notes: text('notes').notNull().default(''),
     color: text('color').$type<Color>().notNull().default('none'),
+    attention: text('attention').$type<Attention>().notNull().default('next'),
+    isCommitment: integer('is_commitment', { mode: 'boolean' })
+      .notNull()
+      .default(false),
+    dueDate: text('due_date'),
+    snoozedUntil: text('snoozed_until'),
     position: real('position').notNull().default(0),
     collapsed: integer('collapsed').notNull().default(0),
     completedAt: text('completed_at'),
@@ -33,6 +39,12 @@ export const tasks = sqliteTable(
     index('idx_tasks_parent').on(table.parentId),
   ],
 );
+
+export const weeklyFocus = sqliteTable('weekly_focus', {
+  week: text('week').primaryKey(),
+  statement: text('statement').notNull().default(''),
+  updatedAt: text('updated_at').notNull(),
+});
 
 export const user = sqliteTable('user', {
   id: text('id').primaryKey(),

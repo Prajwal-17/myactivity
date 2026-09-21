@@ -10,7 +10,7 @@
       "database_name": "todo",
       "database_id": "df6f1cd1-0aa6-437c-a1ba-3315e9e1e4bb",
       "migrations_dir": "drizzle",
-      "remote": true,
+      "remote": false,
     },
   ],
   "r2_buckets": [

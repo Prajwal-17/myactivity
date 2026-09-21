@@ -292,6 +292,15 @@ export function TaskSection({
         !t.completedAt ||
         children(tasks, t.id).some((c) => !c.completedAt)),
   );
+  const datedSubtasks = someday
+    ? []
+    : tasks.filter(
+        (task) =>
+          task.parentId &&
+          task.week === week &&
+          task.assignedDate === date &&
+          (!hideCompleted || !task.completedAt),
+      );
   const guide =
     plan?.week === week && (plan.assignedDate ?? null) === date ? plan : null;
   const day = date ? parseDate(date) : null;
@@ -346,6 +355,18 @@ export function TaskSection({
             </div>
           ))}
         </SortableContext>
+        {datedSubtasks.map((task) => {
+          const parent = tasks.find((item) => item.id === task.parentId);
+          return (
+            <div className="day-subtask" key={task.id}>
+              <button onClick={() => open(task.id)}>
+                <span>{task.title || 'Untitled subtask'}</span>
+                {parent && <small>{parent.title}</small>}
+              </button>
+              <Complete task={task} toggle={() => toggle(task)} />
+            </div>
+          );
+        })}
         <div className="relative">
           {guide && !guide.beforeId && (
             <DropGuide plan={guide} rootLabel={title} />
@@ -361,7 +382,10 @@ export function TaskSection({
           className="empty-rules"
           style={
             {
-              '--empty-lines': Math.max(0, (someday ? 3 : 8) - rows.length - 1),
+              '--empty-lines': Math.max(
+                0,
+                (someday ? 3 : 8) - rows.length - datedSubtasks.length - 1,
+              ),
             } as React.CSSProperties
           }
           aria-hidden="true"

@@ -13,7 +13,8 @@ type Operation =
   | { kind: 'patch'; id: string; patch: TaskPatch; revision: number }
   | { kind: 'delete'; id: string; revision: number }
   | { kind: 'image'; image: OfflineImage }
-  | { kind: 'removeImage'; id: string; taskId: string };
+  | { kind: 'removeImage'; id: string; taskId: string }
+  | { kind: 'focus'; week: string; statement: string };
 export type Mutation = Operation & {
   key: string;
   at: string;
@@ -24,6 +25,7 @@ export type OfflineState = {
   syncError?: string;
   email: string;
   tasks: Task[];
+  focus?: Record<string, string>;
   images: OfflineImage[];
   jobs: Mutation[];
   hydrated: boolean;
@@ -35,6 +37,7 @@ const empty = (): OfflineState => ({
   history: [],
   email: '',
   tasks: [],
+  focus: {},
   images: [],
   jobs: [],
   hydrated: false,
@@ -141,19 +144,25 @@ export async function clearOffline() {
   });
 }
 export function materialize(state: OfflineState) {
-  let tasks = state.tasks.map((task) => ({ ...task }));
+  const normalize = (task: Task): Task => ({
+    ...task,
+    attention: task.attention ?? (task.week === 'someday' ? 'parked' : 'next'),
+    isCommitment: task.isCommitment ?? false,
+    dueDate: task.dueDate ?? null,
+    snoozedUntil: task.snoozedUntil ?? null,
+  });
+  let tasks = state.tasks.map(normalize);
   let images = [...state.images];
   for (const job of state.jobs) {
     if (job.kind === 'create') {
-      if (!tasks.some((t) => t.id === job.task.id)) tasks.push({ ...job.task });
+      if (!tasks.some((t) => t.id === job.task.id))
+        tasks.push(normalize(job.task));
     }
     if (job.kind === 'patch') {
       const old = tasks.find((t) => t.id === job.id);
       const moving = old && job.patch.week && job.patch.week !== old.week;
       const subtree = new Set(
-        moving || job.patch.assignedDate !== undefined
-          ? descendants(tasks, job.id).map((t) => t.id)
-          : [],
+        moving ? descendants(tasks, job.id).map((t) => t.id) : [],
       );
       tasks = tasks.map((task) => {
         if (task.id !== job.id)
@@ -161,7 +170,7 @@ export function materialize(state: OfflineState) {
             ? {
                 ...task,
                 week: job.patch.week ?? task.week,
-                assignedDate: job.patch.assignedDate ?? null,
+                assignedDate: null,
                 revision: task.revision + 1,
               }
             : task;
@@ -213,6 +222,7 @@ export async function offlineFetch(
 ): Promise<Response> {
   const url = new URL(input, 'https://todo.local');
   const parts = url.pathname.split('/').filter(Boolean);
+  const isFocus = url.pathname === '/api/focus';
   const id = parts[2],
     imageId = parts[4],
     isImage = parts[3] === 'images';
@@ -229,14 +239,30 @@ export async function offlineFetch(
         );
       return offlineFetch(input, init);
     }
+    if (isFocus) {
+      const week = url.searchParams.get('week') || '';
+      const pending = state.jobs.findLast(
+        (j) => j.kind === 'focus' && j.week === week,
+      );
+      return json({
+        statement:
+          pending?.kind === 'focus'
+            ? pending.statement
+            : (state.focus?.[week] ?? ''),
+      });
+    }
     return json(
       isImage
         ? { images: view.images.filter((i) => i.taskId === id) }
         : {
-            tasks: view.tasks.filter(
-              (t) =>
-                t.week === url.searchParams.get('week') || t.week === 'someday',
-            ),
+            tasks:
+              url.searchParams.get('all') === '1'
+                ? view.tasks
+                : view.tasks.filter(
+                    (t) =>
+                      t.week === url.searchParams.get('week') ||
+                      t.week === 'someday',
+                  ),
           },
     );
   }
@@ -245,7 +271,14 @@ export async function offlineFetch(
     if (!state.email) throw new Error('Sign in before editing your planner.');
     const view = materialize(state);
     let operation: Operation;
-    if (isImage && method === 'POST') {
+    if (isFocus && method === 'PUT') {
+      const body = JSON.parse(init.body as string) as {
+        week: string;
+        statement: string;
+      };
+      operation = { kind: 'focus', week: body.week, statement: body.statement };
+      response = { statement: body.statement };
+    } else if (isImage && method === 'POST') {
       if (!view.tasks.some((t) => t.id === id))
         throw new Error('This task no longer exists.');
       if (view.images.filter((i) => i.taskId === id).length >= 12)
@@ -293,7 +326,8 @@ export async function offlineFetch(
     state.jobs.push({ ...operation, key, at: new Date().toISOString() });
     const action =
       new Headers(init.headers).get('X-ToDo-Action') || crypto.randomUUID();
-    recordUndo(state, action, historyClient, key, view, materialize(state));
+    if (operation.kind !== 'focus')
+      recordUndo(state, action, historyClient, key, view, materialize(state));
     if (!response) {
       const after = materialize(state);
       response = {
@@ -349,7 +383,13 @@ async function synchronize() {
     while ((state = await readOffline()).jobs.length) {
       const job = state.jobs[0];
       let path: string, init: RequestInit;
-      if (job.kind === 'create') {
+      if (job.kind === 'focus') {
+        path = '/api/focus';
+        init = {
+          method: 'PUT',
+          body: JSON.stringify({ week: job.week, statement: job.statement }),
+        };
+      } else if (job.kind === 'create') {
         path = '/api/tasks';
         init = { method: 'POST', body: JSON.stringify(job.task) };
       } else if (job.kind === 'patch') {
@@ -417,6 +457,7 @@ async function synchronize() {
         const applied = materialize({ ...s, jobs: [job] });
         s.tasks = applied.tasks;
         s.images = applied.images;
+        if (job.kind === 'focus') (s.focus ??= {})[job.week] = job.statement;
         for (const task of data.tasks || (data.task ? [data.task] : []))
           s.tasks = [...s.tasks.filter((t) => t.id !== task.id), task];
         s.jobs.shift();
@@ -445,12 +486,16 @@ async function synchronize() {
     const data = (await response.json()) as {
       tasks: Task[];
       images: OfflineImage[];
+      focus?: { week: string; statement: string }[];
     };
     await change((s) => {
       // New local edits may have arrived while downloading. Never replace their base mid-flight.
       if (s.jobs.length || s.email !== owner) return;
       s.tasks = data.tasks;
       s.images = data.images;
+      s.focus = Object.fromEntries(
+        (data.focus ?? []).map((item) => [item.week, item.statement]),
+      );
       s.hydrated = true;
       s.error = '';
       s.syncError = '';

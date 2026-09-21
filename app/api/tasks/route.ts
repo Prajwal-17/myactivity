@@ -1,5 +1,5 @@
 import { asc, eq } from 'drizzle-orm';
-import { tasks, taskImages } from '@/db/schema';
+import { tasks, taskImages, weeklyFocus } from '@/db/schema';
 import { isWeek, monday, parseDate } from '@/lib/tasks';
 import { handle } from '../_lib/handler';
 import { fail, readJson } from '../_lib/http';
@@ -9,7 +9,7 @@ export function GET(request: Request) {
   return handle(request, async ({ db }) => {
     const query = new URL(request.url).searchParams;
     if (query.get('all') === '1') {
-      const [all, images] = await Promise.all([
+      const [all, images, focus] = await Promise.all([
         db
           .select(taskFields)
           .from(tasks)
@@ -27,8 +27,9 @@ export function GET(request: Request) {
           .innerJoin(tasks, eq(taskImages.taskId, tasks.id))
           .orderBy(asc(taskImages.createdAt), asc(taskImages.id))
           .all(),
+        db.select().from(weeklyFocus).all(),
       ]);
-      return Response.json({ tasks: all, images });
+      return Response.json({ tasks: all, images, focus });
     }
     const week = query.get('week');
     if (!isWeek(week)) fail('Choose a valid week.');
@@ -53,7 +54,6 @@ export function POST(request: Request) {
       const parent = await getTask(db, patch.parentId);
       if (parent.week !== patch.week) fail('Parent must be in the same week.');
       if (parent.parentId) fail('Subtasks cannot contain more subtasks.');
-      patch.assignedDate = parent.assignedDate;
     }
     const now = new Date().toISOString();
     await db
@@ -62,11 +62,15 @@ export function POST(request: Request) {
         id,
         week: patch.week,
         parentId: patch.parentId ?? null,
-        assignedDate:
-          patch.assignedDate ?? (patch.week === 'someday' ? null : patch.week),
+        assignedDate: patch.assignedDate ?? null,
         title: patch.title ?? '',
         notes: patch.notes ?? '',
         color: patch.color ?? 'none',
+        attention:
+          patch.attention ?? (patch.week === 'someday' ? 'parked' : 'next'),
+        isCommitment: patch.isCommitment ?? false,
+        dueDate: patch.dueDate ?? null,
+        snoozedUntil: patch.snoozedUntil ?? null,
         position: patch.position ?? 0,
         createdAt: now,
         updatedAt: now,

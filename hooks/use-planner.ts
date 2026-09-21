@@ -72,7 +72,7 @@ export function usePlanner(week: string) {
       if (!background) setLoading(true);
       setError('');
       try {
-        const r = await fetch(`/api/tasks?week=${week}`, { signal });
+        const r = await fetch('/api/tasks?all=1', { signal });
         const data = (await r.json()) as { tasks: Task[]; error?: string };
         if (!r.ok) throw new Error(data.error || 'Could not load your week.');
         if (
@@ -211,16 +211,18 @@ export function usePlanner(week: string) {
           targetWeek ??
           tasksRef.current.find((t) => t.id === parentId)?.week ??
           weekRef.current,
-        assignedDate: parent
-          ? parent.assignedDate
-          : (assignedDate ??
-            ((targetWeek ?? weekRef.current) === 'someday'
-              ? null
-              : (targetWeek ?? weekRef.current))),
+        assignedDate: parent ? null : assignedDate,
         parentId,
         title,
         notes: '',
         color: 'none',
+        attention:
+          (targetWeek ?? parent?.week ?? weekRef.current) === 'someday'
+            ? 'parked'
+            : 'next',
+        isCommitment: false,
+        dueDate: null,
+        snoozedUntil: null,
         position: nextPosition(tasksRef.current, parentId, afterId),
         collapsed: 0,
         completedAt: null,
@@ -240,10 +242,9 @@ export function usePlanner(week: string) {
       const old = tasksRef.current.find((t) => t.id === id);
       if (!old) return;
       const moving = patch.week && patch.week !== old.week;
-      const subtree =
-        moving || patch.assignedDate !== undefined
-          ? new Set(descendants(tasksRef.current, id).map((t) => t.id))
-          : new Set<string>();
+      const subtree = moving
+        ? new Set(descendants(tasksRef.current, id).map((t) => t.id))
+        : new Set<string>();
       replace(
         tasksRef.current.map((t) => {
           if (t.id !== id)
@@ -251,7 +252,7 @@ export function usePlanner(week: string) {
               ? {
                   ...t,
                   week: patch.week ?? t.week,
-                  assignedDate: patch.assignedDate ?? null,
+                  assignedDate: null,
                 }
               : t;
           const next = { ...t, ...patch, updatedAt: new Date().toISOString() };
@@ -353,7 +354,7 @@ export function usePlanner(week: string) {
   return {
     undo,
     batch,
-    tasks: tasks.filter((t) => t.week === week || t.week === 'someday'),
+    tasks,
     tasksRef,
     create,
     paste,

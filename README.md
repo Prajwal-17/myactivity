@@ -1,6 +1,12 @@
 # ToDo
 
-A personal, dark weekly planner inspired by Tweek. The product name is used in the browser tab only. The working surface is a ruled weekly calendar: Monday–Friday columns, a stacked weekend, and a shared **Someday** list. Days stack vertically on mobile.
+A personal, dark weekly planner inspired by Tweek. The product name is used in the browser tab only. Week is the default working surface; the ruled day calendar remains available through a view switch. Its Monday–Friday columns, stacked weekend, and shared **Someday** list stack vertically on mobile.
+
+## Week view
+
+The default **Week** view has one focus line and one list. **Now** marks the task currently in progress. Add tasks directly to the list; move things out of sight to the collapsed **Later** list from the task menu. Unfinished options from past weeks also stay in Later until chosen again. A reminder returns a task to the weekly list for review without making it current work. Completed tasks sit in collapsed **Done**.
+
+Use **Days** only when work belongs on a date. A subtask can have its own work day within the parent feature's week. The optional **Planning** area in the task editor holds commitment and due date settings; unfinished commitments remain visible across weeks. Focus, task status, and reminders persist in local development D1 and in the browser's offline outbox.
 
 Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Better Auth, Drizzle, Cloudflare Workers, and D1. Native route handlers in `app/api/` provide the backend; Drizzle queries the D1 binding directly. Vinext provides the React build and Next.js App Router integration. The app deploys directly to your own Cloudflare Worker and D1 database.
 
@@ -9,8 +15,8 @@ Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Better Auth, Drizzle, 
 - Type on a blank line and press Enter or move focus away to save. Ctrl/Cmd+Enter adds a line within a task.
 - Paste a task, list, or Markdown into a blank task input. Every nonempty line becomes a peer task; indentation never creates nesting. Bullets, headings, and checked Markdown items are understood. Paste on the calendar background goes to Someday.
 - Task rows stay on one line and truncate long titles with an ellipsis. A note icon appears before the title. Click a task to open its compact editor. Edit the title and notes, attach images, select a date, or manage subtasks. Notes and image icons appear next to the task on the calendar.
-- Subtasks have exactly one level and appear only in the editor. A circular progress indicator on the parent shows completed and remaining subtasks.
-- Drag task text to reorder or move between days and Someday; on touchscreens, hold the text briefly before dragging. Subtasks stay attached and inherit scheduling. Drag subtasks to reorder within the editor. Keyboard users press Space, use arrow keys, then Space to drop or Escape to cancel.
+- Subtasks have exactly one level. They appear in the editor and, when given a work day, on that day in Days. A circular progress indicator on the parent shows completed and remaining subtasks.
+- Drag task text to reorder or move between days and Someday; on touchscreens, hold the text briefly before dragging. Subtasks stay attached to the feature and can each have their own work day. Drag subtasks to reorder within the editor. Keyboard users press Space, use arrow keys, then Space to drop or Escape to cancel.
 - Delete from the task editor or the bin on the right of a subtask. Undo stays inside the editor for subtasks and appears in a compact notification for tasks. It restores the deletion without reverting later edits. Desktop supports multi-selection; mobile keeps tap-to-open and touch drag.
 - Calendar completion controls sit on the right and appear on hover or keyboard focus on desktop; they stay visible on touch devices. Subtask completion sits on the left, with a separate bin on the right. Completed titles are struck through; the control's tooltip records the completion date. Click the control to reopen. Use the account menu to hide completed tasks.
 - Changes save to browser storage and sync automatically. Explicit Retry resolves paused conflicts; sign-in and existing offline/image support are retained.
@@ -47,7 +53,7 @@ pnpm db:local
 pnpm dev
 ```
 
-The local database lives in `.wrangler/`; `.dev.vars` is ignored. The existing `remote: true` D1 development preference is retained. **For local development and integration tests, set the D1 binding’s `remote` to `false` before starting the server**; otherwise development uses the configured remote D1 database and requires Cloudflare authentication. `pnpm db:local` always migrates local storage.
+The local database lives in `.wrangler/`; `.dev.vars` is ignored. This development branch sets the D1 binding's `remote` option to `false`, so `pnpm dev` uses the local database. `pnpm db:local` applies migrations only to local storage. The deployment scripts still require an explicit remote migration and should only be used after the preview is finalized.
 
 ```sh
 pnpm check

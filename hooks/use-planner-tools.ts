@@ -39,23 +39,29 @@ export function usePlannerTools(tasks: Task[], week: string) {
                 throw new Error('Expected an empty object.');
               return {
                 week: toolsState.current.week,
-                tasks: toolsState.current.tasks.map(
-                  ({
-                    id,
-                    title,
-                    parentId,
-                    completedDate,
-                    assignedDate,
-                    week,
-                  }) => ({
-                    id,
-                    title,
-                    parentId,
-                    completedDate,
-                    assignedDate,
-                    week,
-                  }),
-                ),
+                tasks: toolsState.current.tasks
+                  .filter(
+                    (task) =>
+                      task.week === toolsState.current.week ||
+                      task.week === 'someday',
+                  )
+                  .map(
+                    ({
+                      id,
+                      title,
+                      parentId,
+                      completedDate,
+                      assignedDate,
+                      week,
+                    }) => ({
+                      id,
+                      title,
+                      parentId,
+                      completedDate,
+                      assignedDate,
+                      week,
+                    }),
+                  ),
               };
             },
           },

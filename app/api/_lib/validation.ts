@@ -1,4 +1,11 @@
-import { colors, isDate, isWeek, type Task, type TaskPatch } from '@/lib/tasks';
+import {
+  attentionStates,
+  colors,
+  isDate,
+  isWeek,
+  type Task,
+  type TaskPatch,
+} from '@/lib/tasks';
 import { fail } from './http';
 function textValue(value: unknown, max: number, label: string): string {
   if (typeof value !== 'string' || value.length > max)
@@ -12,6 +19,30 @@ export function validatePatch(v: Record<string, unknown>): TaskPatch {
   if ('color' in v) {
     if (!colors.includes(v.color as never)) fail('Invalid color.');
     p.color = v.color as Task['color'];
+  }
+  if ('attention' in v) {
+    if (!attentionStates.includes(v.attention as never))
+      fail('Invalid attention state.');
+    p.attention = v.attention as Task['attention'];
+  }
+  if ('isCommitment' in v) {
+    if (typeof v.isCommitment !== 'boolean') fail('Invalid commitment state.');
+    p.isCommitment = v.isCommitment;
+  }
+  if ('dueDate' in v) {
+    if (v.dueDate !== null && !isDate(v.dueDate))
+      fail('Choose a valid due date.');
+    p.dueDate = v.dueDate as string | null;
+  }
+  if ('snoozedUntil' in v) {
+    if (
+      v.snoozedUntil !== null &&
+      (typeof v.snoozedUntil !== 'string' ||
+        v.snoozedUntil.length > 40 ||
+        Number.isNaN(Date.parse(v.snoozedUntil)))
+    )
+      fail('Choose a valid revisit time.');
+    p.snoozedUntil = v.snoozedUntil as string | null;
   }
   if ('position' in v) {
     if (
@@ -64,6 +95,10 @@ const replayFields = [
   'color',
   'position',
   'collapsed',
+  'attention',
+  'isCommitment',
+  'dueDate',
+  'snoozedUntil',
 ] as const;
 export function patchAlreadyApplied(task: Task, patch: TaskPatch): boolean {
   if (
