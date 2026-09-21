@@ -26,7 +26,6 @@ import {
   nextPosition,
   parseDate,
   type Task,
-  type Attention,
 } from '@/lib/tasks';
 import { useUI } from '@/lib/ui-store';
 import { cn } from '@/lib/utils';
@@ -294,54 +293,6 @@ export function Planner({
   }, [drawerNotice]);
   usePlannerTools(tasks, week);
   useScrollToToday(week, loading || view !== 'calendar', Boolean(current));
-  function setAttention(task: Task, attention: Attention) {
-    planner.batch(() => {
-      const source = planner.tasksRef.current;
-      const parent = task.parentId
-        ? source.find((item) => item.id === task.parentId)
-        : null;
-      const root = parent ?? task;
-      if (attention === 'now') {
-        for (const other of source.filter(
-          (item) =>
-            item.attention === 'now' &&
-            item.id !== root.id &&
-            item.id !== task.id,
-        ))
-          patch(other.id, { attention: 'next' });
-        patch(root.id, {
-          attention: 'now',
-          snoozedUntil: null,
-          ...(root.week !== week ? { week, assignedDate: null } : {}),
-        });
-        if (parent) patch(task.id, { attention: 'now', snoozedUntil: null });
-      } else {
-        if (
-          parent &&
-          attention === 'next' &&
-          (root.week !== week || root.attention === 'parked')
-        )
-          patch(root.id, {
-            week,
-            ...(root.week !== week ? { assignedDate: null } : {}),
-            attention: 'next',
-            snoozedUntil: null,
-          });
-        patch(task.id, {
-          attention,
-          snoozedUntil: null,
-          ...(!parent && attention === 'next' && root.week !== week
-            ? { week, assignedDate: null }
-            : {}),
-        });
-        if (!parent && attention === 'parked')
-          for (const child of source.filter(
-            (item) => item.parentId === task.id && item.attention === 'now',
-          ))
-            patch(child.id, { attention: 'next' });
-      }
-    });
-  }
   function move(
     task: Task,
     target: string,
@@ -479,8 +430,8 @@ export function Planner({
             week={week}
             tasks={tasks}
             create={(title) => create(null, undefined, title, week, null)}
+            paste={(text) => pasteTasks(text, null, week, null)}
             patch={patch}
-            setAttention={setAttention}
             open={open}
             toggle={toggle}
           />
@@ -596,7 +547,6 @@ export function Planner({
           selectionOrder={selectionOrder}
           selection={selection}
           toggle={toggle}
-          setAttention={setAttention}
           pasteTasks={pasteTasks}
           drawerNotice={drawerNotice}
           setDrawerNotice={setDrawerNotice}

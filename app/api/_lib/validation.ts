@@ -25,25 +25,6 @@ export function validatePatch(v: Record<string, unknown>): TaskPatch {
       fail('Invalid attention state.');
     p.attention = v.attention as Task['attention'];
   }
-  if ('isCommitment' in v) {
-    if (typeof v.isCommitment !== 'boolean') fail('Invalid commitment state.');
-    p.isCommitment = v.isCommitment;
-  }
-  if ('dueDate' in v) {
-    if (v.dueDate !== null && !isDate(v.dueDate))
-      fail('Choose a valid due date.');
-    p.dueDate = v.dueDate as string | null;
-  }
-  if ('snoozedUntil' in v) {
-    if (
-      v.snoozedUntil !== null &&
-      (typeof v.snoozedUntil !== 'string' ||
-        v.snoozedUntil.length > 40 ||
-        Number.isNaN(Date.parse(v.snoozedUntil)))
-    )
-      fail('Choose a valid revisit time.');
-    p.snoozedUntil = v.snoozedUntil as string | null;
-  }
   if ('position' in v) {
     if (
       typeof v.position !== 'number' ||
@@ -96,9 +77,6 @@ const replayFields = [
   'position',
   'collapsed',
   'attention',
-  'isCommitment',
-  'dueDate',
-  'snoozedUntil',
 ] as const;
 export function patchAlreadyApplied(task: Task, patch: TaskPatch): boolean {
   if (

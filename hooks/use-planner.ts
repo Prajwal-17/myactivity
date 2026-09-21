@@ -220,9 +220,6 @@ export function usePlanner(week: string) {
           (targetWeek ?? parent?.week ?? weekRef.current) === 'someday'
             ? 'parked'
             : 'next',
-        isCommitment: false,
-        dueDate: null,
-        snoozedUntil: null,
         position: nextPosition(tasksRef.current, parentId, afterId),
         collapsed: 0,
         completedAt: null,

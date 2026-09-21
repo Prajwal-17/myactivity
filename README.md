@@ -4,9 +4,9 @@ A personal, dark weekly planner inspired by Tweek. The product name is used in t
 
 ## Week view
 
-The default **Week** view has one focus line and one list. **Now** marks the task currently in progress. Add tasks directly to the list; move things out of sight to the collapsed **Later** list from the task menu. Unfinished options from past weeks also stay in Later until chosen again. A reminder returns a task to the weekly list for review without making it current work. Completed tasks sit in collapsed **Done**.
+The default **Week** view has a plain task list and an optional focus line. Add a task, work on it, and check it off. Put anything you are not working on in collapsed **Later**; unfinished tasks from past weeks also wait there until you choose them again. Completed tasks sit in collapsed **Done**.
 
-Use **Days** only when work belongs on a date. A subtask can have its own work day within the parent feature's week. The optional **Planning** area in the task editor holds commitment and due date settings; unfinished commitments remain visible across weeks. Focus, task status, and reminders persist in local development D1 and in the browser's offline outbox.
+Use **Days** only when work belongs on a specific date. A subtask can have its own work day within the parent feature's week. The date control in the task editor is optional. Tasks and the focus line persist in local development D1 and in the browser's offline outbox.
 
 Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Better Auth, Drizzle, Cloudflare Workers, and D1. Native route handlers in `app/api/` provide the backend; Drizzle queries the D1 binding directly. Vinext provides the React build and Next.js App Router integration. The app deploys directly to your own Cloudflare Worker and D1 database.
 

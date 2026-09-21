@@ -20,11 +20,6 @@ export const tasks = sqliteTable(
     notes: text('notes').notNull().default(''),
     color: text('color').$type<Color>().notNull().default('none'),
     attention: text('attention').$type<Attention>().notNull().default('next'),
-    isCommitment: integer('is_commitment', { mode: 'boolean' })
-      .notNull()
-      .default(false),
-    dueDate: text('due_date'),
-    snoozedUntil: text('snoozed_until'),
     position: real('position').notNull().default(0),
     collapsed: integer('collapsed').notNull().default(0),
     completedAt: text('completed_at'),

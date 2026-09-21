@@ -68,9 +68,6 @@ export function POST(request: Request) {
         color: patch.color ?? 'none',
         attention:
           patch.attention ?? (patch.week === 'someday' ? 'parked' : 'next'),
-        isCommitment: patch.isCommitment ?? false,
-        dueDate: patch.dueDate ?? null,
-        snoozedUntil: patch.snoozedUntil ?? null,
         position: patch.position ?? 0,
         createdAt: now,
         updatedAt: now,

@@ -146,10 +146,11 @@ export async function clearOffline() {
 export function materialize(state: OfflineState) {
   const normalize = (task: Task): Task => ({
     ...task,
-    attention: task.attention ?? (task.week === 'someday' ? 'parked' : 'next'),
-    isCommitment: task.isCommitment ?? false,
-    dueDate: task.dueDate ?? null,
-    snoozedUntil: task.snoozedUntil ?? null,
+    attention:
+      task.attention === 'parked' ||
+      (!task.attention && task.week === 'someday')
+        ? 'parked'
+        : 'next',
   });
   let tasks = state.tasks.map(normalize);
   let images = [...state.images];

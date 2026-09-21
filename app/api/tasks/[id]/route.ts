@@ -69,9 +69,6 @@ export function PATCH(request: Request, context: TaskParams) {
         notes: onlyRoot(tasks.notes, next.notes),
         color: onlyRoot(tasks.color, next.color),
         attention: onlyRoot(tasks.attention, next.attention),
-        isCommitment: onlyRoot(tasks.isCommitment, next.isCommitment),
-        dueDate: onlyRoot(tasks.dueDate, next.dueDate),
-        snoozedUntil: onlyRoot(tasks.snoozedUntil, next.snoozedUntil),
         position: onlyRoot(tasks.position, next.position),
         collapsed: onlyRoot(tasks.collapsed, next.collapsed),
         completedAt: onlyRoot(
