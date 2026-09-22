@@ -1,3 +1,4 @@
+/* eslint-disable jsx-a11y/prefer-tag-over-role -- shadcn Field uses an accessible group for a control and its label/help text; fieldsets are reserved for grouped fields. */
 'use client';
 
 import { useMemo } from 'react';

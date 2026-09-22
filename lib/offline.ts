@@ -1,624 +1,379 @@
-import { applyUndo, recordUndo, type UndoEntry } from './task-history';
-import { descendants, type Task, type TaskPatch } from './tasks';
-
-export type OfflineImage = {
-  id: string;
-  taskId: string;
-  name: string;
-  mime: string;
-  size: number;
-};
-type Operation =
-  | { kind: 'create'; task: Task }
-  | { kind: 'patch'; id: string; patch: TaskPatch; revision: number }
-  | { kind: 'delete'; id: string; revision: number }
-  | { kind: 'image'; image: OfflineImage }
-  | { kind: 'removeImage'; id: string; taskId: string }
-  | { kind: 'focus'; week: string; statement: string };
-export type Mutation = Operation & {
-  key: string;
-  at: string;
-  attempted?: boolean;
-};
-export type OfflineState = {
-  history?: UndoEntry[];
-  syncError?: string;
+import { applyCommand, checkExpected, prepareOperation } from './core/engine';
+import {
+  emptySnapshot,
+  type Change,
+  type Command,
+  type Operation,
+  type Snapshot,
+  type TaskImage,
+} from './core/types';
+export const STORAGE_NAME = 'todo-v2';
+export type ImageJob = { id: string; blob: Blob; mime: string };
+export type LocalState = {
+  server: Snapshot;
+  operations: Operation[];
+  uploads: ImageJob[];
   email: string;
-  tasks: Task[];
-  focus?: Record<string, string>;
-  images: OfflineImage[];
-  jobs: Mutation[];
-  hydrated: boolean;
   error: string;
-  conflict?: Task;
   authRequired: boolean;
+  conflict: Snapshot | null;
 };
-const empty = (): OfflineState => ({
-  history: [],
+const empty = (): LocalState => ({
+  server: emptySnapshot(),
+  operations: [],
+  uploads: [],
   email: '',
-  tasks: [],
-  focus: {},
-  images: [],
-  jobs: [],
-  hydrated: false,
   error: '',
-  conflict: undefined,
   authRequired: false,
+  conflict: null,
 });
-const historyClient = typeof window === 'undefined' ? '' : crypto.randomUUID();
-// Keep the storage identity across rebrands so unsynced edits survive updates.
-const databaseName = 'arc-offline-v2';
-let database: Promise<IDBDatabase> | undefined;
-function db() {
-  return (database ??= new Promise((resolve, reject) => {
-    const request = indexedDB.open(databaseName, 1);
-    request.onupgradeneeded = () => {
-      request.result.createObjectStore('state');
-      request.result.createObjectStore('images');
-    };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => {
-      database = undefined;
-      reject(request.error);
-    };
-  }));
+let dbPromise: Promise<IDBDatabase> | undefined;
+const listeners = new Set<() => void>();
+let channel: BroadcastChannel | undefined;
+function database() {
+  if (!dbPromise)
+    dbPromise = new Promise((resolve, reject) => {
+      const r = indexedDB.open(STORAGE_NAME, 1);
+      r.onupgradeneeded = () => {
+        r.result.createObjectStore('state');
+        r.result.createObjectStore('blobs');
+      };
+      r.onerror = () => {
+        dbPromise = undefined;
+        reject(r.error);
+      };
+      r.onsuccess = () => {
+        r.result.onversionchange = () => {
+          r.result.close();
+          dbPromise = undefined;
+        };
+        resolve(r.result);
+      };
+    });
+  return dbPromise;
 }
-function result<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
+const requestValue = <T>(request: IDBRequest<T>) =>
+  new Promise<T>((resolve, reject) => {
     request.onsuccess = () => resolve(request.result);
     request.onerror = () => reject(request.error);
   });
+function broadcast() {
+  listeners.forEach((fn) => fn());
+  channel?.postMessage('changed');
 }
-function finished(tx: IDBTransaction) {
-  return new Promise<void>((resolve, reject) => {
-    tx.oncomplete = () => resolve();
-    tx.onabort = tx.onerror = () =>
-      reject(tx.error || new Error('Browser storage is unavailable.'));
-  });
+export function watchOffline(fn: () => void) {
+  if (!channel && typeof BroadcastChannel !== 'undefined') {
+    channel = new BroadcastChannel('todo-v2');
+    channel.onmessage = () => listeners.forEach((fn) => fn());
+  }
+  listeners.add(fn);
+  return () => {
+    listeners.delete(fn);
+  };
 }
-export async function readOffline(): Promise<OfflineState> {
+export async function readOffline(): Promise<LocalState> {
+  const db = await database();
   return (
-    (await result(
-      (await db()).transaction('state').objectStore('state').get('planner'),
-    )) || empty()
+    ((await requestValue(
+      db.transaction('state').objectStore('state').get('owner'),
+    )) as LocalState | undefined) ?? empty()
   );
 }
-function announce() {
-  if (typeof window !== 'undefined')
-    window.dispatchEvent(new Event('arc-storage'));
-  if (typeof BroadcastChannel !== 'undefined') {
-    const channel = new BroadcastChannel('arc-storage');
-    channel.postMessage('changed');
-    channel.close();
-  }
+async function editState<T>(edit: (s: LocalState) => T): Promise<T> {
+  const db = await database();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('state', 'readwrite'),
+      store = tx.objectStore('state');
+    let result: T;
+    const read = store.get('owner');
+    read.onsuccess = () => {
+      try {
+        const state: LocalState = read.result ?? empty();
+        result = edit(state);
+        store.put(state, 'owner');
+      } catch (e) {
+        tx.abort();
+        reject(e);
+      }
+    };
+    tx.oncomplete = () => {
+      broadcast();
+      resolve(result);
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () =>
+      reject(tx.error ?? new Error('Local storage could not save the change.'));
+  });
 }
-// One transaction commits the snapshot and outbox together; concurrent tabs cannot overwrite each other.
-async function change(
-  update: (state: OfflineState, images: IDBObjectStore) => void,
-) {
-  const tx = (await db()).transaction(['state', 'images'], 'readwrite');
-  const done = finished(tx),
-    store = tx.objectStore('state');
-  let updateError: unknown;
-  const request = store.get('planner');
-  request.onsuccess = () => {
-    try {
-      const state: OfflineState = request.result || empty();
-      update(state, tx.objectStore('images'));
-      store.put(state, 'planner');
-    } catch (error) {
-      updateError = error;
-      tx.abort();
-    }
-  };
-  try {
-    await done;
-  } catch (error) {
-    throw updateError || error;
-  }
-  announce();
+export function materialize(state: LocalState) {
+  let snapshot = state.server;
+  for (const op of state.operations)
+    snapshot = applyCommand(snapshot, op.command, op.at, op.id).snapshot;
+  return snapshot;
+}
+export async function enqueue(command: Command): Promise<Change[]> {
+  const inverse = await editState((s) => {
+    const prepared = prepareOperation(materialize(s), command);
+    s.operations.push(prepared.operation);
+    s.error = s.conflict ? s.error : '';
+    return prepared.inverse;
+  });
+  void syncOffline();
+  return inverse;
 }
 export async function rememberOwner(email: string) {
-  const state = await readOffline();
-  if (state.email === email) return;
-  if (state.email && state.jobs.length)
-    throw new Error(
-      'Sync the previous account’s changes before switching accounts.',
-    );
-  await change((state, images) => {
-    if (state.email === email) return;
-    if (state.jobs.length)
-      throw new Error(
-        'Sync the previous account’s changes before switching accounts.',
-      );
-    Object.assign(state, empty(), { email });
-    images.clear();
+  await editState((s) => {
+    if (s.email && s.email !== email)
+      throw new Error('Sign out before switching accounts.');
+    s.email = email;
   });
 }
-export async function clearOffline() {
-  await change((state, images) => {
-    if (state.jobs.length)
-      throw new Error('Reconnect and sync your changes before signing out.');
-    Object.assign(state, empty());
-    images.clear();
+export async function storeBlob(id: string, blob: Blob) {
+  const db = await database();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction('blobs', 'readwrite');
+    tx.objectStore('blobs').put(blob, id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
   });
 }
-export function materialize(state: OfflineState) {
-  const normalize = (task: Task): Task => ({
-    ...task,
-    snoozedUntil: task.snoozedUntil ?? null,
-    attention:
-      task.attention === 'parked' ||
-      (!task.attention && task.week === 'someday')
-        ? 'parked'
-        : 'next',
+export async function readBlob(id: string): Promise<Blob | undefined> {
+  const db = await database();
+  return requestValue(db.transaction('blobs').objectStore('blobs').get(id));
+}
+export async function queueUpload(id: string, blob: Blob) {
+  await storeBlob(id, blob);
+  await editState((s) => {
+    s.uploads.push({ id, blob, mime: blob.type });
   });
-  let tasks = state.tasks.map(normalize);
-  let images = [...state.images];
-  for (const job of state.jobs) {
-    if (job.kind === 'create') {
-      if (!tasks.some((t) => t.id === job.task.id))
-        tasks.push(normalize(job.task));
-    }
-    if (job.kind === 'patch') {
-      const old = tasks.find((t) => t.id === job.id);
-      const moving = old && job.patch.week && job.patch.week !== old.week;
-      const subtree = new Set(
-        moving ? descendants(tasks, job.id).map((t) => t.id) : [],
-      );
-      tasks = tasks.map((task) => {
-        if (task.id !== job.id)
-          return subtree.has(task.id)
-            ? {
-                ...task,
-                week: job.patch.week ?? task.week,
-                assignedDate: task.assignedDate,
-                revision: task.revision + 1,
-              }
-            : task;
-        const { completed, ...patch } = job.patch;
-        return {
-          ...task,
-          ...patch,
-          ...(moving
-            ? {
-                parentId: patch.parentId ?? null,
-                assignedDate: patch.assignedDate ?? null,
-              }
-            : {}),
-          ...(completed === undefined
-            ? {}
-            : {
-                completedAt: completed ? job.at : null,
-                completedDate: completed ? patch.completedDate! : null,
-              }),
-          revision: job.revision + 1,
-          updatedAt: job.at,
-        };
-      });
-    }
-    if (job.kind === 'delete') {
-      const ids = new Set(descendants(tasks, job.id).map((t) => t.id));
-      tasks = tasks.filter((t) => !ids.has(t.id));
-    }
-    if (job.kind === 'image') {
-      if (!images.some((i) => i.id === job.image.id)) images.push(job.image);
-    }
-    if (job.kind === 'removeImage')
-      images = images.filter((i) => i.id !== job.id);
-  }
-  return {
-    tasks,
-    images: images.filter((i) => tasks.some((t) => t.id === i.taskId)),
-  };
+  void syncOffline();
 }
-export async function imageBlob(id: string): Promise<Blob | undefined> {
-  return result(
-    (await db()).transaction('images').objectStore('images').get(id),
-  );
-}
-const json = (value: unknown, status = 200) => Response.json(value, { status });
-export async function offlineFetch(
-  input: string,
-  init: RequestInit = {},
-): Promise<Response> {
-  const url = new URL(input, 'https://todo.local');
-  const parts = url.pathname.split('/').filter(Boolean);
-  const isFocus = url.pathname === '/api/focus';
-  const id = parts[2],
-    imageId = parts[4],
-    isImage = parts[3] === 'images';
-  const method = init.method || 'GET';
-  if (method === 'GET') {
-    const state = await readOffline(),
-      view = materialize(state);
-    if (!state.hydrated && !state.jobs.length) {
-      await syncOffline();
-      const latest = await readOffline();
-      if (!latest.hydrated)
-        throw new Error(
-          latest.error || 'Open ToDo online once to download your planner.',
-        );
-      return offlineFetch(input, init);
-    }
-    if (isFocus) {
-      const week = url.searchParams.get('week') || '';
-      const pending = state.jobs.findLast(
-        (j) => j.kind === 'focus' && j.week === week,
-      );
-      return json({
-        statement:
-          pending?.kind === 'focus'
-            ? pending.statement
-            : (state.focus?.[week] ?? ''),
-      });
-    }
-    return json(
-      isImage
-        ? { images: view.images.filter((i) => i.taskId === id) }
-        : {
-            tasks:
-              url.searchParams.get('all') === '1'
-                ? view.tasks
-                : view.tasks.filter(
-                    (t) =>
-                      t.week === url.searchParams.get('week') ||
-                      t.week === 'someday',
-                  ),
-          },
-    );
-  }
-  let response: unknown;
-  await change((state, blobs) => {
-    if (!state.email) throw new Error('Sign in before editing your planner.');
-    const view = materialize(state);
-    let operation: Operation;
-    if (isFocus && method === 'PUT') {
-      const body = JSON.parse(init.body as string) as {
-        week: string;
-        statement: string;
-      };
-      operation = { kind: 'focus', week: body.week, statement: body.statement };
-      response = { statement: body.statement };
-    } else if (isImage && method === 'POST') {
-      if (!view.tasks.some((t) => t.id === id))
-        throw new Error('This task no longer exists.');
-      if (view.images.filter((i) => i.taskId === id).length >= 12)
-        throw new Error('Keep up to 12 images per task.');
-      const blob = init.body as Blob;
-      if (!(blob instanceof Blob) || blob.size > 5 * 1024 * 1024)
-        throw new Error('Choose an image under 5 MB.');
-      const image = {
-        id: crypto.randomUUID(),
-        taskId: id,
-        name: url.searchParams.get('name') || 'Image',
-        mime: blob.type,
-        size: blob.size,
-      };
-      blobs.put(blob, image.id);
-      operation = { kind: 'image', image };
-      response = { image };
-    } else if (isImage) {
-      operation = { kind: 'removeImage', id: imageId, taskId: id };
-      response = { deleted: imageId };
-    } else if (method === 'POST') {
-      const task = JSON.parse(init.body as string) as Task;
-      operation = { kind: 'create', task };
-    } else if (method === 'PATCH') {
-      const { revision, ...patch } = JSON.parse(init.body as string);
-      const task = view.tasks.find((t) => t.id === id);
-      if (!task) throw new Error('This task no longer exists.');
-      operation = {
-        kind: 'patch',
-        id,
-        patch,
-        revision: Number.isInteger(revision) ? revision : task.revision,
-      };
-    } else {
-      operation = {
-        kind: 'delete',
-        id,
-        revision: url.searchParams.has('revision')
-          ? Number(url.searchParams.get('revision'))
-          : (view.tasks.find((t) => t.id === id)?.revision ?? 0),
-      };
-      response = { deleted: id };
-    }
-    const key = crypto.randomUUID();
-    state.jobs.push({ ...operation, key, at: new Date().toISOString() });
-    const action =
-      new Headers(init.headers).get('X-ToDo-Action') || crypto.randomUUID();
-    if (operation.kind !== 'focus')
-      recordUndo(state, action, historyClient, key, view, materialize(state));
-    if (!response) {
-      const after = materialize(state);
-      response = {
-        task: after.tasks.find(
-          (t) =>
-            t.id === (operation.kind === 'create' ? operation.task.id : id),
-        ),
-        tasks: after.tasks,
-      };
-    }
+export async function imageBlob(id: string, objectKey?: string) {
+  const cached =
+    (await readBlob(id)) ??
+    (objectKey?.startsWith('v2/')
+      ? await readBlob(objectKey.slice(3))
+      : undefined);
+  if (cached) return cached;
+  const response = await fetch(`/api/v2/images/${encodeURIComponent(id)}`, {
+    cache: 'no-store',
   });
-  void requestSync().catch(() => {});
-  return json(response);
-}
-async function requestSync() {
-  if (typeof navigator !== 'undefined' && 'serviceWorker' in navigator) {
-    const registration = await navigator.serviceWorker.getRegistration();
-    if (registration && 'sync' in registration) {
-      try {
-        await (
-          registration as ServiceWorkerRegistration & {
-            sync: { register(tag: string): Promise<void> };
-          }
-        ).sync.register('arc-outbox');
-      } catch {
-        /* Foreground retry remains available. */
-      }
-    }
-  }
-  await syncOffline();
+  if (!response.ok)
+    throw new Error('Image is unavailable. Reconnect to download it.');
+  const blob = await response.blob();
+  await storeBlob(id, blob);
+  return blob;
 }
 let syncing: Promise<void> | undefined;
+let syncRequested = false;
 export function syncOffline(): Promise<void> {
-  if (typeof navigator !== 'undefined' && !navigator.onLine)
-    return Promise.resolve();
-  if (syncing) return syncing;
-  // Web Locks coordinate tabs, installed windows and the service worker.
-  syncing = (async () => {
-    await navigator.locks.request('arc-sync', { ifAvailable: true }, (lock) =>
-      lock ? synchronize() : Promise.resolve(),
+  if (syncing) {
+    syncRequested = true;
+    return syncing;
+  }
+  const run = async () => {
+    if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+    try {
+      let state = await readOffline();
+      if (!state.email || state.conflict) return;
+      while (state.operations.length) {
+        const op = state.operations[0];
+        const response = await fetch('/api/v2/mutations', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'X-ToDo-Version': '2',
+          },
+          body: JSON.stringify(op),
+        });
+        if (response.status === 401) {
+          await editState((s) => {
+            s.authRequired = true;
+            s.error = 'Sign in again. Your changes are saved on this device.';
+          });
+          return;
+        }
+        const payload = (await response.json()) as {
+          snapshot?: Snapshot;
+          error?: string;
+        };
+        if (response.status === 409 && payload.snapshot) {
+          await editState((s) => {
+            s.conflict = payload.snapshot!;
+            s.error =
+              'This item changed on another device. Choose which version to keep.';
+          });
+          return;
+        }
+        if (!response.ok)
+          throw new Error(
+            payload.error || 'Could not synchronize. Retry when connected.',
+          );
+        await editState((s) => {
+          s.server = payload.snapshot!;
+          s.operations = s.operations.filter((v) => v.id !== op.id);
+          s.error = '';
+          s.authRequired = false;
+        });
+        state = await readOffline();
+      }
+      for (const upload of state.uploads) {
+        if (!state.server.images.some((i) => i.id === upload.id)) {
+          // A use-server conflict resolution may discard unsent metadata. Keep
+          // the local blob but remove its now-orphaned network job.
+          await editState((s) => {
+            s.uploads = s.uploads.filter((u) => u.id !== upload.id);
+          });
+          continue;
+        }
+        const response = await fetch(
+          `/api/v2/images/${encodeURIComponent(upload.id)}`,
+          {
+            method: 'PUT',
+            headers: { 'Content-Type': upload.mime },
+            body: upload.blob,
+          },
+        );
+        if (response.status === 401) {
+          await editState((s) => {
+            s.authRequired = true;
+            s.error = 'Sign in to finish image uploads.';
+          });
+          return;
+        }
+        if (!response.ok)
+          throw new Error(
+            'Image upload interrupted. It is saved here; retry to finish.',
+          );
+        await editState((s) => {
+          s.uploads = s.uploads.filter((u) => u.id !== upload.id);
+        });
+      }
+      const response = await fetch('/api/v2/sync', { cache: 'no-store' });
+      if (response.status === 401) {
+        await editState((s) => {
+          s.authRequired = true;
+          s.error = 'Sign in again to synchronize.';
+        });
+        return;
+      }
+      if (!response.ok) throw new Error('Could not refresh your tasks.');
+      const snapshot: Snapshot = await response.json();
+      if (snapshot.version !== 2)
+        throw new Error('Update the app before synchronizing.');
+      await editState((s) => {
+        // Local writes may have arrived while the GET was in flight. Never discard
+        // or replay them over a changed server entity without explicit resolution.
+        let preview = snapshot;
+        for (const op of s.operations) {
+          const result = applyCommand(preview, op.command, op.at, op.id);
+          if (!checkExpected(op, result.changes)) {
+            s.conflict = snapshot;
+            s.error = 'Changes from another device need review.';
+            return;
+          }
+          preview = result.snapshot;
+        }
+        s.server = snapshot;
+        s.authRequired = false;
+        s.error = '';
+      });
+    } catch (e) {
+      await editState((s) => {
+        s.error =
+          e instanceof Error
+            ? e.message
+            : 'Connection interrupted. Your changes remain queued.';
+      });
+    }
+  };
+  const locked = async () => {
+    if (typeof navigator !== 'undefined' && navigator.locks)
+      await navigator.locks.request('todo-v2-sync', async () => {
+        await run();
+      });
+    else await run();
+  };
+  const drain = async () => {
+    do {
+      syncRequested = false;
+      await locked();
+    } while (
+      syncRequested &&
+      (typeof navigator === 'undefined' || navigator.onLine)
     );
-  })().finally(() => {
+  };
+  const pending = drain().finally(() => {
     syncing = undefined;
   });
-  return syncing;
+  syncing = pending;
+  return pending;
 }
-async function synchronize() {
-  let state = await readOffline();
-  if (!state.email || state.conflict || (state.error && !state.authRequired))
-    return;
-  const owner = state.email;
-  try {
-    while ((state = await readOffline()).jobs.length) {
-      const job = state.jobs[0];
-      let path: string, init: RequestInit;
-      if (job.kind === 'focus') {
-        path = '/api/focus';
-        init = {
-          method: 'PUT',
-          body: JSON.stringify({ week: job.week, statement: job.statement }),
-        };
-      } else if (job.kind === 'create') {
-        path = '/api/tasks';
-        init = { method: 'POST', body: JSON.stringify(job.task) };
-      } else if (job.kind === 'patch') {
-        path = `/api/tasks/${job.id}`;
-        init = {
-          method: 'PATCH',
-          body: JSON.stringify({
-            ...job.patch,
-            revision: job.revision,
-            mutationId: job.key,
-          }),
-        };
-      } else if (job.kind === 'delete') {
-        path = `/api/tasks/${job.id}?revision=${job.revision}`;
-        init = { method: 'DELETE' };
-      } else if (job.kind === 'image') {
-        path = `/api/tasks/${job.image.taskId}/images?name=${encodeURIComponent(job.image.name)}&id=${job.image.id}`;
-        const blob = await imageBlob(job.image.id);
-        if (!blob)
-          throw new Error(
-            'An image is missing from browser storage. Export your pending edits before clearing storage.',
-          );
-        init = {
-          method: 'POST',
-          body: blob,
-          headers: { 'Content-Type': blob.type },
-        };
-      } else {
-        path = `/api/tasks/${job.taskId}/images/${job.id}`;
-        init = { method: 'DELETE' };
+export async function resolveConflict(keepLocal: boolean) {
+  await editState((s) => {
+    if (!s.conflict) return;
+    const queued = s.operations;
+    let snapshot = s.conflict;
+    const operations: Operation[] = [];
+    if (keepLocal)
+      for (const op of queued) {
+        const result = prepareOperation(snapshot, op.command);
+        operations.push(result.operation);
+        snapshot = result.snapshot;
       }
-      await change((s) => {
-        const queued = s.jobs.find((j) => j.key === job.key);
-        if (queued) queued.attempted = true;
-      });
-      const response = await fetch(path, {
-        ...init,
-        headers: init.headers || { 'Content-Type': 'application/json' },
-        signal: AbortSignal.timeout(20000),
-      });
-      if (response.status >= 500 || response.status === 429) {
-        await change((s) => {
-          s.syncError =
-            'Cloud sync is unavailable. Your edits are on this device and will retry automatically.';
-        });
-        return;
-      }
-      const data = (await response.json()) as {
-        task?: Task;
-        tasks?: Task[];
-        error?: string;
-      };
-      if (!response.ok) {
-        await change((s) => {
-          s.authRequired = response.status === 401;
-          s.conflict = response.status === 409 ? data.task : undefined;
-          s.error = s.authRequired
-            ? 'Sign in again to sync. Your offline edits are safe on this device.'
-            : data.error || 'Could not sync this change.';
-        });
-        return;
-      }
-      await change((s) => {
-        if (s.jobs[0]?.key !== job.key) return;
-        const applied = materialize({ ...s, jobs: [job] });
-        s.tasks = applied.tasks;
-        s.images = applied.images;
-        if (job.kind === 'focus') (s.focus ??= {})[job.week] = job.statement;
-        for (const task of data.tasks || (data.task ? [data.task] : []))
-          s.tasks = [...s.tasks.filter((t) => t.id !== task.id), task];
-        s.jobs.shift();
-        s.error = '';
-        s.syncError = '';
-        s.authRequired = false;
-      });
-    }
-    const response = await fetch('/api/tasks?all=1', {
-      signal: AbortSignal.timeout(20000),
-    });
-    if (!response.ok) {
-      if (response.status >= 500 || response.status === 429)
-        await change((s) => {
-          s.syncError =
-            'Cloud sync is unavailable. Your edits are on this device and will retry automatically.';
-        });
-      if (response.status === 401)
-        await change((s) => {
-          s.authRequired = true;
-          s.error =
-            'Sign in again to sync. Your offline edits are safe on this device.';
-        });
-      return;
-    }
-    const data = (await response.json()) as {
-      tasks: Task[];
-      images: OfflineImage[];
-      focus?: { week: string; statement: string }[];
-    };
-    await change((s) => {
-      // New local edits may have arrived while downloading. Never replace their base mid-flight.
-      if (s.jobs.length || s.email !== owner) return;
-      s.tasks = data.tasks;
-      s.images = data.images;
-      s.focus = Object.fromEntries(
-        (data.focus ?? []).map((item) => [item.week, item.statement]),
-      );
-      s.hydrated = true;
-      s.error = '';
-      s.syncError = '';
-      s.authRequired = false;
-    });
-    for (const image of data.images) {
-      if ((await readOffline()).jobs.length) break;
-      if (await imageBlob(image.id)) continue;
-      const response = await fetch(
-        `/api/tasks/${image.taskId}/images/${image.id}`,
-        { signal: AbortSignal.timeout(20000) },
-      );
-      if (!response.ok) continue;
-      const blob = await response.blob();
-      await change((s, blobs) => {
-        if (s.images.some((i) => i.id === image.id)) blobs.put(blob, image.id);
-      });
-    }
-    await change((s, blobs) => {
-      const keep = new Set([
-        ...s.images.map((i) => i.id),
-        ...(s.history || []).flatMap((e) =>
-          Object.values(e.images).flatMap((c) =>
-            c.before ? [c.before.id] : [],
-          ),
-        ),
-        ...s.jobs.filter((j) => j.kind === 'image').map((j) => j.image.id),
-      ]);
-      const cursor = blobs.openCursor();
-      cursor.onsuccess = () => {
-        const item = cursor.result;
-        if (item) {
-          if (typeof item.key !== 'string' || !keep.has(item.key))
-            item.delete();
-          item.continue();
-        }
-      };
-    });
-    if ((await readOffline()).jobs.length) await synchronize();
-  } catch (error) {
-    // Network failures retry on reconnect, focus, periodic foreground checks and Background Sync.
-    if (
-      !(error instanceof TypeError) &&
-      !(
-        error instanceof DOMException &&
-        ['TimeoutError', 'AbortError'].includes(error.name)
-      )
-    ) {
-      await change((s) => {
-        s.error =
-          error instanceof Error
-            ? error.message
-            : 'Could not sync your planner.';
-      });
-    }
-  }
-}
-export async function retryOffline(keepLocal = false) {
-  await change((s) => {
-    if (s.conflict && !keepLocal) return;
-    const job = s.jobs[0];
-    if (s.conflict && job && (job.kind === 'patch' || job.kind === 'delete')) {
-      const old = job.revision,
-        current = s.conflict;
-      // Preserve unrelated remote fields and rebase subsequent local revisions explicitly.
-      s.tasks = [...s.tasks.filter((t) => t.id !== current.id), current];
-      for (const queued of s.jobs)
-        if (
-          (queued.kind === 'patch' || queued.kind === 'delete') &&
-          queued.id === current.id
-        )
-          queued.revision += current.revision - old;
-    }
-    s.conflict = undefined;
+    s.server = s.conflict;
+    s.operations = operations;
+    s.conflict = null;
     s.error = '';
-    s.authRequired = false;
   });
-  await syncOffline();
+  void syncOffline();
 }
-export function watchOffline(listener: () => void) {
-  const channel = new BroadcastChannel('arc-storage');
-  channel.onmessage = listener;
-  window.addEventListener('arc-storage', listener);
-  return () => {
-    channel.close();
-    window.removeEventListener('arc-storage', listener);
-  };
+export async function clearOffline() {
+  const s = await readOffline();
+  if (s.operations.length || s.uploads.length)
+    throw new Error('Synchronize pending changes before signing out.');
+  const db = await database();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(['state', 'blobs'], 'readwrite');
+    tx.objectStore('state').clear();
+    tx.objectStore('blobs').clear();
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+  broadcast();
 }
 
-export async function undoOffline(action?: string) {
-  let undone = false;
-  await navigator.locks.request('arc-sync', async () => {
-    const snapshot = await readOffline();
-    const entry = snapshot.history?.findLast(
-      (e) => e.client === historyClient && (!action || e.id === action),
-    );
-    if (!entry) return;
-    const pending = entry.keys.every((key) =>
-      snapshot.jobs.some((j) => j.key === key && !j.attempted),
-    );
-    if (!pending)
-      for (const { before } of Object.values(entry.images)) {
-        if (
-          before &&
-          !materialize(snapshot).images.some((i) => i.id === before.id) &&
-          !(await imageBlob(before.id))
-        )
-          throw new Error(
-            'This image was not downloaded before deletion, so it cannot be restored offline.',
-          );
+// Metadata, binary data and the upload job commit in one IDB transaction.
+// Closing the tab immediately after selecting a photo cannot orphan its queue.
+export async function enqueueImage(image: TaskImage, blob: Blob) {
+  const db = await database();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(['state', 'blobs'], 'readwrite'),
+      store = tx.objectStore('state');
+    const read = store.get('owner');
+    read.onsuccess = () => {
+      try {
+        const s: LocalState = read.result ?? empty();
+        const prepared = prepareOperation(materialize(s), {
+          type: 'image.put',
+          image,
+        });
+        s.operations.push(prepared.operation);
+        s.uploads.push({ id: image.id, blob, mime: blob.type });
+        tx.objectStore('blobs').put(blob, image.id);
+        store.put(s, 'owner');
+      } catch (error) {
+        tx.abort();
+        reject(error);
       }
-    await change((state) => {
-      const latest = state.history?.findLast(
-        (e) => e.client === historyClient && (!action || e.id === action),
-      );
-      if (!latest || latest.id !== entry.id)
-        throw new Error('Another action is still finishing. Try undo again.');
-      applyUndo(state, latest, materialize);
-      undone = true;
-    });
+    };
+    tx.oncomplete = () => {
+      broadcast();
+      resolve();
+    };
+    tx.onerror = () => reject(tx.error);
+    tx.onabort = () =>
+      reject(tx.error ?? new Error('Image could not be saved locally.'));
   });
-  if (undone) void requestSync().catch(() => {});
-  return undone;
+  void syncOffline();
 }

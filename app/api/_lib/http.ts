@@ -15,8 +15,8 @@ export function verifyRequest(request: Request) {
   if (origin && origin !== new URL(request.url).origin)
     throw new ApiError(403, 'This request came from another site.');
   const image =
-    new URL(request.url).pathname.endsWith('/images') &&
-    request.method === 'POST';
+    new URL(request.url).pathname.startsWith('/api/v2/images/') &&
+    request.method === 'PUT';
   const type = request.headers.get('content-type') || '';
   if (
     request.method !== 'DELETE' &&
@@ -26,13 +26,13 @@ export function verifyRequest(request: Request) {
     throw new ApiError(415, 'Expected JSON.');
   if (
     Number(request.headers.get('content-length')) >
-    (image ? 5 * 1024 * 1024 : 64 * 1024)
+    (image ? 5 * 1024 * 1024 : 1024 * 1024)
   )
     throw new ApiError(413, 'Request is too large.');
 }
 export async function readBytes(
   request: Request,
-  limit = 64 * 1024,
+  limit = 1024 * 1024,
 ): Promise<Uint8Array<ArrayBuffer>> {
   const reader = request.body?.getReader();
   if (!reader) return new Uint8Array();

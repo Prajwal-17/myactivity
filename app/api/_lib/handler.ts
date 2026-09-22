@@ -1,3 +1,4 @@
+import { isOwner } from '@/lib/owner';
 import { env } from 'cloudflare:workers';
 import { getDb, type Database } from '@/db';
 import { getAuth } from './auth';
@@ -16,12 +17,8 @@ export async function handle(
       const session = await getAuth(env, request).api.getSession({
         headers: request.headers,
       });
-      if (
-        !session ||
-        !session.user.emailVerified ||
-        session.user.email.toLowerCase() !== env.OWNER_EMAIL.toLowerCase()
-      )
-        throw new ApiError(401, 'Sign in to open your planner.');
+      if (!isOwner(session?.user, env.OWNER_EMAIL))
+        throw new ApiError(401, 'Sign in to synchronize your tasks.');
     }
     const response = await action({ db: getDb(env.DB), env });
     response.headers.set('Cache-Control', 'no-store');

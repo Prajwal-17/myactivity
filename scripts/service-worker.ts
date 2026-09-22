@@ -3,7 +3,7 @@ import { readOffline, syncOffline } from '../lib/offline';
 declare const self: ServiceWorkerGlobalScope;
 declare const __ASSETS__: string[];
 declare const __BUILD__: string;
-const cacheName = `todo-shell-${__BUILD__}`;
+const cacheName = `todo-v2-shell-${__BUILD__}`;
 self.addEventListener('install', (event) => {
   event.waitUntil(
     (async () => {
@@ -25,7 +25,9 @@ self.addEventListener('activate', (event) => {
     (async () => {
       for (const key of await caches.keys())
         if (
-          (key.startsWith('todo-shell-') || key.startsWith('arc-shell-')) &&
+          (key.startsWith('todo-v2-shell-') ||
+            key.startsWith('todo-shell-') ||
+            key.startsWith('arc-shell-')) &&
           key !== cacheName
         )
           await caches.delete(key);
@@ -67,12 +69,12 @@ self.addEventListener('fetch', (event) => {
   }
 });
 self.addEventListener('sync', ((event: ExtendableEvent & { tag: string }) => {
-  if (event.tag === 'arc-outbox')
+  if (event.tag === 'todo-v2-outbox')
     event.waitUntil(
       (async () => {
         await syncOffline();
         const state = await readOffline();
-        if (state.jobs.length && !state.error)
+        if (state.operations.length && !state.error)
           throw new Error('Connection unavailable; retry later.');
       })(),
     );

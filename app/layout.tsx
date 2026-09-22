@@ -11,11 +11,10 @@ export const metadata: Metadata = {
     title: 'ToDo',
   },
   icons: { icon: '/favicon.svg', apple: '/apple-touch-icon.png' },
-  description:
-    'A minimal weekly planner with daily lists, simple subtasks, notes, and images.',
+  description: 'A quiet place for your tasks, lists, and plans.',
 };
 export const viewport = {
-  themeColor: '#000000',
+  themeColor: '#1e1e1e',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',

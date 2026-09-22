@@ -1,15 +1,15 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "todo",
+  "name": "todo-v2",
   "main": "vinext/server/fetch-handler",
   "compatibility_date": "2026-05-15",
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "todo",
-      "database_id": "df6f1cd1-0aa6-437c-a1ba-3315e9e1e4bb",
-      "migrations_dir": "drizzle",
+      "database_name": "todo-v2",
+      "database_id": "00000000-0000-4000-8000-000000000002",
+      "migrations_dir": "drizzle-v2",
       "remote": false,
     },
   ],

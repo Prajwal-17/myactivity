@@ -1,47 +1,75 @@
-import type { Attention, Color } from '@/lib/tasks';
-import {
-  sqliteTable,
-  text,
-  real,
-  integer,
-  index,
-  type AnySQLiteColumn,
-} from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, index } from 'drizzle-orm/sqlite-core';
+import type {
+  Task,
+  List,
+  Section,
+  Series,
+  Exception,
+  TaskImage,
+  Preferences,
+  Tombstone,
+} from '@/lib/core/types';
+const columns = () => ({
+  id: text('id').primaryKey(),
+  revision: integer('revision').notNull(),
+  updatedAt: text('updated_at').notNull(),
+  deletedAt: text('deleted_at'),
+});
 export const tasks = sqliteTable(
   'tasks',
   {
-    id: text('id').primaryKey(),
-    week: text('week').notNull(),
-    assignedDate: text('assigned_date'),
-    parentId: text('parent_id').references((): AnySQLiteColumn => tasks.id, {
-      onDelete: 'cascade',
-    }),
-    title: text('title').notNull().default(''),
-    notes: text('notes').notNull().default(''),
-    color: text('color').$type<Color>().notNull().default('none'),
-    snoozedUntil: text('snoozed_until'),
-    attention: text('attention').$type<Attention>().notNull().default('next'),
-    position: real('position').notNull().default(0),
-    collapsed: integer('collapsed').notNull().default(0),
-    completedAt: text('completed_at'),
-    completedDate: text('completed_date'),
-    revision: integer('revision').notNull().default(0),
-    lastMutationId: text('last_mutation_id'),
-    createdAt: text('created_at').notNull(),
-    updatedAt: text('updated_at').notNull(),
+    ...columns(),
+    data: text('data', { mode: 'json' }).$type<Task>().notNull(),
+    listId: text('list_id').notNull(),
+    sectionId: text('section_id'),
+    parentId: text('parent_id'),
+    plannedDate: text('planned_date'),
+    plannedTime: text('planned_time'),
+    timezone: text('timezone').notNull(),
+    status: text('status').notNull(),
+    position: integer('position').notNull(),
+    seriesId: text('series_id'),
   },
-  (table) => [
-    index('idx_tasks_week_position').on(table.week, table.position),
-    index('idx_tasks_parent').on(table.parentId),
+  (t) => [
+    index('tasks_date').on(t.plannedDate),
+    index('tasks_parent').on(t.parentId),
+    index('tasks_list').on(t.listId),
   ],
 );
-
-export const weeklyFocus = sqliteTable('weekly_focus', {
-  week: text('week').primaryKey(),
-  statement: text('statement').notNull().default(''),
-  updatedAt: text('updated_at').notNull(),
+export const lists = sqliteTable('lists', {
+  ...columns(),
+  data: text('data', { mode: 'json' }).$type<List>().notNull(),
 });
-
+export const sections = sqliteTable('sections', {
+  ...columns(),
+  data: text('data', { mode: 'json' }).$type<Section>().notNull(),
+});
+export const series = sqliteTable('series', {
+  ...columns(),
+  data: text('data', { mode: 'json' }).$type<Series>().notNull(),
+});
+export const exceptions = sqliteTable('exceptions', {
+  ...columns(),
+  data: text('data', { mode: 'json' }).$type<Exception>().notNull(),
+});
+export const images = sqliteTable('images', {
+  ...columns(),
+  data: text('data', { mode: 'json' }).$type<TaskImage>().notNull(),
+});
+export const preferences = sqliteTable('preferences', {
+  ...columns(),
+  data: text('data', { mode: 'json' }).$type<Preferences>().notNull(),
+});
+export const tombstones = sqliteTable('tombstones', {
+  ...columns(),
+  data: text('data', { mode: 'json' }).$type<Tombstone>().notNull(),
+});
+export const mutationReceipts = sqliteTable('mutation_receipts', {
+  id: text('id').primaryKey(),
+  digest: text('digest').notNull(),
+  revision: integer('revision').notNull(),
+  createdAt: text('created_at').notNull(),
+});
 export const user = sqliteTable('user', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
@@ -112,17 +140,3 @@ export const rateLimit = sqliteTable('rate_limit', {
   count: integer('count').notNull(),
   lastRequest: integer('last_request').notNull(),
 });
-
-// Keep metadata until R2 deletion succeeds, even when its task has been deleted.
-export const taskImages = sqliteTable(
-  'task_images',
-  {
-    id: text('id').primaryKey(),
-    taskId: text('task_id').notNull(),
-    name: text('name').notNull(),
-    mime: text('mime').notNull(),
-    size: integer('size').notNull(),
-    createdAt: text('created_at').notNull(),
-  },
-  (table) => [index('idx_task_images_task').on(table.taskId)],
-);

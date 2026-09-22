@@ -1,98 +1,81 @@
 # ToDo
 
-A personal, dark weekly planner inspired by Tweek. The product name is used in the browser tab only. Week is the default working surface; the ruled day calendar remains available through a view switch. Its Monday–Friday columns, stacked weekend, and shared **Someday** list stack vertically on mobile.
+A personal, owner-only task application with a dark TickTick-inspired interface. Today opens first, with earlier unfinished tasks separated from today's work. The only application modes are List, Week, and 3-day.
 
-## Week view
-
-The default **Week** view has a plain task list and an optional focus line. Add a task, work on it, and check it off. Put anything you are not working on in collapsed **Later**; unfinished tasks from past weeks also wait there until you choose them again. Completed tasks sit in collapsed **Done**.
-
-Use **Days** only when work belongs on a specific date. A subtask can have its own work day within the parent feature's week. The date control in the task editor is optional. Tasks and the focus line persist in local development D1 and in the browser's offline outbox.
-
-Built with React, Tailwind CSS, Motion, Zustand, dnd-kit, Better Auth, Drizzle, Cloudflare Workers, and D1. Native route handlers in `app/api/` provide the backend; Drizzle queries the D1 binding directly. Vinext provides the React build and Next.js App Router integration. The app deploys directly to your own Cloudflare Worker and D1 database.
-
-## Use
-
-- Type on a blank line and press Enter or move focus away to save. Ctrl/Cmd+Enter adds a line within a task.
-- Paste a task, list, or Markdown into a blank task input. Every nonempty line becomes a peer task; indentation never creates nesting. Bullets, headings, and checked Markdown items are understood. Paste on the calendar background goes to Someday.
-- Task rows stay on one line and truncate long titles with an ellipsis. A note icon appears before the title. Click a task to open its compact editor. Edit the title and notes, attach images, select a date, or manage subtasks. Notes and image icons appear next to the task on the calendar.
-- Subtasks have exactly one level. They appear in the editor and, when given a work day, on that day in Days. A circular progress indicator on the parent shows completed and remaining subtasks.
-- Drag task text to reorder or move between days and Someday; on touchscreens, hold the text briefly before dragging. Subtasks stay attached to the feature and can each have their own work day. Drag subtasks to reorder within the editor. Keyboard users press Space, use arrow keys, then Space to drop or Escape to cancel.
-- Delete from the task editor or the bin on the right of a subtask. Undo stays inside the editor for subtasks and appears in a compact notification for tasks. It restores the deletion without reverting later edits. Desktop supports multi-selection; mobile keeps tap-to-open and touch drag.
-- Calendar completion controls sit on the right and appear on hover or keyboard focus on desktop; they stay visible on touch devices. Subtask completion sits on the left, with a separate bin on the right. Completed titles are struck through; the control's tooltip records the completion date. Click the control to reopen. Use the account menu to hide completed tasks.
-- Changes save to browser storage and sync automatically. Explicit Retry resolves paused conflicts; sign-in and existing offline/image support are retained.
-
-### Fresh database baseline
-
-`drizzle/0000_initial.sql` is the single initial migration for a **new, empty D1 database**. It creates the current task, image metadata and authentication schema, including one-level subtask triggers. It replaces the previous migration history and must not be applied over the old schema. The reset also starts a new browser offline storage namespace so old queued edits are not restored into the fresh database.
-
-If you recreate D1, update `database_id` in `wrangler.jsonc` before running `pnpm deploy`. This command applies the migration, builds and deploys in that order. Sign in again after the reset. Keep the existing Worker secrets and R2 binding.
-
-### Planner modules
-
-`app/page.tsx` is the route entry. `components/planner/` separates the session/offline gate (`planner-app`), Google sign-in (`sign-in`), navigation/account menu (`week-header`), task editor (`task-dialog`), and weekly orchestration (`planner`). Persistence remains in `hooks/use-planner.ts`; optional browser tool registration lives in `hooks/use-planner-tools.ts`.
-
-## Authentication
-
-Google OAuth is provided by Better Auth. `BETTER_AUTH_URL` accepts a comma-separated list of app origins, so custom domains and the Workers URL can be used simultaneously; sign-in stays on the domain you opened. Register each Google callback once. See [CLOUDFLARE.md](CLOUDFLARE.md#5-use-multiple-domains-at-the-same-time). Only the verified Google email matching `OWNER_EMAIL` can register or access the planner. Password login and account creation are disabled. No setup key is needed. The fresh database starts with no accounts, sessions or tasks.
-
-## Images
-
-Attach images or take a photo from the mobile editor. A compact thumbnail strip opens a full-screen viewer: pinch/scroll or double-click to zoom, drag to pan, Escape or tap the backdrop to close. Keyboard `+` / `-` zoom and `0` resets. Images are compressed before upload and stored privately in Cloudflare R2. See [CLOUDFLARE.md](CLOUDFLARE.md) for limits and Google Console URLs.
+React 19, TypeScript, Vinext, Tailwind, Motion, Zustand, dnd-kit, shadcn/ui (Base UI), Tiptap, rrule, Better Auth, Drizzle, Cloudflare Workers, D1, and private R2 storage.
 
 ## Local development
 
-Requires Node 22.13+ and pnpm 12.4.1. This is a single application: React/Vinext UI and native `app/api` route handlers, with no monorepo build layer. Development uses Node; production runs on Cloudflare Workers.
+Use Node 22.13+ and the pnpm version declared in `package.json`.
 
 ```sh
-corepack enable
-corepack prepare pnpm@12.4.1 --activate
-pnpm install --frozen-lockfile
+pnpm install
 cp .env.example .dev.vars
-# Set OWNER_EMAIL and generate a unique BETTER_AUTH_SECRET in .dev.vars.
+# Fill in your existing Google OAuth settings and owner email in .dev.vars.
 pnpm db:local
-pnpm dev
+pnpm dev --host 127.0.0.1 --port 3000
 ```
 
-The local database lives in `.wrangler/`; `.dev.vars` is ignored. This development branch sets the D1 binding's `remote` option to `false`, so `pnpm dev` uses the local database. `pnpm db:local` applies migrations only to local storage. The deployment scripts still require an explicit remote migration and should only be used after the preview is finalized.
+The rebuild uses the separate `todo-v2` local D1 identity and `drizzle-v2` migrations. It does not read, migrate, or reset the original planner database. Google OAuth must allow `http://localhost:3000/api/auth/callback/google`. The callback preserves `?task=…` links.
+
+`BETTER_AUTH_URL` accepts explicit comma-separated origins. Keep local origins in local configuration. Only a verified Google identity matching `OWNER_EMAIL` may create a user/session or access application APIs. There is no development authentication bypass.
+
+## UI foundation
+
+Application controls and surfaces use the shared shadcn components in `components/ui`, configured with the existing `base-nova` preset in `components.json`. Compose Button, Input, Textarea, Field, Select, Checkbox, Card, Alert, Dialog, DropdownMenu, Sheet, Calendar, ToggleGroup, Collapsible, Empty and Sonner for new UI. Do not introduce native select menus or raw application buttons/inputs in feature components.
+
+`SelectField` composes shadcn Select for controlled single-value fields; `Form` provides the semantic form boundary around shadcn Fields. Date-only strings are converted to local calendar dates at the picker boundary, without UTC shifting. `components/todo/primitives.tsx` adds the app's Browser Back handling to shadcn Dialog and Sheet. The hourly scheduling grid and Tiptap document remain specialized feature layouts.
+
+## Task behavior
+
+- All, Today, Next 7 Days, Inbox, Calendar, Completed; lists and sections; manual/date/title/creation sorting; date/list grouping.
+- Enter creates a literal title. Scheduling is explicit. Optional time always requires a date, with an IANA timezone.
+- Descriptions use Tiptap JSON. Their checkboxes are document content and never affect task counts or completion.
+- True subtasks support one level. Parent completion completes open children atomically. Reopening a parent preserves child states. Parent date changes preserve explicit child dates.
+- Move/Schedule menus complement drag and drop. Task rows have no handles. Desktop Ctrl/Command-click selects multiple tasks. Space/arrow keys/Space operate keyboard dragging. Touch dragging activates after a 280 ms hold with movement tolerance.
+- Toasts offer Undo; Ctrl/Command-Z outside an editor undoes the latest local action. Revision checks prevent Undo from overwriting a subsequent change.
+- Repeat rules support intervals, selected weekdays, monthly dates/ordinals, end dates/counts, and scheduled/completion bases. Scheduled instances use stable series/date identities; explicit exceptions and completed history survive scoped edits. Invalid monthly dates are skipped instead of overflowing.
+- Calendar tasks are compact start markers, without durations or resize handles. Calendar opens a day agenda with a seven-day selector on mobile and desktop; Week and 3-day grids remain available. Week scrolls horizontally within the calendar.
+
+## Persistence and synchronization
+
+`lib/core` is the shared domain layer used by the API and optimistic client. D1 stores versioned entity documents with indexed task scheduling/organization fields. A request-scoped D1 batch reads a consistent snapshot. Writes use a compare-and-swap guard with a SQL CHECK constraint: a failed revision guard throws and rolls back the entire batch, including children and the mutation receipt. Mutation IDs are bound to a SHA-256 request digest.
+
+The authenticated contract lives under `/api/v2`:
+
+- `GET /api/v2/sync`: versioned full snapshot, including tombstones.
+- `POST /api/v2/mutations`: typed task, organization, bulk, schedule, recurrence, preference and Undo commands with expected revisions and a unique mutation ID.
+- `PUT /api/v2/images/:id`: bounded, validated JPEG/PNG/WebP bytes for synchronized metadata.
+- `GET /api/v2/images/:id`: authenticated image streaming. R2 keys use the `v2/` prefix; there is no public bucket URL. Duplicated tasks and recurrence templates share immutable image objects with independent metadata.
+
+IndexedDB `todo-v2` holds the server snapshot, durable operation outbox and image blobs. Image metadata, binary data and upload jobs are committed together before the UI displays the attachment. Synchronization runs after edits, reconnect, focus and active periodic refresh. BroadcastChannel shares changes between tabs; Web Locks serialize synchronization. Conflicts preserve the local queue and offer Keep local / Use server. Expired sessions retain edits and expose sign-in recovery.
+
+The production build creates a versioned offline shell. Old API paths are removed, and the new API validates version 2, so obsolete clients cannot replay planner mutations. Images already downloaded to IndexedDB remain usable offline. Signing out requires queued changes to finish and then clears local data.
+
+## Verification
 
 ```sh
 pnpm check
+pnpm lint
 pnpm test
-pnpm test:api  # Requires the local dev server
-node tests/images.mjs # Private image API integration checks
-pnpm test:ui:browser # Chromium; requires local dev server
-pnpm test:todo:browser # Today positioning and clickable links
 pnpm build
+# With the dev server running:
+pnpm test:browser
+# For a real service-worker/offline-shell run:
+pnpm start --port 8787
+TODO_TEST_URL=http://localhost:8787 TODO_PWA=1 pnpm test:browser
 ```
 
-`wrangler.jsonc` configures Cloudflare. The build emits `dist/server/index.js`, `dist/server/wrangler.json`, and static assets. SQL migrations stay in `drizzle/` and are applied separately.
+Install the matching browser once with `pnpm exec playwright install chromium`. Browser tests use synthetic identities and task fixtures through network interception; the shipped application does not bypass authentication. Screenshots and the verification record are in `docs/qa` and `docs/ACCEPTANCE.md`.
 
-The API tests expect local `OWNER_EMAIL=owner@todo.test`, seed a signed local test session, and use temporary tasks in 2035, cleaning them up afterwards. They exercise authentication, validation, nested persistence, dates, revision conflicts, atomic tree moves, and deletion. The planner tests exercise request ordering and failure recovery. The calendar redesign is covered by state, day-drop, paste, migration, and API regression checks. `pnpm test:ui:browser` exercises the current calendar in Chromium: completion/reopening, separate subtask actions, mouse and touch reordering, cross-day subtree moves, deletion/Undo (including later edits), mobile selection removal, and responsive layout. It writes screenshots to `/tmp/todo-polish`. Install Chromium with `pnpm exec playwright install chromium` first. Older selection/offline browser suites contain selectors from the previous outline UI.
+Bindings are generated with `pnpm exec wrangler types db/bindings.d.ts --include-runtime false --strict-vars false`. `pnpm db:generate` writes proposed schema SQL to `drizzle-v2/generated` for review; migrations actually applied by Wrangler are the reviewed SQL files directly inside `drizzle-v2`.
 
-Schema changes belong in `db/schema.ts`. Run `pnpm db:generate` and inspect each new migration. Never rewrite migrations that have already been deployed.
+## Later hosted rollout
 
-## Deploy to Cloudflare
+No hosted rollout is part of this working branch. Keep the old branch, Worker and D1 database until verification is complete.
 
-Follow [CLOUDFLARE.md](CLOUDFLARE.md) for a fresh database, secrets, account setup, deployment, and custom domains. No OpenAI hosting integration is required. R2 stores private task images; KV and queues are unnecessary.
+1. Provision a **new** D1 database and replace the local placeholder database ID in `wrangler.jsonc`. Never point the new migrations at the original planner database.
+2. Use the new Worker name, explicitly configure its production origins and existing Google OAuth redirect, and set its authentication secrets. The private image bucket can be retained because new objects use a separate `v2/` prefix.
+3. Apply `drizzle-v2` to the new database, build, and deploy the matched frontend/backend together. Verify owner sign-in, private image access, offline recovery and two-device conflicts on the new origin before moving the production domain.
 
-An optional feature-detected WebMCP `list_week_tasks` tool reads the current week and Some day state. Browsers without WebMCP are unaffected. No native WebMCP validation context was available during this build.
-
-## Brand
-
-ToDo uses a near-black lowercase t on a lavender rounded square, matching the planner’s account button. Vector assets: [logo](public/todo.svg) and [favicon](public/favicon.svg). Run `pnpm icons` to regenerate all website, Apple, maskable and Chrome extension icons from the shared SVG. The planner keeps its working surface free of product branding.
-
-### Typography
-
-The font stack prefers locally installed SuisseIntl Regular/Bold and falls back to bundled Inter. SuisseIntl webfont files are not included; supply those assets to make its appearance consistent across devices. Mobile uses a compact month heading and the calendar button retains the current week number. The task dialog scrolls with its scrollbar hidden.
-
-## Browser extension
-
-See [extension/README.md](extension/README.md) to install or reload the ToDo toolbar panel after deployment. The panel uses the live app; no separate UI build is needed.
-
-## Narrow screens and links
-
-Up to 900px wide, the week is stacked and opens at today’s heading after tasks/fonts load. It positions once per visit to the current week, clearing the pinned translucent toolbar with a soft background blur, without moving the page on edits or scrolling other weeks. Desktop keeps the calendar grid.
-
-HTTP(S) and `www.` links in task titles, subtasks and notes use a dotted underline. Ctrl-click (Cmd-click on Mac) opens a new tab; a regular click edits. Tab to a link and press Enter for keyboard access. Description/title editors show linked text when unfocused and plain editable text while typing.
-
-The ToDo deployment configuration uses `todo`, `todo-images`, and the `todo.prajwal.sh` / `todo.prajwalreddy-dev.workers.dev` domains. **Cloudflare resources are not renamed by changing this file.** Follow [CLOUDFLARE.md](CLOUDFLARE.md) to provision the fresh database and configure secrets/domain/OAuth before deployment. The stable browser storage identity is retained to preserve pending edits on an existing origin.
+The exact product specification is preserved in `docs/REBUILD-SPEC.md`; reference observations are in `docs/reference/NOTES.md`.
