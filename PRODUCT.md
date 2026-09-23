@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-Delegated by user: React, Vite, TypeScript, Hono, Bun, Drizzle ORM, SQLite, Tailwind CSS, TanStack Query, Zustand, installed shadcn/ui registry components (Radix), Motion. Vite is used instead of also running Next.js to avoid redundant frameworks and hosting cost.
+React, TypeScript, Vinext, Cloudflare Workers and D1, Better Auth with Google OAuth, Tailwind CSS, TanStack Query, Zustand, Radix-based shadcn/ui components, and Motion. The original Bun/Hono/SQLite backend has been replaced by Vinext route handlers and D1.
 
 ## Users
 
@@ -20,7 +20,7 @@ Capture tasks quickly, organize them by project, reorder tasks and check subtask
 
 ## Capabilities and Constraints
 
-Email and password accounts. Optional task dates and times, with Today and an Upcoming week strip. No task priorities, reminders, or monthly calendar. Minimal cost and UI. User explicitly requested no questions and delegated all decisions.
+Google OAuth for the verified owner and a temporary demo workspace. Optional task dates and times, with Today and an Upcoming week strip. No task priorities, reminders, or monthly calendar. Minimal cost and UI. User explicitly requested no questions and delegated all decisions.
 
 ## Brand Commitments
 
@@ -28,7 +28,7 @@ Todoist-style task organization, with restrained TickTick-inspired interface det
 
 ## Assumptions selected for this build
 
-Name: Thread. Inbox, Today, and Upcoming are the smart lists. Today includes overdue tasks; Upcoming shows the selected date. Archived projects are excluded from these date views. New tasks default to Inbox even when captured from a project; Today and Upcoming capture prefill the relevant date. Completed tasks stay in a collapsed, searchable group in the current list, with 20 tasks per page. Projects support archive, restore, deletion that returns tasks to Inbox, and random selection from the available project colors. Tasks support notes, sortable subtasks, searchable project moves, duplication, optional scheduling, and To do / In progress / Done status. A list/kanban toggle, search, inline completion history, keyboard shortcuts, and a local demo support the core workflow. SQLite persists accounts and tasks on a single server. No paid third-party service is required. New accounts start empty; example content is only in a labeled demo.
+Name: Thread. Inbox, Today, and Upcoming are the smart lists. Today includes overdue tasks; Upcoming shows the selected date. Archived projects are excluded from these date views. New tasks default to Inbox even when captured from a project; Today and Upcoming capture prefill the relevant date. Completed tasks stay in a collapsed, searchable group in the current list, with 20 tasks per page. Projects support archive, restore, deletion that returns tasks to Inbox, and random selection from the available project colors. Tasks support notes, sortable subtasks, searchable project moves, duplication, optional scheduling, and To do / In progress / Done status. A list/kanban toggle, search, inline completion history, keyboard shortcuts, and a local demo support the core workflow. Cloudflare D1 persists owner and demo workspaces. No paid third-party service is required. New accounts start empty; example content is only in a labeled demo.
 
 ## Product Principles
 

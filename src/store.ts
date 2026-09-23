@@ -1,4 +1,5 @@
 import { toast } from "sonner";
+import { authClient } from "@/lib/auth-client";
 import { create } from "zustand";
 import {
   fetchWorkspace,
@@ -33,7 +34,6 @@ type Store = Workspace & {
   savePreferences: (
     patch: Partial<{ sidebarCollapsed: boolean; layout: "list" | "board" }>,
   ) => Promise<void>;
-  login: (email: string, password: string, register: boolean) => Promise<void>;
   logout: () => Promise<void>;
   reload: () => Promise<void>;
   commit: (next: Workspace) => Promise<boolean>;
@@ -127,24 +127,9 @@ export const useStore = create<Store>((set, get) => ({
       set({ preferencesBusy: false });
     }
   },
-  login: async (email, password, register) => {
-    const { user } = await api(`/auth/${register ? "register" : "login"}`, {
-      method: "POST",
-      body: JSON.stringify({ email, password }),
-    });
-    const data = await fetchWorkspace();
-    set({
-      ...workspaceSchema.parse(data.workspace),
-      ...data.preferences,
-      revision: data.revision,
-      user,
-      mode: "account",
-      view: "inbox",
-      syncError: null,
-    });
-  },
   logout: async () => {
     if (get().busy) return;
+    if (get().mode === "account") await authClient.signOut();
     if (get().mode === "account" || get().mode === "demo")
       await api("/logout", { method: "POST", body: "{}" });
     queryClient.clear();

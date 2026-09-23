@@ -1,14 +1,6 @@
-import { Input } from "@/src/components/ui/input";
-import { Label } from "@/src/components/ui/label";
-import {
-  ArrowRight,
-  Check,
-  Eye,
-  EyeOff,
-  ListChecks,
-  LoaderCircle,
-} from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { authClient } from "@/lib/auth-client";
+import { ArrowRight, Check, ListChecks, LoaderCircle } from "lucide-react";
+import { useState } from "react";
 import { useStore } from "../store";
 import { Button } from "./ui/button";
 export function Logo({ small = false }: { small?: boolean }) {
@@ -29,22 +21,24 @@ export function Logo({ small = false }: { small?: boolean }) {
   );
 }
 export function Auth() {
-  const { login, demo } = useStore();
-  const [register, setRegister] = useState(false);
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [visible, setVisible] = useState(false);
+  const { demo } = useStore();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setError("");
+  async function signIn() {
     setLoading(true);
+    setError("");
     try {
-      await login(email, password, register);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Unable to sign in.");
-    } finally {
+      const result = await authClient.signIn.social({
+        provider: "google",
+        callbackURL: "/",
+        errorCallbackURL: "/?error=google",
+      });
+      if (result.error) {
+        setError("Google sign-in is unavailable. Please try again.");
+        setLoading(false);
+      }
+    } catch {
+      setError("Could not connect. Please try again.");
       setLoading(false);
     }
   }
@@ -54,80 +48,19 @@ export function Auth() {
         <Logo />
         <main className="auth-form-wrap w-full max-w-[350px] m-[auto] p-[65px_0] max-[760px]:p-[55px_0] max-[760px]:max-w-[360px]">
           <div className="auth-heading [&_h1]:text-[30px] [&_h1]:leading-[1.25] [&_h1]:font-[620] [&_h1]:tracking-[-0.8px] [&_h1]:max-w-[14ch] [&_p]:text-[13px] [&_p]:leading-[1.9] [&_p]:text-muted-foreground [&_p]:mt-[16px] [&_p]:max-w-[38ch] max-[760px]:[&_h1]:text-[31px] max-[760px]:[&_p]:text-[14px]">
-            <h1>{register ? "Create account" : "Sign in"}</h1>
+            <h1>Sign in</h1>
           </div>
-          <form
-            onSubmit={submit}
-            className="auth-form flex flex-col gap-[22px] mt-[34px] [&_[data-slot=label]]:flex [&_[data-slot=label]]:flex-col [&_[data-slot=label]]:gap-[10px] [&_[data-slot=label]]:[align-items:stretch] [&_input]:h-[44px] [&_input]:bg-[var(--card)] [&_input]:border-[color:var(--border)] [&_>_[data-slot=button]]:h-[42px] [&_>_[data-slot=button]]:mt-[3px] [&_>_[data-slot=button]]:relative [&_>_[data-slot=button]_>_svg:last-child:not(.spin)]:absolute [&_>_[data-slot=button]_>_svg:last-child:not(.spin)]:right-[14px] max-[760px]:[&_[data-slot=label]]:text-[13px] max-[760px]:[&_input]:h-[45px] max-[760px]:[&_>_[data-slot=button]]:h-[44px]"
-          >
-            <Label>
-              Email
-              <Input
-                type="email"
-                autoComplete="email"
-                placeholder="you@example.com"
-                required
-                maxLength={254}
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-              />
-            </Label>
-            <Label>
-              Password
-              <span className="password-field relative [&_input]:pr-[42px] [&_[data-slot=button]]:absolute [&_[data-slot=button]]:right-[7px] [&_[data-slot=button]]:top-[8px] [&_[data-slot=button]]:w-[28px] [&_[data-slot=button]]:h-[28px] [&_[data-slot=button]]:p-[0] [&_[data-slot=button]]:text-muted-foreground">
-                <Input
-                  type={visible ? "text" : "password"}
-                  autoComplete={register ? "new-password" : "current-password"}
-                  minLength={10}
-                  maxLength={128}
-                  placeholder={
-                    register ? "At least 10 characters" : "Your password"
-                  }
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-                <Button
-                  variant="ghost"
-                  type="button"
-                  onClick={() => setVisible(!visible)}
-                  aria-label={visible ? "Hide password" : "Show password"}
-                >
-                  {visible ? <EyeOff size={17} /> : <Eye size={17} />}
-                </Button>
-              </span>
-            </Label>
-            {error && (
-              <p
-                className="form-error text-[color:var(--destructive-foreground)] text-[12px] leading-[1.7]"
-                role="alert"
-              >
-                {error}
+          <div className="mt-[34px]">
+            <Button className="w-full h-[44px] text-[13px]" disabled={loading} onClick={() => void signIn()}>
+              {loading ? <LoaderCircle className="spin [animation:spin_1s_linear_infinite]" size={17} /> : null}
+              Continue with Google <ArrowRight size={16} />
+            </Button>
+            {(error || (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("error"))) && (
+              <p className="form-error text-[color:var(--destructive-foreground)] text-[12px] leading-[1.7] mt-[14px]" role="alert">
+                {error || "Could not sign in. Use the Google account linked to this workspace."}
               </p>
             )}
-            <Button disabled={loading} type="submit">
-              {loading ? (
-                <LoaderCircle
-                  className="spin [animation:spin_1s_linear_infinite]"
-                  size={17}
-                />
-              ) : null}
-              {register ? "Create account" : "Sign in"}
-              {!loading && <ArrowRight size={16} />}
-            </Button>
-          </form>
-          <p className="auth-switch text-[12px] text-muted-foreground [text-align:center] mt-[24px] [&_[data-slot=button]]:text-[color:var(--primary-text)] [&_[data-slot=button]]:text-[12px] [&_[data-slot=button]]:h-[auto] [&_[data-slot=button]]:p-[0_0_0_3px] [&_[data-slot=button]]:bg-[transparent] [&_[data-slot=button]:hover]:[text-decoration:underline] [&_[data-slot=button]:hover]:[text-underline-offset:3px]">
-            {register ? "Already have an account?" : "New to Thread?"}{" "}
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setRegister(!register);
-                setError("");
-              }}
-            >
-              {register ? "Sign in" : "Create an account"}
-            </Button>
-          </p>
+          </div>
           <div className="auth-divider flex items-center gap-[14px] mt-[34px] text-[color:var(--subtle-foreground)] text-[11px] whitespace-nowrap [&:before]:[content:''] [&:before]:h-[1px] [&:before]:bg-[var(--border)] [&:before]:flex-1 [&:after]:[content:''] [&:after]:h-[1px] [&:after]:bg-[var(--border)] [&:after]:flex-1">
             <span>or take a look around</span>
           </div>

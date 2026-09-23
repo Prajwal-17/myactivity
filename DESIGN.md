@@ -127,7 +127,7 @@ components:
 
 Thread is dark-only by explicit user direction. Graphite surfaces, near-white task text, and a warm coral accent create a familiar, refined task interface. Todoist informs the organization and TickTick informs the restrained action color. Optional scheduling and list/board views extend this operational workspace without changing its identity.
 
-The foundation is installed shadcn/ui registry components using Radix primitives. Components are owned in `src/components/ui`; application-specific compositions sit one directory above. Customize semantic tokens and component variants rather than recreating native controls throughout the application. Style compositions with Tailwind utilities; global CSS holds tokens, shared base rules, and keyframes.
+The foundation is installed shadcn/ui registry components using Radix primitives, now hosted inside Vinext. Components are owned in `src/components/ui`; application-specific compositions sit one directory above. Customize semantic tokens and component variants rather than recreating native controls throughout the application. Style compositions with Tailwind utilities; global CSS holds tokens, shared base rules, and keyframes.
 
 ## Colors
 

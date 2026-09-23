@@ -26,7 +26,7 @@ export function verifyRequest(request: Request) {
     throw new ApiError(415, 'Expected JSON.');
   if (
     Number(request.headers.get('content-length')) >
-    (image ? 5 * 1024 * 1024 : 1024 * 1024)
+    (image ? 5 * 1024 * 1024 : new URL(request.url).pathname === '/api/workspace' ? 2_000_000 : 1024 * 1024)
   )
     throw new ApiError(413, 'Request is too large.');
 }
