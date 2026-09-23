@@ -28,6 +28,13 @@ import {
 } from '@/lib/core/types';
 import { ActionMenu, Modal } from './primitives';
 import { useUI } from '@/lib/ui-store';
+import {
+  dropTargetClass,
+  formRowClass,
+  iconButtonClass,
+  modalActionsClass,
+  primaryButtonClass,
+} from './styles';
 export type Dispatch = (command: Command, message?: string) => Promise<void>;
 export type OrgEditing =
   | { kind: 'lists'; value: List }
@@ -47,7 +54,7 @@ export function newOrganization(
     kind,
     value: {
       ...shared,
-      color: '#5b91f5',
+      color: 'oklch(0.58 0.015 100)',
       icon: 'list',
       archived: false,
       showCompleted: false,
@@ -110,7 +117,7 @@ export function OrganizationDialog({
         </Field>
         {value.kind === 'lists' && (
           <>
-            <div className="form-row">
+            <div className={formRowClass}>
               <Field>
                 <FieldLabel htmlFor="organization-field-2">Color</FieldLabel>
                 <Input
@@ -159,12 +166,20 @@ export function OrganizationDialog({
             </SelectField>
           </Field>
         )}
-        {error && <p role="alert">{error}</p>}
-        <div className="modal-actions">
+        {error && (
+          <p role="alert" className="mt-2 text-xs text-destructive">
+            {error}
+          </p>
+        )}
+        <div className={modalActionsClass}>
           <Button variant="ghost" type="button" onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="default" className="primary" type="submit">
+          <Button
+            variant="default"
+            className={primaryButtonClass}
+            type="submit"
+          >
             Save
           </Button>
         </div>
@@ -216,13 +231,13 @@ export function ListItem({
       }}
       {...sortable.attributes}
       {...sortable.listeners}
-      className={`sidebar-list ${ui.view === list.id ? 'active' : ''} ${sortable.isOver ? 'drop-over' : ''}`}
+      className={`group/sidebar-list flex min-h-9 touch-pan-y items-center rounded-md focus-visible:outline-2 focus-visible:outline-ring ${ui.view === list.id ? 'bg-sidebar-accent' : ''} ${sortable.isOver ? dropTargetClass : ''}`}
     >
       <Button
         variant="ghost"
-        className="sidebar-link"
+        className="relative flex min-h-9 min-w-0 flex-1 justify-start gap-3 rounded-md px-2.5 py-0 text-left text-sm font-medium text-sidebar-foreground transition-colors hover:bg-surface hover:text-foreground [&_small]:text-[10px] [&_small]:font-normal [&_small]:text-muted-foreground [&_span]:min-w-0 [&_span]:flex-1 [&_span]:truncate [&_svg]:saturate-[.4]"
         onClick={() =>
-          ui.set({ view: list.id, mode: 'list', drawer: false, selection: [] })
+          ui.set({ view: list.id, drawer: false, selection: [] })
         }
       >
         <ListIcon size={17} style={{ color: list.color }} />
@@ -237,15 +252,6 @@ export function ListItem({
             action: () => onEdit({ kind: 'lists', value: list }),
           },
           { label: 'Duplicate list', action: () => onDuplicate(list) },
-          {
-            label: list.showCompleted ? 'Hide completed' : 'Show completed',
-            action: () =>
-              void dispatch({
-                type: 'organization.put',
-                entity: 'lists',
-                value: { ...list, showCompleted: !list.showCompleted },
-              }),
-          },
           {
             label: list.archived ? 'Unarchive' : 'Archive',
             action: () =>
@@ -268,6 +274,7 @@ export function ListItem({
               ),
           },
         ]}
+        triggerClassName="w-[23px] opacity-0 group-hover/sidebar-list:opacity-100 group-focus-within/sidebar-list:opacity-100 max-[1199px]:h-10 max-[1199px]:w-8 max-[1199px]:opacity-60"
       >
         <MoreHorizontal size={15} />
       </ActionMenu>
@@ -304,12 +311,12 @@ export function Organization({
     />
   );
   return (
-    <div className="organization">
-      <div className="sidebar-caption">
+    <div className="flex-1 px-1 pt-3">
+      <div className="mb-1 flex min-h-8 items-center justify-between px-2.5 text-[10px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
         <span>{archived ? 'Archived lists' : 'Lists'}</span>
         <Button
           variant="ghost"
-          className="icon-button"
+          className={iconButtonClass}
           aria-label="Add list"
           onClick={() => onEdit(newOrganization('lists'))}
         >
@@ -320,7 +327,7 @@ export function Organization({
       {!lists.length && (
         <Button
           variant="ghost"
-          className="sidebar-empty"
+          className="block px-3 py-[19px] text-left leading-[1.8] text-muted-foreground [&_span]:text-signal"
           onClick={() => onEdit(newOrganization('lists'))}
         >
           Organize your tasks
@@ -330,7 +337,7 @@ export function Organization({
       )}
       <Button
         variant="ghost"
-        className="archived-toggle"
+        className="flex items-center gap-[7px] px-3 py-[17px] text-[11px] text-muted-foreground hover:text-foreground"
         onClick={() => setArchived(!archived)}
       >
         <Archive size={14} />
@@ -357,7 +364,7 @@ export function SectionDrop({
       {...attributes}
       {...listeners}
       style={{ transform: CSS.Transform.toString(transform), transition }}
-      className={isOver ? 'drop-over' : ''}
+      className={`focus-visible:outline-2 focus-visible:outline-ring ${isOver ? dropTargetClass : ''}`}
     >
       {children}
     </div>

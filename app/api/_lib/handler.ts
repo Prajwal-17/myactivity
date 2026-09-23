@@ -1,6 +1,6 @@
+import { getDb, type Database } from '@/db';
 import { isOwner } from '@/lib/owner';
 import { env } from 'cloudflare:workers';
-import { getDb, type Database } from '@/db';
 import { getAuth } from './auth';
 import { ApiError, verifyRequest } from './http';
 export type Context = { db: Database; env: Cloudflare.Env };
@@ -18,7 +18,7 @@ export async function handle(
         headers: request.headers,
       });
       if (!isOwner(session?.user, env.OWNER_EMAIL))
-        throw new ApiError(401, 'Sign in to synchronize your tasks.');
+        throw new ApiError(401, 'Sign in to access your tasks.');
     }
     const response = await action({ db: getDb(env.DB), env });
     response.headers.set('Cache-Control', 'no-store');

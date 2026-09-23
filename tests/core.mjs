@@ -397,7 +397,9 @@ create('trash-parent');
 create('trash-child', { parentId: 'trash-parent' });
 run({ type: 'task.delete', ids: ['trash-child'] });
 assert(
-  !visibleTasks(state, 'all', '2026-09-22').some((t) => t.id === 'trash-child'),
+  !visibleTasks(state, 'inbox', '2026-09-22').some(
+    (t) => t.id === 'trash-child',
+  ),
 );
 console.log(
   'Attachments: subtask duplication, recurrence templates, per-occurrence deletion/Undo and recurring list duplication passed.',
@@ -486,10 +488,10 @@ const bulkWontDo = run({
   ids: ['Zulu', 'Alpha'],
   status: 'wont-do',
 });
-assert.equal(visibleTasks(state, 'completed', '2026-09-22').length, 2);
+assert.equal(visibleTasks(state, 'checks-list', '2026-09-22').length, 2);
 run({ type: 'undo', changes: bulkWontDo.inverse });
 run({ type: 'organization.delete', entity: 'lists', id: 'checks-list' });
-assert.equal(visibleTasks(state, 'all', '2026-09-22').length, 0);
+assert.equal(visibleTasks(state, 'checks-list', '2026-09-22').length, 0);
 run({ type: 'task.restore', ids: ['Zulu', 'Alpha'] });
 assert(state.tasks.every((t) => !t.deletedAt && t.listId === 'inbox'));
 console.log(

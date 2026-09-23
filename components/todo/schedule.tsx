@@ -10,6 +10,13 @@ import { Repeat2, Sun, Sunrise, CalendarDays, X } from 'lucide-react';
 import { addDays, today, weekStart, validDate } from '@/lib/core/dates';
 import type { RepeatRule } from '@/lib/core/types';
 import { Modal } from './primitives';
+import {
+  formHintClass,
+  formRowClass,
+  iconButtonClass,
+  modalActionsClass,
+  primaryButtonClass,
+} from './styles';
 // Bridge date-only strings to the picker's local calendar without UTC conversion.
 function calendarDate(value: string) {
   const [year, month, day] = value.split('-').map(Number);
@@ -38,8 +45,13 @@ export function ScheduleDialog({
     [clock, setClock] = useState(time ?? ''),
     [month, setMonth] = useState((date ?? now).slice(0, 7));
   return (
-    <Modal open onClose={onClose} title="Schedule" className="schedule-dialog">
-      <div className="date-shortcuts">
+    <Modal
+      open
+      onClose={onClose}
+      title="Schedule"
+      className="w-[min(374px,calc(100vw-24px))] [&_[data-modal-body]]:pt-0 max-[767px]:[&_[data-modal-body]]:pb-[18px]"
+    >
+      <div className="mt-1 mb-3 flex justify-between gap-1.5">
         {[
           { name: 'Today', date: now, icon: Sun },
           { name: 'Tomorrow', date: addDays(now, 1), icon: Sunrise },
@@ -52,6 +64,7 @@ export function ScheduleDialog({
           <Button
             variant="ghost"
             key={v.name}
+            className="h-[53px] min-w-0 flex-1 flex-col gap-[3px] rounded-lg px-1.5 py-1 text-signal hover:bg-primary/10 [&_span]:text-[11px] [&_span]:text-muted-foreground"
             onClick={() => {
               setSelected(v.date);
               setMonth(v.date.slice(0, 7));
@@ -73,7 +86,7 @@ export function ScheduleDialog({
         }}
         weekStartsOn={weekStarts}
         today={calendarDate(now)}
-        className="schedule-calendar w-full bg-transparent p-0 [--cell-size:2rem]"
+        className="mx-auto mb-[11px] w-[308px]! max-w-full bg-transparent p-0 text-xs [--cell-radius:7px] [--cell-size:36px]! [&_.rdp-day_button]:min-w-0 [&_.rdp-day_button]:rounded-[7px] [&_.rdp-month]:gap-2 [&_.rdp-month_caption]:text-foreground [&_.rdp-week]:mt-0.5 [&_.rdp-weekday]:text-[11px] [&_.rdp-weekday]:text-muted-foreground [&_.rdp-day[data-today=true]:not([data-selected=true])_button]:text-signal max-[767px]:w-[min(100%,308px)]! max-[767px]:[--cell-size:2.5rem]!"
       />
       <Field>
         <FieldLabel htmlFor="schedule-field-0">Date</FieldLabel>
@@ -87,8 +100,10 @@ export function ScheduleDialog({
       </Field>
       <Field>
         <FieldLabel htmlFor="schedule-field-1">Time</FieldLabel>
-        <small>Optional · {timezone}</small>
-        <div className="inline-field">
+        <small className="text-[10px] text-muted-foreground">
+          Optional · {timezone}
+        </small>
+        <div className="flex items-center gap-2 [&>input]:min-w-0 [&>input]:flex-1">
           <Input
             id="schedule-field-1"
             aria-label="Planned time"
@@ -99,7 +114,7 @@ export function ScheduleDialog({
           />
           <Button
             variant="ghost"
-            className="icon-button"
+            className={iconButtonClass}
             aria-label="Remove time"
             onClick={() => setClock('')}
           >
@@ -107,7 +122,7 @@ export function ScheduleDialog({
           </Button>
         </div>
       </Field>
-      <div className="modal-actions">
+      <div className={`${modalActionsClass} border-t border-border pt-3`}>
         <Button
           variant="ghost"
           onClick={() => {
@@ -119,7 +134,7 @@ export function ScheduleDialog({
         </Button>
         <Button
           variant="default"
-          className="primary"
+          className={primaryButtonClass}
           disabled={!validDate(selected)}
           onClick={() => {
             onSave(selected, clock || null);
@@ -158,7 +173,7 @@ export function RepeatDialog({
   const patch = (p: Partial<RepeatRule>) => setValue((v) => ({ ...v, ...p }));
   return (
     <Modal open onClose={onClose} title="Repeat">
-      <div className="repeat-intro">
+      <div className="mt-1.5 mb-4 flex items-center gap-[9px] text-xs text-signal">
         <Repeat2 size={18} />
         <span>Build a little consistency.</span>
       </div>
@@ -192,7 +207,7 @@ export function RepeatDialog({
           )}
         </SelectField>
       </Field>
-      <div className="form-row">
+      <div className={formRowClass}>
         <Field>
           <FieldLabel htmlFor="schedule-field-3">Every</FieldLabel>
           <Input
@@ -227,11 +242,12 @@ export function RepeatDialog({
         </Field>
       </div>
       {['weekly', 'monthly'].includes(value.frequency) && (
-        <div className="weekday-buttons">
+        <div className="my-2 flex justify-between gap-1.5">
           {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((d, i) => (
             <Button
               variant="ghost"
               key={i}
+              className="size-[31px] rounded-full border border-border text-[11px] aria-pressed:border-primary/40 aria-pressed:bg-primary/20 aria-pressed:text-primary max-[767px]:size-9"
               aria-label={
                 [
                   'Monday',
@@ -260,7 +276,7 @@ export function RepeatDialog({
         </div>
       )}
       {value.frequency === 'monthly' && (
-        <div className="form-row">
+        <div className={formRowClass}>
           <Field>
             <FieldLabel htmlFor="schedule-field-5">Monthly rule</FieldLabel>
             <SelectField
@@ -366,12 +382,12 @@ export function RepeatDialog({
           onChange={(e) => patch({ count: Number(e.target.value) })}
         />
       )}
-      <p className="form-hint">
+      <p className={formHintClass}>
         New occurrences start with unchecked description checkboxes and
         unfinished subtasks. Dates such as the 31st skip months without that
         date.
       </p>
-      <div className="modal-actions">
+      <div className={modalActionsClass}>
         <Button
           variant="ghost"
           onClick={() => {
@@ -383,7 +399,7 @@ export function RepeatDialog({
         </Button>
         <Button
           variant="default"
-          className="primary"
+          className={primaryButtonClass}
           onClick={() => {
             onSave(value);
             onClose();

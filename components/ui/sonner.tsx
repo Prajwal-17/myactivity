@@ -12,7 +12,7 @@ export function Toaster(props: ToasterProps) {
   return (
     <Sonner
       theme="dark"
-      className="toaster group"
+      className="toaster group max-[600px]:w-[calc(100%-2rem)]!"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

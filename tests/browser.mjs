@@ -109,6 +109,7 @@ command({
   },
 });
 await mkdir('docs/qa', { recursive: true });
+await mkdir('.impeccable/review', { recursive: true });
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({
   viewport: { width: 1440, height: 900 },
@@ -168,7 +169,7 @@ await context.route('**/api/v2/**', async (route) => {
       ? route.fulfill({ body: bytes, contentType: 'image/png' })
       : route.fulfill({ status: 404, json: { error: 'Not uploaded' } });
   }
-  if (path === '/api/v2/sync') return route.fulfill({ json: server });
+  if (path === '/api/v2/snapshot') return route.fulfill({ json: server });
   if (path === '/api/v2/mutations') {
     const op = route.request().postDataJSON();
     try {
@@ -193,7 +194,7 @@ try {
   await page.goto(process.env.TODO_TEST_URL ?? 'http://localhost:3000/', {
     waitUntil: 'networkidle',
   });
-  await page.getByRole('heading', { name: 'Today', exact: true }).waitFor();
+  await page.getByRole('heading', { name: 'Inbox', exact: true }).waitFor();
   assert.equal(
     await page.getByText('Description checklist item', { exact: true }).count(),
     0,
@@ -204,6 +205,9 @@ try {
     .click();
   await page.getByLabel('Task title', { exact: true }).waitFor();
   await page.getByText('Description checklist item', { exact: true }).waitFor();
+  await page.setViewportSize({ width: 1586, height: 992 });
+  await screenshot({ path: '.impeccable/review/hero-repro.png' });
+  await page.setViewportSize({ width: 1440, height: 900 });
   await screenshot({ path: 'docs/qa/1440-detail.png' });
   await page
     .getByLabel('Add subtask', { exact: true })
@@ -310,7 +314,7 @@ try {
     .fill('QA section');
   await page.getByRole('button', { name: 'Save', exact: true }).click();
   await page.getByText('QA section', { exact: true }).waitFor();
-  await page.getByRole('button', { name: 'Tasks', exact: true }).click();
+  await page.getByRole('button', { name: /^Today/ }).click();
   const keyboardRow = page.getByRole('button', {
     name: 'Task: A few things for the weekend',
     exact: true,
@@ -551,7 +555,10 @@ try {
     );
 
     if (width === 360) {
-      await page.locator('.detail-date').click();
+      await page
+        .getByRole('dialog', { name: 'Task details', exact: true })
+        .getByRole('button', { name: /Due date/ })
+        .click();
       await page
         .getByRole('dialog', { name: 'Schedule', exact: true })
         .waitFor();
@@ -591,10 +598,17 @@ try {
         .getByRole('navigation', { name: 'Mobile navigation' })
         .getByRole('button', { name: 'Calendar', exact: true })
         .click();
-    else
+    else if (width < 1200) {
       await page
-        .getByRole('button', { name: 'Calendar navigation', exact: true })
+        .getByRole('button', { name: 'Open lists', exact: true })
         .click();
+      await page
+        .getByRole('dialog', { name: 'Lists', exact: true })
+        .getByRole('button', { name: /^Calendar/ })
+        .click();
+    }
+    else
+      await page.getByRole('button', { name: /^Calendar/ }).click();
 
     assert.equal(await page.locator('.week-strip-day').count(), 7);
     await page.getByRole('button', { name: 'Next week', exact: true }).click();
@@ -623,10 +637,12 @@ try {
       0,
     );
     await screenshot({ path: `docs/qa/${width}-profile.png` });
-    assert.equal(
-      await page.getByRole('button', { name: 'Add a task', exact: true }).count(),
-      0,
-    );
+    const profileAdd = page.getByRole('button', {
+      name: 'Add a task',
+      exact: true,
+    });
+    assert.equal(await profileAdd.count(), 1);
+    assert(await profileAdd.isDisabled());
     if (width < 768)
       await page
         .getByRole('navigation', { name: 'Mobile navigation' })
@@ -722,65 +738,6 @@ try {
   await page.setViewportSize({ width: 390, height: 540 });
   await page.getByLabel('Add task', { exact: true }).focus();
   await screenshot({ path: 'docs/qa/390-keyboard-viewport.png' });
-  if (process.env.TODO_PWA) {
-    await page.evaluate(() => navigator.serviceWorker.ready);
-    await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-    const versionedCaches = await page.evaluate(() => caches.keys());
-    assert(versionedCaches.some((k) => k.startsWith('todo-v2-shell-')));
-    assert(!versionedCaches.includes('todo-v2-shell-stale'));
-    await context.setOffline(true);
-    await page
-      .getByLabel('Add task', { exact: true })
-      .fill('Offline reload survives');
-    await page.getByLabel('Add task', { exact: true }).press('Enter');
-    await page
-      .getByRole('button', {
-        name: 'Task: Offline reload survives',
-        exact: true,
-      })
-      .waitFor();
-    await page
-      .getByRole('button', {
-        name: 'Task: Prepare the first draft',
-        exact: true,
-      })
-      .click();
-    await page.getByLabel('Attach images', { exact: true }).setInputFiles({
-      name: 'qa-image.png',
-      mimeType: 'image/png',
-      buffer: await readFile('public/icon-192.png'),
-    });
-    await page
-      .getByRole('button', { name: 'Open image qa-image.png', exact: true })
-      .waitFor();
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    await page
-      .getByRole('button', { name: 'Open image qa-image.png', exact: true })
-      .waitFor();
-    await page
-      .getByRole('button', { name: 'Open image qa-image.png', exact: true })
-      .click();
-    await page.getByRole('dialog', { name: 'Image', exact: true }).waitFor();
-    await screenshot({ path: 'docs/qa/offline-image-viewer.png' });
-    await page
-      .getByRole('button', { name: 'Close dialog', exact: true })
-      .click();
-    await page
-      .getByRole('button', { name: 'Close task details', exact: true })
-      .click();
-    await page
-      .getByRole('button', {
-        name: 'Task: Offline reload survives',
-        exact: true,
-      })
-      .waitFor();
-    await screenshot({ path: 'docs/qa/offline-reload.png' });
-    await context.setOffline(false);
-    await settled(() =>
-      server.tasks.some((t) => t.title === 'Offline reload survives'),
-    );
-    await settled(() => imageUploads.size === 1);
-  }
   assert.equal(errors.length, 0, errors.join('\n'));
   await writeFile(
     'docs/qa/browser-results.json',
@@ -788,7 +745,7 @@ try {
       {
         passed: true,
         uiFoundation: 'shadcn/ui base-nova',
-        productionPwa: !!process.env.TODO_PWA,
+        productionPwa: false,
         dragInputs: ['mouse', 'keyboard', 'touch'],
         testedAt: new Date().toISOString(),
         widths: [360, 390, 768, 1024, 1440, 1920],

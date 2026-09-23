@@ -45,3 +45,6 @@ dist/
 !.env.example
 
 wrangler.cloudflare.jsonc
+
+.agents/
+.impeccable/

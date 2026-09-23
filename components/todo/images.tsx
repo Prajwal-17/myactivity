@@ -10,15 +10,16 @@ import {
   useControls,
 } from 'react-zoom-pan-pinch';
 import { compressImage } from '@/lib/compress-image';
-import { imageBlob, enqueueImage } from '@/lib/offline';
+import { imageBlob, uploadImage } from '@/lib/data';
 import { taskImages } from '@/lib/core/images';
 import { base, type Snapshot, type TaskImage } from '@/lib/core/types';
 import type { Dispatch } from './organization';
 import { Modal } from './primitives';
+import { iconButtonClass } from './styles';
 function ZoomButtons() {
   const { zoomIn, zoomOut, resetTransform } = useControls();
   return (
-    <div className="image-controls">
+    <div className="mb-3.5 flex items-center gap-3.5">
       <Button variant="ghost" aria-label="Zoom in" onClick={() => zoomIn()}>
         <ZoomIn size={18} />
       </Button>
@@ -45,7 +46,7 @@ function Thumbnail({
   useEffect(() => {
     let active = true,
       objectUrl = '';
-    void imageBlob(image.id, image.objectKey)
+    void imageBlob(image.id)
       .then((blob) => {
         objectUrl = URL.createObjectURL(blob);
         if (active) setUrl(objectUrl);
@@ -59,23 +60,24 @@ function Thumbnail({
     };
   }, [image.id, image.objectKey]);
   return (
-    <div className="thumbnail">
+    <div className="group/thumbnail relative h-14 w-16 overflow-hidden rounded bg-foreground/[0.02]">
       <Button
         variant="ghost"
+        className="grid size-full place-items-center p-0 text-[10px] text-muted-foreground"
         aria-label={`Open image ${image.name}`}
         onClick={() => url && onOpen(url)}
       >
         {url ? (
-          <img src={url} alt={image.name} />
+          <img className="size-full object-cover" src={url} alt={image.name} />
         ) : error ? (
-          <span>Available after sync</span>
+          <span>Unavailable</span>
         ) : (
-          <LoaderCircle size={18} className="spin" />
+          <LoaderCircle size={18} className="animate-spin" />
         )}
       </Button>
       <Button
         variant="ghost"
-        className="remove-image"
+        className={`${iconButtonClass} absolute top-0.5 right-0.5 grid size-[18px] place-items-center rounded-full bg-black/60 p-0 opacity-0 group-hover/thumbnail:opacity-100 group-focus-within/thumbnail:opacity-100 max-[767px]:opacity-100`}
         aria-label={`Remove image ${image.name}`}
         onClick={onDelete}
       >
@@ -98,17 +100,19 @@ export function Images({
     [error, setError] = useState(''),
     [viewer, setViewer] = useState<string | null>(null);
   return (
-    <section className="task-images">
-      <div className="attachment-heading">
-        <Button
-          variant="ghost"
-          disabled={busy}
-          onClick={() => input.current?.click()}
-        >
-          <Paperclip size={15} />
-          {busy ? 'Preparing image…' : 'Attach image'}
-        </Button>
+    <section className="border-b border-border py-4">
+      <div className="mb-2 flex items-center justify-between text-xs font-semibold text-muted-foreground">
+        <span>Attachments</span>
       </div>
+      <Button
+        variant="ghost"
+        className="min-h-8 gap-2 p-0 text-xs text-muted-foreground"
+        disabled={busy}
+        onClick={() => input.current?.click()}
+      >
+        <Paperclip size={15} />
+        {busy ? 'Preparing image…' : 'Add attachment…'}
+      </Button>
       <Input
         ref={input}
         className="hidden"
@@ -126,17 +130,16 @@ export function Images({
             for (const file of files) {
               const blob = await compressImage(file),
                 id = crypto.randomUUID();
-              await enqueueImage(
-                {
-                  ...base(id),
-                  taskId,
-                  name: file.name,
-                  mime: blob.type,
-                  size: blob.size,
-                  objectKey: `v2/${id}`,
-                },
-                blob,
-              );
+              const image = {
+                ...base(id),
+                taskId,
+                name: file.name,
+                mime: blob.type,
+                size: blob.size,
+                objectKey: `v2/${id}`,
+              };
+              await dispatch({ type: 'image.put', image });
+              await uploadImage(image, blob);
             }
           } catch (e) {
             setError(
@@ -147,7 +150,7 @@ export function Images({
           }
         }}
       />
-      <div className="thumbnails">
+      <div className="flex flex-wrap gap-2">
         {taskImages(snapshot, taskId).map((i) => (
           <Thumbnail
             key={i.id}
@@ -160,7 +163,7 @@ export function Images({
         ))}
       </div>
       {error && (
-        <p role="alert" className="error-text">
+        <p role="alert" className="text-[11px] text-destructive">
           {error}
         </p>
       )}
@@ -168,13 +171,17 @@ export function Images({
         open={!!viewer}
         onClose={() => setViewer(null)}
         title="Image"
-        className="image-viewer"
+        className="w-[min(90vw,1000px)] max-w-[90vw] max-[767px]:w-full max-[767px]:max-w-none [&_[data-modal-body]]:grid [&_[data-modal-body]]:justify-items-center"
       >
         {viewer && (
           <TransformWrapper>
             <ZoomButtons />
             <TransformComponent>
-              <img src={viewer} alt="Task attachment" />
+              <img
+                className="max-h-[75dvh] max-w-[80vw] object-contain max-[767px]:max-h-[70dvh] max-[767px]:max-w-[90vw]"
+                src={viewer}
+                alt="Task attachment"
+              />
             </TransformComponent>
           </TransformWrapper>
         )}

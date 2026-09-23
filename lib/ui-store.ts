@@ -1,23 +1,18 @@
 import { create } from 'zustand';
-import type { Sort } from './core/types';
 type UI = {
   view: string;
-  mode: 'list' | 'week' | '3day';
   calendarDate: string | null;
   selected: string | null;
   selection: string[];
   drawer: boolean;
-  sort: Sort;
   set: (patch: Partial<Omit<UI, 'set'>>) => void;
 };
 export const useUI = create<UI>((set) => ({
-  view: 'today',
-  mode: 'list',
+  view: 'inbox',
   calendarDate: null,
   selected: null,
   selection: [],
   drawer: false,
-  sort: 'manual',
   set,
 }));
 export function openTask(id: string) {

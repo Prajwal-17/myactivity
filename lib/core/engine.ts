@@ -976,7 +976,7 @@ export function applyCommand(
         expectedRevision: value.revision,
       } as Change);
     }
-  // Soft deletes are the synchronization tombstones; never physically remove user entities.
+  // Soft deletes preserve history and keep related records referentially stable.
   for (const change of changes)
     if (change.value.deletedAt && change.entity !== 'tombstones') {
       const tombstone = {

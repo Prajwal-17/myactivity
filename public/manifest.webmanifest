@@ -2,7 +2,7 @@
   "id": "/",
   "name": "ToDo",
   "short_name": "ToDo",
-  "description": "Your tasks and plans, ready even offline.",
+  "description": "A focused place for your tasks, lists, and plans.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

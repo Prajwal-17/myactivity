@@ -8,7 +8,6 @@ import { CSS } from '@dnd-kit/utilities';
 import {
   AlignLeft,
   CornerDownRight,
-  ListChecks,
   MoreHorizontal,
   Paperclip,
   Repeat2,
@@ -20,6 +19,7 @@ import { hasDescription } from '@/lib/core/views';
 import { ActionMenu, type MenuAction } from './primitives';
 import { openTask, useUI } from '@/lib/ui-store';
 import type { Dispatch } from './organization';
+import { taskCheckClass } from './styles';
 export function TaskRow({
   task,
   snapshot,
@@ -28,6 +28,9 @@ export function TaskRow({
   actions,
   compact = false,
   prefix = '',
+  showChildren = true,
+  depth = 0,
+  getActions,
 }: {
   task: Task;
   snapshot: Snapshot;
@@ -36,6 +39,9 @@ export function TaskRow({
   actions: MenuAction[];
   compact?: boolean;
   prefix?: string;
+  showChildren?: boolean;
+  depth?: number;
+  getActions?: (task: Task) => MenuAction[];
 }) {
   const [menuOpen, setMenuOpen] = useState(false);
   const ui = useUI(),
@@ -53,6 +59,7 @@ export function TaskRow({
     parent = snapshot.tasks.find((t) => t.id === task.parentId),
     images = taskImages(snapshot, task.id);
   return (
+    <>
     <div
       ref={sortable.setNodeRef}
       style={{
@@ -67,7 +74,7 @@ export function TaskRow({
       aria-label={`Task: ${task.title}`}
       aria-pressed={selected || multi}
       data-task-id={task.id}
-      className={`task-row ${selected ? 'selected' : ''} ${multi ? 'multi-selected' : ''} ${task.status !== 'open' ? 'is-complete' : ''} ${compact ? 'compact' : ''}`}
+      className={`task-row group/task relative flex min-h-11 cursor-default touch-pan-y items-center gap-3 rounded-none border-b border-border/80 px-2 py-1.5 outline-offset-[-2px] transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring max-[767px]:min-h-11 max-[767px]:gap-2 ${depth ? 'ml-7 min-h-9 border-b-border/60' : ''} ${selected ? 'bg-accent' : ''} ${multi ? 'bg-accent' : ''} ${compact ? 'min-h-9' : ''}`}
       onContextMenu={(e) => {
         e.preventDefault();
         setMenuOpen(true);
@@ -92,7 +99,7 @@ export function TaskRow({
     >
       <Checkbox
         checked={task.status !== 'open'}
-        className={`task-check ${task.status !== 'open' ? 'checked' : ''}`}
+        className={`${taskCheckClass} ${task.status !== 'open' ? 'border-success bg-success' : ''}`}
         aria-label={`${task.status === 'open' ? 'Complete' : 'Reopen'} ${task.title}`}
         onClick={(e) => e.stopPropagation()}
         onCheckedChange={() => {
@@ -106,23 +113,20 @@ export function TaskRow({
           );
         }}
       />
-      <div className="task-row-title">
-        <span>{task.title}</span>
-        {parent && (
-          <small className="parent-context">
+      <div className="task-row-title min-w-0 flex-1 overflow-hidden leading-normal">
+        <span
+          className={`block truncate text-sm font-medium text-foreground ${depth ? 'text-[13px]' : ''} ${task.status !== 'open' ? 'text-muted-foreground line-through' : ''}`}
+        >
+          {task.title}
+        </span>
+        {parent && depth === 0 && (
+          <small className="flex items-center gap-1 text-[10px] text-muted-foreground">
             <CornerDownRight size={11} />
             {parent.title}
           </small>
         )}
       </div>
-      <div className="task-metadata">
-        {children.length > 0 && (
-          <span title="Subtask progress">
-            <ListChecks size={13} />
-            {children.filter((c) => c.status !== 'open').length}/
-            {children.length}
-          </span>
-        )}
+      <div className="task-metadata flex items-center gap-2.5 whitespace-nowrap text-xs text-muted-foreground tabular-nums transition-[padding] group-hover/task:pr-4 [&>span]:flex [&>span]:items-center [&>span]:gap-[3px] max-[767px]:max-w-[110px] max-[767px]:gap-1 max-[767px]:pr-0 max-[767px]:text-[10px]">
         {images.length > 0 && (
           <Paperclip size={13} aria-label="Has attachments" />
         )}
@@ -131,14 +135,16 @@ export function TaskRow({
         )}
         {task.seriesId && <Repeat2 size={13} aria-label="Repeating" />}
         {!compact && ui.view !== task.listId && (
-          <span className="task-list-label">{list?.name}</span>
+          <span className="max-w-[85px] truncate max-[767px]:hidden">
+            {list?.name}
+          </span>
         )}
         {task.plannedDate && (
           <span
             className={
               task.plannedDate < current && task.status === 'open'
-                ? 'overdue'
-                : 'date-label'
+                ? 'text-overdue'
+                : 'text-signal'
             }
           >
             {task.plannedTime ?? dateLabel(task.plannedDate, current)}
@@ -150,9 +156,29 @@ export function TaskRow({
         onOpenChange={setMenuOpen}
         label={`Task options: ${task.title}`}
         actions={actions}
+        triggerClassName="absolute right-[3px] h-6 w-[21px] bg-surface-raised opacity-0 group-hover/task:opacity-100 group-focus-within/task:opacity-100 max-[767px]:static max-[767px]:w-[25px] max-[767px]:flex-[0_0_25px] max-[767px]:bg-transparent max-[767px]:opacity-55"
       >
         <MoreHorizontal size={16} />
       </ActionMenu>
     </div>
+    {showChildren &&
+      children
+        .sort((a, b) => a.position - b.position)
+        .map((child) => (
+          <TaskRow
+            key={child.id}
+            task={child}
+            snapshot={snapshot}
+            current={current}
+            dispatch={dispatch}
+            actions={getActions?.(child) ?? []}
+            compact
+            prefix={`${prefix}child-`}
+            depth={depth + 1}
+            showChildren={depth < 1}
+            getActions={getActions}
+          />
+        ))}
+    </>
   );
 }

@@ -1,9 +1,8 @@
 'use client';
 import { useRef } from 'react';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { addDays, weekStart } from '@/lib/core/dates';
-import { visibleTasks } from '@/lib/core/views';
+import { project } from '@/lib/core/recurrence';
 import type { Snapshot } from '@/lib/core/types';
 
 export function WeekStrip({
@@ -19,40 +18,19 @@ export function WeekStrip({
 }) {
   const start = weekStart(selected, snapshot.preferences[0].weekStart);
   const days = Array.from({ length: 7 }, (_, i) => addDays(start, i));
-  const tasks = visibleTasks(snapshot, 'calendar', current, start, days[6]);
+  const tasks = project(snapshot, start, days[6]).filter(
+    (task) => !task.deletedAt && task.status === 'open',
+  );
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
-  const date = new Date(selected + 'T12:00:00Z');
   return (
-    <section className="week-strip" aria-label="Choose a day">
-      <div className="week-strip-heading">
-        <h2>
-          {new Intl.DateTimeFormat('en', {
-            month: 'long',
-            year: 'numeric',
-            timeZone: 'UTC',
-          }).format(date)}
-        </h2>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Previous week"
-          onClick={() => onSelect(addDays(selected, -7))}
-        >
-          <ChevronLeft />
-        </Button>
-        <Button variant="ghost" onClick={() => onSelect(current)}>
-          Today
-        </Button>
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label="Next week"
-          onClick={() => onSelect(addDays(selected, 7))}
-        >
-          <ChevronRight />
-        </Button>
-      </div>
-      <fieldset className="week-strip-days" aria-label="Days of the week">
+    <section
+      className="shrink-0 border-b border-border px-2 py-1.5"
+      aria-label="Choose a day"
+    >
+      <fieldset
+        className="m-0 grid min-w-0 grid-cols-7 gap-0 border-0 p-0"
+        aria-label="Days of the week"
+      >
         {days.map((day, i) => (
           <Button
             key={day}
@@ -60,7 +38,7 @@ export function WeekStrip({
               buttons.current[i] = el;
             }}
             variant="ghost"
-            className="week-strip-day"
+            className="h-[62px] min-w-0 flex-col gap-1 rounded-md px-0 py-1 aria-pressed:[&_[data-date-number]]:bg-primary aria-pressed:[&_[data-date-number]]:text-primary-foreground [&[aria-current=date]_[data-date-number]]:text-primary [&[aria-current=date]_[data-date-number]]:ring-1 [&[aria-current=date]_[data-date-number]]:ring-primary"
             aria-label={`Show tasks for ${day}`}
             aria-pressed={day === selected}
             aria-current={day === current ? 'date' : undefined}
@@ -76,15 +54,20 @@ export function WeekStrip({
               );
             }}
           >
-            <span className="week-strip-weekday">
+            <span className="text-[10px] text-muted-foreground">
               {new Intl.DateTimeFormat('en', {
                 weekday: 'short',
                 timeZone: 'UTC',
               }).format(new Date(day + 'T12:00:00Z'))}
             </span>
-            <span className="week-strip-number">{Number(day.slice(-2))}</span>
             <span
-              className={`week-strip-dot ${tasks.some((t) => t.plannedDate === day) ? 'has-tasks' : ''}`}
+              data-date-number
+              className="grid size-7 place-items-center rounded-full text-xs font-medium"
+            >
+              {Number(day.slice(-2))}
+            </span>
+            <span
+              className={`size-1 rounded-full ${tasks.some((t) => t.plannedDate === day) ? 'bg-primary' : 'bg-transparent'}`}
               aria-hidden="true"
             />
           </Button>

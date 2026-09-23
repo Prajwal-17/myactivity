@@ -24,29 +24,24 @@ export function visibleTasks(
   );
   const filtered = projected.filter((t) => {
     if (t.deletedAt) return false;
-    if (view === 'completed')
-      return t.status !== 'open' && activeLists.has(t.listId);
-    if (!['all', 'today', 'next7', 'calendar', 'inbox'].includes(view))
+    if (!['today', 'next7', 'inbox'].includes(view))
       return t.listId === view && !t.parentId;
     if (!activeLists.has(t.listId)) return false;
     if (view === 'today')
-      return !!t.plannedDate && t.plannedDate <= current && t.status === 'open';
+      return (
+        !!t.plannedDate &&
+        (t.status === 'open'
+          ? t.plannedDate <= current
+          : t.plannedDate === current)
+      );
     if (view === 'next7')
       return (
         !!t.plannedDate &&
-        t.plannedDate >= current &&
         t.plannedDate <= addDays(current, 6) &&
         t.status === 'open'
       );
-    if (view === 'calendar')
-      return (
-        t.status === 'open' &&
-        (t.plannedDate
-          ? t.plannedDate >= start && t.plannedDate <= end
-          : !t.parentId)
-      );
     if (view === 'inbox') return t.listId === 'inbox' && !t.parentId;
-    return !t.parentId;
+    return false;
   });
   // Stable IDs guarantee a scheduled child appears once even when its parent
   // is scheduled in the same smart view.
@@ -69,7 +64,6 @@ export function groupTasks(
   tasks: Task[],
   view: string,
   current: string,
-  groupBy: 'date' | 'list',
 ) {
   const groups = new Map<string, Task[]>();
   for (const task of tasks) {
@@ -77,12 +71,19 @@ export function groupTasks(
     if (task.status !== 'open') key = 'Completed';
     else if (view === 'today')
       key = task.plannedDate! < current ? 'Earlier' : 'Today';
-    else if (['all', 'next7', 'calendar'].includes(view))
+    else if (view === 'next7') {
+      const label = dateLabel(task.plannedDate, current);
+      const weekday = task.plannedDate
+        ? new Intl.DateTimeFormat('en', {
+            weekday: 'long',
+            timeZone: 'UTC',
+          }).format(new Date(`${task.plannedDate}T12:00:00Z`))
+        : '';
       key =
-        groupBy === 'list'
-          ? (s.lists.find((l) => l.id === task.listId)?.name ?? 'Inbox')
-          : dateLabel(task.plannedDate, current);
-    else if (task.sectionId)
+        task.plannedDate && task.plannedDate < current
+          ? 'Overdue'
+          : `${weekday}, ${label}`;
+    } else if (task.sectionId)
       key =
         s.sections.find((section) => section.id === task.sectionId)?.name ??
         'Tasks';
@@ -90,10 +91,20 @@ export function groupTasks(
     groups.get(key)!.push(task);
   }
   if (view === 'today')
-    return ['Earlier', 'Today']
+    return ['Earlier', 'Today', 'Completed']
       .filter((k) => groups.has(k))
       .map((k) => [k, groups.get(k)!] as const);
-  if (!['all', 'today', 'next7', 'calendar', 'completed'].includes(view)) {
+  if (view === 'next7')
+    return [...groups].sort(([a, aTasks], [b, bTasks]) =>
+      a === 'Overdue'
+        ? -1
+        : b === 'Overdue'
+          ? 1
+          : (aTasks[0].plannedDate ?? '').localeCompare(
+              bTasks[0].plannedDate ?? '',
+            ),
+    );
+  if (!['today', 'next7'].includes(view)) {
     const sectionOrder = (name: string) =>
       s.sections.find(
         (section) => section.listId === view && section.name === name,

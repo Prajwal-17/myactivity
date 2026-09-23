@@ -36,7 +36,7 @@ export function SignIn() {
           <Button
             variant="ghost"
             disabled={busy}
-            className="flex w-full items-center justify-center gap-3 rounded-lg bg-[#e6e6eb] px-5 py-3 text-sm font-medium text-[#17171a] transition-colors hover:bg-white disabled:opacity-60"
+            className="flex w-full items-center justify-center gap-3 rounded-lg bg-foreground px-5 py-3 text-sm font-medium text-background transition-colors hover:bg-foreground/90 disabled:opacity-60"
             onClick={async () => {
               if (window.self !== window.top) {
                 window.open(
@@ -80,7 +80,7 @@ export function SignIn() {
             Continue with Google
           </Button>
           {message && (
-            <p role="alert" className="mt-4 text-sm text-[#f0a3a3]">
+            <p role="alert" className="mt-4 text-sm text-destructive">
               {message}
             </p>
           )}
