@@ -1,0 +1,102 @@
+import { projectFill } from "@/src/lib/project-colors";
+import { useStore } from "@/src/store";
+import { colors, type Project } from "@/src/types";
+import { Check, Shuffle } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import { AppDialog } from "./AppDialog";
+import { Button } from "./ui/button";
+import { Input } from "./ui/input";
+import { Label } from "./ui/label";
+export function ProjectEditor({
+  project,
+  onClose,
+}: {
+  project: Partial<Project> | null;
+  onClose: () => void;
+}) {
+  const store = useStore();
+  const [name, setName] = useState("");
+  const [color, setColor] = useState<Project["color"]>("violet");
+  useEffect(() => {
+    if (project) {
+      setName(project.name || "");
+      setColor(project.color || "violet");
+    }
+  }, [project]);
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    const id = project?.id || crypto.randomUUID();
+    if (
+      await store.saveProject({
+        id,
+        name: name.trim(),
+        color,
+        archived: project?.archived || false,
+      })
+    ) {
+      onClose();
+      store.setView(`project:${id}`);
+      toast.success(project?.id ? "Project updated" : "Project created");
+    }
+  }
+  return (
+    <AppDialog
+      open={project !== null}
+      onOpenChange={(v) => !v && onClose()}
+      title={project?.id ? "Edit project" : "New project"}
+    >
+      <form onSubmit={save} className="space-y-6">
+        <Label className="flex flex-col items-stretch gap-2">
+          Project name
+          <Input
+            autoFocus
+            required
+            maxLength={60}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            placeholder="Project name"
+          />
+        </Label>
+        <fieldset>
+          <legend className="mb-3 text-xs text-muted-foreground">
+            Project color
+          </legend>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() =>
+                setColor(colors[Math.floor(Math.random() * colors.length)])
+              }
+            >
+              <Shuffle size={15} />
+              Random
+            </Button>
+            {colors.map((c) => (
+              <Button
+                key={c}
+                type="button"
+                variant="ghost"
+                aria-label={c}
+                aria-pressed={color === c}
+                onClick={() => setColor(c)}
+                className={`size-7 rounded-full p-0 text-background transition-transform hover:-translate-y-0.5 hover:opacity-90 ${projectFill[c]} ${color === c ? "outline-2 outline-offset-3 outline-foreground" : ""}`}
+              >
+                {color === c && <Check size={15} />}
+              </Button>
+            ))}
+          </div>
+        </fieldset>
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" disabled={!name.trim() || store.busy}>
+            {project?.id ? "Save changes" : "Create project"}
+          </Button>
+        </div>
+      </form>
+    </AppDialog>
+  );
+}

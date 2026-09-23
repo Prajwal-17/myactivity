@@ -1,119 +1,192 @@
 ---
-name: ToDo
-description: A quiet, dark workspace for personal task planning.
+name: Thread
+description: A focused, dark-only workspace built with shadcn/ui.
 colors:
-  background: "oklch(0.18 0.008 240)"
-  foreground: "oklch(0.92 0.006 240)"
-  muted-foreground: "oklch(0.68 0.01 240)"
-  primary: "oklch(0.74 0.085 285)"
-  surface: "oklch(0.205 0.008 240)"
-  surface-raised: "oklch(0.245 0.01 240)"
-  border: "oklch(0.29 0.009 240)"
-  accent: "oklch(0.27 0.035 285)"
-  success: "oklch(0.64 0.035 155)"
-  overdue: "oklch(0.65 0.075 25)"
+  background: "oklch(0.17 0.0048 60)"
+  foreground: "oklch(0.94 0.0048 60)"
+  card: "oklch(0.205 0.0054 60)"
+  popover: "oklch(0.225 0.0066 60)"
+  primary: "oklch(0.56 0.16 34)"
+  primary-foreground: "oklch(0.99 0.0012 60)"
+  primary-hover: "oklch(0.59 0.16 34)"
+  primary-text: "oklch(0.78 0.1 34)"
+  primary-soft: "oklch(0.255 0.035 34)"
+  secondary: "oklch(0.285 0.0072 60)"
+  secondary-foreground: "oklch(0.88 0.006 60)"
+  muted: "oklch(0.22 0.0054 60)"
+  muted-foreground: "oklch(0.7 0.0108 60)"
+  subtle-foreground: "oklch(0.66 0.0102 60)"
+  accent: "oklch(0.285 0.012 60)"
+  accent-foreground: "oklch(0.96 0.0048 60)"
+  destructive: "oklch(0.55 0.19 25)"
+  destructive-foreground: "oklch(0.78 0.13 25)"
+  border: "oklch(0.285 0.0072 60)"
+  input: "oklch(0.35 0.0102 60)"
+  control-border: "oklch(0.52 0.0102 60)"
+  ring: "oklch(0.72 0.12 34)"
+  sidebar: "oklch(0.145 0.0036 60)"
+  sidebar-foreground: "oklch(0.78 0.0084 60)"
+  sidebar-border: "oklch(0.25 0.0048 60)"
+  project-violet: "oklch(0.76 0.12 295)"
+  project-blue: "oklch(0.75 0.12 249)"
+  project-green: "oklch(0.76 0.12 165)"
+  project-orange: "oklch(0.79 0.13 70)"
+  project-rose: "oklch(0.76 0.13 355)"
 typography:
-  title:
-    fontFamily: "Nunito Variable, sans-serif"
-    fontSize: "24px"
-    fontWeight: 600
-    lineHeight: 1
-    letterSpacing: "-0.025em"
+  headline:
+    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 26px
+    fontWeight: 650
+    lineHeight: 1.3
+    letterSpacing: -0.7px
   body:
-    fontFamily: "Nunito Variable, sans-serif"
-    fontSize: "16px"
-    fontWeight: 400
+    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 14px
+    fontWeight: 450
+    lineHeight: 1.7
   label:
-    fontFamily: "Nunito Variable, sans-serif"
-    fontSize: "13px"
+    fontSize: 12px
     fontWeight: 500
+  metadata:
+    fontSize: 10px
+  helper:
+    fontSize: 11px
+  description:
+    fontSize: 13px
+  dialog-title:
+    fontSize: 16px
+  empty-title:
+    fontSize: 17px
+  task-title-mobile:
+    fontSize: 18px
+  task-title:
+    fontSize: 20px
+  brand-small:
+    fontSize: 24px
+  headline-mobile:
+    fontSize: 25px
+  preview-compact:
+    fontSize: 27px
+  brand:
+    fontSize: 29px
+  auth-title:
+    fontSize: 30px
+  auth-title-mobile:
+    fontSize: 31px
+  preview-title:
+    fontSize: 32px
 rounded:
-  sm: "4px"
-  md: "6px"
-  control: "7px"
-  lg: "8px"
-  xl: "12px"
+  mark: 3px
+  keyboard: 4px
+  counter: 5px
+  nav: 7px
+  control: 8px
+  field-group: 10px
+  preview: 12px
+  empty-icon: 17px
+  circle: 50%
+  panel: 9px
+  dialog: 13px
 spacing:
-  xs: "4px"
-  sm: "8px"
-  md: "12px"
-  lg: "16px"
-  xl: "24px"
+  compact: 8px
+  row: 16px
+  panel: 24px
+  page: 40px
 components:
   button-primary:
     backgroundColor: "{colors.primary}"
-    textColor: "{colors.background}"
+    textColor: "{colors.primary-foreground}"
     rounded: "{rounded.control}"
+    height: 36px
   input:
-    backgroundColor: "{colors.surface-raised}"
+    backgroundColor: "{colors.background}"
     textColor: "{colors.foreground}"
     rounded: "{rounded.control}"
-  card:
-    backgroundColor: "{colors.surface}"
+    height: 40px
+  nav-selected:
+    backgroundColor: "{colors.primary-soft}"
+    textColor: "{colors.primary-text}"
+    padding: 8px 13px
+  project-tag:
+    textColor: "{colors.project-violet}"
+  dialog:
+    backgroundColor: "{colors.popover}"
     textColor: "{colors.foreground}"
-    rounded: "{rounded.xl}"
+    rounded: "{rounded.dialog}"
+  completion:
+    backgroundColor: "{colors.primary}"
+    textColor: "{colors.primary-foreground}"
+    size: 18px
 ---
 
-# Design System: ToDo
+# Design System: Thread
 
 ## Overview
 
-**Creative North Star: "Quiet daily workspace"**
+**Creative North Star: "A Quiet Workspace"**
 
-The current UI is a restrained, dark task workspace. It keeps today's tasks and actions easy to scan, using subtle surface changes, quiet grouping, and a sparing dusty-periwinkle signal. The compact desktop layout carries the same controls into a touch-friendly mobile arrangement.
+Thread is dark-only by explicit user direction. Graphite surfaces, near-white task text, and a warm coral accent create a familiar, refined task interface. Todoist informs the organization and TickTick informs the restrained action color. Optional scheduling and list/board views extend this operational workspace without changing its identity.
 
-**Key Characteristics:**
-- Dark blue-gray surfaces and pale text.
-- Compact task rows, clear dividers, and subdued metadata.
-- Dusty periwinkle for primary actions and scheduled dates; red and green for status.
+The foundation is installed shadcn/ui registry components using Radix primitives. Components are owned in `src/components/ui`; application-specific compositions sit one directory above. Customize semantic tokens and component variants rather than recreating native controls throughout the application. Style compositions with Tailwind utilities; global CSS holds tokens, shared base rules, and keyframes.
 
 ## Colors
 
-The palette is defined in `app/globals.css`; frontmatter records its reusable visual roles. Dusty periwinkle is a small signal against dark neutral surfaces. A deeper plum-periwinkle wash marks selection, while red and green communicate task state.
+All authored palette values are OKLCH. The frontmatter is extracted from `src/styles.css`. Background/foreground pairs follow shadcn's semantic token convention.
 
-**The Sparse Signal Rule.** Keep the periwinkle primary color for actions and time-related emphasis so task titles remain the visual priority.
+- Graphite background and a slightly darker sidebar define the working surfaces.
+- Card and popover surfaces become incrementally lighter, preserving depth without decorative gradients.
+- Primary coral is reserved for the main action and completed checkboxes. The lighter primary text token identifies selection, links, and keyboard rings.
+- Muted foreground retains readable contrast. The control-border token provides a stronger outline for small checkboxes.
+- Violet, blue, green, orange, and rose identify projects; they convey no urgency.
+- Destructive red is reserved for deletion and errors.
+
+The root and `.dark` selectors share the same values, `color-scheme` is dark, and `index.html` has the dark class before first paint. There is no theme switch, system-theme inheritance, or light palette. Sonner is also fixed to dark.
 
 ## Typography
 
-Nunito Variable is the loaded interface face. Task titles and controls use modest weight changes. The Today heading is larger and semibold, while dates, counts, hints, and metadata are smaller and quieter. Numeric metadata uses tabular figures where alignment matters.
+A native system sans stack serves all text without font requests. Desktop workspace titles are 26px/650, task names 14px/450, metadata 10–12px. Mobile titles use 25px and task names 13px. Form controls use 16px on mobile to avoid browser zoom. Long task names wrap; descriptions use a small icon that opens the editor. Counts use tabular numerals.
 
 ## Layout
 
-Desktop presents a fixed navigation rail beside a flexible main region. The main view places a compact heading, view controls, quick add, and task groups in a vertical sequence. Rows use consistent horizontal alignment and thin separators. Below 768px, bottom navigation and larger touch targets replace the desktop rail; safe-area insets are respected.
+The desktop sidebar is normally 232px, adapting to 220px on narrower desktops and 264px on wide screens, with a collapsible icon rail. Its state persists locally. It never scrolls: a ResizeObserver sizes project pages to the available height. Brand, capture, search, Inbox, Today, Upcoming, active/archived projects, account email, and save status form its hierarchy. There is no workspace menu or breadcrumb toolbar.
+
+The main page starts directly with its title and list/board toggle. Lists use a maximum width of 960px; boards expand to 1400px. Desktop content starts with 32px top and 40px horizontal padding, with 20px top padding on mobile and horizontal breakpoint adjustments. Compact task rows retain left-side expanders and circular completion controls, wrapping titles aligned with their completion controls, and a single horizontal metadata line for date/time and project on desktop. Metadata stacks within a narrow right-aligned column on mobile.
+
+Upcoming uses a compact 32px toolbar: its month heading opens the date picker, with Today and week arrows opposite. The seven-day strip uses 60px day targets and 28px date circles. Coral circles mark selection, coral text marks today when unselected, and small dots indicate scheduled work. The selected date introduces its tasks directly, without a duplicate Tasks heading. The board uses three tonal columns: To do, In progress, Done.
+
+At 760px and below, the sidebar is absent. A fixed five-item bottom navigation exposes Inbox, Today, Upcoming, Search, and Projects; a floating capture button sits above it. Projects open in a dialog. The content reserves bottom space for navigation, and board columns scroll horizontally with snap alignment. Inputs use 16px text on mobile. Parent and child completion controls share the same circular styling. Inline children remain bounded and scrollable. List completion history is collapsed by default, searchable, and paginated at 20 tasks; board columns reveal additional cards in batches of 20.
 
 ## Elevation & Depth
 
-The everyday task surface is flat. Borders and small tonal shifts separate rows, input surfaces, and active navigation. Shadows are reserved for raised controls and overlays.
+Task rows remain flat. Tonal separation establishes the sidebar, main surface, card, and popover hierarchy. Menus, dialogs, and selects share a diffuse downward shadow: `0 16px 48px oklch(0 0 0 / 0.35)`. Their subtle borders separate adjacent dark surfaces. No glows, glass panels, or decorative gradients are used.
 
 ## Shapes
 
-Controls use small rounded corners; cards and dialogs are more rounded. Task rows stay rectangular and rely on their divider rather than individual card outlines. Small status badges may be pill-shaped.
+Controls generally have 8px corners, informational panels 9px, and dialogs 13px. Circular task completion is a skin on shadcn Checkbox; subtasks share the exact same circular Checkbox skin. Icons use Lucide. Project tags are inline text and hash icons, not pills.
 
 ## Components
 
-### Buttons
+- **Button, Input, Textarea, Label:** shared shadcn bases for all application actions and fields. Borderless task-title and quick-entry treatments still use Input.
+- **Checkbox:** accessible checked semantics for tasks and subtasks. Completion draws the check before the row exits and exposes Undo. Reduced motion removes the pause and animation.
+- **Project picker:** searchable Command choices in a focused dialog select an active project or Inbox. Task actions expose Edit, Move to project, and Duplicate.
+- **Collapsible and ScrollArea:** parent chevrons expand or collapse directly visible children, without a separate subtask heading or progress count. Bounded, independently scrollable lists appear in rows and the editor. Subtasks are visible and checkable directly in the list.
+- **Task dragging:** parent rows activate dnd-kit mouse and touch sorting without handles. A 250ms touch hold preserves normal scrolling. Task-title Buttons offer Space-to-drag and Enter-to-edit keyboard access. Sidebar project and Inbox targets accept task drops. Manual ordering persists; alphabetical list sorting disables reordering. Subtask lists also support drag ordering and keyboard sorting. Board drops change task status and completion.
+- **Dialog and AlertDialog:** focused editing versus destructive confirmation. AppDialog and ConfirmDialog compose the shared primitives. Titles, descriptions, focus handling, and Escape behavior belong to those primitives.
+- **DropdownMenu:** manual/alphabetical ordering and project edit, archive/restore, and delete actions. Project color selection includes a Random action.
+- **Scheduling fields:** DatePicker composes the official shadcn Calendar and Popover, with month/year dropdowns and an optional Remove date action. TimePicker composes shadcn Select controls for hours 00–23 and minutes 00–59, with a Remove time action. There are no native date/time inputs. Capture from Today or Upcoming prefills its date.
+- **Command:** search with Arrow keys and Enter selection, accessible options, and empty results.
+- **Mobile navigation:** fixed bottom destinations and a Projects dialog replace the sidebar. Account details appear in that dialog.
+- **Badge and Kbd:** shared presentation primitives for counts and shortcuts.
+- **Sonner:** bottom-right dark notifications paired with semantic tokens and visible undo actions.
 
-Primary buttons use dusty periwinkle with dark text. Ghost and secondary buttons stay close to the surrounding surface until hover or focus. All interactive controls show a visible focus ring.
-
-### Inputs / Fields
-
-Fields use a raised dark fill, fine border, pale text, and muted placeholder. Focus strengthens the border and adds a soft ring.
-
-### Navigation
-
-The active destination uses a subtle accent fill and clear text; inactive destinations use quieter text. Mobile navigation preserves the same hierarchy with icon-and-label items.
-
-### Task Rows
-
-Task titles lead, with a left completion control and compact metadata on the right. Hover adds a restrained surface fill. Completion, overdue dates, and selection use their own status colors.
+Common transitions are 150–200ms and respect reduced motion. Keyboard focus uses a visible coral ring. Mobile controls retain meaningful touch areas. No raw interactive elements appear in app-level components; DOM primitives are localized to the registry layer.
 
 ## Do's and Don'ts
 
-### Do:
-- **Do** preserve the compact, today-first reading order.
-- **Do** use the existing token roles and Nunito Variable for live variations.
-- **Do** preserve visible focus, safe-area spacing, and usable touch targets.
-
-### Don't:
-- **Don't** turn task rows into separate cards.
-- **Don't** use the primary signal as a large background treatment in the task list.
+- Do keep the app dark before first paint and use OKLCH semantic tokens.
+- Do compose installed shadcn primitives, preserving their keyboard and accessible semantics.
+- Do use primary coral sparingly and preserve project color meanings.
+- Do retain task workflows, readable secondary text, and reduced-motion behavior.
+- Don't recreate selects, command palettes, dialogs, checkboxes, or mobile focus traps by hand.
+- Don't add a light-mode toggle, priorities, reminders, or a monthly calendar without a new product decision.
+- Do keep component layout and responsive styles in Tailwind utilities.

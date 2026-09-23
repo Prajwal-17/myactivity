@@ -1,9 +1,59 @@
-@import 'tailwindcss';
-@import 'tw-animate-css';
+@import "tailwindcss";
+@import "tw-animate-css";
+@custom-variant dark (&:is(.dark *));
 
+/* Dark is the only theme. Every surface and state uses perceptual OKLCH tokens. */
+:root,
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.17 0.0048 60);
+  --foreground: oklch(0.94 0.0048 60);
+  --card: oklch(0.205 0.0054 60);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.225 0.0066 60);
+  --popover-foreground: var(--foreground);
+  --primary: oklch(0.56 0.16 34);
+  --primary-foreground: oklch(0.99 0.0012 60);
+  --primary-hover: oklch(0.59 0.16 34);
+  --primary-text: oklch(0.78 0.1 34);
+  --primary-soft: oklch(0.255 0.035 34);
+  --secondary: oklch(0.285 0.0072 60);
+  --secondary-foreground: oklch(0.88 0.006 60);
+  --muted: oklch(0.22 0.0054 60);
+  --muted-foreground: oklch(0.7 0.0108 60);
+  --subtle-foreground: oklch(0.66 0.0102 60);
+  --accent: oklch(0.285 0.012 60);
+  --accent-foreground: oklch(0.96 0.0048 60);
+  --destructive: oklch(0.55 0.19 25);
+  --destructive-foreground: oklch(0.78 0.13 25);
+  --border: oklch(0.285 0.0072 60);
+  --input: oklch(0.35 0.0102 60);
+  --control-border: oklch(0.52 0.0102 60);
+  --ring: oklch(0.72 0.12 34);
+  --sidebar: oklch(0.145 0.0036 60);
+  --sidebar-foreground: oklch(0.78 0.0084 60);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--primary-soft);
+  --sidebar-accent-foreground: var(--primary-text);
+  --sidebar-border: oklch(0.25 0.0048 60);
+  --sidebar-ring: var(--ring);
+  --project-violet: oklch(0.76 0.12 295);
+  --project-blue: oklch(0.75 0.12 249);
+  --project-green: oklch(0.76 0.12 165);
+  --project-orange: oklch(0.79 0.13 70);
+  --project-rose: oklch(0.76 0.13 355);
+  --radius: 0.5rem;
+  --shadow-floating: 0 16px 48px oklch(0 0 0 / 0.35);
+}
 @theme inline {
+  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
   --color-primary: var(--primary);
   --color-primary-foreground: var(--primary-foreground);
   --color-secondary: var(--secondary);
@@ -12,114 +62,212 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
-  --color-popover: var(--popover);
-  --color-popover-foreground: var(--popover-foreground);
-  --color-card: var(--card);
-  --color-card-foreground: var(--card-foreground);
-  --color-input: var(--input);
-  --color-border: var(--border);
-  --color-ring: var(--ring);
   --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
-  --color-sidebar-primary: var(--sidebar-primary);
-  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
-  --color-sidebar-accent: var(--sidebar-accent);
-  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
-  --color-sidebar-border: var(--sidebar-border);
-  --color-sidebar-ring: var(--sidebar-ring);
-  --color-surface: var(--surface);
-  --color-surface-raised: var(--surface-raised);
-  --color-signal: var(--signal);
-  --color-success: var(--success);
-  --color-overdue: var(--overdue);
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 8px;
-  --radius-xl: 12px;
-  --text-xs: 0.875rem;
-  --text-xs--line-height: 1.25rem;
-  --text-sm: 1rem;
-  --text-sm--line-height: 1.5rem;
-  --text-base: 1.125rem;
-  --text-base--line-height: 1.625rem;
-  --text-lg: 1.25rem;
-  --text-lg--line-height: 1.75rem;
-  --text-xl: 1.5rem;
-  --text-xl--line-height: 1.875rem;
+  --radius-sm: calc(var(--radius) - 2px);
+  --radius-md: var(--radius);
+  --radius-lg: calc(var(--radius) + 2px);
+  --radius-xl: calc(var(--radius) + 6px);
+}
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground font-sans;
+    margin: 0;
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+  }
+  button,
+  [role="button"],
+  [role="checkbox"] {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: default;
+  }
+  input,
+  textarea {
+    caret-color: var(--primary-text);
+  }
+  ::selection {
+    background: var(--primary-soft);
+    color: var(--foreground);
+  }
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+svg {
+  flex-shrink: 0;
+}
+a {
+  color: var(--primary-text);
+  text-underline-offset: 3px;
 }
 
-@custom-variant dark (&:is(.dark *));
-
-:root {
-  color-scheme: dark;
-  --background: oklch(0.18 0.008 240);
-  --foreground: oklch(0.92 0.006 240);
-  --muted-foreground: oklch(0.68 0.01 240);
-  --primary: oklch(0.74 0.085 285);
-  --primary-foreground: oklch(0.18 0.008 240);
-  --secondary: oklch(0.25 0.009 240);
-  --secondary-foreground: oklch(0.9 0.006 240);
-  --muted: oklch(0.23 0.008 240);
-  --accent: oklch(0.27 0.035 285);
-  --accent-foreground: oklch(0.92 0.006 240);
-  --popover: oklch(0.215 0.009 240);
-  --popover-foreground: oklch(0.92 0.006 240);
-  --card: oklch(0.195 0.008 240);
-  --card-foreground: oklch(0.92 0.006 240);
-  --input: oklch(0.31 0.009 240);
-  --border: oklch(0.29 0.009 240);
-  --ring: oklch(0.74 0.085 285);
-  --destructive: oklch(0.65 0.075 25);
-  --sidebar: oklch(0.18 0.008 240);
-  --sidebar-foreground: oklch(0.88 0.006 240);
-  --sidebar-primary: oklch(0.74 0.085 285);
-  --sidebar-primary-foreground: oklch(0.18 0.008 240);
-  --sidebar-accent: oklch(0.27 0.035 285);
-  --sidebar-accent-foreground: oklch(0.92 0.006 240);
-  --sidebar-border: oklch(0.29 0.009 240);
-  --sidebar-ring: oklch(0.74 0.085 285);
-  --surface: oklch(0.205 0.008 240);
-  --surface-raised: oklch(0.245 0.01 240);
-  --signal: oklch(0.74 0.085 285);
-  --success: oklch(0.64 0.035 155);
-  --overdue: oklch(0.65 0.075 25);
-  --radius: 0.5rem;
+[data-slot="dialog-overlay"],
+[data-slot="sheet-overlay"],
+[data-slot="alert-dialog-overlay"] {
+  background: oklch(0.07 0.003 60 / 0.76);
 }
-
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+[data-slot="dialog-content"],
+[data-slot="alert-dialog-content"],
+[data-slot="dropdown-menu-content"],
+[data-slot="select-content"],
+[data-slot="sheet-content"] {
+  background: var(--popover);
+  box-shadow: var(--shadow-floating);
 }
-
-::-webkit-scrollbar-thumb {
-  border-radius: 8px;
-  background: color-mix(in oklch, var(--foreground) 16%, transparent);
+[data-slot="dialog-content"],
+[data-slot="alert-dialog-content"] {
+  border-radius: 13px;
+  max-height: 85dvh;
+  overflow-y: auto;
 }
-
-.focus-week .week-button[aria-pressed='true'] {
-  background: var(--accent);
-  color: var(--foreground);
-  box-shadow: inset 0 0 0 1px var(--border);
+[data-slot="dialog-title"],
+[data-slot="alert-dialog-title"] {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+  line-height: 1.5;
+  padding-right: 22px;
 }
-
-/* Portaled feedback needs document-level coordination with dialogs and mobile navigation. */
-body:has([data-slot='dialog-content']) [data-sonner-toaster] {
-  visibility: hidden;
-  pointer-events: none;
+[data-slot="dialog-description"],
+[data-slot="alert-dialog-description"] {
+  font-size: 13px;
+  line-height: 1.8;
 }
-
-body:has([data-sonner-toast]) [data-mobile-add] {
-  opacity: 0;
-  pointer-events: none;
+[data-slot="dialog-close"],
+[data-slot="sheet-close"] {
+  color: var(--muted-foreground);
 }
-
+[data-slot="button"] {
+  transition-duration: 150ms;
+}
+[data-slot="input"],
+[data-slot="textarea"] {
+  background: var(--background);
+  font-size: 13px;
+}
+[data-slot="input"] {
+  height: 40px;
+}
+[data-slot="label"] {
+  color: var(--secondary-foreground);
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.5;
+}
+[data-slot="kbd"] {
+  font-size: 10px;
+  background: var(--secondary);
+  color: var(--muted-foreground);
+  border-radius: 4px;
+  font-family: var(--font-sans);
+  height: 19px;
+  min-width: 18px;
+}
+[data-slot="dropdown-menu-content"] {
+  min-width: 210px;
+  padding: 5px;
+  border-radius: 9px;
+}
+[data-slot="dropdown-menu-item"],
+[data-slot="dropdown-menu-checkbox-item"] {
+  font-size: 12px;
+  min-height: 35px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+[data-slot="dropdown-menu-item"].danger {
+  color: var(--destructive-foreground);
+}
+.thread-toast {
+  font-family: var(--font-sans) !important;
+  font-size: 13px !important;
+}
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes check-draw {
+  from {
+    stroke-dashoffset: 30;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@media (max-width: 760px) {
+  [data-slot="input"],
+  [data-slot="textarea"] {
+    font-size: 16px;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
-    scroll-behavior: auto !important;
     animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+[data-slot="sheet-content"] {
+  animation-duration: 200ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-slot="sheet-content"] {
+    animation-duration: 0.01ms;
+  }
+}
+
+[data-slot="select-item"] [class^="color-"] svg,
+[data-slot="select-value"] [class^="color-"] svg {
+  color: inherit;
+}
+[data-slot="scroll-area-viewport"] {
+  overscroll-behavior: contain;
+}
+[data-slot="scroll-area-thumb"] {
+  background: var(--input);
+}
+button,
+input,
+textarea {
+  transition:
+    background-color 140ms ease,
+    border-color 140ms ease,
+    color 140ms ease,
+    box-shadow 140ms ease;
+}
+button:active:not(:disabled) {
+  filter: brightness(0.94);
+}
+@media (max-width: 760px) {
+  [data-sonner-toaster] {
+    bottom: 155px !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  button,
+  input,
+  textarea {
+    transition: none;
   }
 }

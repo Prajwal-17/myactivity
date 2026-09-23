@@ -68,7 +68,7 @@ export function Detail({
   return (
     <Card
       className="min-h-0 min-w-0 max-w-full gap-0 rounded-none border-0 bg-transparent py-0 shadow-none ring-0"
-      as="section"
+      as="div"
       aria-label="Task details"
     >
       <CardContent className="min-w-0 overflow-x-hidden px-5 pt-2 pb-4 [overflow-wrap:anywhere] max-[767px]:px-0">
