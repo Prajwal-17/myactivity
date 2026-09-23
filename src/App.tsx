@@ -8,7 +8,6 @@ import {
   CommandList,
 } from "@/src/components/ui/command";
 import * as Dropdown from "@/src/components/ui/dropdown-menu";
-import { Input } from "@/src/components/ui/input";
 import { Kbd } from "@/src/components/ui/kbd";
 import { projectText } from "@/src/lib/project-colors";
 import {
@@ -54,9 +53,7 @@ import { AnimatePresence } from "motion/react";
 import {
   useEffect,
   useMemo,
-  useRef,
   useState,
-  type FormEvent,
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
@@ -123,10 +120,6 @@ export default function App() {
   );
   const [deleteProject, setDeleteProject] = useState<Project | null>(null);
   const [sort, setSort] = useState("manual");
-  const [inline, setInline] = useState(false);
-  const [quickTitle, setQuickTitle] = useState("");
-  const [quickNotes, setQuickNotes] = useState("");
-  const quickRef = useRef<HTMLInputElement>(null);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -195,9 +188,6 @@ export default function App() {
     return () => window.removeEventListener("keydown", key);
   }, [mode, editor, projectEditor, deleteProject, shortcuts, sidebar]);
   useEffect(() => {
-    setInline(false);
-    setQuickTitle("");
-    setQuickNotes("");
     setSidebar(false);
   }, [view]);
   const currentProject = projects.find((p) => view === `project:${p.id}`);
@@ -258,28 +248,6 @@ export default function App() {
           },
         },
       });
-    }
-  }
-  async function quickAdd(e: FormEvent) {
-    e.preventDefault();
-    if (!quickTitle.trim()) return;
-    if (
-      await store.addTask({
-        title: quickTitle.trim(),
-        notes: quickNotes,
-        date:
-          view === "today"
-            ? dayKey()
-            : view === "upcoming"
-              ? selectedDate
-              : null,
-        projectId: null,
-      })
-    ) {
-      setQuickTitle("");
-      setQuickNotes("");
-      quickRef.current?.focus();
-      toast.success("Task added");
     }
   }
   async function handleDragEnd(event: DragEndEvent) {
@@ -591,10 +559,7 @@ export default function App() {
                     {
                       <Button
                         variant="secondary"
-                        onClick={() => {
-                          setInline(true);
-                          setTimeout(() => quickRef.current?.focus(), 0);
-                        }}
+                        onClick={() => setEditor({})}
                       >
                         <Plus size={16} />
                         Add your first task
@@ -602,65 +567,16 @@ export default function App() {
                     }
                   </div>
                 )}
-                {inline ? (
-                  <form
-                    className="quick-add [border:1px_solid_var(--input)] rounded-[10px] p-[15px] mt-[14px] bg-[var(--card)] [transition:border-color_0.15s] [&:focus-within]:border-[color:var(--ring)] [&_>_[data-slot=input]]:border-0 [&_>_[data-slot=input]]:shadow-[none] [&_>_[data-slot=input]]:bg-[transparent] [&_>_[data-slot=input]]:p-[3px_0] [&_>_[data-slot=input]]:text-[14px] [&_>_[data-slot=input]]:h-[30px] [&_>_[data-slot=input]:focus-visible]:shadow-[none] [&_>_[data-slot=input]:nth-child(2)]:text-[12px] [&_>_[data-slot=input]:nth-child(2)]:mt-[6px] max-[760px]:[&_>_[data-slot=input]]:text-[16px] max-[760px]:[&_>_[data-slot=input]:nth-child(2)]:text-[16px]"
-                    onSubmit={quickAdd}
+                {filtered.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    className="inline-add-trigger flex items-center [justify-content:flex-start] gap-[11px] text-muted-foreground p-[18px_0] text-[13px] w-full h-[36px] [text-align:left] font-[400] [&_svg]:text-[color:var(--primary-text)] [&:hover]:text-[color:var(--primary-text)] [&:hover]:bg-[transparent] [&_[data-slot=kbd]]:opacity-[0] [&_[data-slot=kbd]]:ml-auto [&:hover_[data-slot=kbd]]:opacity-[1] min-h-[36px] mt-[4px] pl-[28px]"
+                    onClick={() => setEditor({})}
                   >
-                    <Input
-                      ref={quickRef}
-                      autoFocus
-                      aria-label="Task name"
-                      placeholder="What needs doing?"
-                      required
-                      maxLength={300}
-                      value={quickTitle}
-                      onChange={(e) => setQuickTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Escape") setInline(false);
-                      }}
-                    />
-                    <Input
-                      aria-label="Task description"
-                      placeholder="Description"
-                      maxLength={10000}
-                      value={quickNotes}
-                      onChange={(e) => setQuickNotes(e.target.value)}
-                    />
-                    <div className="quick-actions flex items-center gap-[7px] mt-[15px] [&_>_span]:flex [&_>_span]:gap-[6px] [&_>_span]:items-center [&_>_span]:mr-auto [&_>_span]:text-[11px] [&_>_span]:text-muted-foreground [&_>_span]:max-w-[50%] [&_>_span]:overflow-hidden [&_>_span]:text-ellipsis [&_>_span]:whitespace-nowrap">
-                      <span>
-                        <ViewIcon size={14} />
-                        Inbox
-                      </span>
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => setInline(false)}
-                      >
-                        Cancel
-                      </Button>
-                      <Button
-                        type="submit"
-                        size="sm"
-                        disabled={store.busy || !quickTitle.trim()}
-                      >
-                        Add task
-                      </Button>
-                    </div>
-                  </form>
-                ) : (
-                  filtered.length > 0 && (
-                    <Button
-                      variant="ghost"
-                      className="inline-add-trigger flex items-center [justify-content:flex-start] gap-[11px] text-muted-foreground p-[18px_0] text-[13px] w-full h-[36px] [text-align:left] font-[400] [&_svg]:text-[color:var(--primary-text)] [&:hover]:text-[color:var(--primary-text)] [&:hover]:bg-[transparent] [&_[data-slot=kbd]]:opacity-[0] [&_[data-slot=kbd]]:ml-auto [&:hover_[data-slot=kbd]]:opacity-[1] min-h-[36px] mt-[4px] pl-[28px]"
-                      onClick={() => setInline(true)}
-                    >
-                      <Plus size={19} />
-                      <span>Add task</span>
-                      <Kbd>Q</Kbd>
-                    </Button>
-                  )
+                    <Plus size={19} />
+                    <span>Add task</span>
+                    <Kbd>Q</Kbd>
+                  </Button>
                 )}
                 <CompletedTasks
                   key={`${view}:${selectedDate}`}

@@ -15,6 +15,19 @@ try {
     await page.getByRole('button', { name: /Explore the demo/ }).click();
     await page.getByText('Look into SQLite for the next project').waitFor();
     assert.ok((await page.locator('body').innerText()).includes('Upcoming'));
+    await page.locator('.inline-add-trigger').click();
+    const dialog = page.getByRole('dialog');
+    await dialog.getByText('Add a task').waitFor();
+    await dialog.getByPlaceholder('What’s on your mind?').waitFor();
+    await dialog.getByPlaceholder('Add a description or a few notes…').waitFor();
+    await dialog.getByText('Subtasks').waitFor();
+    assert.equal(await page.locator('.quick-add').count(), 0);
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await dialog.waitFor({ state: 'hidden' });
+    if (viewport.width > 500) {
+      await page.locator('.sidebar [title="Add task"]').click();
+      await page.getByRole('dialog').getByText('Add a task').waitFor();
+    }
     assert.deepEqual(errors, []);
     await page.close();
   }
