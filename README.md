@@ -16,7 +16,7 @@ pnpm db:local
 pnpm dev
 ```
 
-The app uses the existing `DB` D1 binding and the additive `drizzle-v2/0002_thread.sql` migration. Earlier ToDo tables remain intact; the Thread workspace is stored separately in `thread_workspaces`. The Vinext endpoints are `/api/me`, `/api/demo`, `/api/workspace`, `/api/preferences`, and `/api/logout`. The OAuth handler remains at `/api/auth/[...path]`.
+The app uses the existing `DB` D1 binding and the additive `drizzle-v2/0002_thread.sql` migration. Earlier ToDo tables remain intact; the Thread workspace is stored separately in `thread_workspaces`. The Vinext endpoints are `/api/me`, `/api/demo`, `/api/workspace`, `/api/preferences`, and `/api/logout`. The OAuth handler remains at `/api/auth/[...path]`. The previous `/api/v2` routes are no longer exposed.
 
 `PUT /api/workspace` saves a validated workspace with an expected revision. D1 updates the document and revision in one conditional statement, so another tab's save receives HTTP 409. Preferences are stored alongside the workspace and keep the source app's independent update behavior.
 
@@ -25,6 +25,8 @@ The app uses the existing `DB` D1 binding and the additive `drizzle-v2/0002_thre
 ```sh
 pnpm check
 pnpm build
+# With pnpm dev running after pnpm db:local:
+pnpm test:thread
 ```
 
 The source database contains only a temporary demo account. Fresh demo sessions use the original sample workspace in `src/demo.ts`; no private user data is imported. This branch changes local code and the local D1 schema only. Production OAuth origins, Worker name, and D1 binding should be reviewed before any deployment.
