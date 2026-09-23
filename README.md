@@ -27,6 +27,7 @@ pnpm check
 pnpm build
 # With pnpm dev running after pnpm db:local:
 pnpm test:thread
+pnpm test:browser
 ```
 
 The source database contains only a temporary demo account. Fresh demo sessions use the original sample workspace in `src/demo.ts`; no private user data is imported. This branch changes local code and the local D1 schema only. Production OAuth origins, Worker name, and D1 binding should be reviewed before any deployment.
