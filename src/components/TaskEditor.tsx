@@ -178,6 +178,7 @@ export function TaskEditor({
           <div className="subtask-add flex items-center gap-[10px] min-h-[40px] text-muted-foreground [&_input]:flex-1 [&_input]:w-full [&_input]:text-[13px] [&_input]:border-0 [&_input]:p-[7px_0] [&_input]:bg-[transparent] [&_input]:shadow-[none] [&_input:focus-visible]:shadow-[none] max-[760px]:[&_input]:text-[16px]">
             <Plus size={16} />
             <Input
+              className="bg-transparent dark:bg-transparent focus-visible:bg-transparent dark:focus-visible:bg-transparent"
               value={sub}
               maxLength={300}
               placeholder="Add a small step…"

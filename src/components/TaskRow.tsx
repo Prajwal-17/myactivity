@@ -128,7 +128,7 @@ export function TaskRow({
                 }}
                 aria-label={`Task: ${task.title}`}
                 variant="ghost"
-                className="task-main h-auto min-h-7 min-w-0 flex-1 justify-start whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent hover:text-[var(--primary-text)]"
+                className="task-main h-auto min-h-7 min-w-0 flex-1 justify-start whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent hover:text-[var(--primary-text)]"
                 onClick={() => {
                   if (!isDragging) onEdit();
                 }}
