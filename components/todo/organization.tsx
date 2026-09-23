@@ -235,7 +235,7 @@ export function ListItem({
     >
       <Button
         variant="ghost"
-        className="relative flex min-h-9 min-w-0 flex-1 justify-start gap-3 rounded-md px-2.5 py-0 text-left text-sm font-medium text-sidebar-foreground transition-colors hover:bg-surface hover:text-foreground [&_small]:text-[10px] [&_small]:font-normal [&_small]:text-muted-foreground [&_span]:min-w-0 [&_span]:flex-1 [&_span]:truncate [&_svg]:saturate-[.4]"
+        className="relative flex min-h-9 min-w-0 flex-1 justify-start gap-3 rounded-md px-2.5 py-0 text-left text-sm font-medium text-sidebar-foreground transition-colors hover:bg-surface hover:text-foreground [&_small]:text-[13px] [&_small]:font-normal [&_small]:text-muted-foreground [&_span]:min-w-0 [&_span]:flex-1 [&_span]:truncate [&_svg]:saturate-[.4]"
         onClick={() =>
           ui.set({ view: list.id, drawer: false, selection: [] })
         }
@@ -312,7 +312,7 @@ export function Organization({
   );
   return (
     <div className="flex-1 px-1 pt-3">
-      <div className="mb-1 flex min-h-8 items-center justify-between px-2.5 text-[10px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
+      <div className="mb-1 flex min-h-8 items-center justify-between px-2.5 text-[13px] font-bold tracking-[0.14em] text-muted-foreground uppercase">
         <span>{archived ? 'Archived lists' : 'Lists'}</span>
         <Button
           variant="ghost"
@@ -337,7 +337,7 @@ export function Organization({
       )}
       <Button
         variant="ghost"
-        className="flex items-center gap-[7px] px-3 py-[17px] text-[11px] text-muted-foreground hover:text-foreground"
+        className="flex items-center gap-[7px] px-3 py-[17px] text-[13px] text-muted-foreground hover:text-foreground"
         onClick={() => setArchived(!archived)}
       >
         <Archive size={14} />

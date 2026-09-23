@@ -64,7 +64,7 @@ export function ScheduleDialog({
           <Button
             variant="ghost"
             key={v.name}
-            className="h-[53px] min-w-0 flex-1 flex-col gap-[3px] rounded-lg px-1.5 py-1 text-signal hover:bg-primary/10 [&_span]:text-[11px] [&_span]:text-muted-foreground"
+            className="h-[53px] min-w-0 flex-1 flex-col gap-[3px] rounded-lg px-1.5 py-1 text-signal hover:bg-primary/10 [&_span]:text-[13px] [&_span]:text-muted-foreground"
             onClick={() => {
               setSelected(v.date);
               setMonth(v.date.slice(0, 7));
@@ -86,7 +86,7 @@ export function ScheduleDialog({
         }}
         weekStartsOn={weekStarts}
         today={calendarDate(now)}
-        className="mx-auto mb-[11px] w-[308px]! max-w-full bg-transparent p-0 text-xs [--cell-radius:7px] [--cell-size:36px]! [&_.rdp-day_button]:min-w-0 [&_.rdp-day_button]:rounded-[7px] [&_.rdp-month]:gap-2 [&_.rdp-month_caption]:text-foreground [&_.rdp-week]:mt-0.5 [&_.rdp-weekday]:text-[11px] [&_.rdp-weekday]:text-muted-foreground [&_.rdp-day[data-today=true]:not([data-selected=true])_button]:text-signal max-[767px]:w-[min(100%,308px)]! max-[767px]:[--cell-size:2.5rem]!"
+        className="mx-auto mb-[11px] w-[308px]! max-w-full bg-transparent p-0 text-xs [--cell-radius:7px] [--cell-size:36px]! [&_.rdp-day_button]:min-w-0 [&_.rdp-day_button]:rounded-[7px] [&_.rdp-month]:gap-2 [&_.rdp-month_caption]:text-foreground [&_.rdp-week]:mt-0.5 [&_.rdp-weekday]:text-[13px] [&_.rdp-weekday]:text-muted-foreground [&_.rdp-day[data-today=true]:not([data-selected=true])_button]:text-signal max-[767px]:w-[min(100%,308px)]! max-[767px]:[--cell-size:2.5rem]!"
       />
       <Field>
         <FieldLabel htmlFor="schedule-field-0">Date</FieldLabel>
@@ -100,7 +100,7 @@ export function ScheduleDialog({
       </Field>
       <Field>
         <FieldLabel htmlFor="schedule-field-1">Time</FieldLabel>
-        <small className="text-[10px] text-muted-foreground">
+        <small className="text-[13px] text-muted-foreground">
           Optional · {timezone}
         </small>
         <div className="flex items-center gap-2 [&>input]:min-w-0 [&>input]:flex-1">
@@ -247,7 +247,7 @@ export function RepeatDialog({
             <Button
               variant="ghost"
               key={i}
-              className="size-[31px] rounded-full border border-border text-[11px] aria-pressed:border-primary/40 aria-pressed:bg-primary/20 aria-pressed:text-primary max-[767px]:size-9"
+              className="size-[31px] rounded-full border border-border text-[13px] aria-pressed:border-primary/40 aria-pressed:bg-primary/20 aria-pressed:text-primary max-[767px]:size-9"
               aria-label={
                 [
                   'Monday',

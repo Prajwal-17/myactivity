@@ -102,7 +102,7 @@ function MarkdownView({ value }: { value: string }) {
     else output.push(<br key={index} />);
     index += 1;
   }
-  return <div className="text-[13px] leading-5 text-foreground">{output}</div>;
+  return <div className="text-[16px] leading-6 text-foreground">{output}</div>;
 }
 
 export function DescriptionEditor({
@@ -149,14 +149,14 @@ export function DescriptionEditor({
             <item.icon size={14} />
           </Button>
         ))}
-        <span className="ml-auto pr-1 text-[10px] text-muted-foreground">
+        <span className="ml-auto pr-1 text-[13px] text-muted-foreground">
           Markdown
         </span>
       </div>
       <Textarea
         ref={textarea}
         aria-label="Task description"
-        className="min-h-24 resize-y rounded-none border-0 bg-transparent px-3 py-2.5 text-[13px] leading-5 shadow-none focus-visible:border-0 focus-visible:ring-0"
+        className="min-h-24 resize-y rounded-none border-0 bg-transparent px-3 py-2.5 text-[16px] leading-6 shadow-none focus-visible:border-0 focus-visible:ring-0"
         placeholder="Add notes, - lists, 1. steps, or - [ ] todos"
         value={draft}
         onChange={(event) => setDraft(event.target.value)}

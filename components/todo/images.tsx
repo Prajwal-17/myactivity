@@ -63,7 +63,7 @@ function Thumbnail({
     <div className="group/thumbnail relative h-14 w-16 overflow-hidden rounded bg-foreground/[0.02]">
       <Button
         variant="ghost"
-        className="grid size-full place-items-center p-0 text-[10px] text-muted-foreground"
+        className="grid size-full place-items-center p-0 text-[13px] text-muted-foreground"
         aria-label={`Open image ${image.name}`}
         onClick={() => url && onOpen(url)}
       >
@@ -163,7 +163,7 @@ export function Images({
         ))}
       </div>
       {error && (
-        <p role="alert" className="text-[11px] text-destructive">
+        <p role="alert" className="text-[13px] text-destructive">
           {error}
         </p>
       )}

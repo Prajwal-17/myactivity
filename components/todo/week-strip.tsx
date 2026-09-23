@@ -23,12 +23,9 @@ export function WeekStrip({
   );
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   return (
-    <section
-      className="shrink-0 border-b border-border px-2 py-1.5"
-      aria-label="Choose a day"
-    >
+    <section className="focus-week shrink-0 px-2 py-1" aria-label="Choose a day">
       <fieldset
-        className="m-0 grid min-w-0 grid-cols-7 gap-0 border-0 p-0"
+        className="m-0 grid min-w-0 grid-cols-7 gap-1 border-0 p-0"
         aria-label="Days of the week"
       >
         {days.map((day, i) => (
@@ -38,7 +35,7 @@ export function WeekStrip({
               buttons.current[i] = el;
             }}
             variant="ghost"
-            className="h-[62px] min-w-0 flex-col gap-1 rounded-md px-0 py-1 aria-pressed:[&_[data-date-number]]:bg-primary aria-pressed:[&_[data-date-number]]:text-primary-foreground [&[aria-current=date]_[data-date-number]]:text-primary [&[aria-current=date]_[data-date-number]]:ring-1 [&[aria-current=date]_[data-date-number]]:ring-primary"
+            className="week-button relative h-12 min-w-0 flex-col gap-0 rounded-md px-1 text-muted-foreground"
             aria-label={`Show tasks for ${day}`}
             aria-pressed={day === selected}
             aria-current={day === current ? 'date' : undefined}
@@ -54,20 +51,17 @@ export function WeekStrip({
               );
             }}
           >
-            <span className="text-[10px] text-muted-foreground">
+            <span className="text-[13px] font-medium">
               {new Intl.DateTimeFormat('en', {
                 weekday: 'short',
                 timeZone: 'UTC',
               }).format(new Date(day + 'T12:00:00Z'))}
             </span>
-            <span
-              data-date-number
-              className="grid size-7 place-items-center rounded-full text-xs font-medium"
-            >
+            <span className="text-sm font-bold tabular-nums">
               {Number(day.slice(-2))}
             </span>
             <span
-              className={`size-1 rounded-full ${tasks.some((t) => t.plannedDate === day) ? 'bg-primary' : 'bg-transparent'}`}
+              className={`absolute top-1.5 right-1.5 size-1 rounded-full ${tasks.some((t) => t.plannedDate === day) ? 'bg-signal' : 'bg-transparent'}`}
               aria-hidden="true"
             />
           </Button>

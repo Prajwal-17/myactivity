@@ -147,7 +147,7 @@ export function ActionMenu({
           <DropdownMenuItem
             key={`${a.label}-${i}`}
             disabled={a.disabled}
-            className={`min-h-[31px] justify-between px-[11px] py-2 data-[highlighted]:bg-accent data-[highlighted]:text-foreground max-[767px]:min-h-[43px] max-[767px]:px-3.5 max-[767px]:py-[9px] max-[767px]:text-[13px] ${a.danger ? 'text-destructive' : ''}`}
+            className={`min-h-[31px] justify-between px-[11px] py-2 data-[highlighted]:bg-accent data-[highlighted]:text-foreground max-[767px]:min-h-[43px] max-[767px]:px-3.5 max-[767px]:py-[9px] max-[767px]:text-[16px] ${a.danger ? 'text-destructive' : ''}`}
             onClick={(e) => {
               e.stopPropagation();
               a.action();

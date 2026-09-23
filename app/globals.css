@@ -37,6 +37,16 @@
   --radius-md: 6px;
   --radius-lg: 8px;
   --radius-xl: 12px;
+  --text-xs: 0.875rem;
+  --text-xs--line-height: 1.25rem;
+  --text-sm: 1rem;
+  --text-sm--line-height: 1.5rem;
+  --text-base: 1.125rem;
+  --text-base--line-height: 1.625rem;
+  --text-lg: 1.25rem;
+  --text-lg--line-height: 1.75rem;
+  --text-xl: 1.5rem;
+  --text-xl--line-height: 1.875rem;
 }
 
 @custom-variant dark (&:is(.dark *));
@@ -46,12 +56,12 @@
   --background: oklch(0.18 0.008 240);
   --foreground: oklch(0.92 0.006 240);
   --muted-foreground: oklch(0.68 0.01 240);
-  --primary: oklch(0.72 0.035 95);
+  --primary: oklch(0.74 0.085 285);
   --primary-foreground: oklch(0.18 0.008 240);
   --secondary: oklch(0.25 0.009 240);
   --secondary-foreground: oklch(0.9 0.006 240);
   --muted: oklch(0.23 0.008 240);
-  --accent: oklch(0.25 0.016 300);
+  --accent: oklch(0.27 0.035 285);
   --accent-foreground: oklch(0.92 0.006 240);
   --popover: oklch(0.215 0.009 240);
   --popover-foreground: oklch(0.92 0.006 240);
@@ -59,19 +69,19 @@
   --card-foreground: oklch(0.92 0.006 240);
   --input: oklch(0.31 0.009 240);
   --border: oklch(0.29 0.009 240);
-  --ring: oklch(0.72 0.035 95);
+  --ring: oklch(0.74 0.085 285);
   --destructive: oklch(0.65 0.075 25);
   --sidebar: oklch(0.18 0.008 240);
   --sidebar-foreground: oklch(0.88 0.006 240);
-  --sidebar-primary: oklch(0.72 0.035 95);
+  --sidebar-primary: oklch(0.74 0.085 285);
   --sidebar-primary-foreground: oklch(0.18 0.008 240);
-  --sidebar-accent: oklch(0.25 0.016 300);
+  --sidebar-accent: oklch(0.27 0.035 285);
   --sidebar-accent-foreground: oklch(0.92 0.006 240);
   --sidebar-border: oklch(0.29 0.009 240);
-  --sidebar-ring: oklch(0.72 0.035 95);
+  --sidebar-ring: oklch(0.74 0.085 285);
   --surface: oklch(0.205 0.008 240);
   --surface-raised: oklch(0.245 0.01 240);
-  --signal: oklch(0.72 0.035 95);
+  --signal: oklch(0.74 0.085 285);
   --success: oklch(0.64 0.035 155);
   --overdue: oklch(0.65 0.075 25);
   --radius: 0.5rem;
@@ -85,6 +95,12 @@
 ::-webkit-scrollbar-thumb {
   border-radius: 8px;
   background: color-mix(in oklch, var(--foreground) 16%, transparent);
+}
+
+.focus-week .week-button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--foreground);
+  box-shadow: inset 0 0 0 1px var(--border);
 }
 
 /* Portaled feedback needs document-level coordination with dialogs and mobile navigation. */

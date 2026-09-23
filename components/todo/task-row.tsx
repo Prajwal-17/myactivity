@@ -74,7 +74,7 @@ export function TaskRow({
       aria-label={`Task: ${task.title}`}
       aria-pressed={selected || multi}
       data-task-id={task.id}
-      className={`task-row group/task relative flex min-h-11 cursor-default touch-pan-y items-center gap-3 rounded-none border-b border-border/80 px-2 py-1.5 outline-offset-[-2px] transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring max-[767px]:min-h-11 max-[767px]:gap-2 ${depth ? 'ml-7 min-h-9 border-b-border/60' : ''} ${selected ? 'bg-accent' : ''} ${multi ? 'bg-accent' : ''} ${compact ? 'min-h-9' : ''}`}
+      className={`task-row group/task relative flex min-h-11 cursor-default touch-pan-y items-center gap-3 rounded-none px-2 py-1.5 outline-offset-[-2px] transition-colors hover:bg-surface focus-visible:outline-2 focus-visible:outline-ring max-[767px]:min-h-11 max-[767px]:gap-2 ${depth ? 'ml-7 min-h-9' : ''} ${selected ? 'bg-accent' : ''} ${multi ? 'bg-accent' : ''} ${compact ? 'min-h-9' : ''}`}
       onContextMenu={(e) => {
         e.preventDefault();
         setMenuOpen(true);
@@ -115,18 +115,18 @@ export function TaskRow({
       />
       <div className="task-row-title min-w-0 flex-1 overflow-hidden leading-normal">
         <span
-          className={`block truncate text-sm font-medium text-foreground ${depth ? 'text-[13px]' : ''} ${task.status !== 'open' ? 'text-muted-foreground line-through' : ''}`}
+          className={`block truncate text-sm font-medium text-foreground ${task.status !== 'open' ? 'text-muted-foreground line-through' : ''}`}
         >
           {task.title}
         </span>
         {parent && depth === 0 && (
-          <small className="flex items-center gap-1 text-[10px] text-muted-foreground">
+          <small className="flex items-center gap-1 text-[13px] text-muted-foreground">
             <CornerDownRight size={11} />
             {parent.title}
           </small>
         )}
       </div>
-      <div className="task-metadata flex items-center gap-2.5 whitespace-nowrap text-xs text-muted-foreground tabular-nums transition-[padding] group-hover/task:pr-4 [&>span]:flex [&>span]:items-center [&>span]:gap-[3px] max-[767px]:max-w-[110px] max-[767px]:gap-1 max-[767px]:pr-0 max-[767px]:text-[10px]">
+      <div className="task-metadata flex items-center gap-2.5 whitespace-nowrap text-xs text-muted-foreground tabular-nums transition-[padding] group-hover/task:pr-4 [&>span]:flex [&>span]:items-center [&>span]:gap-[3px] max-[767px]:max-w-[110px] max-[767px]:gap-1 max-[767px]:pr-0 max-[767px]:text-[13px]">
         {images.length > 0 && (
           <Paperclip size={13} aria-label="Has attachments" />
         )}

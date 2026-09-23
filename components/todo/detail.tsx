@@ -75,7 +75,7 @@ export function Detail({
         {parent && (
           <Button
             variant="ghost"
-            className="mb-2.5 p-0 text-left text-[11px] text-muted-foreground"
+            className="mb-2.5 p-0 text-left text-[13px] text-muted-foreground"
             onClick={() => openTask(parent.id)}
           >
             ↳ {parent.title}
@@ -237,7 +237,7 @@ export function Detail({
           <ChevronDown size={13} />
         </Button>
         <p
-          className="mt-5 text-[10px] text-muted-foreground empty:hidden"
+          className="mt-5 text-[13px] text-muted-foreground empty:hidden"
           aria-live="polite"
         >
           {draft !== null && draft !== task.title
@@ -245,7 +245,7 @@ export function Detail({
             : saveState}
         </p>
       </CardContent>
-      <CardFooter className="flex h-11 items-center justify-between border-t border-border bg-transparent px-5 text-[10px] text-muted-foreground tabular-nums max-[767px]:px-0">
+      <CardFooter className="flex h-11 items-center justify-between border-t border-border bg-transparent px-5 text-[13px] text-muted-foreground tabular-nums max-[767px]:px-0">
         <ActionMenu label="Task actions" actions={actions(task)}>
           <MoreHorizontal size={18} />
         </ActionMenu>

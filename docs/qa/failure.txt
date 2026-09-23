@@ -1,34 +1,40 @@
+ToDo
+Inbox
 Today
-6 open
-
-WEDNESDAY, SEP 23, 2026
-
-List
-Week
-3-day
-Quick add
+4
+Upcoming
+4
+LISTS
+Work
+2
+Personal
+2
+Archived
+O
+owner
+Personal workspace
+Inbox
+0 tasks
+Mon
+21
+Tue
+22
+Wed
+23
+Thu
+24
+Fri
+25
+Sat
+26
+Sun
+27
 ⌘K
-Earlier
-1
-Review the product brief
-Work
-Yesterday
-Today
-5
-A few things for the weekend
-Personal
-Today
-Read a chapter
-Personal
-Today
-Prepare the first draft
-0/2
-Work
-10:30
-Call tomorrow at 8 pm
-Inbox
-14:17
-Visible in both tabs
-Inbox
-Today
-Draggable item task:sample-1 was dropped over droppable area task:sample-3
+A little room for what’s next
+
+Add a task and take it one thing at a time.
+
+Pick
+Insert
+Detect
+DESIGN.md

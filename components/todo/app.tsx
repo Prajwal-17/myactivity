@@ -5,10 +5,8 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { SelectItem } from '@/components/ui/select';
-import { Form } from '@/components/ui/form';
 import { SelectField } from '@/components/ui/select-field';
 import { Field, FieldLabel } from '@/components/ui/field';
-import { Kbd } from '@/components/ui/kbd';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   DndContext,
@@ -72,6 +70,7 @@ import { ScheduleDialog, RepeatDialog } from './schedule';
 import { TaskRow } from './task-row';
 import { Detail } from './detail';
 import { WeekStrip } from './week-strip';
+import { QuickAdd } from './quick-add';
 import {
   formHintClass,
   iconButtonClass,
@@ -124,9 +123,9 @@ const views = [
   { id: 'next7', label: 'Upcoming', icon: CalendarRange },
 ];
 const sidebarLinkClass =
-  'relative flex min-h-9 w-full items-center justify-start gap-3 rounded-md px-2.5 py-0 text-left text-sm font-medium text-sidebar-foreground transition-colors hover:bg-surface hover:text-foreground [&>small]:text-[10px] [&>small]:font-normal [&>small]:text-muted-foreground [&>span]:min-w-0 [&>span]:flex-1 [&>span]:truncate [&.active]:bg-sidebar-accent [&.active]:text-foreground';
+  'relative flex min-h-9 w-full items-center justify-start gap-3 rounded-md px-2.5 py-0 text-left text-sm font-medium text-sidebar-foreground transition-colors hover:bg-surface hover:text-foreground [&>small]:text-[13px] [&>small]:font-normal [&>small]:text-muted-foreground [&>span]:min-w-0 [&>span]:flex-1 [&>span]:truncate [&.active]:bg-sidebar-accent [&.active]:text-foreground';
 const mobileNavClass =
-  'h-[54px] min-w-0 flex-1 flex-col gap-1 rounded-md text-[10px] text-muted-foreground [&.active]:text-primary';
+  'h-[54px] min-w-0 flex-1 flex-col gap-1 rounded-md text-[13px] text-muted-foreground [&.active]:text-primary';
 export function TodoApp() {
   const { data: session, isPending } = authClient.useSession();
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null),
@@ -602,7 +601,7 @@ function Workspace({
               onClick={() => navigate('profile')}
             >
               <span
-                className="grid size-7! flex-none! place-items-center rounded-full! border! border-signal/40! bg-surface-raised! text-[11px]! text-foreground!"
+                className="grid size-7! flex-none! place-items-center rounded-full! border! border-signal/40! bg-surface-raised! text-xs! text-foreground!"
                 aria-hidden="true"
               >
                 {email[0].toUpperCase()}
@@ -611,7 +610,7 @@ function Workspace({
                 <strong className="truncate text-xs font-semibold text-foreground">
                   {email.split('@')[0]}
                 </strong>
-                <small className="text-[10px] text-muted-foreground">
+                <small className="text-[13px] text-muted-foreground">
                   Personal workspace
                 </small>
               </span>
@@ -691,7 +690,7 @@ function Workspace({
             </div>
           )}
           {ui.selection.length > 0 && (
-            <div className="mx-7 mb-3 flex flex-wrap items-center gap-[13px] rounded-md border border-primary/15 bg-primary/10 px-2.5 py-1.5 text-[11px] [&>button]:text-signal [&>strong]:mr-auto [&>strong]:font-medium max-[767px]:mx-[15px] max-[767px]:gap-2.5 max-[767px]:p-2 max-[767px]:[&>strong]:flex-1">
+            <div className="mx-7 mb-3 flex flex-wrap items-center gap-[13px] rounded-md border border-primary/15 bg-primary/10 px-2.5 py-1.5 text-xs [&>button]:text-signal [&>strong]:mr-auto [&>strong]:font-medium max-[767px]:mx-[15px] max-[767px]:gap-2.5 max-[767px]:p-2 max-[767px]:[&>strong]:flex-1">
               <Button
                 variant="ghost"
                 className={iconButtonClass}
@@ -742,11 +741,13 @@ function Workspace({
             </div>
           )}
           {ui.view !== 'profile' && (
-            <Form
-              className="mx-auto mt-3 mb-3 flex h-10 w-[calc(100%-32px)] max-w-[868px] shrink-0 items-center gap-2 rounded-lg border border-border bg-surface px-3 text-muted-foreground focus-within:border-signal/60 focus-within:bg-surface-raised focus-within:ring-2 focus-within:ring-primary/10"
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (!quick.trim()) return;
+            <QuickAdd
+              value={quick}
+              placeholder={`Add task${!list && ui.view !== 'inbox' ? ' to Inbox' : ''}…`}
+              scheduledDate={quickDate?.date ?? null}
+              onValueChange={setQuick}
+              onSchedule={() => setQuickSchedule(true)}
+              onCreate={async () => {
                 const task = newTask(quick, {
                   listId: list?.id ?? 'inbox',
                   plannedDate: quickDate
@@ -760,50 +761,7 @@ function Workspace({
                 await dispatch({ type: 'task.create', task });
                 setQuick('');
               }}
-            >
-              <Plus size={15} />
-              <Input
-                id="quick-add"
-                aria-label="Add task"
-                className="h-full min-w-0 flex-1 border-0 bg-transparent p-0 text-sm text-foreground shadow-none placeholder:text-muted-foreground hover:border-0 focus-visible:border-0 focus-visible:ring-0"
-                placeholder={`Add task${!list && ui.view !== 'inbox' ? ' to Inbox' : ''}…`}
-                value={quick}
-                onChange={(e) => setQuick(e.target.value)}
-              />
-              {!quick && (
-                <span
-                  className="quick-add-hint text-xs text-muted-foreground max-[767px]:hidden"
-                  aria-hidden="true"
-                >
-                  Quick add
-                </span>
-              )}
-              {!quick && (
-                <Kbd className="max-[767px]:hidden" aria-hidden="true">
-                  ⌘K
-                </Kbd>
-              )}
-              <Button
-                variant="ghost"
-                type="button"
-                aria-label="Schedule new task"
-                className={`hidden max-[767px]:inline-flex ${quickDate?.date ? 'text-signal' : ''}`}
-                onClick={() => setQuickSchedule(true)}
-              >
-                <CalendarRange size={15} />
-                {quickDate?.date && <small>{quickDate.date.slice(5)}</small>}
-              </Button>
-              {quick && (
-                <Button
-                  variant="ghost"
-                  className="text-signal"
-                  aria-label="Create task"
-                  type="submit"
-                >
-                  <Plus size={18} />
-                </Button>
-              )}
-            </Form>
+            />
           )}
           {ui.view === 'profile' ? (
             <ProfilePage
@@ -943,7 +901,7 @@ function Workspace({
                   .sort((a, b) => a.position - b.position)
                   .map((section) => (
                     <SectionDrop key={section.id} section={section}>
-                      <div className="flex items-center gap-2.5 border-b border-border px-3 py-3.5 text-muted-foreground [&_button]:text-[11px] [&_button]:text-signal [&_small]:ml-auto [&_small]:text-muted-foreground">
+                      <div className="flex items-center gap-2.5 border-b border-border px-3 py-3.5 text-muted-foreground [&_button]:text-[13px] [&_button]:text-signal [&_small]:ml-auto [&_small]:text-muted-foreground">
                         <span>{section.name}</span>
                         <Button
                           variant="ghost"
@@ -1296,7 +1254,7 @@ function ProfilePage({
           </div>
           <span className="min-w-0 [overflow-wrap:anywhere] font-medium text-foreground">
             {email}
-            <small className="mt-1 block text-[11px] font-normal text-muted-foreground">
+            <small className="mt-1 block text-[13px] font-normal text-muted-foreground">
               Personal workspace
             </small>
           </span>
