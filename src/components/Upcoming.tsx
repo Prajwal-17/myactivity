@@ -1,4 +1,5 @@
 import {
+  APP_TIME_ZONE,
   dateLabel,
   dateObject,
   dayKey,
@@ -47,9 +48,13 @@ function DateColumn({
       ? 'Today'
       : date === tomorrow
         ? 'Tomorrow'
-        : dateObject(date).toLocaleDateString(undefined, { weekday: 'long' });
+        : dateObject(date).toLocaleDateString(undefined, {
+            weekday: 'long',
+            timeZone: APP_TIME_ZONE,
+          });
   const fullDate = dateObject(date).toLocaleDateString(undefined, {
     dateStyle: 'full',
+    timeZone: APP_TIME_ZONE,
   });
 
   return (
@@ -64,6 +69,7 @@ function DateColumn({
           {dateObject(date).toLocaleDateString(undefined, {
             day: 'numeric',
             month: 'short',
+            timeZone: APP_TIME_ZONE,
           })}{' '}
           · {label}
         </span>
@@ -134,6 +140,7 @@ function SelectedDateList({
   });
   const fullDate = dateObject(date).toLocaleDateString(undefined, {
     dateStyle: 'full',
+    timeZone: APP_TIME_ZONE,
   });
 
   return (
@@ -323,11 +330,13 @@ export function Upcoming({
           Week of{' '}
           {dateObject(dates[0]).toLocaleDateString(undefined, {
             dateStyle: 'long',
+            timeZone: APP_TIME_ZONE,
           })}
         </legend>
         {dates.map((date, index) => {
           const weekday = dateObject(date).toLocaleDateString(undefined, {
             weekday: 'short',
+            timeZone: APP_TIME_ZONE,
           });
           const taskCount = tasks.filter(
             (task) => !task.done && task.date === date,
@@ -343,7 +352,7 @@ export function Upcoming({
               data-week-date={date}
               variant="ghost"
               className={`relative h-12 min-h-11 w-full min-w-0 flex-col gap-0 rounded-lg px-1 text-muted-foreground ${activeDate ? 'bg-[var(--primary-soft)] text-[var(--primary-text)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary-text)]' : 'hover:bg-accent hover:text-foreground'} ${currentDate && !activeDate ? 'text-foreground' : ''}`}
-              aria-label={`${weekday}, ${dateObject(date).toLocaleDateString(undefined, { dateStyle: 'long' })}, ${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`}
+              aria-label={`${weekday}, ${dateObject(date).toLocaleDateString(undefined, { dateStyle: 'long', timeZone: APP_TIME_ZONE })}, ${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`}
               aria-pressed={activeDate}
               aria-current={currentDate ? 'date' : undefined}
               onClick={() => onSelect(date)}

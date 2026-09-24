@@ -49,11 +49,13 @@ export function TaskActions({
           <Menu.DropdownMenuItem
             disabled={store.busy}
             onSelect={async () => {
-              const { id, ...data } = task;
               if (
                 await store.addTask({
-                  ...data,
                   title: `${task.title} (copy)`,
+                  notes: task.notes,
+                  projectId: task.projectId,
+                  date: task.date,
+                  time: task.time,
                   done: false,
                   completedAt: null,
                   subtasks: task.subtasks.map((s) => ({

@@ -5,8 +5,8 @@ type DropIndent = 'task' | 'subtask' | 'parent';
 
 const insets: Record<DropIndent, string> = {
   task: 'left-0 right-0',
-  subtask: 'left-1 right-0',
-  parent: '-left-8 right-0',
+  subtask: 'left-[var(--subtask-drop-left)] right-[var(--subtask-drop-right)]',
+  parent: 'left-[var(--subtask-drop-left)] right-[var(--subtask-drop-right)]',
 };
 
 export function DropIndicator({

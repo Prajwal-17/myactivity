@@ -9,20 +9,11 @@ const localD1Directory = resolve(
 
 const applicationTables = [
   'account',
-  'exceptions',
-  'images',
-  'lists',
-  'mutation_guard',
-  'mutation_receipts',
-  'preferences',
+  'attachments',
+  'projects',
   'rate_limit',
-  'sections',
-  'series',
   'session',
-  'state_meta',
   'tasks',
-  'thread_workspaces',
-  'tombstones',
   'user',
   'verification',
 ];

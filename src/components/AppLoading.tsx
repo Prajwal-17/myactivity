@@ -11,14 +11,10 @@ const taskWidths = ['72%', '54%', '81%', '63%', '46%', '76%'];
 
 export function AppLoading() {
   return (
-    <div
-      className="app-shell flex min-h-[100dvh] [--sidebar-width:232px] max-[1050px]:[--sidebar-width:220px] min-[1500px]:[--sidebar-width:264px] max-[760px]:[--sidebar-width:0px]"
-      role="status"
-      aria-live="polite"
-      aria-label="Loading your workspace"
-      aria-busy="true"
-    >
-      <span className="sr-only">Loading your workspace…</span>
+    <div className="app-shell flex min-h-[100dvh] [--sidebar-width:232px] max-[1050px]:[--sidebar-width:220px] min-[1500px]:[--sidebar-width:264px] max-[760px]:[--sidebar-width:0px]">
+      <output className="sr-only" aria-live="polite" aria-busy="true">
+        Loading your tasks…
+      </output>
       <div className="contents" aria-hidden="true">
         <aside className="fixed inset-y-0 left-0 z-[20] hidden w-[var(--sidebar-width)] overflow-hidden border-r border-[var(--sidebar-border)] bg-[var(--sidebar)] min-[761px]:block">
           <div className="flex h-dvh flex-col gap-0 overflow-hidden p-[22px_12px_16px]">
@@ -88,7 +84,7 @@ export function AppLoading() {
                 <Search size={15} className="opacity-60" />
               </div>
               <div className="flex flex-col">
-                {taskWidths.map((width, index) => (
+                {taskWidths.map((width) => (
                   <div
                     key={width}
                     className="flex min-h-[44px] items-start gap-[11px] border-b border-border py-[14px] pl-[1px]"

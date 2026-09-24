@@ -52,7 +52,13 @@ import {
   UserRound,
 } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { toast } from 'sonner';
 import { AppDialog as Dialog } from './components/AppDialog';
 import { Auth } from './components/Auth';
@@ -69,6 +75,7 @@ import { TaskComposer } from './components/TaskComposer';
 import { TaskRow } from './components/TaskRow';
 import { Button } from './components/ui/button';
 import { Upcoming } from './components/Upcoming';
+import { completionTimestamp } from './lib/completion';
 import { dateLabel, dayKey } from './lib/dates';
 import {
   moveTaskHierarchy,
@@ -104,17 +111,20 @@ function MenuItem({
 export default function App() {
   const store = useStore();
   const { view, tasks, projects, mode } = store;
-  const [sidebar, setSidebar] = useState(false);
-  const { sidebarCollapsed, layout } = store;
+  const [sidebarState, setSidebarState] = useState({
+    view,
+    open: false,
+  });
+  const sidebar = sidebarState.view === view && sidebarState.open;
+  const setSidebar = (open: boolean) => setSidebarState({ view, open });
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [layout, setLayout] = useState<'list' | 'board'>('list');
   const [selectedDate, setSelectedDate] = useState(dayKey());
   const [upcomingLayout, setUpcomingLayout] = useState<'list' | 'board'>(
     'list',
   );
-  function setLayout(value: 'list' | 'board') {
-    void store.savePreferences({ layout: value });
-  }
   function toggleSidebar() {
-    void store.savePreferences({ sidebarCollapsed: !sidebarCollapsed });
+    setSidebarCollapsed((collapsed) => !collapsed);
   }
   const [mobile, setMobile] = useState(
     () => window.matchMedia('(max-width:760px)').matches,
@@ -122,7 +132,15 @@ export default function App() {
   const [editor, setEditor] = useState<{ task: Task } | null>(null);
   const [creating, setCreating] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const [inlineAdd, setInlineAdd] = useState(false);
+  const [inlineAddState, setInlineAddState] = useState({
+    view,
+    open: false,
+  });
+  const inlineAdd = inlineAddState.view === view && inlineAddState.open;
+  const setInlineAdd = useCallback(
+    (open: boolean) => setInlineAddState({ view, open }),
+    [view],
+  );
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState('');
   const [shortcuts, setShortcuts] = useState(false);
@@ -308,7 +326,7 @@ export default function App() {
     setDropFeedback(feedbackFor(event, placement));
   }
   useEffect(() => {
-    void store.boot();
+    void useStore.getState().boot();
   }, []);
   useEffect(() => {
     if (window.matchMedia('(max-width:760px)').matches)
@@ -361,11 +379,8 @@ export default function App() {
     deleteProject,
     shortcuts,
     sidebar,
+    setInlineAdd,
   ]);
-  useEffect(() => {
-    setSidebar(false);
-    setInlineAdd(false);
-  }, [view]);
   const canUseBoard = view.startsWith('project:');
   const showBoard = canUseBoard && layout === 'board';
   const currentProject = projects.find((p) => view === `project:${p.id}`);
@@ -374,7 +389,7 @@ export default function App() {
     viewNames[view as keyof typeof viewNames] ||
     'Inbox';
   const active = tasks.filter((task) => !task.done);
-  const inView = (task: Task) => {
+  function inView(task: Task) {
     if (view.startsWith('project:'))
       return `project:${task.projectId}` === view;
     if (projects.find((p) => p.id === task.projectId)?.archived) return false;
@@ -383,16 +398,10 @@ export default function App() {
       : view === 'today'
         ? !!task.date && task.date <= dayKey()
         : task.date === selectedDate;
-  };
-  const filtered = useMemo(
-    () =>
-      tasks
-        .filter((task) => !task.done && inView(task))
-        .sort((a, b) =>
-          sort === 'title' ? a.title.localeCompare(b.title) : 0,
-        ),
-    [tasks, view, sort, selectedDate, projects],
-  );
+  }
+  const filtered = tasks
+    .filter((task) => !task.done && inView(task))
+    .sort((a, b) => (sort === 'title' ? a.title.localeCompare(b.title) : 0));
   const completed = tasks
     .filter((task) => task.done && inView(task))
     .sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
@@ -511,12 +520,11 @@ export default function App() {
     if (boardStatus && dragged) {
       await store.updateTask(dragged.id, {
         done: boardStatus === 'done',
-        completedAt:
-          boardStatus === 'done'
-            ? dragged.done
-              ? (dragged.completedAt ?? Date.now())
-              : Date.now()
-            : null,
+        completedAt: completionTimestamp(
+          boardStatus === 'done',
+          dragged.done,
+          dragged.completedAt,
+        ),
       });
       if (target && dragged.id !== target.id)
         await store.reorderTasks(
@@ -656,23 +664,6 @@ export default function App() {
         <div
           className={`main-shell ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))] min-w-0 max-[760px]:ml-[0] max-[760px]:w-full ${sidebarCollapsed ? '' : '[@media(min-width:_1500px)]:ml-[264px] [@media(min-width:_1500px)]:w-[calc(100%_-_264px)] max-[1050px]:ml-[220px] max-[1050px]:w-[calc(100%_-_220px)]'}`}
         >
-          {store.syncError && (
-            <div
-              className="sync-banner p-[10px_24px] bg-[var(--card)] text-[color:var(--destructive-foreground)] flex items-center justify-between gap-[12px] text-[12px] max-[760px]:text-[11px] max-[760px]:p-[10px_16px]"
-              role="alert"
-            >
-              <span>{store.syncError}</span>
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() =>
-                  void store.reload().catch((e) => toast.error(e.message))
-                }
-              >
-                Reload workspace
-              </Button>
-            </div>
-          )}
           <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[960px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-40 [&:has(.kanban-board)]:max-w-[1240px] [&:has(.upcoming-board)]:max-w-[1400px]">
             {mobile && search ? (
               <MobileSearchScreen
@@ -982,6 +973,7 @@ export default function App() {
           </Button>
         </Dialog>
         <TaskEditor
+          key={editor?.task.id ?? 'closed'}
           open={editor !== null}
           onClose={() => setEditor(null)}
           task={editor?.task}
@@ -1023,7 +1015,6 @@ export default function App() {
           >
             <Command shouldFilter={false}>
               <CommandInput
-                autoFocus
                 placeholder="Search tasks, notes, or projects…"
                 aria-label="Search tasks"
                 value={query}
@@ -1076,6 +1067,7 @@ export default function App() {
           </Dialog>
         )}
         <ProjectEditor
+          key={projectEditor?.id ?? (projectEditor ? 'new' : 'closed')}
           project={projectEditor}
           onClose={() => setProjectEditor(null)}
         />
@@ -1146,16 +1138,20 @@ export default function App() {
               <Layers className="size-4" />
               <span className="min-w-0 flex-1 truncate">{draggingTitle}</span>
             </div>
-            <div className="flex min-w-0 items-center gap-2 text-[11px] leading-4 text-muted-foreground">
-              <span className="size-2 shrink-0 rounded-full bg-[var(--primary-text)]" />
-              <span
-                className="min-w-0 flex-1 truncate"
-                aria-live="polite"
-                aria-atomic="true"
-              >
-                {dropFeedback || 'Choose a destination'}
-              </span>
-            </div>
+            {dropHint ? (
+              <output className="sr-only" aria-live="polite" aria-atomic="true">
+                {dropFeedback}
+              </output>
+            ) : (
+              dropFeedback && (
+                <div className="flex min-w-0 items-center gap-2 text-[11px] leading-4 text-muted-foreground">
+                  <span className="size-2 shrink-0 rounded-full bg-[var(--primary-text)]" />
+                  <span className="min-w-0 flex-1 truncate" aria-live="polite">
+                    {dropFeedback}
+                  </span>
+                </div>
+              )
+            )}
           </div>
         )}
       </DragOverlay>

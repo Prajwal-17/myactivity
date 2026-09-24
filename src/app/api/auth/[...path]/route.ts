@@ -1,35 +1,40 @@
-import { handle } from '../../_lib/handler';
+import { env } from 'cloudflare:workers';
 import { getAuth } from '../../_lib/auth';
-import { readBytes } from '../../_lib/http';
+import { route } from '../../_lib/api';
+import { ApiError, readBytes } from '../../_lib/http';
+
 const auth = (request: Request) =>
-  handle(
-    request,
-    async ({ env }) => {
-      const bounded =
-        request.method === 'POST'
-          ? new Request(request.url, {
-              method: request.method,
-              headers: request.headers,
-              body: await readBytes(request),
-            })
-          : request;
-      const path = new URL(request.url).pathname;
-      if (['/api/auth/sign-up/email', '/api/auth/sign-in/email'].includes(path))
-        return Response.json(
-          { message: 'Use Google to sign in.' },
-          { status: 404 },
-        );
-      if (
-        path === '/api/auth/sign-in/social' &&
-        (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET)
-      )
-        return Response.json(
-          { message: 'Google sign-in is not configured yet.' },
-          { status: 503 },
-        );
-      return getAuth(env, bounded).handler(bounded);
-    },
-    false,
-  );
+  route(request, async () => {
+    const path = new URL(request.url).pathname;
+    if (['/api/auth/sign-up/email', '/api/auth/sign-in/email'].includes(path))
+      return Response.json(
+        { message: 'Use Google to sign in.' },
+        { status: 404 },
+      );
+    if (
+      path === '/api/auth/sign-in/social' &&
+      (!env.GOOGLE_CLIENT_ID || !env.GOOGLE_CLIENT_SECRET)
+    )
+      return Response.json(
+        { message: 'Google sign-in is not configured yet.' },
+        { status: 503 },
+      );
+
+    const bounded =
+      request.method === 'POST'
+        ? new Request(request.url, {
+            method: request.method,
+            headers: request.headers,
+            body: await readBytes(request),
+          })
+        : request;
+    try {
+      return await getAuth(env, bounded).handler(bounded);
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
+      throw new ApiError(500, 'Google sign-in could not be completed.');
+    }
+  });
+
 export const GET = auth;
 export const POST = auth;

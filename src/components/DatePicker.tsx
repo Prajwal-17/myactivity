@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { CalendarDays, ChevronDown } from 'lucide-react';
-import { dateObject, dayKey, dateLabel } from '@/src/lib/dates';
+import {
+  APP_TIME_ZONE,
+  calendarDate,
+  calendarDayKey,
+  dateObject,
+  dayKey,
+  dateLabel,
+} from '@/src/lib/dates';
 import { Button } from './ui/button';
 import { Calendar } from './ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -37,6 +44,7 @@ export function DatePicker({
               ? dateObject(value).toLocaleDateString(undefined, {
                   month: 'long',
                   year: 'numeric',
+                  timeZone: APP_TIME_ZONE,
                 })
               : dateLabel(value)
             : 'Set date'}
@@ -52,26 +60,27 @@ export function DatePicker({
       >
         <Calendar
           mode="single"
-          selected={value ? dateObject(value) : undefined}
-          defaultMonth={value ? dateObject(value) : undefined}
+          selected={value ? calendarDate(value) : undefined}
+          defaultMonth={value ? calendarDate(value) : undefined}
           onSelect={(date) => {
             if (date) {
-              onChange(dayKey(date));
+              onChange(calendarDayKey(date));
               setOpen(false);
             }
           }}
           captionLayout="dropdown"
-          startMonth={new Date(1970, 0)}
+          startMonth={new Date(1970, 0, 1, 12)}
           endMonth={
             new Date(
               Math.max(
-                new Date().getFullYear() + 50,
-                value ? dateObject(value).getFullYear() : 0,
+                Number(dayKey().slice(0, 4)) + 50,
+                value ? Number(value.slice(0, 4)) : 0,
               ),
               11,
+              1,
+              12,
             )
           }
-          autoFocus
         />
         {clearable && value && (
           <div className="border-t border-border p-2">

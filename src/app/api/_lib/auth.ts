@@ -1,4 +1,5 @@
 import { authOrigins } from '@/lib/auth-origins';
+import { isAllowedUser, ownerEmails } from '@/lib/owner';
 import { betterAuth } from 'better-auth';
 import { ApiError } from './http';
 import { eq } from 'drizzle-orm';
@@ -8,7 +9,11 @@ import * as schema from '@/db/schema';
 export type Bindings = Cloudflare.Env;
 export { authOrigins } from '@/lib/auth-origins';
 export function getAuth(env: Bindings, request: Request) {
-  if (!env.BETTER_AUTH_SECRET || !env.BETTER_AUTH_URL || !env.OWNER_EMAIL)
+  if (
+    !env.BETTER_AUTH_SECRET ||
+    !env.BETTER_AUTH_URL ||
+    ownerEmails(env.OWNER_EMAILS).size === 0
+  )
     throw new Error('Authentication environment is missing.');
   const origins = authOrigins(env.BETTER_AUTH_URL);
   const origin = new URL(request.url).origin;
@@ -44,11 +49,7 @@ export function getAuth(env: Bindings, request: Request) {
       user: {
         create: {
           before: async (user) => {
-            if (
-              !user.emailVerified ||
-              user.email.toLowerCase() !== env.OWNER_EMAIL.toLowerCase()
-            )
-              return false;
+            if (!isAllowedUser(user, env.OWNER_EMAILS)) return false;
             return { data: user };
           },
         },
@@ -64,12 +65,7 @@ export function getAuth(env: Bindings, request: Request) {
               .from(schema.user)
               .where(eq(schema.user.id, session.userId))
               .get();
-            if (
-              !user ||
-              !user.emailVerified ||
-              user.email.toLowerCase() !== env.OWNER_EMAIL.toLowerCase()
-            )
-              return false;
+            if (!isAllowedUser(user, env.OWNER_EMAILS)) return false;
             return { data: session };
           },
         },

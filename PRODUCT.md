@@ -20,7 +20,7 @@ Capture tasks quickly, organize them by project, reorder tasks and check subtask
 
 ## Capabilities and Constraints
 
-Google OAuth for the verified owner and a temporary demo workspace. Optional task dates and times, with Today and an Upcoming week strip. No task priorities, reminders, or monthly calendar. Minimal cost and UI. User explicitly requested no questions and delegated all decisions.
+Google OAuth for a fixed allowlist of verified accounts, with each account's data isolated. Optional task dates and times use India time, with Today and an Upcoming week strip. Private files attach to tasks. No task priorities, reminders, or monthly calendar. Minimal cost and UI.
 
 ## Brand Commitments
 
@@ -28,7 +28,7 @@ Todoist-style task organization, with restrained TickTick-inspired interface det
 
 ## Assumptions selected for this build
 
-Name: ToDo. Inbox, Today, and Upcoming are the smart lists. Today includes overdue tasks; Upcoming shows seven date columns starting at the selected date. Archived projects are excluded from these date views. New tasks default to Inbox even when captured from a project; Today and Upcoming capture prefill the relevant date. Completed tasks stay in a collapsed, searchable group in the current list, with 20 tasks per page. Projects support archive, restore, deletion that returns tasks to Inbox, and random selection from the available project colors. Tasks support notes, sortable subtasks, searchable project moves, duplication, optional scheduling, and To do / Done status in project boards. A project list/kanban toggle, search, inline completion history, keyboard shortcuts, and a local demo support the core workflow. Cloudflare D1 persists owner and demo workspaces. No paid third-party service is required. New accounts start empty; example content is only in a labeled demo.
+Name: ToDo. Inbox, Today, and Upcoming are the smart lists. Today includes overdue tasks; Upcoming shows seven date columns starting at the selected date. Archived projects are excluded from these date views. New tasks default to Inbox even when captured from a project; Today and Upcoming capture prefill the relevant date. Completed tasks stay in a collapsed, searchable group in the current list, with 20 tasks per page. Projects support archive, restore, deletion that returns tasks to Inbox, and random selection from the available project colors. Tasks support notes, sortable subtasks, searchable project moves, duplication, optional scheduling, private file attachments, and To do / Done status in project boards. A project list/kanban toggle, search, inline completion history, and keyboard shortcuts support the core workflow. D1 stores resource rows and R2 stores attachment bytes. No paid third-party service is required.
 
 ## Product Principles
 

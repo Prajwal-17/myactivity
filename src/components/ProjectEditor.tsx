@@ -2,7 +2,7 @@ import { projectFill } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { colors, type Project } from '@/src/types';
 import { Check, Shuffle } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { toast } from 'sonner';
 import { AppDialog } from './AppDialog';
 import { Button } from './ui/button';
@@ -16,15 +16,11 @@ export function ProjectEditor({
   onClose: () => void;
 }) {
   const store = useStore();
-  const [name, setName] = useState('');
-  const [color, setColor] = useState<Project['color']>('violet');
-  useEffect(() => {
-    if (project) {
-      setName(project.name || '');
-      setColor(project.color || 'violet');
-    }
-  }, [project]);
-  async function save(e: FormEvent) {
+  const [name, setName] = useState(project?.name || '');
+  const [color, setColor] = useState<Project['color']>(
+    project?.color || 'violet',
+  );
+  async function save(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     const id = project?.id || crypto.randomUUID();
     if (
@@ -50,7 +46,6 @@ export function ProjectEditor({
         <Label className="flex flex-col items-stretch gap-2">
           Project name
           <Input
-            autoFocus
             required
             maxLength={60}
             value={name}

@@ -71,8 +71,6 @@ function SelectContent({
         <SelectScrollUpButton />
         <SelectPrimitive.Viewport
           tabIndex={0}
-          role="group"
-          aria-label="Options"
           className={cn(
             'p-1',
             position === 'popper' &&

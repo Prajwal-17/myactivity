@@ -7,15 +7,15 @@
   "d1_databases": [
     {
       "binding": "DB",
-      "database_name": "todo-v2",
-      "database_id": "00000000-0000-4000-8000-000000000002",
+      "database_name": "todo",
+      "database_id": "8d5ca889-b575-498c-aa1a-0e3a9475d0ee",
       "migrations_dir": "drizzle",
       "remote": false,
     },
   ],
   "r2_buckets": [
     {
-      "binding": "IMAGES",
+      "binding": "FILES",
       "bucket_name": "todo-images",
     },
   ],
@@ -31,6 +31,6 @@
       "https://todo.prajwal.sh",
       "https://todo.prajwalreddy-dev.workers.dev",
     ],
-    "OWNER_EMAIL": "prajwalreddy.dev@gmail.com",
+    "OWNER_EMAILS": "prajwalreddy.dev@gmail.com",
   },
 }

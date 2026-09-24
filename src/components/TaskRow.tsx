@@ -5,7 +5,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/src/components/ui/collapsible';
-import { dateLabel } from '@/src/lib/dates';
+import { APP_TIME_ZONE, dateLabel } from '@/src/lib/dates';
 import { projectText } from '@/src/lib/project-colors';
 import type { HierarchyTarget } from '@/src/lib/task-hierarchy';
 import { useStore } from '@/src/store';
@@ -14,7 +14,6 @@ import { useSortable } from '@dnd-kit/sortable';
 import {
   Check,
   ChevronDown,
-  CornerDownRight,
   FileText,
   Hash,
   Inbox,
@@ -70,6 +69,9 @@ export function TaskRow({
   const line =
     parentLine ||
     (taskHint === 'before' || taskHint === 'after' ? taskHint : null);
+  const subtaskDropInsets = compact
+    ? '[--subtask-drop-left:-54px] [--subtask-drop-right:-32px] max-[760px]:[--subtask-drop-left:-48px] max-[760px]:[--subtask-drop-right:-29px]'
+    : '[--subtask-drop-left:-54px] [--subtask-drop-right:-32px] max-[760px]:[--subtask-drop-left:-46px] max-[760px]:[--subtask-drop-right:-29px]';
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } =
     useSortable({
       id: task.id,
@@ -113,7 +115,7 @@ export function TaskRow({
               }
         }
         data-task-id={task.id}
-        className={`sortable-task relative ${className} ${draggable ? 'task-draggable [&_.task-row]:cursor-grab [&_.task-main]:cursor-grab [&_.task-main]:[user-select:none] [&_.task-main]:[-webkit-touch-callout:none] [&:active_.task-main]:[cursor:grabbing]' : ''}`}
+        className={`sortable-task relative ${className} ${subtaskDropInsets} ${draggable ? 'task-draggable [&_.task-row]:cursor-grab [&_.task-main]:cursor-grab [&_.task-main]:[user-select:none] [&_.task-main]:[-webkit-touch-callout:none] [&:active_.task-main]:[cursor:grabbing]' : ''}`}
         onMouseDown={(event) => {
           if (canDragFrom(event)) listeners?.onMouseDown?.(event);
         }}
@@ -213,7 +215,9 @@ export function TaskRow({
             {task.done && task.completedAt && (
               <div
                 className="flex items-center gap-1.5 pb-1 text-[12px] text-muted-foreground"
-                title={new Date(task.completedAt).toLocaleString()}
+                title={new Date(task.completedAt).toLocaleString(undefined, {
+                  timeZone: APP_TIME_ZONE,
+                })}
               >
                 <Check
                   className="size-3 text-[var(--project-green)]"
@@ -227,6 +231,7 @@ export function TaskRow({
                     year: 'numeric',
                     hour: 'numeric',
                     minute: '2-digit',
+                    timeZone: APP_TIME_ZONE,
                   }).format(new Date(task.completedAt))}
                 </span>
               </div>
@@ -236,8 +241,7 @@ export function TaskRow({
                 data-no-drag
                 className="inline-subtasks mt-[3px]"
               >
-                <div
-                  role="region"
+                <section
                   aria-label={`Subtasks for ${task.title}`}
                   className="max-w-full"
                 >
@@ -250,25 +254,12 @@ export function TaskRow({
                       void updateTask(task.id, { subtasks })
                     }
                   />
-                </div>
+                </section>
               </CollapsibleContent>
             )}
           </div>
           <TaskActions task={task} onEdit={onEdit} />
-          {taskHint === 'inside' && (
-            <>
-              <DropIndicator edge="after" />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute bottom-0 right-2 z-30 flex max-w-[75%] translate-y-1/2 items-center gap-1.5 rounded-md bg-[var(--popover)] px-2 py-1 text-[11px] font-medium text-[var(--primary-text)] shadow-[var(--shadow-floating)]"
-              >
-                <CornerDownRight className="size-3.5" />
-                <span className="min-w-0 truncate">
-                  Subtask of {task.title}
-                </span>
-              </div>
-            </>
-          )}
+          {taskHint === 'inside' && <DropIndicator edge="after" />}
         </div>
       </motion.div>
     </Collapsible>

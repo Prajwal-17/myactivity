@@ -6,38 +6,22 @@ export class ApiError extends Error {
     super(message);
   }
 }
-export function fail(message: string): never {
-  throw new ApiError(400, message);
-}
+
 export function verifyRequest(request: Request) {
   if (['GET', 'HEAD'].includes(request.method)) return;
   const origin = request.headers.get('origin');
   if (origin && origin !== new URL(request.url).origin)
     throw new ApiError(403, 'This request came from another site.');
-  const image =
-    new URL(request.url).pathname.startsWith('/api/v2/images/') &&
-    request.method === 'PUT';
-  const type = request.headers.get('content-type') || '';
-  if (
-    request.method !== 'DELETE' &&
-    !type.includes('application/json') &&
-    !(image && /^image\/(jpeg|png|webp)$/.test(type))
-  )
-    throw new ApiError(415, 'Expected JSON.');
-  if (
-    Number(request.headers.get('content-length')) >
-    (image
-      ? 5 * 1024 * 1024
-      : new URL(request.url).pathname === '/api/workspace'
-        ? 2_000_000
-        : 1024 * 1024)
-  )
-    throw new ApiError(413, 'Request is too large.');
 }
+
 export async function readBytes(
   request: Request,
   limit = 1024 * 1024,
 ): Promise<Uint8Array<ArrayBuffer>> {
+  const contentLength = Number(request.headers.get('content-length'));
+  if (Number.isFinite(contentLength) && contentLength > limit)
+    throw new ApiError(413, 'Request is too large.');
+
   const reader = request.body?.getReader();
   if (!reader) return new Uint8Array();
   const chunks: Uint8Array[] = [];
@@ -64,16 +48,19 @@ export async function readBytes(
   }
   return bytes;
 }
+
 export async function readJson(
   request: Request,
 ): Promise<Record<string, unknown>> {
+  if (!request.headers.get('content-type')?.includes('application/json'))
+    throw new ApiError(415, 'Expected JSON.');
   const bytes = await readBytes(request);
   try {
-    const data = JSON.parse(new TextDecoder().decode(bytes));
+    const data: unknown = JSON.parse(new TextDecoder().decode(bytes));
     if (!data || typeof data !== 'object' || Array.isArray(data))
-      fail('Invalid task.');
-    return data;
+      throw new Error('Expected an object.');
+    return data as Record<string, unknown>;
   } catch {
-    fail('Invalid task.');
+    throw new ApiError(400, 'Invalid request body.');
   }
 }

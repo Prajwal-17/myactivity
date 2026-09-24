@@ -95,6 +95,7 @@ export function moveTaskHierarchy(
           title: child!.title,
           notes: child!.notes ?? '',
           projectId: targetParent.projectId,
+          parentId: null,
           done: child!.done,
           date: child!.date ?? targetParent.date ?? null,
           time: child!.date
@@ -104,6 +105,7 @@ export function moveTaskHierarchy(
               : null,
           createdAt: child!.createdAt ?? now,
           completedAt: child!.done ? (child!.completedAt ?? now) : null,
+          position: 0,
           subtasks: [],
         } satisfies Task);
 

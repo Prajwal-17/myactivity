@@ -1,50 +1,50 @@
-import type { Workspace } from '@/src/types';
 import { QueryClient } from '@tanstack/react-query';
+import type { Project, TaskResource, User } from '@/src/types';
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: { retry: false, refetchOnWindowFocus: false },
     mutations: { retry: false },
   },
 });
-export async function request<T = any>(
+
+type ErrorResponse = { error?: string };
+
+export async function request<T = unknown>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
-  const response = await fetch(`/api${path}`, {
+  const headers = new Headers(options.headers);
+  if (typeof options.body === 'string' && !headers.has('Content-Type'))
+    headers.set('Content-Type', 'application/json');
+  const response = await fetch('/api' + path, {
     ...options,
-    headers: { 'Content-Type': 'application/json', ...options.headers },
+    headers,
+    cache: 'no-store',
   });
-  const data: any = await response.json();
+  const data: unknown = await response.json().catch(() => ({}));
   if (!response.ok) {
+    const errorMessage =
+      data && typeof data === 'object' && 'error' in data
+        ? String((data as ErrorResponse).error || '')
+        : '';
     const error = new Error(
-      data.error || 'Unable to connect. Please try again.',
+      errorMessage || 'Unable to connect. Please try again.',
     ) as Error & { status: number };
     error.status = response.status;
     throw error;
   }
-  return data;
+  return data as T;
 }
-export function fetchWorkspace() {
-  return queryClient.fetchQuery({
-    queryKey: ['workspace'],
-    queryFn: () => request('/workspace'),
-    staleTime: 0,
-  });
+
+export async function fetchResources() {
+  const [projectResult, taskResult] = await Promise.all([
+    request<{ projects: Project[] }>('/projects'),
+    request<{ tasks: TaskResource[] }>('/tasks'),
+  ]);
+  return { projects: projectResult.projects, tasks: taskResult.tasks };
 }
-export async function saveWorkspace(workspace: Workspace, revision: number) {
-  const mutation = queryClient.getMutationCache().build(queryClient, {
-    mutationKey: ['workspace', 'save'],
-    mutationFn: () =>
-      request('/workspace', {
-        method: 'PUT',
-        body: JSON.stringify({ workspace, revision }),
-      }),
-    onSuccess: (data) => {
-      queryClient.setQueryData(['workspace'], {
-        workspace,
-        revision: data.revision,
-      });
-    },
-  });
-  return mutation.execute(undefined);
+
+export function fetchSession() {
+  return request<{ user: User }>('/me');
 }

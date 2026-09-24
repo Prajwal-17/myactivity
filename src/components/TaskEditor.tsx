@@ -1,10 +1,11 @@
 import { DatePicker } from './DatePicker';
+import { TaskAttachments } from './TaskAttachments';
 import { TimePicker } from './TimePicker';
 import { Input } from '@/src/components/ui/input';
 import { Label } from '@/src/components/ui/label';
 import { Textarea } from '@/src/components/ui/textarea';
 import { Plus, Trash2 } from 'lucide-react';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type SubmitEvent } from 'react';
 import { toast } from 'sonner';
 import { useStore } from '../store';
 import type { Task } from '../types';
@@ -27,27 +28,19 @@ export function TaskEditor({
   defaultDate?: string;
 }) {
   const store = useStore();
-  const [title, setTitle] = useState('');
-  const [notes, setNotes] = useState('');
-  const [date, setDate] = useState('');
-  const [time, setTime] = useState('');
-  const [project, setProject] = useState<string | null>(null);
-  const [subtasks, setSubtasks] = useState<Task['subtasks']>([]);
+  const [title, setTitle] = useState(task?.title || '');
+  const [notes, setNotes] = useState(task?.notes || '');
+  const [date, setDate] = useState(task?.date || defaultDate);
+  const [time, setTime] = useState(task?.time || '');
+  const [project, setProject] = useState<string | null>(
+    task?.projectId ?? projectId,
+  );
+  const [subtasks, setSubtasks] = useState<Task['subtasks']>(
+    task?.subtasks || [],
+  );
   const [sub, setSub] = useState('');
   const [confirm, setConfirm] = useState(false);
-  useEffect(() => {
-    if (open) {
-      setTitle(task?.title || '');
-      setNotes(task?.notes || '');
-      setDate(task?.date || defaultDate);
-      setTime(task?.time || '');
-      setProject(task?.projectId ?? projectId);
-      setSubtasks(task?.subtasks || []);
-      setSub('');
-      setConfirm(false);
-    }
-  }, [open, task?.id]);
-  async function save(e: FormEvent) {
+  async function save(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();
     if (!title.trim()) return;
     const data = {
@@ -120,7 +113,6 @@ export function TaskEditor({
           <Input
             id="task-title"
             className="h-11 bg-background px-3 text-base font-medium dark:bg-background"
-            autoFocus
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="What’s on your mind?"
@@ -185,13 +177,9 @@ export function TaskEditor({
             )}
           </h3>
           {subtasks.length > 0 && (
-            <div
-              role="region"
-              aria-label="Task subtasks"
-              className="editor-subtasks"
-            >
+            <section aria-label="Task subtasks" className="editor-subtasks">
               <SubtaskList items={subtasks} onChange={setSubtasks} editable />
-            </div>
+            </section>
           )}
           <div className="subtask-add flex min-h-10 items-center gap-2 rounded-md border border-input bg-background px-3 text-muted-foreground focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-background">
             <Plus size={16} className="shrink-0" />
@@ -221,6 +209,7 @@ export function TaskEditor({
             )}
           </div>
         </div>
+        {task && <TaskAttachments taskId={task.id} disabled={store.busy} />}
         <div className="dialog-actions sticky -bottom-6 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-end gap-2 border-t border-border bg-background px-6 py-4">
           {task && (
             <Button
@@ -239,14 +228,16 @@ export function TaskEditor({
               variant="ghost"
               disabled={store.busy}
               onClick={async () => {
-                const { id, ...copy } = task;
                 if (
                   await store.addTask({
-                    ...copy,
                     title: `${task.title} (copy)`,
+                    notes: task.notes,
+                    projectId: task.projectId,
+                    date: task.date,
+                    time: task.time,
                     done: false,
                     completedAt: null,
-                    subtasks: task.subtasks.map((s) => ({
+                    subtasks: subtasks.map((s) => ({
                       ...s,
                       id: crypto.randomUUID(),
                     })),

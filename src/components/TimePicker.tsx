@@ -18,11 +18,8 @@ export function TimePicker({
 }) {
   const [hour, minute] = value ? value.split(':') : [];
   return (
-    <div
-      className="flex items-center gap-1"
-      role="group"
-      aria-label="Task time"
-    >
+    <fieldset className="flex items-center gap-1">
+      <legend className="sr-only">Task time</legend>
       <Select
         disabled={disabled}
         value={hour || ''}
@@ -82,6 +79,6 @@ export function TimePicker({
           <X className="size-3.5" />
         </Button>
       )}
-    </div>
+    </fieldset>
   );
 }

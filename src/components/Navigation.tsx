@@ -60,6 +60,7 @@ export function Navigation({
   const [archived, setArchived] = useState(false);
   const projects = allProjects.filter((p) => !!p.archived === archived);
   const [page, setPage] = useState(0);
+  const [pageOverrideView, setPageOverrideView] = useState<string | null>(null);
   const [capacity, setCapacity] = useState(6);
   const projectRegion = useRef<HTMLDivElement>(null);
   const compact = collapsed && !mobile;
@@ -75,11 +76,21 @@ export function Navigation({
     return () => observer.disconnect();
   }, []);
   const pages = Math.max(1, Math.ceil(projects.length / capacity));
-  const currentPage = Math.min(page, pages - 1);
-  useEffect(() => {
-    const index = projects.findIndex((p) => view === `project:${p.id}`);
-    if (index >= 0) setPage(Math.floor(index / capacity));
-  }, [view, capacity, projects.length]);
+  const selectedProjectIndex = projects.findIndex(
+    (project) => view === `project:${project.id}`,
+  );
+  const selectedProjectPage =
+    selectedProjectIndex < 0
+      ? page
+      : Math.floor(selectedProjectIndex / capacity);
+  const currentPage = Math.min(
+    pageOverrideView === view ? page : selectedProjectPage,
+    pages - 1,
+  );
+  function navigatePage(nextPage: number) {
+    setPage(nextPage);
+    setPageOverrideView(view);
+  }
   const active = tasks.filter((t) => !t.done);
   const count = (id: string | null) =>
     active.filter((t) => t.projectId === id).length;
@@ -269,7 +280,7 @@ export function Navigation({
               size="icon"
               aria-label="Previous projects"
               disabled={currentPage === 0}
-              onClick={() => setPage(currentPage - 1)}
+              onClick={() => navigatePage(currentPage - 1)}
             >
               <ChevronLeft size={15} />
             </Button>
@@ -283,7 +294,7 @@ export function Navigation({
               size="icon"
               aria-label="Next projects"
               disabled={currentPage >= pages - 1}
-              onClick={() => setPage(currentPage + 1)}
+              onClick={() => navigatePage(currentPage + 1)}
             >
               <ChevronRight size={15} />
             </Button>
