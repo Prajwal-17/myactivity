@@ -185,6 +185,23 @@ try {
         path: `/tmp/thread-upcoming-${viewport.width}.png`,
       });
     if (viewport.width < 760) {
+      await nav.getByRole('button', { name: 'Search tasks' }).click();
+      const searchDialog = page.getByRole('dialog', { name: 'Search tasks' });
+      await searchDialog.waitFor();
+      await page.waitForTimeout(250);
+      const searchBounds = await searchDialog.boundingBox();
+      assert.ok(searchBounds);
+      assert.ok(Math.abs(searchBounds.x) < 1);
+      assert.ok(Math.abs(searchBounds.y) < 1);
+      assert.ok(Math.abs(searchBounds.width - viewport.width) < 1);
+      assert.ok(Math.abs(searchBounds.height - viewport.height) < 1);
+      await searchDialog
+        .getByPlaceholder('Search tasks, notes, or projects…')
+        .fill('Schedule sprint');
+      await searchDialog.getByText('Schedule sprint').waitFor();
+      if (process.env.THREAD_CAPTURE_UI)
+        await page.screenshot({ path: '/tmp/thread-mobile-search.png' });
+      await searchDialog.getByRole('button', { name: 'Close' }).click();
       await page.getByRole('button', { name: 'Account' }).click();
       const account = page.getByRole('dialog', { name: 'Account' });
       await account.getByText('owner@example.com').waitFor();
@@ -199,7 +216,7 @@ try {
     await page.close();
   }
   console.log(
-    'Thread workspace: list-only Inbox and Today, date-column Upcoming, mobile default and account sign-out, compact composer, and completion timestamp passed.',
+    'Thread workspace: list-only Inbox and Today, date-column Upcoming, mobile default, full-screen search and account sign-out, compact composer, and completion timestamp passed.',
   );
 } finally {
   await browser.close();

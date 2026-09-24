@@ -137,6 +137,14 @@ a {
   max-height: 85dvh;
   overflow-y: auto;
 }
+@media (max-width: 760px) {
+  [data-slot="dialog-content"][data-mobile-fullscreen="true"] {
+    max-height: none;
+    border-radius: 0;
+    overflow: hidden;
+    box-shadow: none;
+  }
+}
 [data-slot="dialog-title"],
 [data-slot="alert-dialog-title"] {
   font-size: 16px;

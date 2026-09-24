@@ -498,14 +498,13 @@ export default function App() {
                 </Dropdown.DropdownMenu>
                 {mobile && (
                   <Button
-                    variant="ghost"
-                    size="sm"
-                    className="h-9 shrink-0 gap-1.5 px-2 text-xs text-muted-foreground"
+                    variant="outline"
+                    size="icon"
+                    className="size-9 shrink-0 rounded-full text-muted-foreground"
                     aria-label="Account"
                     onClick={() => setAccountOpen(true)}
                   >
-                    <UserRound size={17} />
-                    <span>Account</span>
+                    <UserRound size={18} />
                   </Button>
                 )}
                 {currentProject && (
@@ -727,7 +726,8 @@ export default function App() {
           open={search}
           onOpenChange={setSearch}
           title="Search tasks"
-          className="search-dialog max-w-[570px] p-[0] gap-[0] overflow-hidden [&_>_[data-slot=dialog-header]]:p-[23px_24px_14px] [&_[data-slot=command-input-wrapper]]:h-[51px] [&_[data-slot=command-input-wrapper]]:p-[0_24px] [&_[data-slot=command-input]]:text-[14px] [&_[data-slot=command-list]]:max-h-[350px] [&_[data-slot=command-list]]:p-[7px] [&_[data-slot=command-group-heading]]:text-[11px] [&_[data-slot=command-group-heading]]:p-[8px_10px] [&_[data-slot=command-item]]:p-[13px_10px] [&_[data-slot=command-item]]:gap-[12px] [&_[data-slot=command-item]]:text-[13px] [&_[data-slot=command-item]]:cursor-pointer max-[760px]:[&_[data-slot=command-input]]:text-[16px]"
+          mobileFullscreen
+          className="search-dialog max-w-[570px] p-[0] gap-[0] overflow-hidden [&_>_[data-slot=dialog-header]]:p-[23px_24px_14px] [&_[data-slot=command-input-wrapper]]:h-[51px] [&_[data-slot=command-input-wrapper]]:p-[0_24px] [&_[data-slot=command-input]]:text-[14px] [&_[data-slot=command-list]]:max-h-[350px] [&_[data-slot=command-list]]:p-[7px] [&_[data-slot=command-group-heading]]:text-[11px] [&_[data-slot=command-group-heading]]:p-[8px_10px] [&_[data-slot=command-item]]:p-[13px_10px] [&_[data-slot=command-item]]:gap-[12px] [&_[data-slot=command-item]]:text-[13px] [&_[data-slot=command-item]]:cursor-pointer max-[760px]:[&_[data-slot=command-input]]:text-[16px] max-[760px]:[&_[data-slot=command]]:min-h-0 max-[760px]:[&_[data-slot=command]]:flex-1 max-[760px]:[&_[data-slot=command]]:rounded-none max-[760px]:[&_[data-slot=command-list]]:min-h-0 max-[760px]:[&_[data-slot=command-list]]:max-h-none max-[760px]:[&_[data-slot=command-list]]:flex-1 max-[760px]:[&_[data-slot=dialog-header]]:pt-[calc(23px+env(safe-area-inset-top))] max-[760px]:[&_[data-slot=dialog-close]]:top-[calc(20px+env(safe-area-inset-top))] max-[760px]:[&_.search-footer]:pb-[calc(12px+env(safe-area-inset-bottom))]"
         >
           <Command shouldFilter={false}>
             <CommandInput

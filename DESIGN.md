@@ -175,7 +175,7 @@ Controls generally have 8px corners, informational panels 9px, and dialogs 13px.
 - **DropdownMenu:** manual/alphabetical ordering and project edit, archive/restore, and delete actions. Project color selection includes a Random action.
 - **Scheduling fields:** DatePicker composes the official shadcn Calendar and Popover, with month/year dropdowns and an optional Remove date action. TimePicker composes shadcn Select controls for hours 00–23 and minutes 00–59, with a Remove time action. There are no native date/time inputs. Capture from Today or Upcoming prefills its date.
 - **Command:** search with Arrow keys and Enter selection, accessible options, and empty results.
-- **Mobile navigation:** fixed bottom destinations and a Projects dialog replace the sidebar. A visible Account button in the mobile page header opens email details and Sign out.
+- **Mobile navigation:** fixed bottom destinations and a Projects dialog replace the sidebar. A round Account button in the mobile page header opens email details and Sign out. Search fills the mobile screen, with a fixed header and footer around scrolling results.
 - **Badge and Kbd:** shared presentation primitives for counts and shortcuts.
 - **Sonner:** bottom-right dark notifications paired with semantic tokens and visible undo actions.
 
