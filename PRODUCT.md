@@ -34,6 +34,6 @@ Name: Thread. Inbox, Today, and Upcoming are the smart lists. Today includes ove
 
 Fast capture. Clear task ownership. Low visual noise. Personal data persists. Keyboard and mobile access.
 
-The workspace dropdown and breadcrumb bar are removed. Desktop navigation uses a non-scrolling collapsible sidebar, with paginated projects and signed-in email at the bottom. Mobile opens to Upcoming and uses bottom navigation and a project dialog, with no mobile sidebar. Compact task rows share circular completion controls, left-side disclosure, and right-side project labels.
+The workspace dropdown and breadcrumb bar are removed. Desktop navigation uses a non-scrolling collapsible sidebar, with paginated projects and signed-in email at the bottom. Mobile opens to Upcoming and uses bottom navigation, a project dialog, and a header Account button for email and sign out, with no mobile sidebar. Compact task rows share circular completion controls, left-side disclosure, and right-side project labels.
 
 Component styling uses Tailwind utilities. Global CSS is limited to semantic tokens, shared base/component rules, and keyframes. TanStack Query manages server reads and saves; Zustand manages optimistic workspace interactions.

@@ -43,11 +43,13 @@ import {
   Layers,
   List,
   LoaderCircle,
+  LogOut,
   MoreHorizontal,
   Pencil,
   Plus,
   SlidersHorizontal,
   Trash2,
+  UserRound,
 } from 'lucide-react';
 import { AnimatePresence } from 'motion/react';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -109,6 +111,7 @@ export default function App() {
   );
   const [editor, setEditor] = useState<{ task: Task } | null>(null);
   const [creating, setCreating] = useState(false);
+  const [accountOpen, setAccountOpen] = useState(false);
   const [inlineAdd, setInlineAdd] = useState(false);
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState('');
@@ -493,6 +496,18 @@ export default function App() {
                     </MenuItem>
                   </Dropdown.DropdownMenuContent>
                 </Dropdown.DropdownMenu>
+                {mobile && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-9 shrink-0 gap-1.5 px-2 text-xs text-muted-foreground"
+                    aria-label="Account"
+                    onClick={() => setAccountOpen(true)}
+                  >
+                    <UserRound size={17} />
+                    <span>Account</span>
+                  </Button>
+                )}
                 {currentProject && (
                   <Dropdown.DropdownMenu modal={false}>
                     <Dropdown.DropdownMenuTrigger
@@ -647,6 +662,34 @@ export default function App() {
             )}
           </main>
         </div>
+        <Dialog
+          open={accountOpen}
+          onOpenChange={setAccountOpen}
+          title="Account"
+          className="max-w-[360px]"
+        >
+          <div className="flex min-w-0 items-center gap-3 rounded-lg bg-card p-3">
+            <UserRound className="size-5 shrink-0 text-muted-foreground" />
+            <div className="min-w-0">
+              <p className="text-xs text-muted-foreground">Signed in as</p>
+              <p className="truncate text-sm" title={store.user?.email}>
+                {store.user?.email}
+              </p>
+            </div>
+          </div>
+          <Button
+            variant="outline"
+            className="w-full justify-start gap-2"
+            disabled={store.busy}
+            onClick={() => {
+              setAccountOpen(false);
+              void store.logout();
+            }}
+          >
+            <LogOut className="size-4" />
+            Sign out
+          </Button>
+        </Dialog>
         <TaskEditor
           open={editor !== null}
           onClose={() => setEditor(null)}

@@ -6,7 +6,6 @@ import {
   Folder,
   Hash,
   Inbox,
-  LogOut,
   Plus,
   Search,
 } from 'lucide-react';
@@ -133,17 +132,6 @@ export function MobileNavigation({
               </Button>
             ))}
         </ScrollArea>
-        <div className="mobile-account flex items-center justify-between gap-[8px] m-[10px_0] [border-top:1px_solid_var(--border)] pt-[10px] text-[12px] [&_>_span]:min-w-0 [&_>_span]:overflow-hidden [&_>_span]:text-ellipsis">
-          <span>{store.user?.email}</span>
-          <Button
-            variant="ghost"
-            disabled={store.busy}
-            onClick={() => void store.logout()}
-          >
-            <LogOut size={15} />
-            Sign out
-          </Button>
-        </div>
       </AppDialog>
     </>
   );

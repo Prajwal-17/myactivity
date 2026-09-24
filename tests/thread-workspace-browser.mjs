@@ -65,6 +65,8 @@ try {
       }
       if (path === '/api/preferences')
         return route.fulfill({ json: { ok: true } });
+      if (path === '/api/auth/sign-out')
+        return route.fulfill({ json: { success: true } });
       return route.continue();
     });
     assert.equal(
@@ -182,11 +184,22 @@ try {
       await upcoming.screenshot({
         path: `/tmp/thread-upcoming-${viewport.width}.png`,
       });
+    if (viewport.width < 760) {
+      await page.getByRole('button', { name: 'Account' }).click();
+      const account = page.getByRole('dialog', { name: 'Account' });
+      await account.getByText('owner@example.com').waitFor();
+      if (process.env.THREAD_CAPTURE_UI) {
+        await page.waitForTimeout(250);
+        await page.screenshot({ path: '/tmp/thread-mobile-account.png' });
+      }
+      await account.getByRole('button', { name: 'Sign out' }).click();
+      await page.getByRole('heading', { name: 'Sign in' }).waitFor();
+    }
     assert.deepEqual(errors, []);
     await page.close();
   }
   console.log(
-    'Thread workspace: list-only Inbox and Today, date-column Upcoming, mobile default, compact composer, and completion timestamp passed.',
+    'Thread workspace: list-only Inbox and Today, date-column Upcoming, mobile default and account sign-out, compact composer, and completion timestamp passed.',
   );
 } finally {
   await browser.close();
