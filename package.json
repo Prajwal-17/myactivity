@@ -13,6 +13,7 @@
     "lint": "oxlint src components lib db",
     "format": "oxfmt",
     "db:local": "wrangler d1 migrations apply DB --local",
+    "db:studio": "drizzle-kit studio --config=drizzle.studio.config.ts",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
@@ -49,6 +50,7 @@
   "devDependencies": {
     "@cloudflare/vite-plugin": "1.37.1",
     "@cloudflare/workers-types": "4.20260515.1",
+    "@libsql/client": "^0.18.0",
     "@tailwindcss/postcss": "4.3.3",
     "@types/node": "22.19.19",
     "@types/react": "19.2.14",

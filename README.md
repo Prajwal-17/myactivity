@@ -20,6 +20,8 @@ pnpm dev
 
 The app uses the existing `DB` D1 binding and one baseline migration in `drizzle/`, generated from `db/schema.ts` with `pnpm db:generate`. The migration keeps the existing D1 tables and workspace data. The API endpoints are `/api/me`, `/api/workspace`, and `/api/preferences`; OAuth uses `/api/auth/[...path]`.
 
+Run `pnpm db:studio` to start Drizzle Studio for the local D1 database, then open the URL printed by the command. Run `pnpm db:local` first if the local database has not been initialized. Studio locates the app database in Wrangler's local state; if multiple matching local databases exist, set `DRIZZLE_STUDIO_DATABASE_PATH` to the SQLite file to open.
+
 `PUT /api/workspace` saves a validated workspace with an expected revision. D1 updates the document and revision in one conditional statement, so another tab's save receives HTTP 409. Preferences are stored alongside the workspace and keep the source app's independent update behavior.
 
 ## Project commands
