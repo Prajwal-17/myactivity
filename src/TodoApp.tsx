@@ -107,6 +107,9 @@ export default function App() {
   const [sidebar, setSidebar] = useState(false);
   const { sidebarCollapsed, layout } = store;
   const [selectedDate, setSelectedDate] = useState(dayKey());
+  const [upcomingLayout, setUpcomingLayout] = useState<'list' | 'board'>(
+    'list',
+  );
   function setLayout(value: 'list' | 'board') {
     void store.savePreferences({ layout: value });
   }
@@ -130,7 +133,9 @@ export default function App() {
   const [sort, setSort] = useState('manual');
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [draggingTitle, setDraggingTitle] = useState<string | null>(null);
+  const [draggingWidth, setDraggingWidth] = useState<number | null>(null);
   const [dropHint, setDropHint] = useState<HierarchyTarget | null>(null);
+  const [dropFeedback, setDropFeedback] = useState<string | null>(null);
   const dragPointer = useRef<{ x: number; y: number } | null>(null);
   useEffect(() => {
     const pointer = (event: PointerEvent) => {
@@ -249,6 +254,58 @@ export default function App() {
               ? 'before'
               : 'after';
     return { kind: 'task', taskId, placement };
+  }
+  function feedbackFor(
+    event: DragMoveEvent | DragEndEvent,
+    placement: HierarchyTarget | null,
+  ) {
+    const over = event.over;
+    if (!over) return 'Choose a destination';
+    const kind = over.data.current?.kind;
+    const sourceTask = tasks.find(
+      (task) => task.id === String(event.active.id),
+    );
+    if (placement?.kind === 'task') {
+      const target = tasks.find((task) => task.id === placement.taskId);
+      if (!target) return 'Choose a destination';
+      if (placement.placement === 'inside')
+        return `Add as a subtask of ${target.title}`;
+      if (
+        view === 'upcoming' &&
+        target.date &&
+        sourceTask?.date !== target.date
+      )
+        return `Move to ${dateLabel(target.date)}`;
+      const direction = placement.placement === 'before' ? 'Before' : 'After';
+      const inBoard = view.startsWith('project:')
+        ? layout === 'board'
+        : view === 'upcoming' && upcomingLayout === 'board';
+      return `${direction} ${target.title}${inBoard ? ` · ${target.done ? 'Done' : 'To do'}` : ''}`;
+    }
+    if (placement?.kind === 'subtask') {
+      const parent = tasks.find((task) => task.id === placement.taskId);
+      if (placement.placement.includes('parent')) {
+        return `${placement.placement === 'before-parent' ? 'Before' : 'After'} task ${parent?.title || ''}`.trim();
+      }
+      const target = parent?.subtasks.find(
+        (subtask) => subtask.id === placement.subtaskId,
+      );
+      return `${placement.placement === 'before' ? 'Before' : 'After'} ${target?.title || 'subtask'}${parent ? ` in ${parent.title}` : ''}`;
+    }
+    if (kind === 'board')
+      return `Move to ${over.data.current?.status === 'done' ? 'Done' : 'To do'}`;
+    if (kind === 'date')
+      return `Move to ${dateLabel(String(over.data.current?.date))}`;
+    if (kind === 'project') {
+      const projectId = over.data.current?.projectId as string | null;
+      return `Move to ${projects.find((project) => project.id === projectId)?.name || 'Inbox'}`;
+    }
+    return 'Choose a destination';
+  }
+  function updateDropFeedback(event: DragMoveEvent | DragEndEvent) {
+    const placement = placementFor(event);
+    setDropHint(placement);
+    setDropFeedback(feedbackFor(event, placement));
   }
   useEffect(() => {
     void store.boot();
@@ -374,7 +431,9 @@ export default function App() {
   async function handleDragEnd(event: DragEndEvent) {
     setDraggingId(null);
     setDraggingTitle(null);
+    setDraggingWidth(null);
     setDropHint(null);
+    setDropFeedback(null);
     const { active, over } = event;
     if (!over || store.busy) return;
     const source: HierarchySource | null =
@@ -543,13 +602,16 @@ export default function App() {
         if (active.data.current?.kind) dragPointer.current = null;
         setDraggingId(String(active.id));
         setDraggingTitle(String(active.data.current?.title || 'Task'));
+        setDraggingWidth(active.rect.current.initial?.width ?? null);
       }}
-      onDragMove={(event) => setDropHint(placementFor(event))}
-      onDragOver={(event) => setDropHint(placementFor(event))}
+      onDragMove={updateDropFeedback}
+      onDragOver={updateDropFeedback}
       onDragCancel={() => {
         setDraggingId(null);
         setDraggingTitle(null);
+        setDraggingWidth(null);
         setDropHint(null);
+        setDropFeedback(null);
       }}
       onDragEnd={(event) => void handleDragEnd(event)}
       accessibility={{
@@ -611,7 +673,7 @@ export default function App() {
               </Button>
             </div>
           )}
-          <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[960px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-40 [&:has(.kanban-board)]:max-w-[1400px] [&:has(.upcoming-board)]:max-w-[1400px]">
+          <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[960px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-40 [&:has(.kanban-board)]:max-w-[1240px] [&:has(.upcoming-board)]:max-w-[1400px]">
             {mobile && search ? (
               <MobileSearchScreen
                 query={query}
@@ -636,7 +698,7 @@ export default function App() {
                     <h1>{title}</h1>
                   </div>
                   <div className="page-controls flex items-center gap-[8px] shrink-[0]">
-                    {canUseBoard && (
+                    {canUseBoard && view !== 'upcoming' && (
                       <Button
                         variant="ghost"
                         size="icon"
@@ -757,6 +819,8 @@ export default function App() {
                   <Upcoming
                     selected={selectedDate}
                     onSelect={setSelectedDate}
+                    layout={upcomingLayout}
+                    onLayoutChange={setUpcomingLayout}
                     tasks={tasks
                       .filter(
                         (task) =>
@@ -782,7 +846,7 @@ export default function App() {
                   />
                 ) : (
                   <section>
-                    <div className="list-header mt-5 flex items-center justify-between border-b border-border pb-2 text-muted-foreground [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-[14px] [&_h2]:font-medium">
+                    <div className="list-header mt-5 flex items-center justify-between pb-2 text-muted-foreground [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-[14px] [&_h2]:font-medium">
                       <h2>
                         Tasks
                         <Badge
@@ -1071,9 +1135,27 @@ export default function App() {
       </div>
       <DragOverlay dropAnimation={null}>
         {draggingId && (
-          <div className="task-drag-preview flex items-center gap-[12px] p-[18px_20px] max-w-[680px] bg-[var(--popover)] rounded-[9px] shadow-[var(--shadow-floating)] text-foreground text-[14px] [&_svg]:text-[color:var(--primary-text)] max-[760px]:max-w-[calc(100vw_-_40px)]">
-            <Layers size={16} />
-            <span>{draggingTitle}</span>
+          <div
+            className="task-drag-preview flex min-w-0 flex-col gap-2 rounded-[9px] bg-[var(--popover)] p-3 text-[14px] text-foreground shadow-[var(--shadow-floating)] [&_svg]:text-[color:var(--primary-text)]"
+            style={{
+              width: draggingWidth ? `${draggingWidth}px` : undefined,
+              maxWidth: 'calc(100vw - 24px)',
+            }}
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <Layers className="size-4" />
+              <span className="min-w-0 flex-1 truncate">{draggingTitle}</span>
+            </div>
+            <div className="flex min-w-0 items-center gap-2 text-[11px] leading-4 text-muted-foreground">
+              <span className="size-2 shrink-0 rounded-full bg-[var(--primary-text)]" />
+              <span
+                className="min-w-0 flex-1 truncate"
+                aria-live="polite"
+                aria-atomic="true"
+              >
+                {dropFeedback || 'Choose a destination'}
+              </span>
+            </div>
           </div>
         )}
       </DragOverlay>

@@ -18,6 +18,7 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { Trash2 } from 'lucide-react';
+import { DropIndicator } from './DropIndicator';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 type Sub = Task['subtasks'][number];
@@ -72,9 +73,9 @@ function Row({
       }}
     >
       {placement && (
-        <span
-          aria-hidden="true"
-          className={`pointer-events-none absolute z-10 h-0.5 rounded-full bg-[var(--primary-text)] ${placement.includes('parent') ? '-left-8 right-0' : 'left-1 right-0'} ${placement.startsWith('before') ? 'top-0' : 'bottom-0'}`}
+        <DropIndicator
+          edge={placement.startsWith('before') ? 'before' : 'after'}
+          indent={placement.includes('parent') ? 'parent' : 'subtask'}
         />
       )}
       <Checkbox

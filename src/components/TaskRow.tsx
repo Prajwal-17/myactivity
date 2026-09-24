@@ -22,6 +22,7 @@ import {
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useState, type SyntheticEvent } from 'react';
+import { DropIndicator } from './DropIndicator';
 import { SubtaskList } from './SubtaskList';
 import { TaskActions } from './TaskActions';
 
@@ -120,12 +121,7 @@ export function TaskRow({
           if (canDragFrom(event)) listeners?.onTouchStart?.(event);
         }}
       >
-        {line && (
-          <span
-            aria-hidden="true"
-            className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded-full bg-[var(--primary-text)] ${line === 'before' ? 'top-0' : 'bottom-0'}`}
-          />
-        )}
+        {line && <DropIndicator edge={line} />}
         <div
           className={`task-row grid gap-[8px] [align-items:start] min-h-[44px] p-[8px_0] [border-bottom:1px_solid_var(--border)] relative [&:hover_.task-edit]:opacity-[1] [&:focus-within_.task-edit]:opacity-[1] max-[760px]:gap-[5px] max-[760px]:p-[8px_0] [&_>_.task-check]:mt-[5px] max-[760px]:min-h-[44px] ${board ? 'grid-cols-[18px_minmax(0,_1fr)_24px]' : compact ? (task.subtasks.length ? 'grid-cols-[20px_18px_minmax(0,_1fr)_24px]' : 'grid-cols-[18px_minmax(0,_1fr)_24px]') : 'grid-cols-[20px_18px_minmax(0,_1fr)_24px] max-[760px]:grid-cols-[18px_18px_minmax(0,_1fr)_24px]'} ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
         >
@@ -259,15 +255,21 @@ export function TaskRow({
             )}
           </div>
           <TaskActions task={task} onEdit={onEdit} />
+          {taskHint === 'inside' && (
+            <>
+              <DropIndicator edge="after" />
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 right-2 z-30 flex max-w-[75%] translate-y-1/2 items-center gap-1.5 rounded-md bg-[var(--popover)] px-2 py-1 text-[11px] font-medium text-[var(--primary-text)] shadow-[var(--shadow-floating)]"
+              >
+                <CornerDownRight className="size-3.5" />
+                <span className="min-w-0 truncate">
+                  Subtask of {task.title}
+                </span>
+              </div>
+            </>
+          )}
         </div>
-        {taskHint === 'inside' && (
-          <div
-            aria-hidden="true"
-            className="pointer-events-none mt-1 flex items-center gap-2 rounded-md border border-[var(--primary-text)] bg-[var(--primary-soft)] px-3 py-1.5 text-[12px] font-medium text-[var(--primary-text)]"
-          >
-            <CornerDownRight size={15} /> Subtask of {task.title}
-          </div>
-        )}
       </motion.div>
     </Collapsible>
   );

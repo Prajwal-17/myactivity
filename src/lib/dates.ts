@@ -9,6 +9,10 @@ export function shiftDay(key: string, amount: number) {
   d.setDate(d.getDate() + amount);
   return dayKey(d);
 }
+export function weekStart(key: string) {
+  const weekday = dateObject(key).getDay();
+  return shiftDay(key, -((weekday + 6) % 7));
+}
 export function dateLabel(key: string) {
   return dateObject(key).toLocaleDateString(undefined, {
     month: 'short',
