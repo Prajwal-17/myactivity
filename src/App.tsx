@@ -61,6 +61,7 @@ import { MobileNavigation } from './components/MobileNavigation';
 import { Navigation } from './components/Navigation';
 import { ProjectEditor } from './components/ProjectEditor';
 import { TaskEditor } from './components/TaskEditor';
+import { TaskComposer } from './components/TaskComposer';
 import { TaskRow } from './components/TaskRow';
 import { Button } from './components/ui/button';
 import { Upcoming } from './components/Upcoming';
@@ -106,7 +107,9 @@ export default function App() {
   const [mobile, setMobile] = useState(
     () => window.matchMedia('(max-width:760px)').matches,
   );
-  const [editor, setEditor] = useState<{ task?: Task } | null>(null);
+  const [editor, setEditor] = useState<{ task: Task } | null>(null);
+  const [creating, setCreating] = useState(false);
+  const [inlineAdd, setInlineAdd] = useState(false);
   const [search, setSearch] = useState(false);
   const [query, setQuery] = useState('');
   const [shortcuts, setShortcuts] = useState(false);
@@ -160,7 +163,14 @@ export default function App() {
     function key(e: KeyboardEvent) {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
-        if (editor || projectEditor || deleteProject || shortcuts || sidebar)
+        if (
+          editor ||
+          creating ||
+          projectEditor ||
+          deleteProject ||
+          shortcuts ||
+          sidebar
+        )
           return;
         setSearch((v) => !v);
         return;
@@ -174,16 +184,28 @@ export default function App() {
       if (document.querySelector('[role=dialog]')) return;
       if (e.key === 'q' && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
-        setEditor({});
+        setInlineAdd(false);
+        setCreating(true);
       }
       if (e.key === '?') setShortcuts(true);
     }
     if (mode === 'account') window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [mode, editor, projectEditor, deleteProject, shortcuts, sidebar]);
+  }, [
+    mode,
+    editor,
+    creating,
+    projectEditor,
+    deleteProject,
+    shortcuts,
+    sidebar,
+  ]);
   useEffect(() => {
     setSidebar(false);
+    setInlineAdd(false);
   }, [view]);
+  const canUseBoard = view !== 'inbox' && view !== 'today';
+  const showBoard = canUseBoard && layout === 'board';
   const currentProject = projects.find((p) => view === `project:${p.id}`);
   const title =
     currentProject?.name ||
@@ -253,16 +275,20 @@ export default function App() {
     const boardStatus =
       over.data.current?.kind === 'board'
         ? over.data.current.status
-        : layout === 'board' && target
+        : showBoard && target
           ? target.done
             ? 'done'
-            : target.status || 'todo'
+            : 'todo'
           : null;
     if (boardStatus && dragged) {
       await store.updateTask(dragged.id, {
         done: boardStatus === 'done',
-        completedAt: boardStatus === 'done' ? Date.now() : null,
-        status: boardStatus === 'doing' ? 'doing' : 'todo',
+        completedAt:
+          boardStatus === 'done'
+            ? dragged.done
+              ? (dragged.completedAt ?? Date.now())
+              : Date.now()
+            : null,
       });
       if (target && dragged.id !== target.id)
         await store.reorderTasks(
@@ -312,7 +338,8 @@ export default function App() {
       onCollapse={toggleSidebar}
       onAdd={() => {
         setSidebar(false);
-        setEditor({});
+        setInlineAdd(false);
+        setCreating(true);
       }}
       onSearch={() => {
         setSidebar(false);
@@ -349,7 +376,10 @@ export default function App() {
         )}
         {mobile && (
           <MobileNavigation
-            onAdd={() => setEditor({})}
+            onAdd={() => {
+              setInlineAdd(false);
+              setCreating(true);
+            }}
             onSearch={() => {
               setSearch(true);
               setQuery('');
@@ -387,22 +417,24 @@ export default function App() {
                 <h1>{title}</h1>
               </div>
               <div className="page-controls flex items-center gap-[8px] shrink-[0]">
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  aria-label={
-                    layout === 'list' ? 'Switch to board' : 'Switch to list'
-                  }
-                  onClick={() =>
-                    setLayout(layout === 'list' ? 'board' : 'list')
-                  }
-                >
-                  {layout === 'list' ? (
-                    <Columns3 size={18} />
-                  ) : (
-                    <List size={18} />
-                  )}
-                </Button>
+                {canUseBoard && (
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={
+                      layout === 'list' ? 'Switch to board' : 'Switch to list'
+                    }
+                    onClick={() =>
+                      setLayout(layout === 'list' ? 'board' : 'list')
+                    }
+                  >
+                    {layout === 'list' ? (
+                      <Columns3 size={18} />
+                    ) : (
+                      <List size={18} />
+                    )}
+                  </Button>
+                )}
                 <Dropdown.DropdownMenu modal={false}>
                   <Dropdown.DropdownMenuTrigger
                     className="display-button flex items-center gap-[7px] text-[12px] p-[7px_10px] [border:1px_solid_var(--border)] rounded-[7px] text-muted-foreground bg-[var(--card)] [&:hover]:text-foreground [&:hover]:bg-[var(--secondary)] max-[390px]:[&_span]:hidden"
@@ -497,11 +529,11 @@ export default function App() {
               />
             )}
             {view === 'upcoming' && (
-              <h2 className="selected-date-heading pt-3 pb-2 text-sm font-medium">
+              <h2 className="selected-date-heading pt-2 pb-1 text-sm font-medium">
                 {dateLabel(selectedDate)}
               </h2>
             )}
-            {layout === 'board' ? (
+            {showBoard ? (
               <KanbanBoard
                 tasks={tasks.filter(inView)}
                 onEdit={(task) => setEditor({ task })}
@@ -544,30 +576,49 @@ export default function App() {
                     </AnimatePresence>
                   </div>
                 </SortableContext>
-                {!filtered.length && (
+                {!filtered.length && !inlineAdd && (
                   <div className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]">
                     <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-[color:var(--primary-text)] bg-[var(--primary-soft)] rounded-[17px] mb-[17px]">
                       <ViewIcon size={30} strokeWidth={1.3} />
                     </div>
                     <h2>No tasks</h2>
                     {
-                      <Button variant="secondary" onClick={() => setEditor({})}>
+                      <Button
+                        variant="secondary"
+                        onClick={() => setInlineAdd(true)}
+                      >
                         <Plus size={16} />
                         Add your first task
                       </Button>
                     }
                   </div>
                 )}
-                {filtered.length > 0 && (
+                {filtered.length > 0 && !inlineAdd && (
                   <Button
                     variant="ghost"
                     className="inline-add-trigger flex items-center [justify-content:flex-start] gap-[11px] text-muted-foreground p-[18px_0] text-[13px] w-full h-[36px] [text-align:left] font-[400] [&_svg]:text-[color:var(--primary-text)] [&:hover]:text-[color:var(--primary-text)] [&:hover]:bg-[transparent] [&_[data-slot=kbd]]:opacity-[0] [&_[data-slot=kbd]]:ml-auto [&:hover_[data-slot=kbd]]:opacity-[1] min-h-[36px] mt-[4px] pl-[28px]"
-                    onClick={() => setEditor({})}
+                    onClick={() => setInlineAdd(true)}
                   >
                     <Plus size={19} />
                     <span>Add task</span>
                     <Kbd>Q</Kbd>
                   </Button>
+                )}
+                {inlineAdd && (
+                  <div className="mt-3">
+                    <TaskComposer
+                      key={`${view}:${selectedDate}`}
+                      onClose={() => setInlineAdd(false)}
+                      projectId={currentProject?.id ?? null}
+                      defaultDate={
+                        view === 'today'
+                          ? dayKey()
+                          : view === 'upcoming'
+                            ? selectedDate
+                            : ''
+                      }
+                    />
+                  </div>
                 )}
                 <CompletedTasks
                   key={`${view}:${selectedDate}`}
@@ -592,6 +643,26 @@ export default function App() {
                 : ''
           }
         />
+        <Dialog
+          open={creating}
+          onOpenChange={setCreating}
+          title="Add a task"
+          className="max-w-[560px] gap-0 border-0 bg-transparent p-0 shadow-none sm:max-w-[560px] [&_[data-slot=dialog-header]]:sr-only [&_[data-slot=dialog-close]]:hidden"
+        >
+          {creating && (
+            <TaskComposer
+              onClose={() => setCreating(false)}
+              projectId={currentProject?.id ?? null}
+              defaultDate={
+                view === 'today'
+                  ? dayKey()
+                  : view === 'upcoming'
+                    ? selectedDate
+                    : ''
+              }
+            />
+          )}
+        </Dialog>
         <Dialog
           open={search}
           onOpenChange={setSearch}

@@ -1,14 +1,13 @@
-import type { Task } from "@/src/types";
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { useState } from "react";
-import { TaskRow } from "./TaskRow";
-import { Button } from "./ui/button";
+import type { Task } from '@/src/types';
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useState } from 'react';
+import { TaskRow } from './TaskRow';
+import { Button } from './ui/button';
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "./ui/collapsible";
-import { Input } from "./ui/input";
+} from './ui/collapsible';
 export function CompletedTasks({
   tasks,
   onEdit,
@@ -18,13 +17,9 @@ export function CompletedTasks({
   onEdit: (task: Task) => void;
   onComplete: (task: Task) => Promise<void>;
 }) {
-  const [query, setQuery] = useState("");
   const [page, setPage] = useState(0);
   if (!tasks.length) return null;
-  const matches = tasks.filter((t) =>
-    t.title.toLowerCase().includes(query.toLowerCase()),
-  );
-  const pages = Math.max(1, Math.ceil(matches.length / 20));
+  const pages = Math.max(1, Math.ceil(tasks.length / 20));
   const current = Math.min(page, pages - 1);
   return (
     <Collapsible className="completed-in-list mt-[20px]">
@@ -38,19 +33,8 @@ export function CompletedTasks({
         </Button>
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <div className="history-controls flex items-center gap-[15px] m-[10px_0] [&_input]:max-w-[280px] [&_span]:text-muted-foreground [&_span]:text-[12px]">
-          <Input
-            aria-label="Search completed tasks"
-            placeholder="Search completed…"
-            value={query}
-            onChange={(e) => {
-              setQuery(e.target.value);
-              setPage(0);
-            }}
-          />
-          <span>{matches.length} tasks</span>
-        </div>
-        {matches.slice(current * 20, current * 20 + 20).map((t) => (
+        <div className="mt-2 border-t border-border" />
+        {tasks.slice(current * 20, current * 20 + 20).map((t) => (
           <TaskRow
             key={t.id}
             task={t}

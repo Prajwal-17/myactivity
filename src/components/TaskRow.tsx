@@ -1,27 +1,27 @@
-import { Button } from "@/src/components/ui/button";
-import { Checkbox } from "@/src/components/ui/checkbox";
+import { Button } from '@/src/components/ui/button';
+import { Checkbox } from '@/src/components/ui/checkbox';
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-} from "@/src/components/ui/collapsible";
-import { ScrollArea } from "@/src/components/ui/scroll-area";
+} from '@/src/components/ui/collapsible';
+import { ScrollArea } from '@/src/components/ui/scroll-area';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@/src/components/ui/tooltip";
-import { dateLabel } from "@/src/lib/dates";
-import { projectText } from "@/src/lib/project-colors";
-import { useStore } from "@/src/store";
-import type { Task } from "@/src/types";
-import { useSortable } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import { AlignLeft, ChevronDown, Hash, Inbox } from "lucide-react";
-import { motion, useReducedMotion } from "motion/react";
-import { useState, type SyntheticEvent } from "react";
-import { SubtaskList } from "./SubtaskList";
-import { TaskActions } from "./TaskActions";
+} from '@/src/components/ui/tooltip';
+import { dateLabel } from '@/src/lib/dates';
+import { projectText } from '@/src/lib/project-colors';
+import { useStore } from '@/src/store';
+import type { Task } from '@/src/types';
+import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { AlignLeft, Check, ChevronDown, Hash, Inbox } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
+import { useState, type SyntheticEvent } from 'react';
+import { SubtaskList } from './SubtaskList';
+import { TaskActions } from './TaskActions';
 
 export function TaskRow({
   task,
@@ -50,7 +50,7 @@ export function TaskRow({
   } = useSortable({
     id: task.id,
     disabled: !draggable || busy || completing,
-    data: { kind: "task", title: task.title },
+    data: { kind: 'task', title: task.title },
   });
   // Let parent-row surfaces start a drag while controls and scrollable children
   // retain their own click, selection, and touch-scrolling behavior.
@@ -59,7 +59,7 @@ export function TaskRow({
     !busy &&
     !completing &&
     event.target instanceof Element &&
-    !event.target.closest("[data-no-drag]");
+    !event.target.closest('[data-no-drag]');
   async function handleComplete() {
     if (busy || completing) return;
     if (!task.done) {
@@ -80,7 +80,7 @@ export function TaskRow({
           opacity: isDragging ? 0.3 : 1,
         }}
         data-task-id={task.id}
-        className={`sortable-task relative ${draggable ? "task-draggable [&_.task-row]:cursor-grab [&_.task-main]:cursor-grab [&_.task-main]:[user-select:none] [&_.task-main]:[-webkit-touch-callout:none] [&:active_.task-main]:[cursor:grabbing]" : ""}`}
+        className={`sortable-task relative ${draggable ? 'task-draggable [&_.task-row]:cursor-grab [&_.task-main]:cursor-grab [&_.task-main]:[user-select:none] [&_.task-main]:[-webkit-touch-callout:none] [&:active_.task-main]:[cursor:grabbing]' : ''}`}
         onMouseDown={(event) => {
           if (canDragFrom(event)) listeners?.onMouseDown?.(event);
         }}
@@ -92,7 +92,7 @@ export function TaskRow({
           initial={false}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
-          className={`task-row grid gap-[8px] [align-items:start] min-h-[44px] p-[8px_0] [border-bottom:1px_solid_var(--border)] relative [&:hover_.task-edit]:opacity-[1] [&:focus-within_.task-edit]:opacity-[1] max-[760px]:gap-[5px] max-[760px]:p-[8px_0] grid-cols-[20px_18px_minmax(0,_1fr)_24px] [&_>_.task-check]:mt-[5px] max-[760px]:grid-cols-[18px_18px_minmax(0,_1fr)_24px] max-[760px]:min-h-[44px] ${task.done ? "task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground" : ""}`}
+          className={`task-row grid gap-[8px] [align-items:start] min-h-[44px] p-[8px_0] [border-bottom:1px_solid_var(--border)] relative [&:hover_.task-edit]:opacity-[1] [&:focus-within_.task-edit]:opacity-[1] max-[760px]:gap-[5px] max-[760px]:p-[8px_0] grid-cols-[20px_18px_minmax(0,_1fr)_24px] [&_>_.task-check]:mt-[5px] max-[760px]:grid-cols-[18px_18px_minmax(0,_1fr)_24px] max-[760px]:min-h-[44px] ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
         >
           <div className="task-toggle-slot w-[20px] h-[26px] grid [place-items:center] [&_.parent-collapse]:w-[24px] [&_.parent-collapse]:h-[26px] max-[760px]:w-[18px]">
             {task.subtasks.length > 0 && (
@@ -102,7 +102,7 @@ export function TaskRow({
                   variant="ghost"
                   size="icon"
                   className="parent-collapse w-[26px] h-[26px] p-[0] shrink-[0] text-muted-foreground [&_svg]:[transition:transform_150ms_ease] [&[data-state=closed]_svg]:[transform:rotate(-90deg)] max-[760px]:w-[28px] max-[760px]:h-[28px]"
-                  aria-label={`${expanded ? "Collapse" : "Expand"} task: ${task.title}`}
+                  aria-label={`${expanded ? 'Collapse' : 'Expand'} task: ${task.title}`}
                 >
                   <ChevronDown size={16} />
                 </Button>
@@ -111,9 +111,9 @@ export function TaskRow({
           </div>
           <Checkbox
             data-no-drag
-            className={`task-check w-[18px] h-[18px] rounded-[50%] mt-[4px] relative border-[color:var(--control-border)] shadow-[none] [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-5px] [&:hover]:border-[color:var(--primary-text)] [&[data-state=checked]]:bg-primary [&[data-state=checked]]:border-[color:var(--primary)] [&.is-completing]:opacity-[1] [&.is-completing_svg]:[stroke-dasharray:30] [&.is-completing_svg]:[animation:check-draw_0.16s_ease-out_both] min-w-[18px] shrink-[0] [&_svg]:w-[12px] [&_svg]:h-[12px] [&_svg]:stroke-[2.2] [&[data-state=checked]]:text-primary-foreground ${completing ? "is-completing" : ""}`}
+            className={`task-check w-[18px] h-[18px] rounded-[50%] mt-[4px] relative border-[color:var(--control-border)] shadow-[none] [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-5px] [&:hover]:border-[color:var(--primary-text)] [&[data-state=checked]]:bg-primary [&[data-state=checked]]:border-[color:var(--primary)] [&.is-completing]:opacity-[1] [&.is-completing_svg]:[stroke-dasharray:30] [&.is-completing_svg]:[animation:check-draw_0.16s_ease-out_both] min-w-[18px] shrink-[0] [&_svg]:w-[12px] [&_svg]:h-[12px] [&_svg]:stroke-[2.2] [&[data-state=checked]]:text-primary-foreground ${completing ? 'is-completing' : ''}`}
             checked={task.done || completing}
-            aria-label={`${task.done ? "Reopen" : "Complete"} task: ${task.title}`}
+            aria-label={`${task.done ? 'Reopen' : 'Complete'} task: ${task.title}`}
             onCheckedChange={() => void handleComplete()}
             disabled={busy || completing}
             aria-busy={completing}
@@ -158,12 +158,12 @@ export function TaskRow({
                 {task.date && (
                   <span className="task-date whitespace-nowrap text-[11px] leading-7 text-[var(--primary-text)] max-[760px]:text-[10px] max-[760px]:leading-4">
                     {dateLabel(task.date)}
-                    {task.time ? ` · ${task.time}` : ""}
+                    {task.time ? ` · ${task.time}` : ''}
                   </span>
                 )}
                 {project ? (
                   <span
-                    className={`project-tag inline-flex max-w-36 items-center gap-1 truncate text-[11px] leading-7 text-muted-foreground max-[760px]:max-w-24 max-[760px]:text-[10px] max-[760px]:leading-4 [&_svg]:size-3 ${projectText[project.color as keyof typeof projectText] || ""}`}
+                    className={`project-tag inline-flex max-w-36 items-center gap-1 truncate text-[11px] leading-7 text-muted-foreground max-[760px]:max-w-24 max-[760px]:text-[10px] max-[760px]:leading-4 [&_svg]:size-3 ${projectText[project.color as keyof typeof projectText] || ''}`}
                   >
                     <Hash size={12} />
                     {project.name}
@@ -176,6 +176,27 @@ export function TaskRow({
                 )}
               </div>
             </div>
+            {task.done && task.completedAt && (
+              <div
+                className="flex items-center gap-1.5 pb-1 text-[11px] text-muted-foreground"
+                title={new Date(task.completedAt).toLocaleString()}
+              >
+                <Check
+                  className="size-3 text-[var(--project-green)]"
+                  aria-hidden="true"
+                />
+                <span>
+                  Completed{' '}
+                  {new Intl.DateTimeFormat(undefined, {
+                    month: 'short',
+                    day: 'numeric',
+                    year: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                  }).format(new Date(task.completedAt))}
+                </span>
+              </div>
+            )}
             {task.subtasks.length > 0 && (
               <CollapsibleContent
                 data-no-drag
@@ -185,8 +206,8 @@ export function TaskRow({
                   className="inline-subtask-scroll mt-[0] max-w-[100%]"
                   style={{ height: Math.min(task.subtasks.length * 28, 112) }}
                   viewportProps={{
-                    "aria-label": `Subtasks for ${task.title}`,
-                    role: "region",
+                    'aria-label': `Subtasks for ${task.title}`,
+                    role: 'region',
                     tabIndex: 0,
                   }}
                 >

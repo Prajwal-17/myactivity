@@ -14,6 +14,7 @@
     "format": "oxfmt",
     "test": "node tests/core.mjs && node tests/api.mjs",
     "test:browser": "node tests/thread-browser.mjs",
+    "test:workspace-browser": "node tests/thread-workspace-browser.mjs",
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:generate": "drizzle-kit generate",
     "icons": "node scripts/build-icons.mjs",

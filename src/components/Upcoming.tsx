@@ -1,8 +1,8 @@
-import { dateObject, dayKey, shiftDay } from "@/src/lib/dates";
-import type { Task } from "@/src/types";
-import { ChevronLeft, ChevronRight } from "lucide-react";
-import { Button } from "./ui/button";
-import { DatePicker } from "./DatePicker";
+import { dateObject, dayKey, shiftDay } from '@/src/lib/dates';
+import type { Task } from '@/src/types';
+import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Button } from './ui/button';
+import { DatePicker } from './DatePicker';
 export function Upcoming({
   selected,
   onSelect,
@@ -14,8 +14,8 @@ export function Upcoming({
 }) {
   const start = shiftDay(selected, -dateObject(selected).getDay());
   return (
-    <section className="upcoming-calendar mt-5" aria-label="Upcoming schedule">
-      <div className="flex h-8 items-center justify-between gap-2">
+    <section className="upcoming-calendar mt-4" aria-label="Upcoming schedule">
+      <div className="flex h-7 items-center justify-between gap-2">
         <DatePicker
           value={selected}
           onChange={onSelect}
@@ -57,25 +57,25 @@ export function Upcoming({
           <Button
             variant="ghost"
             key={key}
-            className="week-day h-[60px] flex-col gap-0.5 rounded-md p-0 text-muted-foreground"
+            className="week-day h-12 flex-col gap-0 rounded-md p-0 text-muted-foreground hover:bg-accent/50"
             aria-label={dateObject(key).toLocaleDateString(undefined, {
-              dateStyle: "full",
+              dateStyle: 'full',
             })}
             aria-pressed={key === selected}
             onClick={() => onSelect(key)}
           >
             <span className="text-[10px] font-normal">
               {dateObject(key).toLocaleDateString(undefined, {
-                weekday: "short",
+                weekday: 'short',
               })}
             </span>
             <span
-              className={`grid size-7 place-items-center rounded-full text-sm font-medium ${key === selected ? "bg-primary text-primary-foreground" : key === dayKey() ? "text-[var(--primary-text)]" : "text-foreground"}`}
+              className={`grid size-6 place-items-center rounded-full text-xs font-medium ${key === selected ? 'bg-primary text-primary-foreground' : key === dayKey() ? 'text-[var(--primary-text)]' : 'text-foreground'}`}
             >
               {dateObject(key).getDate()}
             </span>
             <span
-              className={`size-[3px] rounded-full ${tasks.some((t) => !t.done && t.date === key) ? "bg-[var(--primary-text)]" : "bg-transparent"}`}
+              className={`size-0.5 rounded-full ${tasks.some((t) => !t.done && t.date === key) ? 'bg-[var(--primary-text)]' : 'bg-transparent'}`}
             />
           </Button>
         ))}

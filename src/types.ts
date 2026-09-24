@@ -1,5 +1,5 @@
-import { z } from "zod";
-export const colors = ["violet", "blue", "green", "orange", "rose"] as const;
+import { z } from 'zod';
+export const colors = ['violet', 'blue', 'green', 'orange', 'rose'] as const;
 export const projectSchema = z.object({
   id: z.string().min(1).max(100),
   name: z.string().trim().min(1).max(60),
@@ -23,7 +23,6 @@ export const taskSchema = z.object({
     .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
     .nullable()
     .optional(),
-  status: z.enum(["todo", "doing"]).optional(),
   createdAt: z.number(),
   completedAt: z.number().nullable(),
   subtasks: z.array(subtaskSchema).max(100),
@@ -37,13 +36,13 @@ export const workspaceSchema = z
     for (const task of state.tasks) {
       if (new Set(task.subtasks.map((s) => s.id)).size !== task.subtasks.length)
         ctx.addIssue({
-          code: "custom",
-          message: "Duplicate subtask identifiers.",
+          code: 'custom',
+          message: 'Duplicate subtask identifiers.',
         });
       if (task.time && !task.date)
         ctx.addIssue({
-          code: "custom",
-          message: "A task time requires a date.",
+          code: 'custom',
+          message: 'A task time requires a date.',
         });
     }
     const projects = new Set(state.projects.map((p) => p.id));
@@ -51,16 +50,16 @@ export const workspaceSchema = z
       projects.size !== state.projects.length ||
       new Set(state.tasks.map((t) => t.id)).size !== state.tasks.length
     )
-      ctx.addIssue({ code: "custom", message: "Duplicate identifiers." });
+      ctx.addIssue({ code: 'custom', message: 'Duplicate identifiers.' });
     if (
       state.tasks.some(
         (t) => t.projectId !== null && !projects.has(t.projectId),
       )
     )
-      ctx.addIssue({ code: "custom", message: "Unknown project." });
+      ctx.addIssue({ code: 'custom', message: 'Unknown project.' });
   });
 export type Project = z.infer<typeof projectSchema>;
 export type Task = z.infer<typeof taskSchema>;
 export type Workspace = z.infer<typeof workspaceSchema>;
 export type User = { id: string; email: string };
-export type View = "inbox" | "today" | "upcoming" | `project:${string}`;
+export type View = 'inbox' | 'today' | 'upcoming' | `project:${string}`;
