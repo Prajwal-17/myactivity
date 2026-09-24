@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'todo-shell-v1';
-const ASSET_CACHE = 'todo-assets-v1';
+const SHELL_CACHE = 'todo-shell-v2';
+const ASSET_CACHE = 'todo-assets-v2';
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -17,10 +17,14 @@ const STATIC_DESTINATIONS = new Set([
   'script',
   'style',
 ]);
+const NETWORK_FIRST_DESTINATIONS = new Set(['script', 'style']);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(SHELL_CACHE).then((cache) => cache.addAll(SHELL_URLS)),
+    caches
+      .open(SHELL_CACHE)
+      .then((cache) => cache.addAll(SHELL_URLS))
+      .then(() => self.skipWaiting()),
   );
 });
 
@@ -58,66 +62,49 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.mode === 'navigate') {
-    const refreshShell = fetch(request)
-      .then(async (response) => {
-        if (response.ok) {
-          const cache = await caches.open(SHELL_CACHE);
-          await cache.put('/', response.clone());
-        }
-        return response;
-      })
-      .catch(() => null);
-
-    event.waitUntil(refreshShell.then(() => undefined));
     event.respondWith(
-      caches.open(SHELL_CACHE).then(async (cache) => {
-        const cached = await cache.match('/');
-        if (cached) return cached;
-        return (await refreshShell) ?? Response.error();
-      }),
+      (async () => {
+        const cache = await caches.open(SHELL_CACHE);
+        try {
+          const response = await fetch(request);
+          if (response.ok) await cache.put('/', response.clone());
+          return response;
+        } catch {
+          return (await cache.match('/')) ?? Response.error();
+        }
+      })(),
     );
     return;
   }
 
   if (!STATIC_DESTINATIONS.has(request.destination)) return;
 
-  let finishCacheWork;
-  const cacheWork = new Promise((resolve) => {
-    finishCacheWork = resolve;
-  });
-  event.waitUntil(cacheWork);
-
   event.respondWith(
     (async () => {
+      let cache;
       try {
-        const [shellCache, cache] = await Promise.all([
+        const [shellCache, assetCache] = await Promise.all([
           caches.open(SHELL_CACHE),
           caches.open(ASSET_CACHE),
         ]);
+        cache = assetCache;
         const precached = await shellCache.match(request);
-        if (precached) {
-          finishCacheWork();
-          return precached;
-        }
+        if (precached) return precached;
 
-        const cached = await cache.match(request);
-        if (cached) {
-          finishCacheWork();
+        const cached = await assetCache.match(request);
+        if (cached && !NETWORK_FIRST_DESTINATIONS.has(request.destination))
           return cached;
-        }
 
         const response = await fetch(request);
         if (response.ok && response.type === 'basic') {
-          void cache
+          await assetCache
             .put(request, response.clone())
-            .catch(() => undefined)
-            .then(() => finishCacheWork());
-        } else {
-          finishCacheWork();
+            .catch(() => undefined);
         }
         return response;
       } catch (error) {
-        finishCacheWork();
+        const cached = await cache?.match(request).catch(() => undefined);
+        if (cached) return cached;
         throw error;
       }
     })(),

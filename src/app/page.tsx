@@ -20,11 +20,29 @@ export default function Page() {
       !('serviceWorker' in navigator)
     )
       return;
+
+    const hadController = Boolean(navigator.serviceWorker.controller);
+    const reloadForUpdatedWorker = () => {
+      if (hadController) window.location.reload();
+    };
+    navigator.serviceWorker.addEventListener(
+      'controllerchange',
+      reloadForUpdatedWorker,
+    );
+
     void navigator.serviceWorker
-      .register('/sw.js', { scope: '/' })
+      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+      .then((registration) => registration.update())
       .catch(() => {
         // The app remains usable if service workers are unavailable.
       });
+
+    return () => {
+      navigator.serviceWorker.removeEventListener(
+        'controllerchange',
+        reloadForUpdatedWorker,
+      );
+    };
   }, []);
 
   const mounted = useSyncExternalStore(
