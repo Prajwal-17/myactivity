@@ -1,12 +1,11 @@
-import { authClient } from "@/lib/auth-client";
-import { ArrowRight, Check, ListChecks, LoaderCircle } from "lucide-react";
-import { useState } from "react";
-import { useStore } from "../store";
-import { Button } from "./ui/button";
+import { authClient } from '@/lib/auth-client';
+import { ArrowRight, Check, ListChecks, LoaderCircle } from 'lucide-react';
+import { useState } from 'react';
+import { Button } from './ui/button';
 export function Logo({ small = false }: { small?: boolean }) {
   return (
     <span
-      className={`brand inline-flex items-center gap-[11px] text-[29px] font-[680] tracking-[-1px] text-foreground ${small ? "brand-small text-[24px] gap-[10px] [&_.brand-mark]:w-[27px] [&_.brand-mark]:h-[27px] [&_.brand-mark]:rounded-[8px] [&_.brand-mark]:pl-[7px] [&_.brand-mark]:gap-[3px] [&_.brand-mark_i]:w-[14px] [&_.brand-mark_i:nth-child(2)]:w-[10px] [&_.brand-mark_i:nth-child(3)]:w-[7px]" : ""}`}
+      className={`brand inline-flex items-center gap-[11px] text-[29px] font-[680] tracking-[-1px] text-foreground ${small ? 'brand-small text-[24px] gap-[10px] [&_.brand-mark]:w-[27px] [&_.brand-mark]:h-[27px] [&_.brand-mark]:rounded-[8px] [&_.brand-mark]:pl-[7px] [&_.brand-mark]:gap-[3px] [&_.brand-mark_i]:w-[14px] [&_.brand-mark_i:nth-child(2)]:w-[10px] [&_.brand-mark_i:nth-child(3)]:w-[7px]' : ''}`}
     >
       <span className="brand-mark w-[31px] h-[31px] flex flex-col gap-[4px] justify-center bg-primary rounded-[9px] pl-[8px] [transform:rotate(-3deg)] [&_i]:block [&_i]:h-[2.5px] [&_i]:bg-[var(--primary-foreground)] [&_i]:rounded-[3px] [&_i]:w-[16px] [&_i:nth-child(2)]:w-[12px] [&_i:nth-child(3)]:w-[8px]">
         <i />
@@ -21,24 +20,23 @@ export function Logo({ small = false }: { small?: boolean }) {
   );
 }
 export function Auth() {
-  const { demo } = useStore();
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState('');
   async function signIn() {
     setLoading(true);
-    setError("");
+    setError('');
     try {
       const result = await authClient.signIn.social({
-        provider: "google",
-        callbackURL: "/",
-        errorCallbackURL: "/?error=google",
+        provider: 'google',
+        callbackURL: '/',
+        errorCallbackURL: '/?error=google',
       });
       if (result.error) {
-        setError("Google sign-in is unavailable. Please try again.");
+        setError('Google sign-in is unavailable. Please try again.');
         setLoading(false);
       }
     } catch {
-      setError("Could not connect. Please try again.");
+      setError('Could not connect. Please try again.');
       setLoading(false);
     }
   }
@@ -51,44 +49,31 @@ export function Auth() {
             <h1>Sign in</h1>
           </div>
           <div className="mt-[34px]">
-            <Button className="w-full h-[44px] text-[13px]" disabled={loading} onClick={() => void signIn()}>
-              {loading ? <LoaderCircle className="spin [animation:spin_1s_linear_infinite]" size={17} /> : null}
+            <Button
+              className="w-full h-[44px] text-[13px]"
+              disabled={loading}
+              onClick={() => void signIn()}
+            >
+              {loading ? (
+                <LoaderCircle
+                  className="spin [animation:spin_1s_linear_infinite]"
+                  size={17}
+                />
+              ) : null}
               Continue with Google <ArrowRight size={16} />
             </Button>
-            {(error || (typeof window !== "undefined" && new URLSearchParams(window.location.search).has("error"))) && (
-              <p className="form-error text-[color:var(--destructive-foreground)] text-[12px] leading-[1.7] mt-[14px]" role="alert">
-                {error || "Could not sign in. Use the Google account linked to this workspace."}
+            {(error ||
+              (typeof window !== 'undefined' &&
+                new URLSearchParams(window.location.search).has('error'))) && (
+              <p
+                className="form-error text-[color:var(--destructive-foreground)] text-[12px] leading-[1.7] mt-[14px]"
+                role="alert"
+              >
+                {error ||
+                  'Could not sign in. Use the Google account linked to this workspace.'}
               </p>
             )}
           </div>
-          <div className="auth-divider flex items-center gap-[14px] mt-[34px] text-[color:var(--subtle-foreground)] text-[11px] whitespace-nowrap [&:before]:[content:''] [&:before]:h-[1px] [&:before]:bg-[var(--border)] [&:before]:flex-1 [&:after]:[content:''] [&:after]:h-[1px] [&:after]:bg-[var(--border)] [&:after]:flex-1">
-            <span>or take a look around</span>
-          </div>
-          <Button
-            variant="secondary"
-            className="demo-button w-full h-[41px] mt-[20px] text-[13px] bg-[var(--card)] [border:1px_solid_var(--border)] [&_svg]:ml-[7px]"
-            disabled={loading}
-            onClick={async () => {
-              setLoading(true);
-              setError("");
-              try {
-                await demo();
-              } catch (error) {
-                setError(
-                  error instanceof Error
-                    ? error.message
-                    : "Unable to open demo.",
-                );
-              } finally {
-                setLoading(false);
-              }
-            }}
-          >
-            Explore the demo <ArrowRight size={16} />
-          </Button>
-          <p className="demo-note [text-align:center] text-[11px] text-[color:var(--subtle-foreground)] mt-[12px]">
-            Sample tasks. No account needed.
-          </p>
         </main>
       </div>
       <aside className="auth-right bg-[var(--sidebar)] [border-left:1px_solid_var(--sidebar-border)] flex flex-col justify-center relative p-[70px_60px] max-[1050px]:p-[60px_35px] max-[760px]:hidden">

@@ -1,5 +1,5 @@
-import { projectText } from "@/src/lib/project-colors";
-import { useStore } from "@/src/store";
+import { projectText } from '@/src/lib/project-colors';
+import { useStore } from '@/src/store';
 import {
   CalendarCheck,
   CalendarDays,
@@ -9,12 +9,12 @@ import {
   LogOut,
   Plus,
   Search,
-} from "lucide-react";
-import { useState } from "react";
-import { AppDialog } from "./AppDialog";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { ScrollArea } from "./ui/scroll-area";
+} from 'lucide-react';
+import { useState } from 'react';
+import { AppDialog } from './AppDialog';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { ScrollArea } from './ui/scroll-area';
 export function MobileNavigation({
   onAdd,
   onSearch,
@@ -26,7 +26,7 @@ export function MobileNavigation({
 }) {
   const store = useStore();
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState('');
   const [archived, setArchived] = useState(false);
   return (
     <>
@@ -43,20 +43,20 @@ export function MobileNavigation({
         aria-label="Mobile navigation"
       >
         {[
-          { id: "inbox", label: "Inbox", icon: Inbox },
-          { id: "today", label: "Today", icon: CalendarCheck },
-          { id: "upcoming", label: "Upcoming", icon: CalendarDays },
+          { id: 'inbox', label: 'Inbox', icon: Inbox },
+          { id: 'today', label: 'Today', icon: CalendarCheck },
+          { id: 'upcoming', label: 'Upcoming', icon: CalendarDays },
         ].map((item) => (
           <Button
             key={item.id}
             variant="ghost"
             className={
               store.view === item.id
-                ? "active [&_.nav-count]:text-[color:var(--primary-text)]"
-                : ""
+                ? 'active [&_.nav-count]:text-[color:var(--primary-text)]'
+                : ''
             }
             onClick={() =>
-              store.setView(item.id as "inbox" | "today" | "upcoming")
+              store.setView(item.id as 'inbox' | 'today' | 'upcoming')
             }
           >
             <item.icon size={21} />
@@ -70,9 +70,9 @@ export function MobileNavigation({
         <Button
           variant="ghost"
           className={
-            store.view.startsWith("project:")
-              ? "active [&_.nav-count]:text-[color:var(--primary-text)]"
-              : ""
+            store.view.startsWith('project:')
+              ? 'active [&_.nav-count]:text-[color:var(--primary-text)]'
+              : ''
           }
           onClick={() => setOpen(true)}
         >
@@ -89,7 +89,7 @@ export function MobileNavigation({
         />
         <div className="mobile-project-actions flex items-center justify-between gap-[8px] m-[10px_0]">
           <Button variant="ghost" onClick={() => setArchived(!archived)}>
-            {archived ? "Show active" : "Show archived"}
+            {archived ? 'Show active' : 'Show archived'}
           </Button>
           <Button
             variant="ghost"
@@ -121,7 +121,7 @@ export function MobileNavigation({
               >
                 <Hash
                   size={16}
-                  className={`${projectText[p.color as keyof typeof projectText] || ""}`}
+                  className={`${projectText[p.color as keyof typeof projectText] || ''}`}
                 />
                 {p.name}
                 <span>
@@ -134,7 +134,7 @@ export function MobileNavigation({
             ))}
         </ScrollArea>
         <div className="mobile-account flex items-center justify-between gap-[8px] m-[10px_0] [border-top:1px_solid_var(--border)] pt-[10px] text-[12px] [&_>_span]:min-w-0 [&_>_span]:overflow-hidden [&_>_span]:text-ellipsis">
-          <span>{store.user?.email || "Demo"}</span>
+          <span>{store.user?.email}</span>
           <Button
             variant="ghost"
             disabled={store.busy}

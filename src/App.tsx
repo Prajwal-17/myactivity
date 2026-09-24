@@ -1,4 +1,4 @@
-import { Badge } from "@/src/components/ui/badge";
+import { Badge } from '@/src/components/ui/badge';
 import {
   Command,
   CommandEmpty,
@@ -6,10 +6,10 @@ import {
   CommandInput,
   CommandItem,
   CommandList,
-} from "@/src/components/ui/command";
-import * as Dropdown from "@/src/components/ui/dropdown-menu";
-import { Kbd } from "@/src/components/ui/kbd";
-import { projectText } from "@/src/lib/project-colors";
+} from '@/src/components/ui/command';
+import * as Dropdown from '@/src/components/ui/dropdown-menu';
+import { Kbd } from '@/src/components/ui/kbd';
+import { projectText } from '@/src/lib/project-colors';
 import {
   closestCenter,
   DndContext,
@@ -23,12 +23,12 @@ import {
   useSensors,
   type CollisionDetection,
   type DragEndEvent,
-} from "@dnd-kit/core";
+} from '@dnd-kit/core';
 import {
   SortableContext,
   sortableKeyboardCoordinates,
   verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
+} from '@dnd-kit/sortable';
 import {
   Archive,
   ArrowDownAZ,
@@ -48,35 +48,30 @@ import {
   Plus,
   SlidersHorizontal,
   Trash2,
-} from "lucide-react";
-import { AnimatePresence } from "motion/react";
-import {
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from "react";
-import { toast } from "sonner";
-import { AppDialog as Dialog } from "./components/AppDialog";
-import { Auth, Logo } from "./components/Auth";
-import { CompletedTasks } from "./components/CompletedTasks";
-import { ConfirmDialog } from "./components/ConfirmDialog";
-import { KanbanBoard } from "./components/KanbanBoard";
-import { MobileNavigation } from "./components/MobileNavigation";
-import { Navigation } from "./components/Navigation";
-import { ProjectEditor } from "./components/ProjectEditor";
-import { TaskEditor } from "./components/TaskEditor";
-import { TaskRow } from "./components/TaskRow";
-import { Button } from "./components/ui/button";
-import { Upcoming } from "./components/Upcoming";
-import { dateLabel, dayKey } from "./lib/dates";
-import { useStore } from "./store";
-import { type Project, type Task } from "./types";
+} from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { toast } from 'sonner';
+import { AppDialog as Dialog } from './components/AppDialog';
+import { Auth, Logo } from './components/Auth';
+import { CompletedTasks } from './components/CompletedTasks';
+import { ConfirmDialog } from './components/ConfirmDialog';
+import { KanbanBoard } from './components/KanbanBoard';
+import { MobileNavigation } from './components/MobileNavigation';
+import { Navigation } from './components/Navigation';
+import { ProjectEditor } from './components/ProjectEditor';
+import { TaskEditor } from './components/TaskEditor';
+import { TaskRow } from './components/TaskRow';
+import { Button } from './components/ui/button';
+import { Upcoming } from './components/Upcoming';
+import { dateLabel, dayKey } from './lib/dates';
+import { useStore } from './store';
+import { type Project, type Task } from './types';
 const icons = { inbox: Inbox, today: CalendarCheck, upcoming: CalendarDays };
 const viewNames = {
-  inbox: "Inbox",
-  today: "Today",
-  upcoming: "Upcoming",
+  inbox: 'Inbox',
+  today: 'Today',
+  upcoming: 'Upcoming',
 };
 function MenuItem({
   children,
@@ -89,7 +84,7 @@ function MenuItem({
 }) {
   return (
     <Dropdown.DropdownMenuItem
-      className={`menu-item ${danger ? "danger" : ""}`}
+      className={`menu-item ${danger ? 'danger' : ''}`}
       onSelect={onSelect}
     >
       {children}
@@ -102,24 +97,24 @@ export default function App() {
   const [sidebar, setSidebar] = useState(false);
   const { sidebarCollapsed, layout } = store;
   const [selectedDate, setSelectedDate] = useState(dayKey());
-  function setLayout(value: "list" | "board") {
+  function setLayout(value: 'list' | 'board') {
     void store.savePreferences({ layout: value });
   }
   function toggleSidebar() {
     void store.savePreferences({ sidebarCollapsed: !sidebarCollapsed });
   }
   const [mobile, setMobile] = useState(
-    () => window.matchMedia("(max-width:760px)").matches,
+    () => window.matchMedia('(max-width:760px)').matches,
   );
   const [editor, setEditor] = useState<{ task?: Task } | null>(null);
   const [search, setSearch] = useState(false);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState('');
   const [shortcuts, setShortcuts] = useState(false);
   const [projectEditor, setProjectEditor] = useState<Partial<Project> | null>(
     null,
   );
   const [deleteProject, setDeleteProject] = useState<Project | null>(null);
-  const [sort, setSort] = useState("manual");
+  const [sort, setSort] = useState('manual');
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const sensors = useSensors(
     useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
@@ -147,23 +142,23 @@ export default function App() {
           ...args,
           droppableContainers: args.droppableContainers.filter(
             (c) =>
-              c.data.current?.kind === "task" ||
-              c.data.current?.kind === "board",
+              c.data.current?.kind === 'task' ||
+              c.data.current?.kind === 'board',
           ),
         });
   useEffect(() => {
     void store.boot();
   }, []);
   useEffect(() => {
-    const media = window.matchMedia("(max-width:760px)");
+    const media = window.matchMedia('(max-width:760px)');
     const change = () => setMobile(media.matches);
-    media.addEventListener("change", change);
-    return () => media.removeEventListener("change", change);
+    media.addEventListener('change', change);
+    return () => media.removeEventListener('change', change);
   }, []);
 
   useEffect(() => {
     function key(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
         e.preventDefault();
         if (editor || projectEditor || deleteProject || shortcuts || sidebar)
           return;
@@ -172,20 +167,19 @@ export default function App() {
       }
       if (
         e.target instanceof HTMLElement &&
-        (e.target.matches("input,textarea,select") ||
+        (e.target.matches('input,textarea,select') ||
           e.target.isContentEditable)
       )
         return;
-      if (document.querySelector("[role=dialog]")) return;
-      if (e.key === "q" && !e.metaKey && !e.ctrlKey) {
+      if (document.querySelector('[role=dialog]')) return;
+      if (e.key === 'q' && !e.metaKey && !e.ctrlKey) {
         e.preventDefault();
         setEditor({});
       }
-      if (e.key === "?") setShortcuts(true);
+      if (e.key === '?') setShortcuts(true);
     }
-    if (mode === "account" || mode === "demo")
-      window.addEventListener("keydown", key);
-    return () => window.removeEventListener("keydown", key);
+    if (mode === 'account') window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
   }, [mode, editor, projectEditor, deleteProject, shortcuts, sidebar]);
   useEffect(() => {
     setSidebar(false);
@@ -194,15 +188,15 @@ export default function App() {
   const title =
     currentProject?.name ||
     viewNames[view as keyof typeof viewNames] ||
-    "Inbox";
+    'Inbox';
   const active = tasks.filter((task) => !task.done);
   const inView = (task: Task) => {
-    if (view.startsWith("project:"))
+    if (view.startsWith('project:'))
       return `project:${task.projectId}` === view;
     if (projects.find((p) => p.id === task.projectId)?.archived) return false;
-    return view === "inbox"
+    return view === 'inbox'
       ? !task.projectId
-      : view === "today"
+      : view === 'today'
         ? !!task.date && task.date <= dayKey()
         : task.date === selectedDate;
   };
@@ -211,7 +205,7 @@ export default function App() {
       tasks
         .filter((task) => !task.done && inView(task))
         .sort((a, b) =>
-          sort === "title" ? a.title.localeCompare(b.title) : 0,
+          sort === 'title' ? a.title.localeCompare(b.title) : 0,
         ),
     [tasks, view, sort, selectedDate, projects],
   );
@@ -220,7 +214,7 @@ export default function App() {
     .sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
   const results = tasks
     .filter((t) =>
-      `${t.title} ${t.notes} ${projects.find((p) => p.id === t.projectId)?.name || ""}`
+      `${t.title} ${t.notes} ${projects.find((p) => p.id === t.projectId)?.name || ''}`
         .toLowerCase()
         .includes(query.toLowerCase()),
     )
@@ -237,9 +231,9 @@ export default function App() {
       completedAt: task.done ? null : Date.now(),
     };
     if (await store.updateTask(task.id, patch)) {
-      toast(task.done ? "Task reopened" : "Task completed", {
+      toast(task.done ? 'Task reopened' : 'Task completed', {
         action: {
-          label: "Undo",
+          label: 'Undo',
           onClick: () => {
             void useStore.getState().updateTask(task.id, {
               done: task.done,
@@ -257,18 +251,18 @@ export default function App() {
     const dragged = tasks.find((t) => t.id === String(active.id));
     const target = tasks.find((t) => t.id === String(over.id));
     const boardStatus =
-      over.data.current?.kind === "board"
+      over.data.current?.kind === 'board'
         ? over.data.current.status
-        : layout === "board" && target
+        : layout === 'board' && target
           ? target.done
-            ? "done"
-            : target.status || "todo"
+            ? 'done'
+            : target.status || 'todo'
           : null;
     if (boardStatus && dragged) {
       await store.updateTask(dragged.id, {
-        done: boardStatus === "done",
-        completedAt: boardStatus === "done" ? Date.now() : null,
-        status: boardStatus === "doing" ? "doing" : "todo",
+        done: boardStatus === 'done',
+        completedAt: boardStatus === 'done' ? Date.now() : null,
+        status: boardStatus === 'doing' ? 'doing' : 'todo',
       });
       if (target && dragged.id !== target.id)
         await store.reorderTasks(
@@ -278,7 +272,7 @@ export default function App() {
         );
       return;
     }
-    if (over.data.current?.kind === "project") {
+    if (over.data.current?.kind === 'project') {
       const task = tasks.find((t) => t.id === String(active.id));
       const projectId = over.data.current.projectId as string | null;
       if (
@@ -287,7 +281,7 @@ export default function App() {
         (await store.updateTask(task.id, { projectId }))
       )
         toast.success(
-          `Moved to ${projects.find((p) => p.id === projectId)?.name || "Inbox"}`,
+          `Moved to ${projects.find((p) => p.id === projectId)?.name || 'Inbox'}`,
         );
     } else if (active.id !== over.id) {
       if (
@@ -297,10 +291,10 @@ export default function App() {
           String(over.id),
         )
       )
-        toast.success("Task order saved");
+        toast.success('Task order saved');
     }
   }
-  if (mode === "loading")
+  if (mode === 'loading')
     return (
       <div className="loading-page h-[100dvh] flex items-center justify-center flex-col gap-[35px] text-[color:var(--primary-text)]">
         <Logo />
@@ -310,7 +304,7 @@ export default function App() {
         />
       </div>
     );
-  if (mode === "auth") return <Auth />;
+  if (mode === 'auth') return <Auth />;
   const navigation = (
     <Navigation
       collapsed={sidebarCollapsed}
@@ -323,7 +317,7 @@ export default function App() {
       onSearch={() => {
         setSidebar(false);
         setSearch(true);
-        setQuery("");
+        setQuery('');
       }}
       onProject={(project) => {
         setSidebar(false);
@@ -341,12 +335,12 @@ export default function App() {
       accessibility={{
         screenReaderInstructions: {
           draggable:
-            "Press Space to pick up a task, use the arrow keys to move it, then press Space to drop. Press Escape to cancel.",
+            'Press Space to pick up a task, use the arrow keys to move it, then press Space to drop. Press Escape to cancel.',
         },
       }}
     >
       <div
-        className={`app-shell flex min-h-[100dvh] [--sidebar-width:232px] [&.sidebar-is-collapsed]:[--sidebar-width:64px] ${sidebarCollapsed && !mobile ? "sidebar-is-collapsed" : ""}`}
+        className={`app-shell flex min-h-[100dvh] [--sidebar-width:232px] [&.sidebar-is-collapsed]:[--sidebar-width:64px] ${sidebarCollapsed && !mobile ? 'sidebar-is-collapsed' : ''}`}
       >
         {!mobile && (
           <aside className="sidebar w-[var(--sidebar-width)] bg-[var(--sidebar)] [border-right:1px_solid_var(--sidebar-border)] fixed inset-[0_auto_0_0] z-[20] [overflow-y:auto] [@media(min-width:_1500px)]:w-[264px] max-[1050px]:w-[220px] overflow-hidden">
@@ -358,7 +352,7 @@ export default function App() {
             onAdd={() => setEditor({})}
             onSearch={() => {
               setSearch(true);
-              setQuery("");
+              setQuery('');
             }}
             onProject={() => openProject()}
           />
@@ -386,7 +380,7 @@ export default function App() {
             <div className="page-heading flex items-center justify-between gap-[16px] max-[760px]:gap-[8px] max-[760px]:mb-0">
               <div className="page-title flex items-center gap-[13px] min-w-0 [&_h1]:text-[26px] [&_h1]:font-[650] [&_h1]:tracking-[-0.7px] [&_h1]:leading-[1.3] [&_h1]:[overflow-wrap:anywhere] max-[760px]:[&_h1]:text-[25px] max-[390px]:gap-[10px] max-[760px]:gap-[8px] max-[760px]:[&_>_button]:w-[28px] max-[760px]:[&_>_button]:h-[30px] max-[760px]:[&_>_button]:ml-[-5px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden">
                 <span
-                  className={`view-icon flex text-[color:var(--primary-text)] ${currentProject ? `${projectText[currentProject.color as keyof typeof projectText] || ""}` : ""}`}
+                  className={`view-icon flex text-[color:var(--primary-text)] ${currentProject ? `${projectText[currentProject.color as keyof typeof projectText] || ''}` : ''}`}
                 >
                   <ViewIcon size={26} strokeWidth={1.6} />
                 </span>
@@ -397,13 +391,13 @@ export default function App() {
                   variant="ghost"
                   size="icon"
                   aria-label={
-                    layout === "list" ? "Switch to board" : "Switch to list"
+                    layout === 'list' ? 'Switch to board' : 'Switch to list'
                   }
                   onClick={() =>
-                    setLayout(layout === "list" ? "board" : "list")
+                    setLayout(layout === 'list' ? 'board' : 'list')
                   }
                 >
-                  {layout === "list" ? (
+                  {layout === 'list' ? (
                     <Columns3 size={18} />
                   ) : (
                     <List size={18} />
@@ -426,17 +420,17 @@ export default function App() {
                     <Dropdown.DropdownMenuLabel className="menu-label text-[11px] text-muted-foreground font-[500]">
                       Sort tasks
                     </Dropdown.DropdownMenuLabel>
-                    <MenuItem onSelect={() => setSort("manual")}>
+                    <MenuItem onSelect={() => setSort('manual')}>
                       <Layers size={15} />
                       Manual order
-                      {sort === "manual" && (
+                      {sort === 'manual' && (
                         <Check size={14} className="menu-check ml-auto" />
                       )}
                     </MenuItem>
-                    <MenuItem onSelect={() => setSort("title")}>
+                    <MenuItem onSelect={() => setSort('title')}>
                       <ArrowDownAZ size={15} />
                       Alphabetical
-                      {sort === "title" && (
+                      {sort === 'title' && (
                         <Check size={14} className="menu-check ml-auto" />
                       )}
                     </MenuItem>
@@ -469,17 +463,17 @@ export default function App() {
                           ) {
                             toast.success(
                               currentProject.archived
-                                ? "Project restored"
-                                : "Project archived",
+                                ? 'Project restored'
+                                : 'Project archived',
                             );
-                            store.setView("inbox");
+                            store.setView('inbox');
                           }
                         }}
                       >
                         <Archive size={15} />
                         {currentProject.archived
-                          ? "Restore project"
-                          : "Archive project"}
+                          ? 'Restore project'
+                          : 'Archive project'}
                       </MenuItem>
                       <MenuItem
                         danger
@@ -493,7 +487,7 @@ export default function App() {
                 )}
               </div>
             </div>
-            {view === "upcoming" && (
+            {view === 'upcoming' && (
               <Upcoming
                 selected={selectedDate}
                 onSelect={setSelectedDate}
@@ -502,12 +496,12 @@ export default function App() {
                 )}
               />
             )}
-            {view === "upcoming" && (
+            {view === 'upcoming' && (
               <h2 className="selected-date-heading pt-3 pb-2 text-sm font-medium">
                 {dateLabel(selectedDate)}
               </h2>
             )}
-            {layout === "board" ? (
+            {layout === 'board' ? (
               <KanbanBoard
                 tasks={tasks.filter(inView)}
                 onEdit={(task) => setEditor({ task })}
@@ -516,11 +510,11 @@ export default function App() {
             ) : (
               <section
                 className={
-                  view === "upcoming" ? "rounded-xl bg-card px-3 pb-1" : ""
+                  view === 'upcoming' ? 'rounded-xl bg-card px-3 pb-1' : ''
                 }
               >
                 <div
-                  className={`list-header ${view === "upcoming" ? "hidden" : "flex"} mt-5 flex items-center justify-between border-b border-border pb-2 text-muted-foreground [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-xs [&_h2]:font-medium`}
+                  className={`list-header ${view === 'upcoming' ? 'hidden' : 'flex'} mt-5 flex items-center justify-between border-b border-border pb-2 text-muted-foreground [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-xs [&_h2]:font-medium`}
                 >
                   <h2>
                     Tasks
@@ -544,7 +538,7 @@ export default function App() {
                           task={task}
                           onEdit={() => setEditor({ task })}
                           onComplete={() => complete(task)}
-                          draggable={sort === "manual"}
+                          draggable={sort === 'manual'}
                         />
                       ))}
                     </AnimatePresence>
@@ -557,10 +551,7 @@ export default function App() {
                     </div>
                     <h2>No tasks</h2>
                     {
-                      <Button
-                        variant="secondary"
-                        onClick={() => setEditor({})}
-                      >
+                      <Button variant="secondary" onClick={() => setEditor({})}>
                         <Plus size={16} />
                         Add your first task
                       </Button>
@@ -594,11 +585,11 @@ export default function App() {
           task={editor?.task}
           projectId={null}
           defaultDate={
-            view === "today"
+            view === 'today'
               ? dayKey()
-              : view === "upcoming"
+              : view === 'upcoming'
                 ? selectedDate
-                : ""
+                : ''
           }
         />
         <Dialog
@@ -619,9 +610,9 @@ export default function App() {
               <CommandEmpty>
                 {query
                   ? `No tasks match “${query}”. Try another word.`
-                  : "Add a task and you’ll be able to find it here."}
+                  : 'Add a task and you’ll be able to find it here.'}
               </CommandEmpty>
-              <CommandGroup heading={query ? "Matching tasks" : "Recent tasks"}>
+              <CommandGroup heading={query ? 'Matching tasks' : 'Recent tasks'}>
                 {(query ? results : active.slice(0, 6)).map((t) => (
                   <CommandItem
                     key={t.id}
@@ -640,8 +631,8 @@ export default function App() {
                       {t.title}
                       <small>
                         {projects.find((p) => p.id === t.projectId)?.name ||
-                          "Inbox"}
-                        {t.done ? " · Completed" : ""}
+                          'Inbox'}
+                        {t.done ? ' · Completed' : ''}
                       </small>
                     </span>
                     <ChevronRight size={15} />
@@ -666,7 +657,7 @@ export default function App() {
           open={deleteProject !== null}
           onOpenChange={(v) => !v && setDeleteProject(null)}
           title="Delete this project?"
-          description={`Tasks in ${deleteProject?.name || "this project"} will move to Inbox. Your tasks will be kept.`}
+          description={`Tasks in ${deleteProject?.name || 'this project'} will move to Inbox. Your tasks will be kept.`}
           cancelLabel="Keep project"
           confirmLabel="Delete project"
           busy={store.busy}
@@ -676,8 +667,8 @@ export default function App() {
               (await store.removeProject(deleteProject.id))
             ) {
               setDeleteProject(null);
-              store.setView("inbox");
-              toast.success("Project deleted. Tasks moved to Inbox.");
+              store.setView('inbox');
+              toast.success('Project deleted. Tasks moved to Inbox.');
             }
           }}
         />

@@ -145,12 +145,10 @@ export const threadWorkspaces = sqliteTable('thread_workspaces', {
   userId: text('user_id').primaryKey(),
   body: text('body').notNull(),
   revision: integer('revision').notNull().default(0),
-  sidebarCollapsed: integer('sidebar_collapsed', { mode: 'boolean' }).notNull().default(false),
-  layout: text('layout', { enum: ['list', 'board'] }).notNull().default('list'),
+  sidebarCollapsed: integer('sidebar_collapsed', { mode: 'boolean' })
+    .notNull()
+    .default(false),
+  layout: text('layout', { enum: ['list', 'board'] })
+    .notNull()
+    .default('list'),
 });
-
-export const threadDemoSessions = sqliteTable('thread_demo_sessions', {
-  tokenHash: text('token_hash').primaryKey(),
-  userId: text('user_id').notNull(),
-  expiresAt: integer('expires_at').notNull(),
-}, table => [index('thread_demo_sessions_expires').on(table.expiresAt)]);
