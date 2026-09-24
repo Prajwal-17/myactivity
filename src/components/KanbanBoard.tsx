@@ -5,6 +5,7 @@ import {
   SortableContext,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
+import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import { TaskRow } from './TaskRow';
 import { Button } from './ui/button';
@@ -41,17 +42,19 @@ function Column({
         items={tasks.slice(0, limit).map((t) => t.id)}
         strategy={verticalListSortingStrategy}
       >
-        {tasks.slice(0, limit).map((t) => (
-          <TaskRow
-            key={t.id}
-            task={t}
-            onEdit={() => onEdit(t)}
-            onComplete={() => onComplete(t)}
-            draggable
-            dropHint={dropHint}
-            board
-          />
-        ))}
+        <AnimatePresence initial={false}>
+          {tasks.slice(0, limit).map((t) => (
+            <TaskRow
+              key={t.id}
+              task={t}
+              onEdit={() => onEdit(t)}
+              onComplete={() => onComplete(t)}
+              draggable
+              dropHint={dropHint}
+              board
+            />
+          ))}
+        </AnimatePresence>
       </SortableContext>
       {!tasks.length && (
         <p className="board-empty text-[12px] text-muted-foreground [text-align:center] p-[26px_0]">

@@ -51,7 +51,7 @@ import {
   Trash2,
   UserRound,
 } from 'lucide-react';
-import { AnimatePresence } from 'motion/react';
+import { AnimatePresence, motion } from 'motion/react';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { AppDialog as Dialog } from './components/AppDialog';
@@ -812,23 +812,35 @@ export default function App() {
                         </AnimatePresence>
                       </div>
                     </SortableContext>
-                    {!filtered.length && !inlineAdd && (
-                      <div className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]">
-                        <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-[color:var(--primary-text)] bg-[var(--primary-soft)] rounded-[17px] mb-[17px]">
-                          <ViewIcon size={30} strokeWidth={1.3} />
-                        </div>
-                        <h2>No tasks</h2>
-                        {
-                          <Button
-                            variant="secondary"
-                            onClick={() => setInlineAdd(true)}
-                          >
-                            <Plus size={16} />
-                            Add your first task
-                          </Button>
-                        }
-                      </div>
-                    )}
+                    <AnimatePresence initial={false}>
+                      {!filtered.length && !inlineAdd && (
+                        <motion.div
+                          key="empty-state"
+                          initial={{ opacity: 0, transform: 'translateY(4px)' }}
+                          animate={{ opacity: 1, transform: 'translateY(0px)' }}
+                          exit={{
+                            opacity: 0,
+                            transform: 'translateY(-2px)',
+                            transition: { duration: 0.12 },
+                          }}
+                          className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]"
+                        >
+                          <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-[color:var(--primary-text)] bg-[var(--primary-soft)] rounded-[17px] mb-[17px]">
+                            <ViewIcon size={30} strokeWidth={1.3} />
+                          </div>
+                          <h2>No tasks</h2>
+                          {
+                            <Button
+                              variant="secondary"
+                              onClick={() => setInlineAdd(true)}
+                            >
+                              <Plus size={16} />
+                              Add your first task
+                            </Button>
+                          }
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                     {filtered.length > 0 && !inlineAdd && (
                       <Button
                         variant="ghost"
@@ -840,16 +852,31 @@ export default function App() {
                         <Kbd>Q</Kbd>
                       </Button>
                     )}
-                    {inlineAdd && (
-                      <div className="mt-3">
-                        <TaskComposer
-                          key={`${view}:${selectedDate}`}
-                          onClose={() => setInlineAdd(false)}
-                          projectId={currentProject?.id ?? null}
-                          defaultDate={view === 'today' ? dayKey() : ''}
-                        />
-                      </div>
-                    )}
+                    <AnimatePresence initial={false}>
+                      {inlineAdd && (
+                        <motion.div
+                          key="inline-task-composer"
+                          initial={{
+                            opacity: 0,
+                            transform: 'translateY(-4px)',
+                          }}
+                          animate={{ opacity: 1, transform: 'translateY(0px)' }}
+                          exit={{
+                            opacity: 0,
+                            transform: 'translateY(-2px)',
+                            transition: { duration: 0.12 },
+                          }}
+                          className="mt-3"
+                        >
+                          <TaskComposer
+                            key={`${view}:${selectedDate}`}
+                            onClose={() => setInlineAdd(false)}
+                            projectId={currentProject?.id ?? null}
+                            defaultDate={view === 'today' ? dayKey() : ''}
+                          />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
                     <CompletedTasks
                       key={`${view}:${selectedDate}`}
                       tasks={completed}

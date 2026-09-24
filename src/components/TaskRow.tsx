@@ -33,6 +33,7 @@ export function TaskRow({
   compact = false,
   board = false,
   dropHint = null,
+  className = '',
 }: {
   task: Task;
   onEdit: () => void;
@@ -41,6 +42,7 @@ export function TaskRow({
   compact?: boolean;
   board?: boolean;
   dropHint?: HierarchyTarget | null;
+  className?: string;
 }) {
   const { projects, updateTask, busy } = useStore();
   const project = projects.find((p) => p.id === task.projectId);
@@ -93,13 +95,24 @@ export function TaskRow({
   }
   return (
     <Collapsible open={expanded} onOpenChange={setExpanded} asChild>
-      <div
+      <motion.div
         ref={setNodeRef}
-        style={{
+        initial={{ opacity: 0, transform: 'translateY(4px)' }}
+        animate={{
           opacity: isDragging ? 0.3 : 1,
+          transform: 'translateY(0px)',
         }}
+        exit={
+          reduceMotion
+            ? { opacity: 0, transition: { duration: 0.12 } }
+            : {
+                opacity: 0,
+                transform: 'translateY(-3px)',
+                transition: { duration: 0.12 },
+              }
+        }
         data-task-id={task.id}
-        className={`sortable-task relative ${draggable ? 'task-draggable [&_.task-row]:cursor-grab [&_.task-main]:cursor-grab [&_.task-main]:[user-select:none] [&_.task-main]:[-webkit-touch-callout:none] [&:active_.task-main]:[cursor:grabbing]' : ''}`}
+        className={`sortable-task relative ${className} ${draggable ? 'task-draggable [&_.task-row]:cursor-grab [&_.task-main]:cursor-grab [&_.task-main]:[user-select:none] [&_.task-main]:[-webkit-touch-callout:none] [&:active_.task-main]:[cursor:grabbing]' : ''}`}
         onMouseDown={(event) => {
           if (canDragFrom(event)) listeners?.onMouseDown?.(event);
         }}
@@ -113,10 +126,7 @@ export function TaskRow({
             className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded-full bg-[var(--primary-text)] ${line === 'before' ? 'top-0' : 'bottom-0'}`}
           />
         )}
-        <motion.div
-          initial={false}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.15 }}
+        <div
           className={`task-row grid gap-[8px] [align-items:start] min-h-[44px] p-[8px_0] [border-bottom:1px_solid_var(--border)] relative [&:hover_.task-edit]:opacity-[1] [&:focus-within_.task-edit]:opacity-[1] max-[760px]:gap-[5px] max-[760px]:p-[8px_0] [&_>_.task-check]:mt-[5px] max-[760px]:min-h-[44px] ${board ? 'grid-cols-[18px_minmax(0,_1fr)_24px]' : compact ? (task.subtasks.length ? 'grid-cols-[20px_18px_minmax(0,_1fr)_24px]' : 'grid-cols-[18px_minmax(0,_1fr)_24px]') : 'grid-cols-[20px_18px_minmax(0,_1fr)_24px] max-[760px]:grid-cols-[18px_18px_minmax(0,_1fr)_24px]'} ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
         >
           {!board && (!compact || task.subtasks.length > 0) && (
@@ -249,7 +259,7 @@ export function TaskRow({
             )}
           </div>
           <TaskActions task={task} onEdit={onEdit} />
-        </motion.div>
+        </div>
         {taskHint === 'inside' && (
           <div
             aria-hidden="true"
@@ -258,7 +268,7 @@ export function TaskRow({
             <CornerDownRight size={15} /> Subtask of {task.title}
           </div>
         )}
-      </div>
+      </motion.div>
     </Collapsible>
   );
 }

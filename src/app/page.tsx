@@ -34,7 +34,10 @@ export default function Page() {
   );
   if (!mounted) return <AppLoading />;
   return (
-    <MotionConfig reducedMotion="user">
+    <MotionConfig
+      reducedMotion="user"
+      transition={{ duration: 0.16, ease: [0.23, 1, 0.32, 1] }}
+    >
       <TooltipProvider>
         <QueryClientProvider client={queryClient}>
           <TodoApp />

@@ -266,10 +266,12 @@ textarea {
     background-color 140ms ease,
     border-color 140ms ease,
     color 140ms ease,
-    box-shadow 140ms ease;
+    box-shadow 140ms ease,
+    scale 150ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 150ms cubic-bezier(0.23, 1, 0.32, 1);
 }
-button:active:not(:disabled) {
-  filter: brightness(0.94);
+button:active:not(:disabled):not([data-slot='button']) {
+  transform: scale(0.97);
 }
 @media (max-width: 760px) {
   [data-sonner-toaster] {
@@ -281,6 +283,9 @@ button:active:not(:disabled) {
   input,
   textarea {
     transition: none;
+  }
+  button:active:not(:disabled) {
+    transform: none;
   }
 }
 

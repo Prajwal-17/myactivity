@@ -1,5 +1,6 @@
 import type { Task } from '@/src/types';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
+import { AnimatePresence } from 'motion/react';
 import { useState } from 'react';
 import { TaskRow } from './TaskRow';
 import { Button } from './ui/button';
@@ -34,15 +35,17 @@ export function CompletedTasks({
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="mt-2 border-t border-border" />
-        {tasks.slice(current * 20, current * 20 + 20).map((t) => (
-          <TaskRow
-            key={t.id}
-            task={t}
-            onEdit={() => onEdit(t)}
-            onComplete={() => onComplete(t)}
-            draggable={false}
-          />
-        ))}
+        <AnimatePresence initial={false}>
+          {tasks.slice(current * 20, current * 20 + 20).map((t) => (
+            <TaskRow
+              key={t.id}
+              task={t}
+              onEdit={() => onEdit(t)}
+              onComplete={() => onComplete(t)}
+              draggable={false}
+            />
+          ))}
+        </AnimatePresence>
         {pages > 1 && (
           <div className="history-pages text-muted-foreground text-[12px] flex items-center [justify-content:flex-end] gap-[12px] m-[12px_0]">
             <Button
