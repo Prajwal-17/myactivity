@@ -146,11 +146,16 @@ export default function App() {
           droppableContainers: args.droppableContainers.filter(
             (c) =>
               c.data.current?.kind === 'task' ||
-              c.data.current?.kind === 'board',
+              c.data.current?.kind === 'board' ||
+              c.data.current?.kind === 'date',
           ),
         });
   useEffect(() => {
     void store.boot();
+  }, []);
+  useEffect(() => {
+    if (window.matchMedia('(max-width:760px)').matches)
+      useStore.getState().setView('upcoming');
   }, []);
   useEffect(() => {
     const media = window.matchMedia('(max-width:760px)');
@@ -204,7 +209,7 @@ export default function App() {
     setSidebar(false);
     setInlineAdd(false);
   }, [view]);
-  const canUseBoard = view !== 'inbox' && view !== 'today';
+  const canUseBoard = view.startsWith('project:');
   const showBoard = canUseBoard && layout === 'board';
   const currentProject = projects.find((p) => view === `project:${p.id}`);
   const title =
@@ -280,6 +285,26 @@ export default function App() {
             ? 'done'
             : 'todo'
           : null;
+    if (view === 'upcoming' && dragged) {
+      const date =
+        over.data.current?.kind === 'date'
+          ? (over.data.current.date as string)
+          : target?.date;
+      if (date) {
+        if (date !== dragged.date) {
+          await store.updateTask(dragged.id, { date });
+        } else if (target && dragged.id !== target.id && sort === 'manual') {
+          await store.reorderTasks(
+            tasks
+              .filter((task) => !task.done && task.date === date)
+              .map((task) => task.id),
+            dragged.id,
+            target.id,
+          );
+        }
+        return;
+      }
+    }
     if (boardStatus && dragged) {
       await store.updateTask(dragged.id, {
         done: boardStatus === 'done',
@@ -406,7 +431,7 @@ export default function App() {
               </Button>
             </div>
           )}
-          <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[960px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-40 [&:has(.kanban-board)]:max-w-[1400px]">
+          <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[960px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-40 [&:has(.kanban-board)]:max-w-[1400px] [&:has(.upcoming-board)]:max-w-[1400px]">
             <div className="page-heading flex items-center justify-between gap-[16px] max-[760px]:gap-[8px] max-[760px]:mb-0">
               <div className="page-title flex items-center gap-[13px] min-w-0 [&_h1]:text-[26px] [&_h1]:font-[650] [&_h1]:tracking-[-0.7px] [&_h1]:leading-[1.3] [&_h1]:[overflow-wrap:anywhere] max-[760px]:[&_h1]:text-[25px] max-[390px]:gap-[10px] max-[760px]:gap-[8px] max-[760px]:[&_>_button]:w-[28px] max-[760px]:[&_>_button]:h-[30px] max-[760px]:[&_>_button]:ml-[-5px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden">
                 <span
@@ -523,31 +548,29 @@ export default function App() {
               <Upcoming
                 selected={selectedDate}
                 onSelect={setSelectedDate}
-                tasks={tasks.filter(
-                  (t) => !projects.find((p) => p.id === t.projectId)?.archived,
-                )}
+                tasks={tasks
+                  .filter(
+                    (task) =>
+                      !projects.find((project) => project.id === task.projectId)
+                        ?.archived,
+                  )
+                  .sort((a, b) =>
+                    sort === 'title' ? a.title.localeCompare(b.title) : 0,
+                  )}
+                onEdit={(task) => setEditor({ task })}
+                onComplete={complete}
+                draggable={sort === 'manual'}
               />
             )}
-            {view === 'upcoming' && (
-              <h2 className="selected-date-heading pt-2 pb-1 text-sm font-medium">
-                {dateLabel(selectedDate)}
-              </h2>
-            )}
-            {showBoard ? (
+            {view === 'upcoming' ? null : showBoard ? (
               <KanbanBoard
                 tasks={tasks.filter(inView)}
                 onEdit={(task) => setEditor({ task })}
                 onComplete={complete}
               />
             ) : (
-              <section
-                className={
-                  view === 'upcoming' ? 'rounded-xl bg-card px-3 pb-1' : ''
-                }
-              >
-                <div
-                  className={`list-header ${view === 'upcoming' ? 'hidden' : 'flex'} mt-5 flex items-center justify-between border-b border-border pb-2 text-muted-foreground [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-xs [&_h2]:font-medium`}
-                >
+              <section>
+                <div className="list-header mt-5 flex items-center justify-between border-b border-border pb-2 text-muted-foreground [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-xs [&_h2]:font-medium">
                   <h2>
                     Tasks
                     <Badge
@@ -610,13 +633,7 @@ export default function App() {
                       key={`${view}:${selectedDate}`}
                       onClose={() => setInlineAdd(false)}
                       projectId={currentProject?.id ?? null}
-                      defaultDate={
-                        view === 'today'
-                          ? dayKey()
-                          : view === 'upcoming'
-                            ? selectedDate
-                            : ''
-                      }
+                      defaultDate={view === 'today' ? dayKey() : ''}
                     />
                   </div>
                 )}

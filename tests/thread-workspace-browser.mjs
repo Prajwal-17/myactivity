@@ -4,6 +4,12 @@ import { chromium } from 'playwright';
 const base = process.env.THREAD_TEST_URL || 'http://localhost:3000';
 const today = new Date();
 const date = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+const tomorrowDate = new Date(today);
+tomorrowDate.setDate(tomorrowDate.getDate() + 1);
+const tomorrow = `${tomorrowDate.getFullYear()}-${String(tomorrowDate.getMonth() + 1).padStart(2, '0')}-${String(tomorrowDate.getDate()).padStart(2, '0')}`;
+const dayAfterTomorrowDate = new Date(tomorrowDate);
+dayAfterTomorrowDate.setDate(dayAfterTomorrowDate.getDate() + 1);
+const dayAfterTomorrow = `${dayAfterTomorrowDate.getFullYear()}-${String(dayAfterTomorrowDate.getMonth() + 1).padStart(2, '0')}-${String(dayAfterTomorrowDate.getDate()).padStart(2, '0')}`;
 const completedAt = Date.now() - 60_000;
 const makeTask = (id, title, done) => ({
   id,
@@ -29,6 +35,8 @@ try {
       tasks: [
         { ...makeTask('open', 'Plan release', false), status: 'doing' },
         makeTask('done', 'Review notes', true),
+        makeTask('scheduled', 'Schedule sprint', false),
+        { ...makeTask('tomorrow', 'Tomorrow task', false), date: tomorrow },
       ],
     };
     const page = await browser.newPage({ viewport });
@@ -64,6 +72,14 @@ try {
       200,
     );
     await page.getByText('Plan release').waitFor();
+    if (viewport.width < 760) {
+      await page.getByRole('heading', { name: 'Upcoming' }).waitFor();
+      await page.locator('.upcoming-board').waitFor();
+      await page
+        .getByRole('navigation', { name: 'Mobile navigation' })
+        .getByRole('button', { name: /Inbox/ })
+        .click();
+    }
     assert.equal(await page.locator('.kanban-board').count(), 0);
     assert.equal(
       await page.getByRole('button', { name: 'Switch to board' }).count(),
@@ -124,24 +140,53 @@ try {
       0,
     );
     await nav.getByRole('button', { name: /Upcoming/ }).click();
-    await page.locator('.week-strip').waitFor();
-    assert.ok(
-      (await page.locator('.upcoming-calendar').boundingBox()).height < 100,
-    );
-    if (process.env.THREAD_CAPTURE_UI)
-      await page
-        .locator('.upcoming-calendar')
-        .screenshot({ path: `/tmp/thread-upcoming-${viewport.width}.png` });
-    await page.locator('.kanban-board').waitFor();
+    const upcoming = page.locator('.upcoming-board');
+    await upcoming.waitFor();
+    assert.equal(await upcoming.locator('.upcoming-column').count(), 7);
     assert.equal(
-      await page.getByText('In progress', { exact: true }).count(),
+      await page.getByRole('button', { name: 'Switch to list' }).count(),
       0,
     );
+    assert.equal(
+      await upcoming.getByRole('heading', { name: /To do|Done/ }).count(),
+      0,
+    );
+    assert.equal(await upcoming.getByText('Schedule sprint').count(), 1);
+    assert.equal(await upcoming.getByText('Tomorrow task').count(), 1);
+    assert.equal(await upcoming.getByText('Review notes').count(), 0);
+    const tomorrowColumn = upcoming.locator('.upcoming-column').nth(1);
+    await tomorrowColumn.getByRole('button', { name: /Add task for/ }).click();
+    const dateComposer = tomorrowColumn.locator('.task-composer');
+    await dateComposer.getByPlaceholder('Add a task…').fill('Prepare tomorrow');
+    await dateComposer.getByRole('button', { name: 'Add task' }).click();
+    await tomorrowColumn.getByText('Prepare tomorrow').waitFor();
+    assert.equal(
+      workspace.tasks.find((task) => task.title === 'Prepare tomorrow').date,
+      tomorrow,
+    );
+    if (viewport.width >= 760) {
+      await tomorrowColumn
+        .locator('.sortable-task')
+        .filter({ hasText: 'Tomorrow task' })
+        .locator('.task-main')
+        .dragTo(upcoming.locator('.upcoming-column').nth(2), {
+          targetPosition: { x: 120, y: 140 },
+          steps: 15,
+        });
+      assert.equal(
+        workspace.tasks.find((task) => task.id === 'tomorrow').date,
+        dayAfterTomorrow,
+      );
+    }
+    if (process.env.THREAD_CAPTURE_UI)
+      await upcoming.screenshot({
+        path: `/tmp/thread-upcoming-${viewport.width}.png`,
+      });
     assert.deepEqual(errors, []);
     await page.close();
   }
   console.log(
-    'Thread workspace: list-only Inbox, compact composer, and completion timestamp passed.',
+    'Thread workspace: list-only Inbox and Today, date-column Upcoming, mobile default, compact composer, and completion timestamp passed.',
   );
 } finally {
   await browser.close();

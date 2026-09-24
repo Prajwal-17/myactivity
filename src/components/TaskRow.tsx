@@ -28,11 +28,13 @@ export function TaskRow({
   onEdit,
   onComplete,
   draggable,
+  compact = false,
 }: {
   task: Task;
   onEdit: () => void;
   onComplete: () => Promise<void>;
   draggable: boolean;
+  compact?: boolean;
 }) {
   const { projects, updateTask, busy } = useStore();
   const project = projects.find((p) => p.id === task.projectId);
@@ -92,23 +94,25 @@ export function TaskRow({
           initial={false}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
-          className={`task-row grid gap-[8px] [align-items:start] min-h-[44px] p-[8px_0] [border-bottom:1px_solid_var(--border)] relative [&:hover_.task-edit]:opacity-[1] [&:focus-within_.task-edit]:opacity-[1] max-[760px]:gap-[5px] max-[760px]:p-[8px_0] grid-cols-[20px_18px_minmax(0,_1fr)_24px] [&_>_.task-check]:mt-[5px] max-[760px]:grid-cols-[18px_18px_minmax(0,_1fr)_24px] max-[760px]:min-h-[44px] ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
+          className={`task-row grid gap-[8px] [align-items:start] min-h-[44px] p-[8px_0] [border-bottom:1px_solid_var(--border)] relative [&:hover_.task-edit]:opacity-[1] [&:focus-within_.task-edit]:opacity-[1] max-[760px]:gap-[5px] max-[760px]:p-[8px_0] [&_>_.task-check]:mt-[5px] max-[760px]:min-h-[44px] ${compact ? (task.subtasks.length ? 'grid-cols-[20px_18px_minmax(0,_1fr)_24px]' : 'grid-cols-[18px_minmax(0,_1fr)_24px]') : 'grid-cols-[20px_18px_minmax(0,_1fr)_24px] max-[760px]:grid-cols-[18px_18px_minmax(0,_1fr)_24px]'} ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
         >
-          <div className="task-toggle-slot w-[20px] h-[26px] grid [place-items:center] [&_.parent-collapse]:w-[24px] [&_.parent-collapse]:h-[26px] max-[760px]:w-[18px]">
-            {task.subtasks.length > 0 && (
-              <CollapsibleTrigger asChild>
-                <Button
-                  data-no-drag
-                  variant="ghost"
-                  size="icon"
-                  className="parent-collapse w-[26px] h-[26px] p-[0] shrink-[0] text-muted-foreground [&_svg]:[transition:transform_150ms_ease] [&[data-state=closed]_svg]:[transform:rotate(-90deg)] max-[760px]:w-[28px] max-[760px]:h-[28px]"
-                  aria-label={`${expanded ? 'Collapse' : 'Expand'} task: ${task.title}`}
-                >
-                  <ChevronDown size={16} />
-                </Button>
-              </CollapsibleTrigger>
-            )}
-          </div>
+          {(!compact || task.subtasks.length > 0) && (
+            <div className="task-toggle-slot w-[20px] h-[26px] grid [place-items:center] [&_.parent-collapse]:w-[24px] [&_.parent-collapse]:h-[26px] max-[760px]:w-[18px]">
+              {task.subtasks.length > 0 && (
+                <CollapsibleTrigger asChild>
+                  <Button
+                    data-no-drag
+                    variant="ghost"
+                    size="icon"
+                    className="parent-collapse w-[26px] h-[26px] p-[0] shrink-[0] text-muted-foreground [&_svg]:[transition:transform_150ms_ease] [&[data-state=closed]_svg]:[transform:rotate(-90deg)] max-[760px]:w-[28px] max-[760px]:h-[28px]"
+                    aria-label={`${expanded ? 'Collapse' : 'Expand'} task: ${task.title}`}
+                  >
+                    <ChevronDown size={16} />
+                  </Button>
+                </CollapsibleTrigger>
+              )}
+            </div>
+          )}
           <Checkbox
             data-no-drag
             className={`task-check w-[18px] h-[18px] rounded-[50%] mt-[4px] relative border-[color:var(--control-border)] shadow-[none] [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-5px] [&:hover]:border-[color:var(--primary-text)] [&[data-state=checked]]:bg-primary [&[data-state=checked]]:border-[color:var(--primary)] [&.is-completing]:opacity-[1] [&.is-completing_svg]:[stroke-dasharray:30] [&.is-completing_svg]:[animation:check-draw_0.16s_ease-out_both] min-w-[18px] shrink-[0] [&_svg]:w-[12px] [&_svg]:h-[12px] [&_svg]:stroke-[2.2] [&[data-state=checked]]:text-primary-foreground ${completing ? 'is-completing' : ''}`}

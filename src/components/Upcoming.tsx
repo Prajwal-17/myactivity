@@ -1,21 +1,133 @@
 import { dateObject, dayKey, shiftDay } from '@/src/lib/dates';
 import type { Task } from '@/src/types';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { Button } from './ui/button';
+import { useDroppable } from '@dnd-kit/core';
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { ChevronLeft, ChevronRight, Plus } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import { DatePicker } from './DatePicker';
+import { TaskComposer } from './TaskComposer';
+import { TaskRow } from './TaskRow';
+import { Button } from './ui/button';
+
+function DateColumn({
+  date,
+  tasks,
+  onEdit,
+  onComplete,
+  draggable,
+}: {
+  date: string;
+  tasks: Task[];
+  onEdit: (task: Task) => void;
+  onComplete: (task: Task) => Promise<void>;
+  draggable: boolean;
+}) {
+  const [adding, setAdding] = useState(false);
+  const { setNodeRef, isOver } = useDroppable({
+    id: `date:${date}`,
+    data: { kind: 'date', date },
+  });
+  const today = dayKey();
+  const tomorrow = shiftDay(today, 1);
+  const label =
+    date === today
+      ? 'Today'
+      : date === tomorrow
+        ? 'Tomorrow'
+        : dateObject(date).toLocaleDateString(undefined, { weekday: 'long' });
+  const fullDate = dateObject(date).toLocaleDateString(undefined, {
+    dateStyle: 'full',
+  });
+
+  return (
+    <section
+      ref={setNodeRef}
+      className={`upcoming-column min-h-[280px] w-[300px] shrink-0 rounded-lg pb-3 transition-colors min-[1500px]:w-[320px] max-[760px]:w-[calc(100vw-32px)] motion-reduce:transition-none ${isOver ? 'bg-accent/50' : ''}`}
+      aria-label={`${fullDate} tasks`}
+    >
+      <h2 className="mb-4 flex items-baseline gap-2 text-base font-semibold text-foreground">
+        <span>
+          {dateObject(date).toLocaleDateString(undefined, {
+            day: 'numeric',
+            month: 'short',
+          })}{' '}
+          · {label}
+        </span>
+        <span className="text-xs font-normal tabular-nums text-muted-foreground">
+          {tasks.length}
+        </span>
+      </h2>
+      <SortableContext
+        items={tasks.map((task) => task.id)}
+        strategy={verticalListSortingStrategy}
+      >
+        <div className="space-y-2">
+          {tasks.map((task) => (
+            <div
+              key={task.id}
+              className="rounded-xl border border-border bg-card px-3 py-1 shadow-sm [&_.task-row]:border-0 [&_.task-heading]:flex-wrap [&_.task-heading]:gap-0 [&_.task-main]:basis-full [&_.task-meta]:ml-0 [&_.task-meta]:w-full [&_.task-meta]:max-w-none [&_.task-meta]:flex-row [&_.task-meta]:items-center [&_.task-meta]:justify-start [&_.task-meta]:gap-2 [&_.task-meta]:pl-0 [&_.task-name]:whitespace-normal [&_.task-name]:text-sm [&_.task-date]:hidden"
+            >
+              <TaskRow
+                task={task}
+                onEdit={() => onEdit(task)}
+                onComplete={() => onComplete(task)}
+                draggable={draggable}
+                compact
+              />
+            </div>
+          ))}
+        </div>
+      </SortableContext>
+      {adding ? (
+        <div className="mt-3">
+          <TaskComposer onClose={() => setAdding(false)} defaultDate={date} />
+        </div>
+      ) : (
+        <Button
+          variant="ghost"
+          className="mt-3 h-9 w-full justify-start gap-2 px-2 text-sm font-normal text-muted-foreground hover:text-[var(--primary-text)]"
+          onClick={() => setAdding(true)}
+          aria-label={`Add task for ${fullDate}`}
+        >
+          <Plus className="size-4 text-[var(--primary-text)]" />
+          Add task
+        </Button>
+      )}
+    </section>
+  );
+}
+
 export function Upcoming({
   selected,
   onSelect,
   tasks,
+  onEdit,
+  onComplete,
+  draggable,
 }: {
   selected: string;
   onSelect: (date: string) => void;
   tasks: Task[];
+  onEdit: (task: Task) => void;
+  onComplete: (task: Task) => Promise<void>;
+  draggable: boolean;
 }) {
-  const start = shiftDay(selected, -dateObject(selected).getDay());
+  const boardRef = useRef<HTMLDivElement>(null);
+  const dates = Array.from({ length: 7 }, (_, index) =>
+    shiftDay(selected, index),
+  );
+  useEffect(() => {
+    boardRef.current?.scrollTo({ left: 0 });
+  }, [selected]);
   return (
-    <section className="upcoming-calendar mt-4" aria-label="Upcoming schedule">
-      <div className="flex h-7 items-center justify-between gap-2">
+    <section
+      className="upcoming-calendar mt-4 min-w-0"
+      aria-label="Upcoming schedule"
+    >
+      <div className="flex h-8 items-center justify-between gap-2">
         <DatePicker
           value={selected}
           onChange={onSelect}
@@ -27,7 +139,7 @@ export function Upcoming({
           <Button
             variant="ghost"
             size="sm"
-            className="h-7 px-2 text-xs text-muted-foreground"
+            className="h-8 px-2 text-xs text-muted-foreground"
             onClick={() => onSelect(dayKey())}
           >
             Today
@@ -35,8 +147,8 @@ export function Upcoming({
           <Button
             variant="ghost"
             size="icon"
-            className="size-7"
-            aria-label="Previous week"
+            className="size-8"
+            aria-label="Previous dates"
             onClick={() => onSelect(shiftDay(selected, -7))}
           >
             <ChevronLeft className="size-4" />
@@ -44,40 +156,27 @@ export function Upcoming({
           <Button
             variant="ghost"
             size="icon"
-            className="size-7"
-            aria-label="Next week"
+            className="size-8"
+            aria-label="Next dates"
             onClick={() => onSelect(shiftDay(selected, 7))}
           >
             <ChevronRight className="size-4" />
           </Button>
         </div>
       </div>
-      <div className="week-strip mt-2 grid grid-cols-7 gap-1 border-b border-border pb-2">
-        {Array.from({ length: 7 }, (_, i) => shiftDay(start, i)).map((key) => (
-          <Button
-            variant="ghost"
-            key={key}
-            className="week-day h-12 flex-col gap-0 rounded-md p-0 text-muted-foreground hover:bg-accent/50"
-            aria-label={dateObject(key).toLocaleDateString(undefined, {
-              dateStyle: 'full',
-            })}
-            aria-pressed={key === selected}
-            onClick={() => onSelect(key)}
-          >
-            <span className="text-[10px] font-normal">
-              {dateObject(key).toLocaleDateString(undefined, {
-                weekday: 'short',
-              })}
-            </span>
-            <span
-              className={`grid size-6 place-items-center rounded-full text-xs font-medium ${key === selected ? 'bg-primary text-primary-foreground' : key === dayKey() ? 'text-[var(--primary-text)]' : 'text-foreground'}`}
-            >
-              {dateObject(key).getDate()}
-            </span>
-            <span
-              className={`size-0.5 rounded-full ${tasks.some((t) => !t.done && t.date === key) ? 'bg-[var(--primary-text)]' : 'bg-transparent'}`}
-            />
-          </Button>
+      <div
+        ref={boardRef}
+        className="upcoming-board mt-4 flex snap-x snap-mandatory gap-4 overflow-x-auto border-t border-border pb-5 pt-5 [scrollbar-width:thin] [&>*]:snap-start max-[760px]:gap-3"
+      >
+        {dates.map((date) => (
+          <DateColumn
+            key={date}
+            date={date}
+            tasks={tasks.filter((task) => !task.done && task.date === date)}
+            onEdit={onEdit}
+            onComplete={onComplete}
+            draggable={draggable}
+          />
         ))}
       </div>
     </section>
