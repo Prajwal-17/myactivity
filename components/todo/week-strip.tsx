@@ -23,7 +23,10 @@ export function WeekStrip({
   );
   const buttons = useRef<Array<HTMLButtonElement | null>>([]);
   return (
-    <section className="focus-week shrink-0 px-2 py-1" aria-label="Choose a day">
+    <section
+      className="focus-week shrink-0 px-2 py-1"
+      aria-label="Choose a day"
+    >
       <fieldset
         className="m-0 grid min-w-0 grid-cols-7 gap-1 border-0 p-0"
         aria-label="Days of the week"

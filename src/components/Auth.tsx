@@ -13,7 +13,7 @@ export function Logo({ small = false }: { small?: boolean }) {
         <i />
       </span>
       <span>
-        thread
+        ToDo
         <span className="brand-period text-[color:var(--primary-text)]">.</span>
       </span>
     </span>

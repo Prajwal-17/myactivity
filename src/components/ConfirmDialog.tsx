@@ -6,8 +6,8 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/src/components/ui/alert-dialog";
-import { Button } from "@/src/components/ui/button";
+} from '@/src/components/ui/alert-dialog';
+import { Button } from '@/src/components/ui/button';
 export function ConfirmDialog({
   open,
   onOpenChange,
@@ -37,7 +37,7 @@ export function ConfirmDialog({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={busy}>{cancelLabel}</AlertDialogCancel>
           <Button variant="destructive" disabled={busy} onClick={onConfirm}>
-            {busy ? "Deleting…" : confirmLabel}
+            {busy ? 'Deleting…' : confirmLabel}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

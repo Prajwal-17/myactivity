@@ -1,16 +1,16 @@
-import { projectText } from "@/src/lib/project-colors";
-import { useStore } from "@/src/store";
-import { Check, Hash, Inbox } from "lucide-react";
-import { useState } from "react";
-import { AppDialog } from "./AppDialog";
-import { Button } from "./ui/button";
+import { projectText } from '@/src/lib/project-colors';
+import { useStore } from '@/src/store';
+import { Check, Hash, Inbox } from 'lucide-react';
+import { useState } from 'react';
+import { AppDialog } from './AppDialog';
+import { Button } from './ui/button';
 import {
   Command,
   CommandEmpty,
   CommandInput,
   CommandItem,
   CommandList,
-} from "./ui/command";
+} from './ui/command';
 export function ProjectPicker({
   value,
   onChange,
@@ -30,14 +30,14 @@ export function ProjectPicker({
         aria-label="Move to project"
       >
         <Hash size={14} />
-        {allProjects.find((p) => p.id === value)?.name || "Inbox"}
+        {allProjects.find((p) => p.id === value)?.name || 'Inbox'}
       </Button>
       <AppDialog open={open} onOpenChange={setOpen} title="Move to project">
         <Command>
           <CommandInput placeholder="Search projects…" />
           <CommandList>
             <CommandEmpty>No projects found</CommandEmpty>
-            {[{ id: "", name: "Inbox", color: "" }, ...projects].map((p) => (
+            {[{ id: '', name: 'Inbox', color: '' }, ...projects].map((p) => (
               <CommandItem
                 key={p.id}
                 value={p.name}
@@ -48,14 +48,14 @@ export function ProjectPicker({
               >
                 {p.id ? (
                   <Hash
-                    className={`${projectText[p.color as keyof typeof projectText] || ""}`}
+                    className={`${projectText[p.color as keyof typeof projectText] || ''}`}
                     size={16}
                   />
                 ) : (
                   <Inbox size={16} />
                 )}
                 <span>{p.name}</span>
-                {(value || "") === p.id && <Check size={14} />}
+                {(value || '') === p.id && <Check size={14} />}
               </CommandItem>
             ))}
           </CommandList>

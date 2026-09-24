@@ -1,13 +1,13 @@
-import { useState } from "react";
-import { CalendarDays, ChevronDown } from "lucide-react";
-import { dateObject, dayKey, dateLabel } from "@/src/lib/dates";
-import { Button } from "./ui/button";
-import { Calendar } from "./ui/calendar";
-import { Popover, PopoverContent, PopoverTrigger } from "./ui/popover";
+import { useState } from 'react';
+import { CalendarDays, ChevronDown } from 'lucide-react';
+import { dateObject, dayKey, dateLabel } from '@/src/lib/dates';
+import { Button } from './ui/button';
+import { Calendar } from './ui/calendar';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 export function DatePicker({
   value,
   onChange,
-  label = "Task date",
+  label = 'Task date',
   heading = false,
   clearable = true,
 }: {
@@ -23,23 +23,23 @@ export function DatePicker({
       <PopoverTrigger asChild>
         <Button
           type="button"
-          variant={heading ? "ghost" : "outline"}
+          variant={heading ? 'ghost' : 'outline'}
           aria-label={label}
           className={
             heading
-              ? "h-8 gap-2 px-0 text-sm font-medium hover:bg-transparent"
-              : "h-9 justify-start gap-2 text-xs"
+              ? 'h-8 gap-2 px-0 text-sm font-medium hover:bg-transparent'
+              : 'h-9 justify-start gap-2 text-xs'
           }
         >
           {!heading && <CalendarDays className="size-3.5" />}
           {value
             ? heading
               ? dateObject(value).toLocaleDateString(undefined, {
-                  month: "long",
-                  year: "numeric",
+                  month: 'long',
+                  year: 'numeric',
                 })
               : dateLabel(value)
-            : "Set date"}
+            : 'Set date'}
           {heading && (
             <ChevronDown className="size-3.5 text-muted-foreground" />
           )}
@@ -81,7 +81,7 @@ export function DatePicker({
               size="sm"
               className="w-full text-xs"
               onClick={() => {
-                onChange("");
+                onChange('');
                 setOpen(false);
               }}
             >

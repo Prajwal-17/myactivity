@@ -17,7 +17,10 @@ async function responseError(response: Response, fallback: string) {
 export async function loadSnapshot(): Promise<Snapshot> {
   const response = await fetch('/api/v2/snapshot', { cache: 'no-store' });
   if (!response.ok)
-    throw await responseError(response, 'Could not load your tasks. Refresh to try again.');
+    throw await responseError(
+      response,
+      'Could not load your tasks. Refresh to try again.',
+    );
   return response.json() as Promise<Snapshot>;
 }
 
@@ -36,7 +39,9 @@ export async function saveCommand(
   });
   const payload = (await response.json().catch(() => ({}))) as MutationResponse;
   if (response.status === 409)
-    throw new Error('This task changed elsewhere. Refresh to load the latest version.');
+    throw new Error(
+      'This task changed elsewhere. Refresh to load the latest version.',
+    );
   if (!response.ok || !payload.snapshot)
     throw new Error(payload.error || 'Could not save your change. Try again.');
   return { snapshot: payload.snapshot, inverse: prepared.inverse };
@@ -46,7 +51,8 @@ export async function imageBlob(id: string) {
   const response = await fetch(`/api/v2/images/${encodeURIComponent(id)}`, {
     cache: 'no-store',
   });
-  if (!response.ok) throw await responseError(response, 'Image is unavailable.');
+  if (!response.ok)
+    throw await responseError(response, 'Image is unavailable.');
   return response.blob();
 }
 
@@ -60,5 +66,8 @@ export async function uploadImage(image: TaskImage, blob: Blob) {
     },
   );
   if (!response.ok)
-    throw await responseError(response, 'Could not upload this image. Try again.');
+    throw await responseError(
+      response,
+      'Could not upload this image. Try again.',
+    );
 }

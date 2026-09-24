@@ -236,9 +236,7 @@ export function ListItem({
       <Button
         variant="ghost"
         className="relative flex min-h-9 min-w-0 flex-1 justify-start gap-3 rounded-md px-2.5 py-0 text-left text-sm font-medium text-sidebar-foreground transition-colors hover:bg-surface hover:text-foreground [&_small]:text-[13px] [&_small]:font-normal [&_small]:text-muted-foreground [&_span]:min-w-0 [&_span]:flex-1 [&_span]:truncate [&_svg]:saturate-[.4]"
-        onClick={() =>
-          ui.set({ view: list.id, drawer: false, selection: [] })
-        }
+        onClick={() => ui.set({ view: list.id, drawer: false, selection: [] })}
       >
         <ListIcon size={17} style={{ color: list.color }} />
         <span>{list.name}</span>

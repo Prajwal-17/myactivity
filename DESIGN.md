@@ -1,47 +1,47 @@
 ---
-name: Thread
+name: ToDo
 description: A focused, dark-only workspace built with shadcn/ui.
 colors:
-  background: "oklch(0.17 0.0048 60)"
-  foreground: "oklch(0.94 0.0048 60)"
-  card: "oklch(0.205 0.0054 60)"
-  popover: "oklch(0.225 0.0066 60)"
-  primary: "oklch(0.56 0.16 34)"
-  primary-foreground: "oklch(0.99 0.0012 60)"
-  primary-hover: "oklch(0.59 0.16 34)"
-  primary-text: "oklch(0.78 0.1 34)"
-  primary-soft: "oklch(0.255 0.035 34)"
-  secondary: "oklch(0.285 0.0072 60)"
-  secondary-foreground: "oklch(0.88 0.006 60)"
-  muted: "oklch(0.22 0.0054 60)"
-  muted-foreground: "oklch(0.7 0.0108 60)"
-  subtle-foreground: "oklch(0.66 0.0102 60)"
-  accent: "oklch(0.285 0.012 60)"
-  accent-foreground: "oklch(0.96 0.0048 60)"
-  destructive: "oklch(0.55 0.19 25)"
-  destructive-foreground: "oklch(0.78 0.13 25)"
-  border: "oklch(0.285 0.0072 60)"
-  input: "oklch(0.35 0.0102 60)"
-  control-border: "oklch(0.52 0.0102 60)"
-  ring: "oklch(0.72 0.12 34)"
-  sidebar: "oklch(0.145 0.0036 60)"
-  sidebar-foreground: "oklch(0.78 0.0084 60)"
-  sidebar-border: "oklch(0.25 0.0048 60)"
-  project-violet: "oklch(0.76 0.12 295)"
-  project-blue: "oklch(0.75 0.12 249)"
-  project-green: "oklch(0.76 0.12 165)"
-  project-orange: "oklch(0.79 0.13 70)"
-  project-rose: "oklch(0.76 0.13 355)"
+  background: 'oklch(0.17 0.0048 60)'
+  foreground: 'oklch(0.94 0.0048 60)'
+  card: 'oklch(0.205 0.0054 60)'
+  popover: 'oklch(0.225 0.0066 60)'
+  primary: 'oklch(0.56 0.16 34)'
+  primary-foreground: 'oklch(0.99 0.0012 60)'
+  primary-hover: 'oklch(0.59 0.16 34)'
+  primary-text: 'oklch(0.78 0.1 34)'
+  primary-soft: 'oklch(0.255 0.035 34)'
+  secondary: 'oklch(0.285 0.0072 60)'
+  secondary-foreground: 'oklch(0.88 0.006 60)'
+  muted: 'oklch(0.22 0.0054 60)'
+  muted-foreground: 'oklch(0.7 0.0108 60)'
+  subtle-foreground: 'oklch(0.66 0.0102 60)'
+  accent: 'oklch(0.285 0.012 60)'
+  accent-foreground: 'oklch(0.96 0.0048 60)'
+  destructive: 'oklch(0.55 0.19 25)'
+  destructive-foreground: 'oklch(0.78 0.13 25)'
+  border: 'oklch(0.285 0.0072 60)'
+  input: 'oklch(0.35 0.0102 60)'
+  control-border: 'oklch(0.52 0.0102 60)'
+  ring: 'oklch(0.72 0.12 34)'
+  sidebar: 'oklch(0.145 0.0036 60)'
+  sidebar-foreground: 'oklch(0.78 0.0084 60)'
+  sidebar-border: 'oklch(0.25 0.0048 60)'
+  project-violet: 'oklch(0.76 0.12 295)'
+  project-blue: 'oklch(0.75 0.12 249)'
+  project-green: 'oklch(0.76 0.12 165)'
+  project-orange: 'oklch(0.79 0.13 70)'
+  project-rose: 'oklch(0.76 0.13 355)'
 typography:
   headline:
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontFamily: '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
     fontSize: 26px
     fontWeight: 650
     lineHeight: 1.3
     letterSpacing: -0.7px
   body:
-    fontFamily: '-apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
-    fontSize: 14px
+    fontFamily: '"Inter Variable", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
+    fontSize: 16px
     fontWeight: 450
     lineHeight: 1.7
   label:
@@ -53,6 +53,12 @@ typography:
     fontSize: 11px
   description:
     fontSize: 13px
+  navigation:
+    fontSize: 14px
+  task-name:
+    fontSize: 15px
+  brand-sidebar:
+    fontSize: 21px
   dialog-title:
     fontSize: 16px
   empty-title:
@@ -94,38 +100,38 @@ spacing:
   page: 40px
 components:
   button-primary:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.primary-foreground}"
-    rounded: "{rounded.control}"
+    backgroundColor: '{colors.primary}'
+    textColor: '{colors.primary-foreground}'
+    rounded: '{rounded.control}'
     height: 36px
   input:
-    backgroundColor: "{colors.background}"
-    textColor: "{colors.foreground}"
-    rounded: "{rounded.control}"
+    backgroundColor: '{colors.background}'
+    textColor: '{colors.foreground}'
+    rounded: '{rounded.control}'
     height: 40px
   nav-selected:
-    backgroundColor: "{colors.primary-soft}"
-    textColor: "{colors.primary-text}"
+    backgroundColor: '{colors.primary-soft}'
+    textColor: '{colors.primary-text}'
     padding: 8px 13px
   project-tag:
-    textColor: "{colors.project-violet}"
+    textColor: '{colors.project-violet}'
   dialog:
-    backgroundColor: "{colors.popover}"
-    textColor: "{colors.foreground}"
-    rounded: "{rounded.dialog}"
+    backgroundColor: '{colors.popover}'
+    textColor: '{colors.foreground}'
+    rounded: '{rounded.dialog}'
   completion:
-    backgroundColor: "{colors.primary}"
-    textColor: "{colors.primary-foreground}"
+    backgroundColor: '{colors.primary}'
+    textColor: '{colors.primary-foreground}'
     size: 18px
 ---
 
-# Design System: Thread
+# Design System: ToDo
 
 ## Overview
 
 **Creative North Star: "A Quiet Workspace"**
 
-Thread is dark-only by explicit user direction. Graphite surfaces, near-white task text, and a warm coral accent create a familiar, refined task interface. Todoist informs the organization and TickTick informs the restrained action color. Optional scheduling and list/board views extend this operational workspace without changing its identity.
+ToDo is dark-only by explicit user direction. Graphite surfaces, near-white task text, and a warm coral accent create a familiar, refined task interface. Todoist informs the organization and TickTick informs the restrained action color. Optional scheduling and list/board views extend this operational workspace without changing its identity.
 
 The foundation is installed shadcn/ui registry components using Radix primitives, now hosted inside Vinext. Components are owned in `src/components/ui`; application-specific compositions sit one directory above. Customize semantic tokens and component variants rather than recreating native controls throughout the application. Style compositions with Tailwind utilities; global CSS holds tokens, shared base rules, and keyframes.
 
@@ -144,17 +150,17 @@ The root and `.dark` selectors share the same values, `color-scheme` is dark, an
 
 ## Typography
 
-A native system sans stack serves all text without font requests. Desktop workspace titles are 26px/650, task names 14px/450, metadata 10–12px. Mobile titles use 25px and task names 13px. Form controls use 16px on mobile to avoid browser zoom. Long task names wrap; descriptions use a small icon that opens the editor. Counts use tabular numerals.
+Self-hosted Inter Variable serves the workspace with `font-display: swap` and system fallback. Desktop workspace titles are 26px/650, task names 15px/450, and task metadata 12px. Mobile titles use 25px and task names 15px. Form controls use 16px on mobile to avoid browser zoom. Long task names wrap; descriptions use a small icon that opens the editor. Counts use tabular numerals.
 
 ## Layout
 
-The desktop sidebar is normally 232px, adapting to 220px on narrower desktops and 264px on wide screens, with a collapsible icon rail. Its state persists locally. It never scrolls: a ResizeObserver sizes project pages to the available height. Brand, capture, search, Inbox, Today, Upcoming, active/archived projects, account email, and save status form its hierarchy. There is no workspace menu or breadcrumb toolbar.
+The desktop sidebar is normally 232px, adapting to 220px on narrower desktops and 264px on wide screens, with a consistent 64px collapsible icon rail. Its state persists locally. It never scrolls: a ResizeObserver sizes project pages to the available height. Brand, capture, search, Inbox, Today, Upcoming, and active/archived projects form its hierarchy. A single account control opens email and Sign out. Save failures appear in the main content banner; the routine saved message is hidden. There is no workspace menu or breadcrumb toolbar.
 
 The main page starts directly with its title and list/board toggle. Lists use a maximum width of 960px; boards expand to 1400px. Desktop content starts with 32px top and 40px horizontal padding, with 20px top padding on mobile and horizontal breakpoint adjustments. Compact task rows retain left-side expanders and circular completion controls, wrapping titles aligned with their completion controls, and a single horizontal metadata line for date/time and project on desktop. Metadata stacks within a narrow right-aligned column on mobile.
 
 Upcoming uses a compact 32px toolbar: its month heading opens the date picker, with Today and week arrows opposite. Seven horizontally scrollable date columns begin at the selected date. Each date shows its open task cards and an inline Add task action; completed tasks leave the date board. Project boards use To do and Done columns.
 
-At 760px and below, the sidebar is absent. A fixed five-item bottom navigation exposes Inbox, Today, Upcoming, Search, and Projects; a floating capture button sits above it. Projects open in a dialog. Upcoming opens by default on mobile. The content reserves bottom space for navigation, and board columns scroll horizontally with snap alignment. Inputs use 16px text on mobile. Parent and child completion controls share the same circular styling. Inline children remain bounded and scrollable. List completion history is collapsed by default, searchable, and paginated at 20 tasks; board columns reveal additional cards in batches of 20.
+At 760px and below, the sidebar is absent. A fixed five-item bottom navigation exposes Inbox, Today, Upcoming, Search, and Projects; a floating capture button sits above it. Projects open in a dialog. Upcoming opens by default on mobile. The content reserves bottom space for navigation, and board columns scroll horizontally with snap alignment. Inputs use 16px text on mobile. Parent and child completion controls share the same circular styling. Inline children expand into the page flow without independent scrolling. List completion history is collapsed by default, searchable, and paginated at 20 tasks; board columns reveal additional cards in batches of 20.
 
 ## Elevation & Depth
 
@@ -169,13 +175,13 @@ Controls generally have 8px corners, informational panels 9px, and dialogs 13px.
 - **Button, Input, Textarea, Label:** shared shadcn bases for all application actions and fields. Borderless task-title and quick-entry treatments still use Input.
 - **Checkbox:** accessible checked semantics for tasks and subtasks. Completion draws the check before the row exits and exposes Undo. Reduced motion removes the pause and animation.
 - **Project picker:** searchable Command choices in a focused dialog select an active project or Inbox. Task actions expose Edit, Move to project, and Duplicate.
-- **Collapsible and ScrollArea:** parent chevrons expand or collapse directly visible children, without a separate subtask heading or progress count. Bounded, independently scrollable lists appear in rows and the editor. Subtasks are visible and checkable directly in the list.
-- **Task dragging:** parent rows activate dnd-kit mouse and touch sorting without handles. A 250ms touch hold preserves normal scrolling. Task-title Buttons offer Space-to-drag and Enter-to-edit keyboard access. Sidebar project and Inbox targets accept task drops. Manual ordering persists; alphabetical list sorting disables reordering. Subtask lists also support drag ordering and keyboard sorting. Board drops change task status and completion.
+- **Collapsible:** parent chevrons expand or collapse directly visible children, without a separate subtask heading or progress count. Subtasks are visible and checkable directly in the list; the page or dialog handles scrolling.
+- **Task dragging:** parent rows and inline subtasks share one dnd-kit context for mouse, touch, and keyboard. A 250ms touch hold preserves normal scrolling. A coral line marks before/after placement; dragging to the right side of a task reveals a labeled subtask target. Subtasks can move between parents or become top-level tasks by dropping at the left edge of a task. A parent moved under another task becomes a subtask; its existing children flatten into the destination's one-level subtask list, while notes and scheduling remain attached to the moved task. Inline subtasks use page scrolling rather than an inner scroll area. The edit dialog scrolls as one surface. Sidebar project and Inbox targets accept task drops. Manual ordering persists; alphabetical list sorting disables reordering. Board drops change task status and completion.
 - **Dialog and AlertDialog:** focused editing versus destructive confirmation. AppDialog and ConfirmDialog compose the shared primitives. Titles, descriptions, focus handling, and Escape behavior belong to those primitives.
 - **DropdownMenu:** manual/alphabetical ordering and project edit, archive/restore, and delete actions. Project color selection includes a Random action.
 - **Scheduling fields:** DatePicker composes the official shadcn Calendar and Popover, with month/year dropdowns and an optional Remove date action. TimePicker composes shadcn Select controls for hours 00–23 and minutes 00–59, with a Remove time action. There are no native date/time inputs. Capture from Today or Upcoming prefills its date.
 - **Command:** search with Arrow keys and Enter selection, accessible options, and empty results.
-- **Mobile navigation:** fixed bottom destinations and a Projects dialog replace the sidebar. A round Account button in the mobile page header opens email details and Sign out. Search fills the mobile screen, with a fixed header and footer around scrolling results.
+- **Mobile navigation:** fixed bottom destinations and a Projects dialog replace the sidebar. A round Account button in the mobile page header opens email details and Sign out. Search is its own workspace screen with a back control, search field, and task results. The bottom navigation remains available, and the floating capture button is hidden while searching.
 - **Badge and Kbd:** shared presentation primitives for counts and shortcuts.
 - **Sonner:** bottom-right dark notifications paired with semantic tokens and visible undo actions.
 

@@ -20,7 +20,8 @@ const empty: Workspace = { tasks: [], projects: [] };
 export const api = request;
 type Store = Workspace & {
   user: User | null;
-  mode: 'loading' | 'auth' | 'account';
+  mode: 'loading' | 'auth' | 'account' | 'error';
+  bootError: string | null;
   view: View;
   revision: number;
   busy: boolean;
@@ -54,33 +55,52 @@ export const useStore = create<Store>((set, get) => ({
   layout: 'list',
   preferencesBusy: false,
   mode: 'loading',
+  bootError: null,
   view: 'inbox',
   revision: 0,
   busy: false,
   syncError: null,
   setView: (view) => set({ view }),
   boot: async () => {
+    set({ mode: 'loading', bootError: null });
     try {
       localStorage.removeItem('thread-demo');
     } catch {
       // Storage may be unavailable.
     }
     try {
-      const { user } = await queryClient.fetchQuery({
-        queryKey: ['session'],
-        queryFn: () => api('/me'),
-        staleTime: 0,
-      });
-      const data = await fetchWorkspace();
+      const [session, data] = await Promise.all([
+        queryClient.fetchQuery({
+          queryKey: ['session'],
+          queryFn: () => api('/me'),
+          staleTime: 0,
+        }),
+        fetchWorkspace(),
+      ]);
       set({
         ...workspaceSchema.parse(data.workspace),
         ...data.preferences,
-        user,
+        user: session.user,
         revision: data.revision,
         mode: 'account',
+        bootError: null,
       });
-    } catch {
-      set({ mode: 'auth' });
+    } catch (error) {
+      const status =
+        error instanceof Error
+          ? (error as Error & { status?: number }).status
+          : undefined;
+      if (status === 401) {
+        set({ mode: 'auth', bootError: null });
+      } else {
+        set({
+          mode: 'error',
+          bootError:
+            status && error instanceof Error
+              ? error.message
+              : 'Could not load your workspace. Check your connection and try again.',
+        });
+      }
     }
   },
   savePreferences: async (patch) => {
@@ -114,6 +134,7 @@ export const useStore = create<Store>((set, get) => ({
       layout: 'list',
       user: null,
       mode: 'auth',
+      bootError: null,
       syncError: null,
     });
   },

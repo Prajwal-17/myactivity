@@ -1,4 +1,4 @@
-import type { Task } from "../types";
+import type { Task } from '../types';
 /** Reorder only visible task slots, preserving the order of hidden projects/history. */
 export function reorderVisibleTasks(
   tasks: Task[],

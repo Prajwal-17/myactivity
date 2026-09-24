@@ -1,18 +1,18 @@
-import { useStore } from "@/src/store";
-import type { Task } from "@/src/types";
-import { Copy, FolderInput, MoreHorizontal, Pencil } from "lucide-react";
-import { useState } from "react";
-import { toast } from "sonner";
-import { AppDialog } from "./AppDialog";
-import { Button } from "./ui/button";
+import { useStore } from '@/src/store';
+import type { Task } from '@/src/types';
+import { Copy, FolderInput, MoreHorizontal, Pencil } from 'lucide-react';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { AppDialog } from './AppDialog';
+import { Button } from './ui/button';
 import {
   Command,
   CommandEmpty,
   CommandInput,
   CommandItem,
   CommandList,
-} from "./ui/command";
-import * as Menu from "./ui/dropdown-menu";
+} from './ui/command';
+import * as Menu from './ui/dropdown-menu';
 export function TaskActions({
   task,
   onEdit,
@@ -62,7 +62,7 @@ export function TaskActions({
                   })),
                 })
               )
-                toast.success("Task duplicated");
+                toast.success('Task duplicated');
             }}
           >
             <Copy size={14} />
@@ -76,7 +76,7 @@ export function TaskActions({
           <CommandList>
             <CommandEmpty>No projects found</CommandEmpty>
             {[
-              { id: "", name: "Inbox" },
+              { id: '', name: 'Inbox' },
               ...store.projects.filter((p) => !p.archived),
             ].map((p) => (
               <CommandItem

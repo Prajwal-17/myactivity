@@ -1,13 +1,13 @@
-import { projectFill } from "@/src/lib/project-colors";
-import { useStore } from "@/src/store";
-import { colors, type Project } from "@/src/types";
-import { Check, Shuffle } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
-import { toast } from "sonner";
-import { AppDialog } from "./AppDialog";
-import { Button } from "./ui/button";
-import { Input } from "./ui/input";
-import { Label } from "./ui/label";
+import { projectFill } from '@/src/lib/project-colors';
+import { useStore } from '@/src/store';
+import { colors, type Project } from '@/src/types';
+import { Check, Shuffle } from 'lucide-react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
+import { AppDialog } from './AppDialog';
+import { Button } from './ui/button';
+import { Input } from './ui/input';
+import { Label } from './ui/label';
 export function ProjectEditor({
   project,
   onClose,
@@ -16,12 +16,12 @@ export function ProjectEditor({
   onClose: () => void;
 }) {
   const store = useStore();
-  const [name, setName] = useState("");
-  const [color, setColor] = useState<Project["color"]>("violet");
+  const [name, setName] = useState('');
+  const [color, setColor] = useState<Project['color']>('violet');
   useEffect(() => {
     if (project) {
-      setName(project.name || "");
-      setColor(project.color || "violet");
+      setName(project.name || '');
+      setColor(project.color || 'violet');
     }
   }, [project]);
   async function save(e: FormEvent) {
@@ -37,14 +37,14 @@ export function ProjectEditor({
     ) {
       onClose();
       store.setView(`project:${id}`);
-      toast.success(project?.id ? "Project updated" : "Project created");
+      toast.success(project?.id ? 'Project updated' : 'Project created');
     }
   }
   return (
     <AppDialog
       open={project !== null}
       onOpenChange={(v) => !v && onClose()}
-      title={project?.id ? "Edit project" : "New project"}
+      title={project?.id ? 'Edit project' : 'New project'}
     >
       <form onSubmit={save} className="space-y-6">
         <Label className="flex flex-col items-stretch gap-2">
@@ -81,7 +81,7 @@ export function ProjectEditor({
                 aria-label={c}
                 aria-pressed={color === c}
                 onClick={() => setColor(c)}
-                className={`size-7 rounded-full p-0 text-background transition-transform hover:-translate-y-0.5 hover:opacity-90 ${projectFill[c]} ${color === c ? "outline-2 outline-offset-3 outline-foreground" : ""}`}
+                className={`size-7 rounded-full p-0 text-background transition-transform hover:-translate-y-0.5 hover:opacity-90 ${projectFill[c]} ${color === c ? 'outline-2 outline-offset-3 outline-foreground' : ''}`}
               >
                 {color === c && <Check size={15} />}
               </Button>
@@ -93,7 +93,7 @@ export function ProjectEditor({
             Cancel
           </Button>
           <Button type="submit" disabled={!name.trim() || store.busy}>
-            {project?.id ? "Save changes" : "Create project"}
+            {project?.id ? 'Save changes' : 'Create project'}
           </Button>
         </div>
       </form>

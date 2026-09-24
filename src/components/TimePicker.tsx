@@ -1,12 +1,12 @@
-import { X } from "lucide-react";
-import { Button } from "./ui/button";
+import { X } from 'lucide-react';
+import { Button } from './ui/button';
 import {
   Select,
   SelectTrigger,
   SelectValue,
   SelectContent,
   SelectItem,
-} from "./ui/select";
+} from './ui/select';
 export function TimePicker({
   value,
   onChange,
@@ -16,7 +16,7 @@ export function TimePicker({
   onChange: (value: string) => void;
   disabled?: boolean;
 }) {
-  const [hour, minute] = value ? value.split(":") : [];
+  const [hour, minute] = value ? value.split(':') : [];
   return (
     <div
       className="flex items-center gap-1"
@@ -25,8 +25,8 @@ export function TimePicker({
     >
       <Select
         disabled={disabled}
-        value={hour || ""}
-        onValueChange={(v) => onChange(`${v}:${minute || "00"}`)}
+        value={hour || ''}
+        onValueChange={(v) => onChange(`${v}:${minute || '00'}`)}
       >
         <SelectTrigger aria-label="Hour" className="h-9 w-[76px] text-xs">
           <SelectValue placeholder="Hour" />
@@ -36,7 +36,7 @@ export function TimePicker({
           align="start"
           className="max-h-60 [&_[data-radix-select-viewport]]:max-h-52"
         >
-          {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0")).map(
+          {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')).map(
             (h) => (
               <SelectItem key={h} value={h}>
                 {h}
@@ -50,8 +50,8 @@ export function TimePicker({
       </span>
       <Select
         disabled={disabled}
-        value={minute || ""}
-        onValueChange={(v) => onChange(`${hour || "00"}:${v}`)}
+        value={minute || ''}
+        onValueChange={(v) => onChange(`${hour || '00'}:${v}`)}
       >
         <SelectTrigger aria-label="Minute" className="h-9 w-[76px] text-xs">
           <SelectValue placeholder="Min" />
@@ -61,7 +61,7 @@ export function TimePicker({
           align="start"
           className="max-h-60 [&_[data-radix-select-viewport]]:max-h-52"
         >
-          {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0")).map(
+          {Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0')).map(
             (m) => (
               <SelectItem key={m} value={m}>
                 {m}
@@ -77,7 +77,7 @@ export function TimePicker({
           size="icon"
           className="size-7"
           aria-label="Remove time"
-          onClick={() => onChange("")}
+          onClick={() => onChange('')}
         >
           <X className="size-3.5" />
         </Button>

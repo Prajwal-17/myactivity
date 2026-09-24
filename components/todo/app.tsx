@@ -277,10 +277,7 @@ function Workspace({
   }, []);
   useEffect(() => {
     const undo = (event: KeyboardEvent) => {
-      if (
-        (event.ctrlKey || event.metaKey) &&
-        event.key.toLowerCase() === 'k'
-      ) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
         document.getElementById('quick-add')?.focus();
         return;
@@ -524,8 +521,7 @@ function Workspace({
     });
   const viewDate = ui.view === 'today' ? (ui.calendarDate ?? current) : current;
   const visible = visibleTasks(shownSnapshot, ui.view, viewDate).filter(
-      (task) =>
-        ['inbox', 'today'].includes(ui.view) || task.status === 'open',
+      (task) => ['inbox', 'today'].includes(ui.view) || task.status === 'open',
     ),
     visibleIds = new Set(visible.map((task) => task.id)),
     tasks = sortTasks(
@@ -534,12 +530,7 @@ function Workspace({
       ),
       sort,
     ),
-    groups = groupTasks(
-      shownSnapshot,
-      tasks,
-      ui.view,
-      viewDate,
-    );
+    groups = groupTasks(shownSnapshot, tasks, ui.view, viewDate);
   const scheduleTask = scheduleIds?.[0]
       ? resolveTask(shownSnapshot, scheduleIds[0])
       : undefined,
@@ -635,8 +626,10 @@ function Workspace({
                 </h1>
                 {ui.view !== 'profile' && (
                   <small className="text-xs font-medium text-muted-foreground">
-                    {tasks.filter((task) => task.status === 'open').length}{' '}
-                    task{tasks.filter((task) => task.status === 'open').length === 1 ? '' : 's'}
+                    {tasks.filter((task) => task.status === 'open').length} task
+                    {tasks.filter((task) => task.status === 'open').length === 1
+                      ? ''
+                      : 's'}
                   </small>
                 )}
               </div>
@@ -819,9 +812,7 @@ function Workspace({
                             <ChevronDown size={13} />
                           )}
                           <span
-                            className={
-                              name === 'Earlier' ? 'text-overdue' : ''
-                            }
+                            className={name === 'Earlier' ? 'text-overdue' : ''}
                           >
                             {name}
                           </span>

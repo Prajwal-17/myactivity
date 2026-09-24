@@ -52,7 +52,7 @@ export function TaskComposer({
   return (
     <form
       onSubmit={(event) => void submit(event)}
-      className="task-composer rounded-xl border border-border bg-card p-4 shadow-sm"
+      className="task-composer rounded-xl border border-border bg-card px-4 py-3 shadow-sm"
     >
       <label htmlFor="new-task-title" className="sr-only">
         Task name
@@ -65,7 +65,7 @@ export function TaskComposer({
         placeholder="Add a task…"
         maxLength={300}
         required
-        className="h-9 border-0 bg-transparent px-0 text-base font-medium shadow-none placeholder:font-normal focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
+        className="h-8 border-0 bg-transparent px-0 text-[17px]! font-medium leading-snug shadow-none placeholder:font-normal focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent"
         style={{ backgroundColor: 'transparent' }}
       />
       {showDetails && (
@@ -85,7 +85,7 @@ export function TaskComposer({
           {date && <TimePicker value={time} onChange={setTime} />}
         </div>
       )}
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-border pt-3">
+      <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-border pt-2">
         <ProjectPicker value={project} onChange={setProject} />
         <DatePicker
           value={date}

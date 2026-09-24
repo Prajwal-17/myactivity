@@ -2,7 +2,6 @@ import { DatePicker } from './DatePicker';
 import { TimePicker } from './TimePicker';
 import { Input } from '@/src/components/ui/input';
 import { Label } from '@/src/components/ui/label';
-import { ScrollArea } from '@/src/components/ui/scroll-area';
 import { Textarea } from '@/src/components/ui/textarea';
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -186,17 +185,13 @@ export function TaskEditor({
             )}
           </h3>
           {subtasks.length > 0 && (
-            <ScrollArea
-              className="editor-subtask-scroll [&_.subtask-edit]:pr-3 [&_.subtask-edit_[data-slot=checkbox]]:shrink-0 [&_.task-check]:size-[18px] [&_.task-check]:min-w-[18px] [&_.task-check]:shrink-0 [&_.task-check]:rounded-full [&_.task-check]:border-[color:var(--control-border)] [&_.task-check]:shadow-none [&_.task-check]:mt-0"
-              style={{ height: Math.min(subtasks.length * 28, 222) }}
-              viewportProps={{
-                'aria-label': 'Task subtasks',
-                role: 'region',
-                tabIndex: 0,
-              }}
+            <div
+              role="region"
+              aria-label="Task subtasks"
+              className="editor-subtasks"
             >
               <SubtaskList items={subtasks} onChange={setSubtasks} editable />
-            </ScrollArea>
+            </div>
           )}
           <div className="subtask-add flex min-h-10 items-center gap-2 rounded-md border border-input bg-background px-3 text-muted-foreground focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 dark:bg-background">
             <Plus size={16} className="shrink-0" />

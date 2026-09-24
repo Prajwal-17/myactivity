@@ -1,5 +1,6 @@
 import { dateObject, dayKey, shiftDay } from '@/src/lib/dates';
 import type { Task } from '@/src/types';
+import type { HierarchyTarget } from '@/src/lib/task-hierarchy';
 import { useDroppable } from '@dnd-kit/core';
 import {
   SortableContext,
@@ -18,12 +19,14 @@ function DateColumn({
   onEdit,
   onComplete,
   draggable,
+  dropHint,
 }: {
   date: string;
   tasks: Task[];
   onEdit: (task: Task) => void;
   onComplete: (task: Task) => Promise<void>;
   draggable: boolean;
+  dropHint?: HierarchyTarget | null;
 }) {
   const [adding, setAdding] = useState(false);
   const { setNodeRef, isOver } = useDroppable({
@@ -48,7 +51,7 @@ function DateColumn({
       className={`upcoming-column min-h-[280px] w-[300px] shrink-0 rounded-lg pb-3 transition-colors min-[1500px]:w-[320px] max-[760px]:w-[calc(100vw-32px)] motion-reduce:transition-none ${isOver ? 'bg-accent/50' : ''}`}
       aria-label={`${fullDate} tasks`}
     >
-      <h2 className="mb-4 flex items-baseline gap-2 text-base font-semibold text-foreground">
+      <h2 className="flex items-baseline gap-2 pb-4 text-base font-semibold text-foreground">
         <span>
           {dateObject(date).toLocaleDateString(undefined, {
             day: 'numeric',
@@ -68,14 +71,15 @@ function DateColumn({
           {tasks.map((task) => (
             <div
               key={task.id}
-              className="rounded-xl border border-border bg-card px-3 py-1 shadow-sm [&_.task-row]:border-0 [&_.task-heading]:flex-wrap [&_.task-heading]:gap-0 [&_.task-main]:basis-full [&_.task-meta]:ml-0 [&_.task-meta]:w-full [&_.task-meta]:max-w-none [&_.task-meta]:flex-row [&_.task-meta]:items-center [&_.task-meta]:justify-start [&_.task-meta]:gap-2 [&_.task-meta]:pl-0 [&_.task-name]:whitespace-normal [&_.task-name]:text-sm [&_.task-date]:hidden"
+              className="rounded-xl border border-border bg-card px-3 shadow-sm [&_.task-row]:min-h-0 [&_.task-row]:gap-2 [&_.task-row]:border-0 [&_.task-row]:py-2 [&_.task-heading]:flex-wrap [&_.task-heading]:gap-x-2 [&_.task-heading]:min-h-0 [&_.task-main]:min-h-6 [&_.task-main]:flex-none [&_.task-main]:max-w-[calc(100%-36px)] [&_.task-meta]:ml-0 [&_.task-meta]:min-h-5 [&_.task-meta]:w-full [&_.task-meta]:max-w-none [&_.task-meta]:flex-row [&_.task-meta]:items-center [&_.task-meta]:justify-start [&_.task-meta]:gap-3 [&_.task-meta]:pl-0 [&_.task-meta]:leading-5 [&_.project-tag]:leading-5 [&_.task-name]:whitespace-normal [&_.task-name]:text-[15px] [&_.task-date]:hidden"
             >
               <TaskRow
                 task={task}
                 onEdit={() => onEdit(task)}
                 onComplete={() => onComplete(task)}
                 draggable={draggable}
-                compact
+                dropHint={dropHint}
+                board
               />
             </div>
           ))}
@@ -107,6 +111,7 @@ export function Upcoming({
   onEdit,
   onComplete,
   draggable,
+  dropHint,
 }: {
   selected: string;
   onSelect: (date: string) => void;
@@ -114,6 +119,7 @@ export function Upcoming({
   onEdit: (task: Task) => void;
   onComplete: (task: Task) => Promise<void>;
   draggable: boolean;
+  dropHint?: HierarchyTarget | null;
 }) {
   const boardRef = useRef<HTMLDivElement>(null);
   const dates = Array.from({ length: 7 }, (_, index) =>
@@ -176,6 +182,7 @@ export function Upcoming({
             onEdit={onEdit}
             onComplete={onComplete}
             draggable={draggable}
+            dropHint={dropHint}
           />
         ))}
       </div>

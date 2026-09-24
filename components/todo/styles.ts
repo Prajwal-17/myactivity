@@ -16,5 +16,4 @@ export const formHintClass =
 export const taskCheckClass =
   "task-check relative grid size-[23px] flex-[0_0_23px] place-items-center rounded-[5px] border border-muted-foreground bg-transparent p-0 text-primary-foreground hover:border-primary max-[767px]:size-[19px] max-[767px]:flex-[0_0_19px] max-[767px]:before:absolute max-[767px]:before:-inset-3 max-[767px]:before:content-['']";
 
-export const dropTargetClass =
-  'outline outline-1 outline-signal bg-primary/10';
+export const dropTargetClass = 'outline outline-1 outline-signal bg-primary/10';

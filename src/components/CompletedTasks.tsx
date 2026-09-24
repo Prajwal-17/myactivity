@@ -26,7 +26,7 @@ export function CompletedTasks({
       <CollapsibleTrigger asChild>
         <Button
           variant="ghost"
-          className="completed-toggle h-[34px] p-[0] gap-[8px] text-muted-foreground text-[12px] font-[400] [&_svg]:[transition:transform_150ms_ease] [&[data-state=closed]_svg]:[transform:rotate(-90deg)]"
+          className="completed-toggle h-[34px] p-[0] gap-[8px] text-muted-foreground text-[13px] font-[450] [&_svg]:[transition:transform_150ms_ease] [&[data-state=closed]_svg]:[transform:rotate(-90deg)]"
         >
           <ChevronDown size={15} />
           Completed <span>{tasks.length}</span>

@@ -1,6 +1,8 @@
-# Thread
+# ToDo
 
-Thread is a personal task workspace inspired by Todoist. This branch ports the original React interface from `/mnt/hdd/code/ai-slop/todo` into Vinext on Cloudflare Workers. Tasks and preferences live in D1; Google OAuth uses Better Auth. The original Bun server and password login are not part of this app.
+ToDo is a personal task workspace inspired by Todoist. It uses the Next.js App Router conventions supported by Vinext and runs on Cloudflare Workers. Tasks and preferences live in D1; Google OAuth uses Better Auth.
+
+Routes and layouts live in `src/app`; the interactive client interface is `src/TodoApp.tsx`. Shared UI components and browser-side helpers live in `src/components` and `src/lib`.
 
 ## Features
 
@@ -16,18 +18,17 @@ pnpm db:local
 pnpm dev
 ```
 
-The app uses the existing `DB` D1 binding and the migrations in `drizzle-v2`. Earlier ToDo tables remain intact; the Thread workspace is stored separately in `thread_workspaces`. Migration `0003_remove_demo.sql` deletes stored demo workspaces and drops their session table. The Vinext endpoints are `/api/me`, `/api/workspace`, and `/api/preferences`. The OAuth handler remains at `/api/auth/[...path]`. The previous `/api/v2` routes are no longer exposed.
+The app uses the existing `DB` D1 binding and one baseline migration in `drizzle/`, generated from `db/schema.ts` with `pnpm db:generate`. The migration keeps the existing D1 tables and workspace data. The API endpoints are `/api/me`, `/api/workspace`, and `/api/preferences`; OAuth uses `/api/auth/[...path]`.
 
 `PUT /api/workspace` saves a validated workspace with an expected revision. D1 updates the document and revision in one conditional statement, so another tab's save receives HTTP 409. Preferences are stored alongside the workspace and keep the source app's independent update behavior.
 
-## Checks
+## Project commands
 
 ```sh
 pnpm check
+pnpm format
+pnpm lint
 pnpm build
-# With pnpm dev running after pnpm db:local:
-pnpm test:thread
-pnpm test:browser
 ```
 
 This branch changes local code and the local D1 schema only. Production OAuth origins, Worker name, and D1 binding should be reviewed before any deployment.

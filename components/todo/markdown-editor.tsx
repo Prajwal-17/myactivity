@@ -13,21 +13,32 @@ function textFromNode(node: Doc): string {
   if (node.type === 'bulletList')
     return content.map((item) => `- ${textFromNode(item)}`).join('\n');
   if (node.type === 'orderedList')
-    return content.map((item, index) => `${index + 1}. ${textFromNode(item)}`).join('\n');
+    return content
+      .map((item, index) => `${index + 1}. ${textFromNode(item)}`)
+      .join('\n');
   if (node.type === 'taskList')
     return content
-      .map((item) => `- [${item.attrs?.checked ? 'x' : ' '}] ${textFromNode(item)}`)
+      .map(
+        (item) =>
+          `- [${item.attrs?.checked ? 'x' : ' '}] ${textFromNode(item)}`,
+      )
       .join('\n');
-  const separator = ['doc', 'paragraph', 'heading', 'listItem', 'taskItem'].includes(
-    node.type,
-  )
+  const separator = [
+    'doc',
+    'paragraph',
+    'heading',
+    'listItem',
+    'taskItem',
+  ].includes(node.type)
     ? '\n'
     : '';
   return content.map(textFromNode).filter(Boolean).join(separator);
 }
 
 export function docToMarkdown(doc: Doc) {
-  return textFromNode(doc).replace(/\n{3,}/g, '\n\n').trim();
+  return textFromNode(doc)
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
 }
 
 export function markdownToDoc(markdown: string): Doc {
@@ -58,7 +69,9 @@ function MarkdownView({ value }: { value: string }) {
             >
               {checked ? '✓' : ''}
             </span>
-            <span className={checked ? 'text-muted-foreground line-through' : ''}>
+            <span
+              className={checked ? 'text-muted-foreground line-through' : ''}
+            >
               {current.replace(/^- \[[ xX]\] /, '')}
             </span>
           </li>,
@@ -79,7 +92,10 @@ function MarkdownView({ value }: { value: string }) {
         index += 1;
       }
       output.push(
-        <ul key={`bullets-${index}`} className="my-1.5 list-disc space-y-1 pl-5">
+        <ul
+          key={`bullets-${index}`}
+          className="my-1.5 list-disc space-y-1 pl-5"
+        >
           {items}
         </ul>,
       );
@@ -92,7 +108,10 @@ function MarkdownView({ value }: { value: string }) {
         index += 1;
       }
       output.push(
-        <ol key={`numbers-${index}`} className="my-1.5 list-decimal space-y-1 pl-5">
+        <ol
+          key={`numbers-${index}`}
+          className="my-1.5 list-decimal space-y-1 pl-5"
+        >
           {items}
         </ol>,
       );

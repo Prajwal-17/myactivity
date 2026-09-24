@@ -5,19 +5,21 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/src/components/ui/collapsible';
-import { ScrollArea } from '@/src/components/ui/scroll-area';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/src/components/ui/tooltip';
 import { dateLabel } from '@/src/lib/dates';
 import { projectText } from '@/src/lib/project-colors';
+import type { HierarchyTarget } from '@/src/lib/task-hierarchy';
 import { useStore } from '@/src/store';
 import type { Task } from '@/src/types';
 import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { AlignLeft, Check, ChevronDown, Hash, Inbox } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  CornerDownRight,
+  FileText,
+  Hash,
+  Inbox,
+  ListChecks,
+} from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import { useState, type SyntheticEvent } from 'react';
 import { SubtaskList } from './SubtaskList';
@@ -29,31 +31,48 @@ export function TaskRow({
   onComplete,
   draggable,
   compact = false,
+  board = false,
+  dropHint = null,
 }: {
   task: Task;
   onEdit: () => void;
   onComplete: () => Promise<void>;
   draggable: boolean;
   compact?: boolean;
+  board?: boolean;
+  dropHint?: HierarchyTarget | null;
 }) {
   const { projects, updateTask, busy } = useStore();
   const project = projects.find((p) => p.id === task.projectId);
   const [completing, setCompleting] = useState(false);
   const [expanded, setExpanded] = useState(true);
+  const completedSubtasks = task.subtasks.filter(
+    (subtask) => subtask.done,
+  ).length;
   const reduceMotion = useReducedMotion();
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
-    id: task.id,
-    disabled: !draggable || busy || completing,
-    data: { kind: 'task', title: task.title },
-  });
+  const taskHint =
+    dropHint?.kind === 'task' && dropHint.taskId === task.id
+      ? dropHint.placement
+      : null;
+  const childHint =
+    dropHint?.kind === 'subtask' && dropHint.taskId === task.id
+      ? dropHint
+      : null;
+  const parentLine =
+    childHint?.placement === 'before-parent'
+      ? 'before'
+      : childHint?.placement === 'after-parent'
+        ? 'after'
+        : null;
+  const line =
+    parentLine ||
+    (taskHint === 'before' || taskHint === 'after' ? taskHint : null);
+  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } =
+    useSortable({
+      id: task.id,
+      disabled: !draggable || busy || completing,
+      data: { kind: 'task', title: task.title },
+    });
   // Let parent-row surfaces start a drag while controls and scrollable children
   // retain their own click, selection, and touch-scrolling behavior.
   const canDragFrom = (event: SyntheticEvent) =>
@@ -77,8 +96,6 @@ export function TaskRow({
       <div
         ref={setNodeRef}
         style={{
-          transform: CSS.Translate.toString(transform),
-          transition: reduceMotion ? undefined : transition,
           opacity: isDragging ? 0.3 : 1,
         }}
         data-task-id={task.id}
@@ -90,13 +107,19 @@ export function TaskRow({
           if (canDragFrom(event)) listeners?.onTouchStart?.(event);
         }}
       >
+        {line && (
+          <span
+            aria-hidden="true"
+            className={`pointer-events-none absolute inset-x-0 z-10 h-0.5 rounded-full bg-[var(--primary-text)] ${line === 'before' ? 'top-0' : 'bottom-0'}`}
+          />
+        )}
         <motion.div
           initial={false}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.15 }}
-          className={`task-row grid gap-[8px] [align-items:start] min-h-[44px] p-[8px_0] [border-bottom:1px_solid_var(--border)] relative [&:hover_.task-edit]:opacity-[1] [&:focus-within_.task-edit]:opacity-[1] max-[760px]:gap-[5px] max-[760px]:p-[8px_0] [&_>_.task-check]:mt-[5px] max-[760px]:min-h-[44px] ${compact ? (task.subtasks.length ? 'grid-cols-[20px_18px_minmax(0,_1fr)_24px]' : 'grid-cols-[18px_minmax(0,_1fr)_24px]') : 'grid-cols-[20px_18px_minmax(0,_1fr)_24px] max-[760px]:grid-cols-[18px_18px_minmax(0,_1fr)_24px]'} ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
+          className={`task-row grid gap-[8px] [align-items:start] min-h-[44px] p-[8px_0] [border-bottom:1px_solid_var(--border)] relative [&:hover_.task-edit]:opacity-[1] [&:focus-within_.task-edit]:opacity-[1] max-[760px]:gap-[5px] max-[760px]:p-[8px_0] [&_>_.task-check]:mt-[5px] max-[760px]:min-h-[44px] ${board ? 'grid-cols-[18px_minmax(0,_1fr)_24px]' : compact ? (task.subtasks.length ? 'grid-cols-[20px_18px_minmax(0,_1fr)_24px]' : 'grid-cols-[18px_minmax(0,_1fr)_24px]') : 'grid-cols-[20px_18px_minmax(0,_1fr)_24px] max-[760px]:grid-cols-[18px_18px_minmax(0,_1fr)_24px]'} ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
         >
-          {(!compact || task.subtasks.length > 0) && (
+          {!board && (!compact || task.subtasks.length > 0) && (
             <div className="task-toggle-slot w-[20px] h-[26px] grid [place-items:center] [&_.parent-collapse]:w-[24px] [&_.parent-collapse]:h-[26px] max-[760px]:w-[18px]">
               {task.subtasks.length > 0 && (
                 <CollapsibleTrigger asChild>
@@ -132,57 +155,58 @@ export function TaskRow({
                 }}
                 aria-label={`Task: ${task.title}`}
                 variant="ghost"
-                className="task-main h-auto min-h-7 min-w-0 flex-1 justify-start whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent hover:text-[var(--primary-text)]"
+                className="task-main h-auto min-h-7 min-w-0 flex-1 justify-start gap-1.5 whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent hover:text-[var(--primary-text)]"
                 onClick={() => {
                   if (!isDragging) onEdit();
                 }}
               >
-                <span className="task-name text-[13px] font-[450] leading-[1.55] text-foreground [overflow-wrap:anywhere] max-w-[100%] [transition:color_0.15s] max-[760px]:text-[12px] max-[760px]:[white-space:normal] max-[760px]:leading-[1.5]">
+                <span className="task-name text-[15px] font-[450] leading-[1.5] text-foreground [overflow-wrap:anywhere] max-w-[100%] [transition:color_0.15s] max-[760px]:text-[15px] max-[760px]:[white-space:normal]">
                   {task.title}
                 </span>
+                {task.notes.trim() && (
+                  <FileText
+                    aria-hidden="true"
+                    className="size-4 shrink-0 text-muted-foreground"
+                  />
+                )}
               </Button>
-              {task.notes.trim() && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      data-no-drag
-                      variant="ghost"
-                      size="icon"
-                      className="description-indicator size-7 shrink-0 p-0 text-muted-foreground"
-                      aria-label={`View description: ${task.title}`}
-                      onClick={onEdit}
-                    >
-                      <AlignLeft size={14} />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Has description</TooltipContent>
-                </Tooltip>
-              )}
-              <div className="task-meta ml-auto flex min-h-7 shrink-0 items-center gap-3 pl-3 text-[11px] max-[760px]:max-w-24 max-[760px]:flex-col max-[760px]:items-end max-[760px]:gap-0 max-[760px]:pl-1">
+              <div className="task-meta ml-auto flex min-h-7 shrink-0 items-center gap-3 pl-3 text-[12px] max-[760px]:max-w-24 max-[760px]:flex-col max-[760px]:items-end max-[760px]:gap-0 max-[760px]:pl-1">
                 {task.date && (
-                  <span className="task-date whitespace-nowrap text-[11px] leading-7 text-[var(--primary-text)] max-[760px]:text-[10px] max-[760px]:leading-4">
+                  <span className="task-date whitespace-nowrap text-[12px] leading-7 text-[var(--primary-text)] max-[760px]:text-[12px] max-[760px]:leading-5">
                     {dateLabel(task.date)}
                     {task.time ? ` · ${task.time}` : ''}
                   </span>
                 )}
                 {project ? (
                   <span
-                    className={`project-tag inline-flex max-w-36 items-center gap-1 truncate text-[11px] leading-7 text-muted-foreground max-[760px]:max-w-24 max-[760px]:text-[10px] max-[760px]:leading-4 [&_svg]:size-3 ${projectText[project.color as keyof typeof projectText] || ''}`}
+                    className={`project-tag inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-7 text-muted-foreground max-[760px]:max-w-24 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3 ${projectText[project.color as keyof typeof projectText] || ''}`}
                   >
                     <Hash size={12} />
                     {project.name}
                   </span>
                 ) : (
-                  <span className="project-tag inline-flex max-w-36 items-center gap-1 truncate text-[11px] leading-7 text-muted-foreground max-[760px]:max-w-24 max-[760px]:text-[10px] max-[760px]:leading-4 [&_svg]:size-3 ">
+                  <span className="project-tag inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-7 text-muted-foreground max-[760px]:max-w-24 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3 ">
                     <Inbox size={12} />
                     Inbox
+                  </span>
+                )}
+                {board && task.subtasks.length > 0 && (
+                  <span
+                    className="inline-flex shrink-0 items-center gap-1 text-[12px] leading-7 text-muted-foreground [&_svg]:size-3"
+                    aria-label={`${completedSubtasks} of ${task.subtasks.length} subtasks completed`}
+                    title={`${completedSubtasks} of ${task.subtasks.length} subtasks completed`}
+                  >
+                    <ListChecks aria-hidden="true" />
+                    <span className="tabular-nums">
+                      {completedSubtasks}/{task.subtasks.length}
+                    </span>
                   </span>
                 )}
               </div>
             </div>
             {task.done && task.completedAt && (
               <div
-                className="flex items-center gap-1.5 pb-1 text-[11px] text-muted-foreground"
+                className="flex items-center gap-1.5 pb-1 text-[12px] text-muted-foreground"
                 title={new Date(task.completedAt).toLocaleString()}
               >
                 <Check
@@ -201,33 +225,39 @@ export function TaskRow({
                 </span>
               </div>
             )}
-            {task.subtasks.length > 0 && (
+            {!board && task.subtasks.length > 0 && (
               <CollapsibleContent
                 data-no-drag
                 className="inline-subtasks mt-[3px]"
               >
-                <ScrollArea
-                  className="inline-subtask-scroll mt-[0] max-w-[100%]"
-                  style={{ height: Math.min(task.subtasks.length * 28, 112) }}
-                  viewportProps={{
-                    'aria-label': `Subtasks for ${task.title}`,
-                    role: 'region',
-                    tabIndex: 0,
-                  }}
+                <div
+                  role="region"
+                  aria-label={`Subtasks for ${task.title}`}
+                  className="max-w-full"
                 >
                   <SubtaskList
                     items={task.subtasks}
+                    parentId={task.id}
+                    dropHint={childHint && !parentLine ? childHint : null}
                     disabled={busy}
                     onChange={(subtasks) =>
                       void updateTask(task.id, { subtasks })
                     }
                   />
-                </ScrollArea>
+                </div>
               </CollapsibleContent>
             )}
           </div>
           <TaskActions task={task} onEdit={onEdit} />
         </motion.div>
+        {taskHint === 'inside' && (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none mt-1 flex items-center gap-2 rounded-md border border-[var(--primary-text)] bg-[var(--primary-soft)] px-3 py-1.5 text-[12px] font-medium text-[var(--primary-text)]"
+          >
+            <CornerDownRight size={15} /> Subtask of {task.title}
+          </div>
+        )}
       </div>
     </Collapsible>
   );

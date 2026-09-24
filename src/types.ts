@@ -10,6 +10,15 @@ export const subtaskSchema = z.object({
   id: z.string().min(1).max(100),
   title: z.string().trim().min(1).max(300),
   done: z.boolean(),
+  notes: z.string().max(10000).optional(),
+  date: z.iso.date().nullable().optional(),
+  time: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .nullable()
+    .optional(),
+  createdAt: z.number().optional(),
+  completedAt: z.number().nullable().optional(),
 });
 export const taskSchema = z.object({
   id: z.string().min(1).max(100),
@@ -38,6 +47,11 @@ export const workspaceSchema = z
         ctx.addIssue({
           code: 'custom',
           message: 'Duplicate subtask identifiers.',
+        });
+      if (task.subtasks.some((subtask) => subtask.time && !subtask.date))
+        ctx.addIssue({
+          code: 'custom',
+          message: 'A subtask time requires a date.',
         });
       if (task.time && !task.date)
         ctx.addIssue({
