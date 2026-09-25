@@ -161,7 +161,7 @@ export function Navigation({
       <nav className="main-nav flex flex-col gap-[2px]" aria-label="Task lists">
         {(
           [
-            { id: 'inbox', name: 'Inbox', icon: Inbox, count: count(null) },
+            { id: 'inbox', name: 'Someday', icon: Inbox, count: count(null) },
             {
               id: 'today',
               name: 'Today',

@@ -94,7 +94,7 @@ import { useStore } from './store';
 import { type Project, type Task } from './types';
 const icons = { inbox: Inbox, today: CalendarCheck, upcoming: CalendarDays };
 const viewNames = {
-  inbox: 'Inbox',
+  inbox: 'Someday',
   today: 'Today',
   upcoming: 'Week',
 };
@@ -325,7 +325,7 @@ export default function App() {
       return `Move to ${dateLabel(String(over.data.current?.date))}`;
     if (kind === 'project') {
       const projectId = over.data.current?.projectId as string | null;
-      return `Move to ${projects.find((project) => project.id === projectId)?.name || 'Inbox'}`;
+      return `Move to ${projects.find((project) => project.id === projectId)?.name || 'Someday'}`;
     }
     return null;
   }
@@ -434,7 +434,7 @@ export default function App() {
     currentProject?.name ||
     (view === 'upcoming'
       ? `Week ${weekNumber(selectedDate)}`
-      : viewNames[view as keyof typeof viewNames] || 'Inbox');
+      : viewNames[view as keyof typeof viewNames] || 'Someday');
   const active = tasks.filter((task) => !task.done);
   function inView(task: Task) {
     if (view.startsWith('project:'))
@@ -594,7 +594,7 @@ export default function App() {
         (await store.updateTask(task.id, { projectId }))
       )
         toast.success(
-          `Moved to ${projects.find((p) => p.id === projectId)?.name || 'Inbox'}`,
+          `Moved to ${projects.find((p) => p.id === projectId)?.name || 'Someday'}`,
         );
     } else if (dragged && active.id !== over.id) {
       if (
@@ -1246,7 +1246,7 @@ export default function App() {
                         {t.title}
                         <small>
                           {projects.find((p) => p.id === t.projectId)?.name ||
-                            'Inbox'}
+                            'Someday'}
                           {t.done ? ' · Completed' : ''}
                         </small>
                       </span>
@@ -1274,7 +1274,7 @@ export default function App() {
           open={deleteProject !== null}
           onOpenChange={(v) => !v && setDeleteProject(null)}
           title="Delete this project?"
-          description={`Tasks in ${deleteProject?.name || 'this project'} will move to Inbox. Your tasks will be kept.`}
+          description={`Tasks in ${deleteProject?.name || 'this project'} will move to Someday. Your tasks will be kept.`}
           cancelLabel="Keep project"
           confirmLabel="Delete project"
           busy={store.busy}
@@ -1285,7 +1285,7 @@ export default function App() {
             ) {
               setDeleteProject(null);
               store.setView('inbox');
-              toast.success('Project deleted. Tasks moved to Inbox.');
+              toast.success('Project deleted. Tasks moved to Someday.');
             }
           }}
         />
@@ -1308,7 +1308,7 @@ export default function App() {
               </span>
             </div>
             <div>
-              <span>Open list 1 / 2 / 3</span>
+              <span>Someday / Today / Week</span>
               <span>
                 <Kbd>Alt</Kbd> <Kbd>Shift</Kbd> <Kbd>1–3</Kbd>
               </span>

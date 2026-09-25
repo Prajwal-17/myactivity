@@ -34,14 +34,14 @@ export function ProjectPicker({
         aria-label="Move to project"
       >
         <Hash size={14} />
-        {allProjects.find((p) => p.id === value)?.name || 'Inbox'}
+        {allProjects.find((p) => p.id === value)?.name || 'Someday'}
       </Button>
       <AppDialog open={open} onOpenChange={setOpen} title="Move to project">
         <Command>
           <CommandInput placeholder="Search projects…" />
           <CommandList>
             <CommandEmpty>No projects found</CommandEmpty>
-            {[{ id: '', name: 'Inbox', color: '' }, ...projects].map((p) => (
+            {[{ id: '', name: 'Someday', color: '' }, ...projects].map((p) => (
               <CommandItem
                 key={p.id}
                 value={p.name}

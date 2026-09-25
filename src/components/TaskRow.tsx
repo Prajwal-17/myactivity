@@ -5,7 +5,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/src/components/ui/collapsible';
-import { APP_TIME_ZONE, dateLabel, formatTime } from '@/src/lib/dates';
+import { APP_TIME_ZONE, formatTime, taskDateLabel } from '@/src/lib/dates';
 import { projectText } from '@/src/lib/project-colors';
 import type { HierarchyTarget } from '@/src/lib/task-hierarchy';
 import { useStore } from '@/src/store';
@@ -165,7 +165,7 @@ export function TaskRow({
               <div className="task-meta ml-auto flex min-h-7 shrink-0 items-center gap-3 pl-3 text-[12px] transition-opacity duration-100 motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:min-h-5 max-[760px]:max-w-full max-[760px]:flex-row max-[760px]:flex-wrap max-[760px]:items-center max-[760px]:gap-x-2 max-[760px]:gap-y-0 max-[760px]:pl-0">
                 {task.date && (
                   <span className="task-date whitespace-nowrap text-[12px] leading-7 text-[var(--primary-text)] max-[760px]:text-[12px] max-[760px]:leading-5">
-                    {dateLabel(task.date)}
+                    {taskDateLabel(task.date)}
                     {task.time ? ` · ${formatTime(task.time)}` : ''}
                   </span>
                 )}
@@ -179,7 +179,7 @@ export function TaskRow({
                 ) : (
                   <span className="project-tag inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-7 text-muted-foreground max-[760px]:max-w-24 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3 ">
                     <Inbox size={12} />
-                    Inbox
+                    Someday
                   </span>
                 )}
                 {board && task.subtasks.length > 0 && (

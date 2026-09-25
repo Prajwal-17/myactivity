@@ -50,7 +50,7 @@ export function MobileNavigation({
         aria-label="Mobile navigation"
       >
         {[
-          { id: 'inbox', label: 'Inbox', icon: Inbox },
+          { id: 'inbox', label: 'Someday', icon: Inbox },
           { id: 'today', label: 'Today', icon: CalendarCheck },
           {
             id: 'upcoming',

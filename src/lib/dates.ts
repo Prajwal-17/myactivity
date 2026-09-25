@@ -67,6 +67,15 @@ export function dateLabel(key: string) {
   }).format(dateObject(key));
 }
 
+export function taskDateLabel(key: string, today = dayKey()) {
+  const sameMonth = key.slice(0, 7) === today.slice(0, 7);
+  return new Intl.DateTimeFormat(undefined, {
+    timeZone: APP_TIME_ZONE,
+    ...(sameMonth ? {} : { month: 'short' as const }),
+    day: 'numeric',
+  }).format(dateObject(key));
+}
+
 export function formatTime(value: string) {
   const [rawHour, rawMinute] = value.split(':').map(Number);
   if (

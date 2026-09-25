@@ -185,7 +185,7 @@ export function TaskActions({
           <CommandList>
             <CommandEmpty>No projects found</CommandEmpty>
             {[
-              { id: '', name: 'Inbox' },
+              { id: '', name: 'Someday' },
               ...store.projects.filter((project) => !project.archived),
             ].map((project) => (
               <CommandItem

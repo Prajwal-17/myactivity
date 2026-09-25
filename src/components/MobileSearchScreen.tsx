@@ -113,7 +113,7 @@ export function MobileSearchScreen({
                       ) : (
                         <Inbox className="size-3" aria-hidden="true" />
                       )}
-                      {project?.name || 'Inbox'}
+                      {project?.name || 'Someday'}
                       {task.done ? ' · Completed' : ''}
                     </span>
                   </span>

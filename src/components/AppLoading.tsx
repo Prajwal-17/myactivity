@@ -14,7 +14,7 @@ const rows = ['68%', '52%', '79%', '61%', '46%'];
 export function AppLoading() {
   const week = weekNumber(dayKey());
   const navigation = [
-    { label: 'Inbox', icon: Inbox },
+    { label: 'Someday', icon: Inbox },
     { label: 'Today', icon: CalendarCheck },
     { label: `Week ${week}`, icon: CalendarDays },
   ];
@@ -67,7 +67,7 @@ export function AppLoading() {
               <div className="flex items-center gap-3">
                 <Inbox className="size-6 text-[color:var(--primary-text)] max-[760px]:hidden" />
                 <h1 className="text-[26px] font-[650] tracking-[-0.7px]">
-                  Inbox
+                  Someday
                 </h1>
               </div>
               <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
