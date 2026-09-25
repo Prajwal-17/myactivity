@@ -19,7 +19,13 @@ import {
   Paperclip,
   Trash2,
 } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type WheelEvent as ReactWheelEvent,
+} from 'react';
 import { toast } from 'sonner';
 
 const extensionTypes: Record<string, string> = {
@@ -56,6 +62,195 @@ function contentType(file: File) {
   if (file.type) return file.type;
   const extension = file.name.split('.').at(-1)?.toLowerCase() ?? '';
   return extensionTypes[extension] ?? 'application/octet-stream';
+}
+
+type ImageTransform = { scale: number; x: number; y: number };
+
+const MIN_IMAGE_SCALE = 1;
+const MAX_IMAGE_SCALE = 5;
+
+function ZoomableAttachmentImage({
+  attachment,
+  onClose,
+}: {
+  attachment: Attachment;
+  onClose: () => void;
+}) {
+  const stage = useRef<HTMLDivElement>(null);
+  const image = useRef<HTMLImageElement>(null);
+  const [transform, setTransform] = useState<ImageTransform>({
+    scale: MIN_IMAGE_SCALE,
+    x: 0,
+    y: 0,
+  });
+  const transformRef = useRef(transform);
+  const drag = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    offsetX: number;
+    offsetY: number;
+    moved: boolean;
+    startedOnBackdrop: boolean;
+  } | null>(null);
+  const [isDragging, setIsDragging] = useState(false);
+
+  function updateTransform(next: ImageTransform) {
+    transformRef.current = next;
+    setTransform(next);
+  }
+
+  function clampTransform(next: ImageTransform): ImageTransform {
+    const stageNode = stage.current;
+    const imageNode = image.current;
+    if (!stageNode || !imageNode) return next;
+
+    const maxX = Math.max(
+      0,
+      (imageNode.offsetWidth * next.scale - stageNode.clientWidth) / 2,
+    );
+    const maxY = Math.max(
+      0,
+      (imageNode.offsetHeight * next.scale - stageNode.clientHeight) / 2,
+    );
+    return {
+      ...next,
+      x: Math.min(maxX, Math.max(-maxX, next.x)),
+      y: Math.min(maxY, Math.max(-maxY, next.y)),
+    };
+  }
+
+  function handleWheel(event: ReactWheelEvent<HTMLDivElement>) {
+    event.preventDefault();
+    const stageNode = stage.current;
+    if (!stageNode) return;
+
+    const current = transformRef.current;
+    const deltaUnit =
+      event.deltaMode === 1
+        ? 16
+        : event.deltaMode === 2
+          ? stageNode.clientHeight
+          : 1;
+    const scale = Math.min(
+      MAX_IMAGE_SCALE,
+      Math.max(
+        MIN_IMAGE_SCALE,
+        current.scale * Math.exp(-event.deltaY * deltaUnit * 0.0015),
+      ),
+    );
+    if (scale === current.scale) return;
+    if (scale === MIN_IMAGE_SCALE) {
+      updateTransform({ scale, x: 0, y: 0 });
+      return;
+    }
+
+    const bounds = stageNode.getBoundingClientRect();
+    const pointerX = event.clientX - bounds.left - bounds.width / 2;
+    const pointerY = event.clientY - bounds.top - bounds.height / 2;
+    const ratio = scale / current.scale;
+    updateTransform(
+      clampTransform({
+        scale,
+        x: pointerX - (pointerX - current.x) * ratio,
+        y: pointerY - (pointerY - current.y) * ratio,
+      }),
+    );
+  }
+
+  function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.button !== 0) return;
+    if (
+      event.target === event.currentTarget &&
+      transformRef.current.scale === MIN_IMAGE_SCALE
+    ) {
+      onClose();
+      return;
+    }
+    if (transformRef.current.scale <= MIN_IMAGE_SCALE) return;
+
+    event.currentTarget.setPointerCapture(event.pointerId);
+    drag.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      offsetX: transformRef.current.x,
+      offsetY: transformRef.current.y,
+      moved: false,
+      startedOnBackdrop: event.target === event.currentTarget,
+    };
+    setIsDragging(true);
+  }
+
+  function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    const activeDrag = drag.current;
+    if (!activeDrag || activeDrag.pointerId !== event.pointerId) return;
+
+    const x = event.clientX - activeDrag.startX;
+    const y = event.clientY - activeDrag.startY;
+    if (Math.abs(x) + Math.abs(y) > 3) activeDrag.moved = true;
+    if (activeDrag.moved) {
+      updateTransform(
+        clampTransform({
+          ...transformRef.current,
+          x: activeDrag.offsetX + x,
+          y: activeDrag.offsetY + y,
+        }),
+      );
+    }
+  }
+
+  function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    const activeDrag = drag.current;
+    if (activeDrag?.pointerId !== event.pointerId) return;
+    drag.current = null;
+    setIsDragging(false);
+    if (activeDrag.startedOnBackdrop && !activeDrag.moved) onClose();
+  }
+
+  function handlePointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
+    if (drag.current?.pointerId !== event.pointerId) return;
+    drag.current = null;
+    setIsDragging(false);
+  }
+
+  return (
+    <div
+      ref={stage}
+      className={
+        'absolute inset-0 flex touch-none items-center justify-center overflow-hidden ' +
+        (isDragging ? 'cursor-grabbing' : 'cursor-default')
+      }
+      onWheel={handleWheel}
+      onPointerDown={handlePointerDown}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerCancel={handlePointerCancel}
+    >
+      <img
+        ref={image}
+        src={previewUrl(attachment.id)}
+        alt={attachment.fileName}
+        draggable={false}
+        decoding="async"
+        className={
+          'max-h-full max-w-full select-none object-contain ' +
+          (isDragging
+            ? 'cursor-grabbing transition-none'
+            : transform.scale > MIN_IMAGE_SCALE
+              ? 'cursor-grab transition-transform duration-100'
+              : 'cursor-zoom-in transition-transform duration-100')
+        }
+        style={{
+          transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
+        }}
+        onError={() => {
+          toast.error('Could not load this image.');
+          onClose();
+        }}
+      />
+    </div>
+  );
 }
 
 export function TaskAttachments({
@@ -297,20 +492,14 @@ export function TaskAttachments({
             {viewer ? 'Viewing ' + viewer.fileName : 'Image viewer'}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Press Escape or tap outside the image to close.
+            Scroll to zoom. Drag to move the zoomed image. Press Escape or tap
+            outside the image to close.
           </DialogDescription>
           {viewer && (
-            <img
+            <ZoomableAttachmentImage
               key={viewer.id}
-              src={previewUrl(viewer.id)}
-              alt={viewer.fileName}
-              draggable={false}
-              decoding="async"
-              className="max-h-[100dvh] max-w-[100vw] select-none object-contain"
-              onError={() => {
-                toast.error('Could not load this image.');
-                setViewer(null);
-              }}
+              attachment={viewer}
+              onClose={() => setViewer(null)}
             />
           )}
         </DialogContent>
