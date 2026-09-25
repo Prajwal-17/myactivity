@@ -139,7 +139,7 @@ export function Navigation({
         {!compact && (
           <>
             <span>Add task</span>
-            <Kbd>Q</Kbd>
+            <Kbd>Alt ⇧ N</Kbd>
           </>
         )}
       </Button>
@@ -154,7 +154,7 @@ export function Navigation({
         {!compact && (
           <>
             <span>Search</span>
-            <Kbd>⌘ K</Kbd>
+            <Kbd>Alt ⇧ F</Kbd>
           </>
         )}
       </Button>
@@ -331,7 +331,7 @@ export function Navigation({
         >
           <Keyboard size={16} />
           <span>Keyboard shortcuts</span>
-          <Kbd>?</Kbd>
+          <Kbd>Alt ⇧ /</Kbd>
         </Button>
       )}
       <div className="sidebar-account mt-2 border-t border-[var(--sidebar-border)] pt-2">

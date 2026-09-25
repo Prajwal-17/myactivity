@@ -164,8 +164,6 @@ export default function App() {
   const [dropHint, setDropHint] = useState<HierarchyTarget | null>(null);
   const [dropFeedback, setDropFeedback] = useState<string | null>(null);
   const dragPointer = useRef<{ x: number; y: number } | null>(null);
-  const shortcutChord = useRef<'g' | null>(null);
-  const shortcutChordTimer = useRef<number | undefined>(undefined);
   useEffect(() => {
     const pointer = (event: PointerEvent) => {
       dragPointer.current = { x: event.clientX, y: event.clientY };
@@ -351,9 +349,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
+    function key(event: KeyboardEvent) {
+      const workspaceCommand =
+        event.altKey &&
+        event.shiftKey &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.repeat;
+      if (!workspaceCommand) return;
+
+      if (event.code === 'KeyF') {
+        event.preventDefault();
         if (
           editor ||
           creating ||
@@ -363,61 +369,53 @@ export default function App() {
           sidebar
         )
           return;
-        setSearch((v) => !v);
+        setSearch((open) => !open);
         return;
       }
+
       if (
-        e.target instanceof HTMLElement &&
-        (e.target.matches('input,textarea,select') ||
-          e.target.isContentEditable)
+        event.target instanceof HTMLElement &&
+        (event.target.matches('input,textarea,select') ||
+          event.target.isContentEditable)
       )
         return;
       if (document.querySelector('[role=dialog]')) return;
-      const pressed = e.key.toLowerCase();
-      if (shortcutChord.current === 'g') {
-        shortcutChord.current = null;
-        window.clearTimeout(shortcutChordTimer.current);
-        const destination =
-          pressed === 'i'
-            ? 'inbox'
-            : pressed === 't'
-              ? 'today'
-              : pressed === 'w'
-                ? 'upcoming'
-                : null;
-        if (destination) {
-          e.preventDefault();
-          setSearch(false);
-          useStore.getState().setView(destination);
-        }
-        return;
-      }
-      if (pressed === 'g' && !e.metaKey && !e.ctrlKey && !e.altKey) {
-        e.preventDefault();
-        shortcutChord.current = 'g';
-        window.clearTimeout(shortcutChordTimer.current);
-        shortcutChordTimer.current = window.setTimeout(() => {
-          shortcutChord.current = null;
-        }, 1200);
-        return;
-      }
-      if (e.key === 'q' && !e.metaKey && !e.ctrlKey) {
-        e.preventDefault();
+
+      if (event.code === 'KeyN') {
+        event.preventDefault();
         setInlineAdd(false);
         setCreating(true);
+        return;
       }
-      if (e.key === '[' && !mobile) {
-        e.preventDefault();
+
+      const destination =
+        event.code === 'Digit1'
+          ? 'inbox'
+          : event.code === 'Digit2'
+            ? 'today'
+            : event.code === 'Digit3'
+              ? 'upcoming'
+              : null;
+      if (destination) {
+        event.preventDefault();
+        setSearch(false);
+        useStore.getState().setView(destination);
+        return;
+      }
+
+      if (event.code === 'KeyB' && !mobile) {
+        event.preventDefault();
         setSidebarCollapsed((collapsed) => !collapsed);
+        return;
       }
-      if (e.key === '?') setShortcuts(true);
+
+      if (event.code === 'Slash') {
+        event.preventDefault();
+        setShortcuts(true);
+      }
     }
     if (mode === 'account') window.addEventListener('keydown', key);
-    return () => {
-      window.removeEventListener('keydown', key);
-      window.clearTimeout(shortcutChordTimer.current);
-      shortcutChord.current = null;
-    };
+    return () => window.removeEventListener('keydown', key);
   }, [
     mode,
     editor,
@@ -1123,7 +1121,7 @@ export default function App() {
                       >
                         <Plus size={19} />
                         <span>Add task</span>
-                        <Kbd>Q</Kbd>
+                        <Kbd>Alt ⇧ N</Kbd>
                       </Button>
                     )}
                     {inlineAdd && (
@@ -1294,22 +1292,38 @@ export default function App() {
         <Dialog
           open={shortcuts}
           onOpenChange={setShortcuts}
-          title="Keyboard shortcuts"
+          title="Workspace shortcuts"
         >
-          <div className="shortcut-list [&_>_div]:flex [&_>_div]:items-center [&_>_div]:justify-between [&_>_div]:text-[13px] [&_>_div]:text-[color:var(--secondary-foreground)] [&_>_div]:p-[13px_0] [&_>_div]:[border-bottom:1px_solid_var(--border)] [&_>_div_>_span:last-child]:flex [&_>_div_>_span:last-child]:gap-[4px]">
+          <div className="shortcut-list [&_>_div]:flex [&_>_div]:items-center [&_>_div]:justify-between [&_>_div]:gap-4 [&_>_div]:text-[13px] [&_>_div]:text-[color:var(--secondary-foreground)] [&_>_div]:p-[13px_0] [&_>_div]:[border-bottom:1px_solid_var(--border)] [&_>_div_>_span:last-child]:flex [&_>_div_>_span:last-child]:gap-[4px]">
             <div>
               <span>Add a task</span>
-              <Kbd>Q</Kbd>
+              <span>
+                <Kbd>Alt</Kbd> <Kbd>Shift</Kbd> <Kbd>N</Kbd>
+              </span>
             </div>
             <div>
               <span>Search your workspace</span>
               <span>
-                <Kbd>⌘ / Ctrl</Kbd> <Kbd>K</Kbd>
+                <Kbd>Alt</Kbd> <Kbd>Shift</Kbd> <Kbd>F</Kbd>
               </span>
             </div>
             <div>
-              <span>Close a dialog</span>
-              <Kbd>Esc</Kbd>
+              <span>Open list 1 / 2 / 3</span>
+              <span>
+                <Kbd>Alt</Kbd> <Kbd>Shift</Kbd> <Kbd>1–3</Kbd>
+              </span>
+            </div>
+            <div>
+              <span>Toggle sidebar</span>
+              <span>
+                <Kbd>Alt</Kbd> <Kbd>Shift</Kbd> <Kbd>B</Kbd>
+              </span>
+            </div>
+            <div>
+              <span>Show these shortcuts</span>
+              <span>
+                <Kbd>Alt</Kbd> <Kbd>Shift</Kbd> <Kbd>/</Kbd>
+              </span>
             </div>
             <div>
               <span>Save task changes</span>
@@ -1318,18 +1332,8 @@ export default function App() {
               </span>
             </div>
             <div>
-              <span>Go to Inbox / Today / Week</span>
-              <span>
-                <Kbd>G</Kbd> then <Kbd>I</Kbd>/<Kbd>T</Kbd>/<Kbd>W</Kbd>
-              </span>
-            </div>
-            <div>
-              <span>Toggle sidebar</span>
-              <Kbd>[</Kbd>
-            </div>
-            <div>
-              <span>Show these shortcuts</span>
-              <Kbd>?</Kbd>
+              <span>Close a dialog</span>
+              <Kbd>Esc</Kbd>
             </div>
           </div>
           <div className="shortcut-tip mt-[5px] flex gap-[12px] items-center bg-[var(--card)] p-[14px] rounded-[8px] text-[color:var(--primary-text)] [&_p]:text-[12px] [&_p]:leading-[1.7] [&_p]:text-muted-foreground">
