@@ -1,38 +1,14 @@
-import type { Color } from '@/lib/tasks';
+import { sql } from 'drizzle-orm';
 import {
+  check,
+  type AnySQLiteColumn,
+  index,
+  integer,
+  real,
   sqliteTable,
   text,
-  real,
-  integer,
-  index,
-  type AnySQLiteColumn,
+  uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
-export const tasks = sqliteTable(
-  'tasks',
-  {
-    id: text('id').primaryKey(),
-    week: text('week').notNull(),
-    assignedDate: text('assigned_date'),
-    parentId: text('parent_id').references((): AnySQLiteColumn => tasks.id, {
-      onDelete: 'cascade',
-    }),
-    title: text('title').notNull().default(''),
-    notes: text('notes').notNull().default(''),
-    color: text('color').$type<Color>().notNull().default('none'),
-    position: real('position').notNull().default(0),
-    collapsed: integer('collapsed').notNull().default(0),
-    completedAt: text('completed_at'),
-    completedDate: text('completed_date'),
-    revision: integer('revision').notNull().default(0),
-    lastMutationId: text('last_mutation_id'),
-    createdAt: text('created_at').notNull(),
-    updatedAt: text('updated_at').notNull(),
-  },
-  (table) => [
-    index('idx_tasks_week_position').on(table.week, table.position),
-    index('idx_tasks_parent').on(table.parentId),
-  ],
-);
 
 export const user = sqliteTable('user', {
   id: text('id').primaryKey(),
@@ -45,6 +21,7 @@ export const user = sqliteTable('user', {
   createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
   updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
 });
+
 export const session = sqliteTable(
   'session',
   {
@@ -61,6 +38,7 @@ export const session = sqliteTable(
   },
   (table) => [index('idx_session_user').on(table.userId)],
 );
+
 export const account = sqliteTable(
   'account',
   {
@@ -84,8 +62,15 @@ export const account = sqliteTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
   },
-  (table) => [index('idx_account_user').on(table.userId)],
+  (table) => [
+    index('idx_account_user').on(table.userId),
+    uniqueIndex('account_provider_account_unique').on(
+      table.providerId,
+      table.accountId,
+    ),
+  ],
 );
+
 export const verification = sqliteTable(
   'verification',
   {
@@ -98,6 +83,7 @@ export const verification = sqliteTable(
   },
   (table) => [index('idx_verification_identifier').on(table.identifier)],
 );
+
 export const rateLimit = sqliteTable('rate_limit', {
   id: text('id').primaryKey(),
   key: text('key').notNull().unique(),
@@ -105,16 +91,102 @@ export const rateLimit = sqliteTable('rate_limit', {
   lastRequest: integer('last_request').notNull(),
 });
 
-// Keep metadata until R2 deletion succeeds, even when its task has been deleted.
-export const taskImages = sqliteTable(
-  'task_images',
+export const projects = sqliteTable(
+  'projects',
   {
     id: text('id').primaryKey(),
-    taskId: text('task_id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
-    mime: text('mime').notNull(),
+    color: text('color').notNull(),
+    archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
+    position: real('position').notNull().default(0),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('projects_user_position_created').on(
+      table.userId,
+      table.position,
+      table.createdAt,
+    ),
+    check(
+      'projects_color_valid',
+      sql.raw("color IN ('violet', 'blue', 'green', 'orange', 'rose')"),
+    ),
+    check('projects_name_valid', sql.raw('length(trim(name)) > 0')),
+  ],
+);
+
+export const tasks = sqliteTable(
+  'tasks',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    projectId: text('project_id').references(() => projects.id, {
+      onDelete: 'set null',
+    }),
+    parentId: text('parent_id').references((): AnySQLiteColumn => tasks.id, {
+      onDelete: 'cascade',
+    }),
+    title: text('title').notNull(),
+    notes: text('notes').notNull().default(''),
+    dueDate: text('due_date'),
+    dueTime: text('due_time'),
+    completedAt: text('completed_at'),
+    position: real('position').notNull().default(0),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    index('tasks_user_parent_position_created').on(
+      table.userId,
+      table.parentId,
+      table.position,
+      table.createdAt,
+    ),
+    index('tasks_user_project_parent_position_created').on(
+      table.userId,
+      table.projectId,
+      table.parentId,
+      table.position,
+      table.createdAt,
+    ),
+    check('tasks_title_valid', sql.raw('length(trim(title)) > 0')),
+    check(
+      'tasks_time_requires_date',
+      sql.raw('due_time IS NULL OR due_date IS NOT NULL'),
+    ),
+  ],
+);
+
+export const attachments = sqliteTable(
+  'attachments',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    taskId: text('task_id')
+      .notNull()
+      .references(() => tasks.id, { onDelete: 'cascade' }),
+    objectKey: text('object_key').notNull().unique(),
+    fileName: text('file_name').notNull(),
+    contentType: text('content_type').notNull(),
     size: integer('size').notNull(),
     createdAt: text('created_at').notNull(),
   },
-  (table) => [index('idx_task_images_task').on(table.taskId)],
+  (table) => [
+    index('attachments_user_task_created_id').on(
+      table.userId,
+      table.taskId,
+      table.createdAt,
+      table.id,
+    ),
+    check('attachments_size_valid', sql.raw('size > 0 AND size <= 31457280')),
+    check('attachments_file_name_valid', sql.raw('length(file_name) > 0')),
+  ],
 );

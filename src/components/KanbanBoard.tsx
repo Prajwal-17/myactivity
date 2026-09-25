@@ -1,0 +1,100 @@
+import type { Task } from '@/src/types';
+import type { HierarchyTarget } from '@/src/lib/task-hierarchy';
+import { useDroppable } from '@dnd-kit/core';
+import {
+  SortableContext,
+  verticalListSortingStrategy,
+} from '@dnd-kit/sortable';
+import { AnimatePresence } from 'motion/react';
+import { useState } from 'react';
+import { TaskRow } from './TaskRow';
+import { Button } from './ui/button';
+function Column({
+  id,
+  title,
+  tasks,
+  onEdit,
+  onComplete,
+  dropHint,
+}: {
+  id: string;
+  title: string;
+  tasks: Task[];
+  onEdit: (t: Task) => void;
+  onComplete: (t: Task) => Promise<void>;
+  dropHint?: HierarchyTarget | null;
+}) {
+  const { setNodeRef, isOver } = useDroppable({
+    id: `board:${id}`,
+    data: { kind: 'board', status: id },
+  });
+  const [limit, setLimit] = useState(20);
+  return (
+    <section
+      ref={setNodeRef}
+      className={`board-column bg-[var(--sidebar)] rounded-[12px] p-[12px] min-h-[280px] [transition:background-color_160ms_ease] [&.drag-over]:bg-[var(--accent)] [&_>_h2]:flex [&_>_h2]:gap-[10px] [&_>_h2]:text-[13px] [&_>_h2]:font-[550] [&_>_h2]:m-[4px_2px_14px] [&_>_h2_span]:text-muted-foreground [&_>_h2_span]:[font-variant-numeric:tabular-nums] [&_.sortable-task]:bg-background [&_.sortable-task]:mb-[8px] [&_.sortable-task]:rounded-[8px] [&_.sortable-task]:p-[2px_8px] [&_.task-row]:grid-cols-[18px_minmax(0,_1fr)_24px] [&_.task-row]:gap-[8px] [&_.task-row]:border-0 [&_.task-row]:py-2 [&_.task-heading]:flex-wrap [&_.task-heading]:gap-x-2 [&_.task-main]:min-h-6 [&_.task-main]:flex-none [&_.task-main]:max-w-[calc(100%-36px)] [&_.task-name]:whitespace-normal [&_.task-meta]:ml-0 [&_.task-meta]:min-h-5 [&_.task-meta]:w-full [&_.task-meta]:max-w-none [&_.task-meta]:flex-row [&_.task-meta]:items-center [&_.task-meta]:justify-start [&_.task-meta]:gap-3 [&_.task-meta]:pl-0 [&_.project-tag]:leading-5 max-[760px]:[flex:0_0_84%] max-[760px]:[scroll-snap-align:center] max-[760px]:min-w-0 max-[760px]:min-h-[360px] motion-reduce:[transition:none] ${isOver ? 'drag-over' : ''}`}
+    >
+      <h2>
+        {title}
+        <span>{tasks.length}</span>
+      </h2>
+      <SortableContext
+        items={tasks.slice(0, limit).map((t) => t.id)}
+        strategy={verticalListSortingStrategy}
+      >
+        <AnimatePresence initial={false}>
+          {tasks.slice(0, limit).map((t) => (
+            <TaskRow
+              key={t.id}
+              task={t}
+              onEdit={() => onEdit(t)}
+              onComplete={() => onComplete(t)}
+              draggable
+              dropHint={dropHint}
+              board
+            />
+          ))}
+        </AnimatePresence>
+      </SortableContext>
+      {!tasks.length && (
+        <p className="board-empty text-[12px] text-muted-foreground [text-align:center] p-[26px_0]">
+          Drop a task here
+        </p>
+      )}
+      {tasks.length > limit && (
+        <Button variant="ghost" onClick={() => setLimit(limit + 20)}>
+          Show more
+        </Button>
+      )}
+    </section>
+  );
+}
+export function KanbanBoard({
+  tasks,
+  onEdit,
+  onComplete,
+  dropHint,
+}: {
+  tasks: Task[];
+  onEdit: (t: Task) => void;
+  onComplete: (t: Task) => Promise<void>;
+  dropHint?: HierarchyTarget | null;
+}) {
+  return (
+    <div className="kanban-board grid grid-cols-2 gap-[14px] mt-[26px] max-[760px]:flex max-[760px]:[overflow-x:auto] max-[760px]:[scroll-snap-type:x_mandatory] max-[760px]:m-[0_-16px] max-[760px]:p-[4px_16px_18px] max-[760px]:gap-[12px]">
+      {[
+        { id: 'todo', title: 'To do' },
+        { id: 'done', title: 'Done' },
+      ].map((c) => (
+        <Column
+          key={c.id}
+          {...c}
+          tasks={tasks.filter((t) => (c.id === 'done' ? t.done : !t.done))}
+          onEdit={onEdit}
+          onComplete={onComplete}
+          dropHint={dropHint}
+        />
+      ))}
+    </div>
+  );
+}

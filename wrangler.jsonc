@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "todo",
+  "name": "todo-v2",
   "main": "vinext/server/fetch-handler",
   "compatibility_date": "2026-05-15",
   "compatibility_flags": ["nodejs_compat"],
@@ -8,14 +8,14 @@
     {
       "binding": "DB",
       "database_name": "todo",
-      "database_id": "df6f1cd1-0aa6-437c-a1ba-3315e9e1e4bb",
+      "database_id": "8d5ca889-b575-498c-aa1a-0e3a9475d0ee",
       "migrations_dir": "drizzle",
-      "remote": true,
+      "remote": false,
     },
   ],
   "r2_buckets": [
     {
-      "binding": "IMAGES",
+      "binding": "FILES",
       "bucket_name": "todo-images",
     },
   ],
@@ -31,6 +31,6 @@
       "https://todo.prajwal.sh",
       "https://todo.prajwalreddy-dev.workers.dev",
     ],
-    "OWNER_EMAIL": "prajwalreddy.dev@gmail.com",
+    "OWNER_EMAILS": "prajwalreddy.dev@gmail.com",
   },
 }
