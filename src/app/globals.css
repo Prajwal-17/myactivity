@@ -144,6 +144,10 @@ a {
 .task-dialog {
   overflow: hidden !important;
 }
+.task-dialog [data-slot='input'],
+.task-dialog [data-slot='textarea'] {
+  background: transparent;
+}
 @media (max-width: 760px) {
   [data-slot='dialog-content'][data-mobile-fullscreen='true'] {
     max-height: none;
