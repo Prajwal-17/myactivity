@@ -158,8 +158,10 @@ export function TaskEditor({
       open={open}
       onOpenChange={(next) => !next && onClose()}
       title={task ? 'Task details' : 'New task'}
-      className="task-dialog h-[min(85dvh,760px)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[900px] [&_>_[data-slot=dialog-header]]:shrink-0 [&_>_[data-slot=dialog-header]]:border-b [&_>_[data-slot=dialog-header]]:border-border/80 [&_>_[data-slot=dialog-header]]:px-7 [&_>_[data-slot=dialog-header]]:py-4 [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-[13px] [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:font-medium [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-muted-foreground max-[760px]:h-dvh max-[760px]:max-h-none max-[760px]:w-screen max-[760px]:[&_[data-slot=dialog-close]]:top-[calc(env(safe-area-inset-top)+14px)] max-[760px]:[&_>_[data-slot=dialog-header]]:px-5 max-[760px]:[&_>_[data-slot=dialog-header]]:pb-3.5 max-[760px]:[&_>_[data-slot=dialog-header]]:pt-[calc(env(safe-area-inset-top)+16px)]"
-      mobileFullscreen={mobile}
+      className="task-dialog h-[min(85dvh,760px)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 min-[761px]:max-w-[900px] [&_>_[data-slot=dialog-header]]:shrink-0 [&_>_[data-slot=dialog-header]]:border-b [&_>_[data-slot=dialog-header]]:border-border/80 [&_>_[data-slot=dialog-header]]:px-7 [&_>_[data-slot=dialog-header]]:py-4 [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-[13px] [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:font-medium [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-muted-foreground max-[760px]:h-dvh max-[760px]:max-h-none max-[760px]:w-screen max-[760px]:[&_[data-slot=dialog-close]]:top-[calc(env(safe-area-inset-top)+14px)] max-[760px]:[&_>_[data-slot=dialog-header]]:px-5 max-[760px]:[&_>_[data-slot=dialog-header]]:pb-3.5 max-[760px]:[&_>_[data-slot=dialog-header]]:pt-[calc(env(safe-area-inset-top)+16px)]"
+      mobileDrawer={mobile}
+      mobileDrawerExpandable={mobile}
+      mobileBodyClassName="flex min-h-0 flex-col overflow-hidden p-0"
     >
       <form
         ref={form}
@@ -167,7 +169,7 @@ export function TaskEditor({
         autoComplete="off"
         className="task-editor-form flex min-h-0 flex-1 flex-col overflow-hidden"
       >
-        <div className="task-editor-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] sm:grid sm:grid-cols-[minmax(0,1fr)_238px]">
+        <div className="task-editor-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] min-[761px]:grid min-[761px]:grid-cols-[minmax(0,1fr)_238px]">
           <main className="min-w-0 px-7 py-6 max-[760px]:px-5 max-[760px]:py-5">
             <Label htmlFor="task-title" className="sr-only">
               Task name
@@ -316,7 +318,7 @@ export function TaskEditor({
           </main>
 
           <aside
-            className="border-l border-border/70 bg-background/25 px-5 py-5 sm:min-h-full max-[760px]:border-t max-[760px]:border-l-0 max-[760px]:bg-transparent max-[760px]:px-5 max-[760px]:py-4"
+            className="border-l border-border/70 bg-background/25 px-5 py-5 min-[761px]:min-h-full max-[760px]:border-t max-[760px]:border-l-0 max-[760px]:bg-transparent max-[760px]:px-5 max-[760px]:py-4"
             aria-label="Task plan"
           >
             <h3 className="text-[12px] font-medium text-muted-foreground">
@@ -361,7 +363,7 @@ export function TaskEditor({
           </aside>
         </div>
 
-        <div className="task-editor-actions z-10 flex shrink-0 items-center gap-1.5 border-t border-border/80 bg-popover px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-7">
+        <div className="task-editor-actions z-10 flex shrink-0 items-center gap-1.5 border-t border-border/80 bg-popover px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))] min-[761px]:px-7">
           {task && (
             <Button
               variant="ghost"
@@ -391,7 +393,7 @@ export function TaskEditor({
               <span className="max-[480px]:sr-only">Duplicate</span>
             </Button>
           )}
-          <span className="hidden text-[11px] text-muted-foreground sm:inline">
+          <span className="hidden text-[11px] text-muted-foreground min-[761px]:inline">
             Ctrl/⌘ Enter
           </span>
           <Button

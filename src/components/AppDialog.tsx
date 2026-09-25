@@ -15,7 +15,7 @@ import {
 } from '@/src/components/ui/sheet';
 import { ArrowsInSimple, ArrowsOutSimple, X } from '@/src/components/ui/icons';
 import { cn } from '@/src/lib/utils';
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
 import { Button } from './ui/button';
 export function AppDialog({
   open,
@@ -49,14 +49,67 @@ export function AppDialog({
     ? mobileDrawerExpanded
     : internalExpanded;
   const setDrawerExpanded = onMobileDrawerExpandedChange ?? setInternalExpanded;
+  const drawerGesture = useRef<{
+    pointerId: number;
+    startY: number;
+    startHeight: number;
+  } | null>(null);
+  const [drawerDragHeight, setDrawerDragHeight] = useState<number | null>(null);
+
+  function beginDrawerGesture(event: PointerEvent<HTMLDivElement>) {
+    if (!mobileDrawerExpandable || event.button !== 0) return;
+    const drawer = event.currentTarget.closest<HTMLElement>(
+      '[data-slot="sheet-content"]',
+    );
+    if (!drawer) return;
+    drawerGesture.current = {
+      pointerId: event.pointerId,
+      startY: event.clientY,
+      startHeight: drawer.getBoundingClientRect().height,
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function moveDrawerGesture(event: PointerEvent<HTMLDivElement>) {
+    const gesture = drawerGesture.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    const delta = event.clientY - gesture.startY;
+    const minimumHeight = window.innerHeight * 0.54;
+    setDrawerDragHeight(
+      Math.min(
+        window.innerHeight,
+        Math.max(minimumHeight, gesture.startHeight - delta),
+      ),
+    );
+  }
+
+  function finishDrawerGesture(
+    event: PointerEvent<HTMLDivElement>,
+    cancelled = false,
+  ) {
+    const gesture = drawerGesture.current;
+    if (!gesture || gesture.pointerId !== event.pointerId) return;
+    const delta = event.clientY - gesture.startY;
+    if (!cancelled) {
+      if (!drawerExpanded && delta < -56) setDrawerExpanded(true);
+      if (drawerExpanded && delta > 56) setDrawerExpanded(false);
+    }
+    drawerGesture.current = null;
+    setDrawerDragHeight(null);
+    if (event.currentTarget.hasPointerCapture(event.pointerId))
+      event.currentTarget.releasePointerCapture(event.pointerId);
+  }
 
   if (mobileDrawer)
     return (
       <Sheet
         open={open}
         onOpenChange={(next) => {
-          if (!next && !onMobileDrawerExpandedChange) {
-            setInternalExpanded(false);
+          if (!next) {
+            drawerGesture.current = null;
+            setDrawerDragHeight(null);
+            setDrawerExpanded(false);
           }
           onOpenChange(next);
         }}
@@ -65,14 +118,29 @@ export function AppDialog({
           side="bottom"
           showCloseButton={false}
           data-expanded={drawerExpanded || undefined}
-          className={`task-mobile-drawer min-h-[54dvh] gap-0 overflow-hidden border-x-0 border-b-0 bg-popover p-0 outline-none [&_.task-composer]:rounded-none [&_.task-composer]:border-0 [&_.task-composer]:bg-transparent [&_.task-composer]:shadow-none [&[data-expanded=true]_.task-notes]:max-h-[45dvh] [&[data-expanded=true]_.task-composer-notes]:max-h-[40dvh] ${drawerExpanded ? 'h-dvh max-h-none rounded-none border-t-0' : 'max-h-[92dvh] rounded-t-[18px]'}`}
+          className={`task-mobile-drawer gap-0 transition-[height,border-radius] duration-200 motion-reduce:transition-none overflow-hidden border-x-0 border-b-0 bg-popover p-0 outline-none [&_.task-composer]:rounded-none [&_.task-composer]:border-0 [&_.task-composer]:bg-transparent [&_.task-composer]:shadow-none [&[data-expanded=true]_.task-notes]:max-h-[45dvh] [&[data-expanded=true]_.task-composer-notes]:max-h-[40dvh] ${drawerExpanded ? 'h-dvh max-h-none rounded-none border-t-0' : mobileDrawerExpandable ? 'h-[82dvh] max-h-[92dvh] rounded-t-[18px]' : 'min-h-[54dvh] max-h-[92dvh] rounded-t-[18px]'}`}
+          style={
+            drawerDragHeight === null
+              ? undefined
+              : {
+                  height: drawerDragHeight + 'px',
+                  maxHeight: '100dvh',
+                  transition: 'none',
+                }
+          }
         >
-          {!drawerExpanded && (
+          <div
+            className={`flex h-5 shrink-0 items-center justify-center ${mobileDrawerExpandable ? 'cursor-ns-resize touch-none select-none' : ''}`}
+            aria-hidden="true"
+            onPointerDown={beginDrawerGesture}
+            onPointerMove={moveDrawerGesture}
+            onPointerUp={(event) => finishDrawerGesture(event)}
+            onPointerCancel={(event) => finishDrawerGesture(event, true)}
+          >
             <div
-              className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-input"
-              aria-hidden="true"
+              className={`h-1 w-9 rounded-full ${drawerExpanded ? 'bg-input/70' : 'bg-input'}`}
             />
-          )}
+          </div>
           <SheetHeader className="shrink-0 flex-row items-start gap-3 border-b border-border px-5 py-3 text-left">
             <div className="min-w-0 flex-1 py-1">
               <SheetTitle className="truncate text-[16px] font-semibold tracking-[-0.2px]">
