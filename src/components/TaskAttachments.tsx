@@ -93,6 +93,23 @@ function ZoomableAttachmentImage({
     moved: boolean;
     startedOnBackdrop: boolean;
   } | null>(null);
+  const touchPoints = useRef(new Map<number, { x: number; y: number }>());
+  const touchPan = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    offsetX: number;
+    offsetY: number;
+    moved: boolean;
+    startedOnBackdrop: boolean;
+  } | null>(null);
+  const pinch = useRef<{
+    pointerIds: [number, number];
+    distance: number;
+    scale: number;
+    imageX: number;
+    imageY: number;
+  } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
   function updateTransform(next: ImageTransform) {
@@ -158,7 +175,81 @@ function ZoomableAttachmentImage({
     );
   }
 
+  function stagePoint(clientX: number, clientY: number) {
+    const bounds = stage.current?.getBoundingClientRect();
+    if (!bounds) return null;
+    return {
+      x: clientX - bounds.left - bounds.width / 2,
+      y: clientY - bounds.top - bounds.height / 2,
+    };
+  }
+
+  function startTouchPan(
+    pointerId: number,
+    point: { x: number; y: number },
+    startedOnBackdrop = false,
+  ) {
+    const current = transformRef.current;
+    touchPan.current = {
+      pointerId,
+      startX: point.x,
+      startY: point.y,
+      offsetX: current.x,
+      offsetY: current.y,
+      moved: false,
+      startedOnBackdrop,
+    };
+    setIsDragging(current.scale > MIN_IMAGE_SCALE);
+  }
+
+  function startPinch() {
+    const points = Array.from(touchPoints.current.entries()).slice(0, 2);
+    if (points.length < 2) return;
+    const [[firstId, first], [secondId, second]] = points;
+    const firstPoint = stagePoint(first.x, first.y);
+    const secondPoint = stagePoint(second.x, second.y);
+    if (!firstPoint || !secondPoint) return;
+
+    const midpoint = {
+      x: (firstPoint.x + secondPoint.x) / 2,
+      y: (firstPoint.y + secondPoint.y) / 2,
+    };
+    const current = transformRef.current;
+    pinch.current = {
+      pointerIds: [firstId, secondId],
+      distance: Math.max(1, Math.hypot(first.x - second.x, first.y - second.y)),
+      scale: current.scale,
+      imageX: (midpoint.x - current.x) / current.scale,
+      imageY: (midpoint.y - current.y) / current.scale,
+    };
+    touchPan.current = null;
+    setIsDragging(true);
+  }
+
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch') {
+      event.currentTarget.setPointerCapture(event.pointerId);
+      touchPoints.current.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
+
+      if (touchPoints.current.size >= 2) {
+        pinch.current = null;
+        startPinch();
+      } else {
+        const startedOnBackdrop = event.target === event.currentTarget;
+        if (transformRef.current.scale > MIN_IMAGE_SCALE || startedOnBackdrop) {
+          startTouchPan(
+            event.pointerId,
+            { x: event.clientX, y: event.clientY },
+            startedOnBackdrop,
+          );
+        }
+      }
+      return;
+    }
+
     if (event.button !== 0) return;
     if (
       event.target === event.currentTarget &&
@@ -183,6 +274,64 @@ function ZoomableAttachmentImage({
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch') {
+      if (!touchPoints.current.has(event.pointerId)) return;
+      touchPoints.current.set(event.pointerId, {
+        x: event.clientX,
+        y: event.clientY,
+      });
+
+      const activePinch = pinch.current;
+      if (activePinch) {
+        const first = touchPoints.current.get(activePinch.pointerIds[0]);
+        const second = touchPoints.current.get(activePinch.pointerIds[1]);
+        if (!first || !second) return;
+        const midpoint = stagePoint(
+          (first.x + second.x) / 2,
+          (first.y + second.y) / 2,
+        );
+        if (!midpoint) return;
+
+        const scale = Math.min(
+          MAX_IMAGE_SCALE,
+          Math.max(
+            MIN_IMAGE_SCALE,
+            activePinch.scale *
+              (Math.hypot(first.x - second.x, first.y - second.y) /
+                activePinch.distance),
+          ),
+        );
+        if (scale === MIN_IMAGE_SCALE) {
+          updateTransform({ scale, x: 0, y: 0 });
+        } else {
+          updateTransform(
+            clampTransform({
+              scale,
+              x: midpoint.x - activePinch.imageX * scale,
+              y: midpoint.y - activePinch.imageY * scale,
+            }),
+          );
+        }
+        return;
+      }
+
+      const activePan = touchPan.current;
+      if (!activePan || activePan.pointerId !== event.pointerId) return;
+      const x = event.clientX - activePan.startX;
+      const y = event.clientY - activePan.startY;
+      if (Math.abs(x) + Math.abs(y) > 3) activePan.moved = true;
+      if (activePan.moved && transformRef.current.scale > MIN_IMAGE_SCALE) {
+        updateTransform(
+          clampTransform({
+            ...transformRef.current,
+            x: activePan.offsetX + x,
+            y: activePan.offsetY + y,
+          }),
+        );
+      }
+      return;
+    }
+
     const activeDrag = drag.current;
     if (!activeDrag || activeDrag.pointerId !== event.pointerId) return;
 
@@ -201,6 +350,36 @@ function ZoomableAttachmentImage({
   }
 
   function handlePointerUp(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch') {
+      const activePan = touchPan.current;
+      touchPoints.current.delete(event.pointerId);
+      pinch.current = null;
+
+      const remaining = Array.from(touchPoints.current.entries());
+      if (remaining.length >= 2) {
+        startPinch();
+      } else if (remaining.length === 1) {
+        const [pointerId, point] = remaining[0];
+        if (transformRef.current.scale > MIN_IMAGE_SCALE) {
+          startTouchPan(pointerId, point);
+        } else {
+          touchPan.current = null;
+          setIsDragging(false);
+        }
+      } else {
+        touchPan.current = null;
+        setIsDragging(false);
+        if (
+          activePan?.pointerId === event.pointerId &&
+          activePan.startedOnBackdrop &&
+          !activePan.moved
+        ) {
+          onClose();
+        }
+      }
+      return;
+    }
+
     const activeDrag = drag.current;
     if (activeDrag?.pointerId !== event.pointerId) return;
     drag.current = null;
@@ -209,6 +388,27 @@ function ZoomableAttachmentImage({
   }
 
   function handlePointerCancel(event: ReactPointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch') {
+      touchPoints.current.delete(event.pointerId);
+      pinch.current = null;
+      const remaining = Array.from(touchPoints.current.entries());
+      if (remaining.length >= 2) {
+        startPinch();
+      } else if (remaining.length === 1) {
+        const [pointerId, point] = remaining[0];
+        if (transformRef.current.scale > MIN_IMAGE_SCALE) {
+          startTouchPan(pointerId, point);
+        } else {
+          touchPan.current = null;
+          setIsDragging(false);
+        }
+      } else {
+        touchPan.current = null;
+        setIsDragging(false);
+      }
+      return;
+    }
+
     if (drag.current?.pointerId !== event.pointerId) return;
     drag.current = null;
     setIsDragging(false);
@@ -492,7 +692,8 @@ export function TaskAttachments({
             {viewer ? 'Viewing ' + viewer.fileName : 'Image viewer'}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Scroll to zoom. Drag to move the zoomed image. Press Escape or tap
+            Use the mouse wheel or pinch with two fingers to zoom. Drag with the
+            mouse or one finger to move the zoomed image. Press Escape or tap
             outside the image to close.
           </DialogDescription>
           {viewer && (
