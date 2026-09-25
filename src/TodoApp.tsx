@@ -278,14 +278,14 @@ export default function App() {
     placement: HierarchyTarget | null,
   ) {
     const over = event.over;
-    if (!over) return 'Choose a destination';
+    if (!over) return null;
     const kind = over.data.current?.kind;
     const sourceTask = tasks.find(
       (task) => task.id === String(event.active.id),
     );
     if (placement?.kind === 'task') {
       const target = tasks.find((task) => task.id === placement.taskId);
-      if (!target) return 'Choose a destination';
+      if (!target) return null;
       if (placement.placement === 'inside')
         return `Add as a subtask of ${target.title}`;
       if (
@@ -318,7 +318,7 @@ export default function App() {
       const projectId = over.data.current?.projectId as string | null;
       return `Move to ${projects.find((project) => project.id === projectId)?.name || 'Inbox'}`;
     }
-    return 'Choose a destination';
+    return null;
   }
   function updateDropFeedback(event: DragMoveEvent | DragEndEvent) {
     const placement = placementFor(event);
@@ -1138,20 +1138,23 @@ export default function App() {
               <Layers className="size-4" />
               <span className="min-w-0 flex-1 truncate">{draggingTitle}</span>
             </div>
-            {dropHint ? (
-              <output className="sr-only" aria-live="polite" aria-atomic="true">
-                {dropFeedback}
-              </output>
-            ) : (
-              dropFeedback && (
+            {dropFeedback &&
+              (dropHint ? (
+                <output
+                  className="sr-only"
+                  aria-live="polite"
+                  aria-atomic="true"
+                >
+                  {dropFeedback}
+                </output>
+              ) : (
                 <div className="flex min-w-0 items-center gap-2 text-[11px] leading-4 text-muted-foreground">
                   <span className="size-2 shrink-0 rounded-full bg-[var(--primary-text)]" />
                   <span className="min-w-0 flex-1 truncate" aria-live="polite">
                     {dropFeedback}
                   </span>
                 </div>
-              )
-            )}
+              ))}
           </div>
         )}
       </DragOverlay>
