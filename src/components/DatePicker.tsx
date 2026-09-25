@@ -71,7 +71,7 @@ export function DatePicker({
         sideOffset={8}
         collisionPadding={12}
         sticky="always"
-        className="max-h-[calc(100dvh-24px)] w-[min(300px,calc(100vw-24px))] overflow-y-auto overscroll-contain p-0"
+        className="max-h-[var(--radix-popover-content-available-height)] w-[min(300px,calc(100vw-24px))] overflow-y-auto overscroll-contain p-0"
         aria-label="Choose date"
       >
         <div className="grid grid-cols-4 gap-1 border-b border-border p-2">

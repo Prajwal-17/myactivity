@@ -65,46 +65,48 @@ export function TaskSchedule({
         sideOffset={8}
         collisionPadding={12}
         sticky="always"
-        className="max-h-[calc(100dvh-24px)] w-[min(310px,calc(100vw-24px))] overflow-y-auto overscroll-contain p-0"
+        className="flex max-h-[min(600px,var(--radix-popover-content-available-height))] w-[min(310px,calc(100vw-24px))] flex-col overflow-hidden p-0"
         aria-label={`Schedule ${task.title}`}
       >
-        <div className="border-b border-border px-3 py-2.5">
+        <div className="shrink-0 border-b border-border px-3 py-2.5">
           <p className="text-[13px] font-medium text-foreground">Schedule</p>
           <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
             {date ? dateLabel(date) : 'No date selected'}
             {date && time ? ` at ${formatTime(time)}` : ''}
           </p>
         </div>
-        <div className="grid grid-cols-4 gap-1 border-b border-border p-2">
-          {shortcuts.map((shortcut) => (
-            <Button
-              key={shortcut.label}
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-9 min-w-0 flex-col justify-center gap-0.5 px-1 text-[10px] font-normal text-muted-foreground hover:text-foreground"
-              onClick={() => {
-                setDate(shortcut.value);
-                if (!shortcut.value) setTime('');
-              }}
-            >
-              <shortcut.icon className="size-3.5" />
-              {shortcut.label}
-            </Button>
-          ))}
+        <div className="min-h-0 overflow-y-auto overscroll-contain">
+          <div className="grid grid-cols-4 gap-1 border-b border-border p-2">
+            {shortcuts.map((shortcut) => (
+              <Button
+                key={shortcut.label}
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="h-9 min-w-0 flex-col justify-center gap-0.5 px-1 text-[10px] font-normal text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  setDate(shortcut.value);
+                  if (!shortcut.value) setTime('');
+                }}
+              >
+                <shortcut.icon className="size-3.5" />
+                {shortcut.label}
+              </Button>
+            ))}
+          </div>
+          <Calendar
+            mode="single"
+            selected={date ? calendarDate(date) : undefined}
+            defaultMonth={date ? calendarDate(date) : undefined}
+            onSelect={(next) => next && setDate(calendarDayKey(next))}
+            className="mx-auto max-[340px]:[--cell-size:--spacing(7)]"
+          />
+          <div className="flex min-w-0 items-center gap-2 border-t border-border px-3 py-2.5">
+            <Clock className="size-4 text-muted-foreground" />
+            <TimePicker value={time} onChange={setTime} disabled={!date} />
+          </div>
         </div>
-        <Calendar
-          mode="single"
-          selected={date ? calendarDate(date) : undefined}
-          defaultMonth={date ? calendarDate(date) : undefined}
-          onSelect={(next) => next && setDate(calendarDayKey(next))}
-          className="mx-auto max-[340px]:[--cell-size:--spacing(7)]"
-        />
-        <div className="flex min-w-0 items-center gap-2 border-t border-border px-3 py-2.5">
-          <Clock className="size-4 text-muted-foreground" />
-          <TimePicker value={time} onChange={setTime} disabled={!date} />
-        </div>
-        <div className="flex items-center justify-end gap-2 border-t border-border bg-card/50 px-3 py-2.5">
+        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card/50 px-3 py-2.5">
           <Button
             type="button"
             variant="ghost"
