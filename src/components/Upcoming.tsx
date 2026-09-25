@@ -370,68 +370,70 @@ export function Upcoming({
           </Button>
         </div>
       </div>
-      <fieldset className="m-0 mt-1 grid min-w-0 grid-cols-7 gap-1 border-0 p-0 max-[760px]:gap-0.5 max-[390px]:-mx-2 max-[390px]:gap-0">
-        <legend className="sr-only">
-          Week of{' '}
-          {dateObject(dates[0]).toLocaleDateString(undefined, {
-            dateStyle: 'long',
-            timeZone: APP_TIME_ZONE,
+      {layout === 'list' && (
+        <fieldset className="m-0 mt-1 grid min-w-0 grid-cols-7 gap-1 border-0 p-0 max-[760px]:gap-0.5 max-[390px]:-mx-2 max-[390px]:gap-0">
+          <legend className="sr-only">
+            Week of{' '}
+            {dateObject(dates[0]).toLocaleDateString(undefined, {
+              dateStyle: 'long',
+              timeZone: APP_TIME_ZONE,
+            })}
+          </legend>
+          {dates.map((date, index) => {
+            const weekday = dateObject(date).toLocaleDateString(undefined, {
+              weekday: 'short',
+              timeZone: APP_TIME_ZONE,
+            });
+            const taskCount = tasks.filter(
+              (task) => !task.done && task.date === date,
+            ).length;
+            const currentDate = date === today;
+            const activeDate = date === selected;
+            return (
+              <Button
+                key={date}
+                ref={(element) => {
+                  dayButtons.current[index] = element;
+                }}
+                data-week-date={date}
+                variant="ghost"
+                className={`relative h-11 min-h-10 w-full min-w-0 flex-col gap-0 rounded-md px-1 text-muted-foreground ${activeDate ? 'bg-[var(--primary-soft)] text-[var(--primary-text)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary-text)]' : 'hover:bg-accent hover:text-foreground'} ${currentDate && !activeDate ? 'text-foreground' : ''}`}
+                aria-label={`${weekday}, ${dateObject(date).toLocaleDateString(undefined, { dateStyle: 'long', timeZone: APP_TIME_ZONE })}, ${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`}
+                aria-pressed={activeDate}
+                aria-current={currentDate ? 'date' : undefined}
+                onClick={() => onSelect(date)}
+                onKeyDown={(event) => {
+                  const offset =
+                    event.key === 'ArrowRight'
+                      ? 1
+                      : event.key === 'ArrowLeft'
+                        ? -1
+                        : 0;
+                  if (!offset) return;
+                  event.preventDefault();
+                  const next = shiftDay(date, offset);
+                  onSelect(next);
+                  const nextIndex = (dateObject(next).getDay() + 6) % 7;
+                  requestAnimationFrame(() =>
+                    dayButtons.current[nextIndex]?.focus(),
+                  );
+                }}
+              >
+                <span className="text-[10px] font-medium leading-4">
+                  {weekday}
+                </span>
+                <span className="text-[13px] font-semibold leading-4 tabular-nums">
+                  {Number(date.slice(-2))}
+                </span>
+                <span
+                  aria-hidden="true"
+                  className={`absolute bottom-0.5 size-1 rounded-full ${taskCount ? 'bg-[var(--primary-text)]' : 'bg-transparent'}`}
+                />
+              </Button>
+            );
           })}
-        </legend>
-        {dates.map((date, index) => {
-          const weekday = dateObject(date).toLocaleDateString(undefined, {
-            weekday: 'short',
-            timeZone: APP_TIME_ZONE,
-          });
-          const taskCount = tasks.filter(
-            (task) => !task.done && task.date === date,
-          ).length;
-          const currentDate = date === today;
-          const activeDate = date === selected;
-          return (
-            <Button
-              key={date}
-              ref={(element) => {
-                dayButtons.current[index] = element;
-              }}
-              data-week-date={date}
-              variant="ghost"
-              className={`relative h-11 min-h-10 w-full min-w-0 flex-col gap-0 rounded-md px-1 text-muted-foreground ${activeDate ? 'bg-[var(--primary-soft)] text-[var(--primary-text)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary-text)]' : 'hover:bg-accent hover:text-foreground'} ${currentDate && !activeDate ? 'text-foreground' : ''}`}
-              aria-label={`${weekday}, ${dateObject(date).toLocaleDateString(undefined, { dateStyle: 'long', timeZone: APP_TIME_ZONE })}, ${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`}
-              aria-pressed={activeDate}
-              aria-current={currentDate ? 'date' : undefined}
-              onClick={() => onSelect(date)}
-              onKeyDown={(event) => {
-                const offset =
-                  event.key === 'ArrowRight'
-                    ? 1
-                    : event.key === 'ArrowLeft'
-                      ? -1
-                      : 0;
-                if (!offset) return;
-                event.preventDefault();
-                const next = shiftDay(date, offset);
-                onSelect(next);
-                const nextIndex = (dateObject(next).getDay() + 6) % 7;
-                requestAnimationFrame(() =>
-                  dayButtons.current[nextIndex]?.focus(),
-                );
-              }}
-            >
-              <span className="text-[10px] font-medium leading-4">
-                {weekday}
-              </span>
-              <span className="text-[13px] font-semibold leading-4 tabular-nums">
-                {Number(date.slice(-2))}
-              </span>
-              <span
-                aria-hidden="true"
-                className={`absolute bottom-0.5 size-1 rounded-full ${taskCount ? 'bg-[var(--primary-text)]' : 'bg-transparent'}`}
-              />
-            </Button>
-          );
-        })}
-      </fieldset>
+        </fieldset>
+      )}
       {layout === 'board' ? (
         <div
           ref={boardRef}
