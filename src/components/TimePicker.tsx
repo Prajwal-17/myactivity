@@ -1,5 +1,8 @@
-import { X } from '@/src/components/ui/icons';
+import { Clock, X } from '@/src/components/ui/icons';
+import { formatTime } from '@/src/lib/dates';
+import { cn } from '@/src/lib/utils';
 import { Button } from './ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import {
   Select,
   SelectTrigger,
@@ -11,10 +14,14 @@ export function TimePicker({
   value,
   onChange,
   disabled = false,
+  className,
+  compact = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
+  className?: string;
+  compact?: boolean;
 }) {
   const [storedHour, minute] = value ? value.split(':') : [];
   const hour24 = storedHour ? Number(storedHour) : null;
@@ -26,8 +33,10 @@ export function TimePicker({
     const next = base + (nextPeriod === 'PM' ? 12 : 0);
     onChange(`${String(next).padStart(2, '0')}:${minute || '00'}`);
   }
-  return (
-    <fieldset className="flex min-w-0 items-center gap-1">
+  const controls = (
+    <fieldset
+      className={cn('flex min-w-0 items-center gap-1', !compact && className)}
+    >
       <legend className="sr-only">Task time</legend>
       <Select
         disabled={disabled}
@@ -112,5 +121,35 @@ export function TimePicker({
         </Button>
       )}
     </fieldset>
+  );
+
+  if (!compact) return controls;
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          className={cn('justify-start', className)}
+          aria-label={value ? `Task time: ${formatTime(value)}` : 'Set time'}
+        >
+          <Clock className="size-3.5" />
+          {value ? formatTime(value) : 'Set time'}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        side="bottom"
+        align="start"
+        sideOffset={6}
+        collisionPadding={12}
+        className="w-[min(272px,calc(100vw-24px))] p-3"
+        aria-label="Choose task time"
+      >
+        <p className="mb-2 text-[12px] font-medium">Choose a time</p>
+        {controls}
+      </PopoverContent>
+    </Popover>
   );
 }

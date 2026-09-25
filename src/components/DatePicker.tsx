@@ -16,6 +16,7 @@ import {
   shiftDay,
   weekStart,
 } from '@/src/lib/dates';
+import { cn } from '@/src/lib/utils';
 import { Button } from './ui/button';
 import { Calendar } from './ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -25,12 +26,14 @@ export function DatePicker({
   label = 'Task date',
   heading = false,
   clearable = true,
+  className,
 }: {
   value: string;
   onChange: (value: string) => void;
   label?: string;
   heading?: boolean;
   clearable?: boolean;
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -40,11 +43,12 @@ export function DatePicker({
           type="button"
           variant={heading ? 'ghost' : 'outline'}
           aria-label={label}
-          className={
+          className={cn(
             heading
               ? 'h-8 gap-2 px-0 text-sm font-medium hover:bg-transparent'
-              : 'h-9 justify-start gap-2 text-xs'
-          }
+              : 'h-9 justify-start gap-2 text-xs',
+            className,
+          )}
         >
           {!heading && <CalendarDays className="size-3.5" />}
           {value

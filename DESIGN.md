@@ -64,9 +64,9 @@ typography:
   empty-title:
     fontSize: 17px
   task-title-mobile:
-    fontSize: 18px
+    fontSize: 24px
   task-title:
-    fontSize: 20px
+    fontSize: 27px
   brand-small:
     fontSize: 24px
   headline-mobile:
@@ -162,6 +162,8 @@ Upcoming uses a compact toolbar: its month heading opens the date picker, with T
 
 At 760px and below, the sidebar is absent. A fixed five-item bottom navigation exposes Inbox, Today, Upcoming, Search, and Projects; a floating capture button sits above it. Projects open in a dialog. Upcoming opens by default on mobile. The content reserves bottom space for navigation, and board columns scroll horizontally with snap alignment. Inputs use 16px text on mobile. Parent and child completion controls share the same circular styling. Inline children expand into the page flow without independent scrolling. List completion history is collapsed by default, searchable, and paginated at 20 tasks; board columns reveal additional cards in batches of 20.
 
+Task creation and editing share one focused workspace. On desktop, the writing area and checklist sit beside a narrow planning rail so a normal task fits without scrolling. Task name and notes are borderless, content-sized writing surfaces rather than boxed fields. Subtasks form a ruled checklist with inline progress, editing, reordering, completion, deletion, and capture. On mobile, this workspace becomes a full-screen dialog with safe-area-aware header and actions; the task editor never uses the expandable bottom drawer. Only long content, attachments, or unusually large checklists introduce internal scrolling.
+
 ## Elevation & Depth
 
 Task rows remain flat. Tonal separation establishes the sidebar, main surface, card, and popover hierarchy. Menus, dialogs, and selects share a diffuse downward shadow: `0 16px 48px oklch(0 0 0 / 0.35)`. Their subtle borders separate adjacent dark surfaces. No glows, glass panels, or decorative gradients are used.
@@ -177,9 +179,9 @@ Controls generally have 8px corners, informational panels 9px, and dialogs 13px.
 - **Project picker:** searchable Command choices in a focused dialog select an active project or Inbox. Task actions expose Edit, Move to project, and Duplicate.
 - **Collapsible:** parent chevrons expand or collapse directly visible children, without a separate subtask heading or progress count. Subtasks are visible and checkable directly in the list; the page or dialog handles scrolling.
 - **Task dragging:** parent rows and inline subtasks share one dnd-kit context for mouse, touch, and keyboard. A 250ms touch hold preserves normal scrolling. A full-width coral line marks placement: between rows for sibling order and below the parent title for nesting. The line remains visible across the entire row without relationship labels. Subtasks can move between parents or become top-level tasks by dropping at the left edge of a task. A parent moved under another task becomes a subtask; its existing children flatten into the destination's one-level subtask list, while notes and scheduling remain attached to the moved task. Inline subtasks use page scrolling rather than an inner scroll area. The edit dialog scrolls as one surface. Sidebar project and Inbox targets accept task drops. Manual ordering persists; alphabetical list sorting disables reordering. Board drops change task status and completion.
-- **Dialog and AlertDialog:** focused editing versus destructive confirmation. AppDialog and ConfirmDialog compose the shared primitives. Titles, descriptions, focus handling, and Escape behavior belong to those primitives.
+- **Dialog and AlertDialog:** focused editing versus destructive confirmation. AppDialog and ConfirmDialog compose the shared primitives. Titles, descriptions, focus handling, and Escape behavior belong to those primitives. The task editor uses a wide two-zone desktop dialog and a full-screen mobile dialog; quick inline capture remains compact.
 - **DropdownMenu:** manual/alphabetical ordering and project edit, archive/restore, and delete actions. Project color selection includes a Random action.
-- **Scheduling fields:** DatePicker composes the official shadcn Calendar and Popover, with month/year dropdowns and an optional Remove date action. TimePicker composes shadcn Select controls for hours 00–23 and minutes 00–59, with a Remove time action. There are no native date/time inputs. Capture from Today or Upcoming prefills its date.
+- **Scheduling fields:** DatePicker composes the official shadcn Calendar and Popover, with month/year dropdowns and an optional Remove date action. TimePicker composes shadcn Select controls for 12-hour time and minutes 00–59, with a Remove time action; the task editor presents those controls behind one compact time action. There are no native date/time inputs. Capture from Today or Upcoming prefills its date.
 - **Command:** search with Arrow keys and Enter selection, accessible options, and empty results.
 - **Mobile navigation:** fixed bottom destinations and a Projects dialog replace the sidebar. A round Account button in the mobile page header opens email details and Sign out. Search is its own workspace screen with a back control, search field, and task results. The bottom navigation remains available, and the floating capture button is hidden while searching.
 - **Badge and Kbd:** shared presentation primitives for counts and shortcuts.

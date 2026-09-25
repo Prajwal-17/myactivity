@@ -68,7 +68,7 @@ function Row({
   return (
     <div
       ref={setNodeRef}
-      className={`inline-subtask relative flex items-center gap-2 pr-1 [&_.task-check]:mt-0 ${editable ? 'min-h-10' : 'min-h-8'}`}
+      className={`inline-subtask group/subtask relative flex items-center [&_.task-check]:mt-0 ${editable ? 'min-h-11 gap-2 border-b border-border/70 last:border-b-0' : 'min-h-8 gap-2 pr-1'}`}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
@@ -81,6 +81,19 @@ function Row({
           indent={placement.includes('parent') ? 'parent' : 'subtask'}
         />
       )}
+      {editable && (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8 shrink-0 cursor-grab text-muted-foreground/55 opacity-60 hover:text-muted-foreground group-hover/subtask:opacity-100 active:cursor-grabbing max-[760px]:size-9 max-[760px]:opacity-80"
+          {...attributes}
+          {...listeners}
+          aria-label={`Reorder subtask: ${item.title}`}
+        >
+          <DotsSixVertical className="size-4" />
+        </Button>
+      )}
       <Checkbox
         className="task-check w-[18px] h-[18px] rounded-[50%] mt-[4px] relative border-[color:var(--control-border)] shadow-[none] [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-5px] [&:hover]:border-[color:var(--primary-text)] [&[data-state=checked]]:bg-primary [&[data-state=checked]]:border-[color:var(--primary)] [&.is-completing]:opacity-[1] [&.is-completing_svg]:[stroke-dasharray:30] [&.is-completing_svg]:[animation:check-draw_0.16s_ease-out_both] min-w-[18px] shrink-[0] [&_svg]:w-[12px] [&_svg]:h-[12px] [&_svg]:stroke-[2.2] [&[data-state=checked]]:text-primary-foreground"
         checked={item.done}
@@ -89,40 +102,27 @@ function Row({
         onCheckedChange={onToggle}
       />
       {editable ? (
-        <>
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            className="size-7 shrink-0 cursor-grab text-muted-foreground active:cursor-grabbing"
-            {...attributes}
-            {...listeners}
-            aria-label={`Reorder subtask: ${item.title}`}
-          >
-            <DotsSixVertical className="size-4" />
-          </Button>
-          <Input
-            name={`subtask-${item.id}`}
-            type="text"
-            inputMode="text"
-            autoComplete="off"
-            autoCapitalize="sentences"
-            spellCheck
-            data-1p-ignore
-            data-lpignore="true"
-            value={item.title}
-            maxLength={300}
-            aria-label="Subtask name"
-            className={`h-9 min-w-0 flex-1 border-transparent bg-transparent px-2 text-[14px] shadow-none hover:border-input focus-visible:bg-background ${item.done ? 'text-muted-foreground [text-decoration:line-through]' : ''}`}
-            onChange={(event) => onTitleChange?.(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Enter') {
-                event.preventDefault();
-                event.currentTarget.blur();
-              }
-            }}
-          />
-        </>
+        <Input
+          name={`subtask-${item.id}`}
+          type="text"
+          inputMode="text"
+          autoComplete="off"
+          autoCapitalize="sentences"
+          spellCheck
+          data-1p-ignore
+          data-lpignore="true"
+          value={item.title}
+          maxLength={300}
+          aria-label="Subtask name"
+          className={`h-10 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 text-[14px]! font-[450] shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[16px]! ${item.done ? 'text-muted-foreground [text-decoration:line-through]' : ''}`}
+          onChange={(event) => onTitleChange?.(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') {
+              event.preventDefault();
+              event.currentTarget.blur();
+            }
+          }}
+        />
       ) : (
         <Button
           type="button"
@@ -140,6 +140,7 @@ function Row({
           type="button"
           variant="ghost"
           size="icon"
+          className="size-8 shrink-0 text-muted-foreground/60 opacity-0 hover:text-destructive group-hover/subtask:opacity-100 focus-visible:opacity-100 max-[760px]:size-9 max-[760px]:opacity-100"
           aria-label={`Delete subtask: ${item.title}`}
           onClick={onDelete}
         >

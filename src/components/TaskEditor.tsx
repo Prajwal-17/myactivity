@@ -1,4 +1,10 @@
-import { Copy, ListChecks, Plus, Trash2 } from '@/src/components/ui/icons';
+import {
+  AlignLeft,
+  Copy,
+  ListChecks,
+  Plus,
+  Trash2,
+} from '@/src/components/ui/icons';
 import { Input } from '@/src/components/ui/input';
 import { Label } from '@/src/components/ui/label';
 import { Textarea } from '@/src/components/ui/textarea';
@@ -44,6 +50,7 @@ export function TaskEditor({
   );
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const completedSubtasks = subtasks.filter((subtask) => subtask.done).length;
 
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -150,11 +157,9 @@ export function TaskEditor({
     <Dialog
       open={open}
       onOpenChange={(next) => !next && onClose()}
-      title={task ? 'Edit task' : 'Add task'}
-      className="task-dialog max-h-[min(88dvh,720px)] gap-0 overflow-hidden p-0 sm:max-w-[640px] [&_>_[data-slot=dialog-header]]:border-b [&_>_[data-slot=dialog-header]]:border-border [&_>_[data-slot=dialog-header]]:px-5 [&_>_[data-slot=dialog-header]]:py-3.5"
-      mobileDrawer={mobile}
-      mobileDrawerExpandable={mobile}
-      mobileBodyClassName="flex flex-col overflow-hidden p-0"
+      title={task ? 'Task details' : 'New task'}
+      className="task-dialog max-h-[min(90dvh,760px)] w-[calc(100%-2rem)] gap-0 overflow-hidden p-0 sm:max-w-[900px] [&_>_[data-slot=dialog-header]]:shrink-0 [&_>_[data-slot=dialog-header]]:border-b [&_>_[data-slot=dialog-header]]:border-border/80 [&_>_[data-slot=dialog-header]]:px-7 [&_>_[data-slot=dialog-header]]:py-4 [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-[13px] [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:font-medium [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-muted-foreground max-[760px]:h-dvh max-[760px]:max-h-none max-[760px]:w-screen max-[760px]:[&_[data-slot=dialog-close]]:top-[calc(env(safe-area-inset-top)+14px)] max-[760px]:[&_>_[data-slot=dialog-header]]:px-5 max-[760px]:[&_>_[data-slot=dialog-header]]:pb-3.5 max-[760px]:[&_>_[data-slot=dialog-header]]:pt-[calc(env(safe-area-inset-top)+16px)]"
+      mobileFullscreen={mobile}
     >
       <form
         ref={form}
@@ -162,160 +167,240 @@ export function TaskEditor({
         autoComplete="off"
         className="task-editor-form flex min-h-0 flex-1 flex-col overflow-hidden"
       >
-        <div className="task-editor-scroll min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 py-4 sm:max-h-[calc(min(88dvh,720px)-117px)]">
-          <div className="space-y-2.5">
+        <div className="task-editor-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain sm:grid sm:grid-cols-[minmax(0,1fr)_238px]">
+          <main className="min-w-0 px-7 py-6 max-[760px]:px-5 max-[760px]:py-5">
             <Label htmlFor="task-title" className="sr-only">
               Task name
             </Label>
-            <Input
+            <Textarea
               id="task-title"
               name="todo-task-title"
-              type="text"
-              inputMode="text"
               autoComplete="off"
               autoCapitalize="sentences"
               spellCheck
               data-1p-ignore
               data-lpignore="true"
-              className="h-11 rounded-lg border-input bg-background/35 px-3 text-[18px] font-[600] leading-snug tracking-[-0.25px] shadow-none placeholder:font-normal dark:bg-background/35 max-[760px]:text-[18px]"
+              className="min-h-10 max-h-[112px] resize-none overflow-y-auto rounded-none border-0 bg-transparent p-0 text-[27px]! font-[650] leading-[1.25] tracking-[-0.7px] shadow-none [field-sizing:content] placeholder:font-[550] placeholder:text-muted-foreground/55 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:max-h-[96px] max-[760px]:text-[24px]! max-[760px]:leading-[1.3]"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="Task name"
+              placeholder="What needs to be done?"
               required
               maxLength={300}
-            />
-            <Label htmlFor="task-notes" className="sr-only">
-              Description
-            </Label>
-            <Textarea
-              id="task-notes"
-              name="todo-task-description"
-              autoComplete="off"
-              autoCapitalize="sentences"
-              spellCheck
-              data-1p-ignore
-              data-lpignore="true"
-              className="task-notes min-h-10 max-h-40 resize-none overflow-y-auto rounded-lg border-input bg-background/20 px-3 py-2 text-[14px] leading-5 shadow-none [field-sizing:content] dark:bg-background/20 max-[760px]:text-[16px] max-[760px]:leading-6"
-              value={notes}
-              onChange={(event) => setNotes(event.target.value)}
-              placeholder="Description"
-              maxLength={10000}
               rows={1}
             />
-          </div>
 
-          <div
-            className="flex flex-wrap items-center gap-2"
-            aria-label="Task schedule and project"
-          >
-            <ProjectPicker value={project} onChange={setProject} />
-            <DatePicker
-              value={date}
-              onChange={(value) => {
-                setDate(value);
-                if (!value) setTime('');
-              }}
-            />
-            {date && <TimePicker value={time} onChange={setTime} />}
-          </div>
-
-          <section
-            className="border-t border-border pt-3"
-            aria-label="Subtasks"
-          >
-            <div className="mb-1.5 flex h-7 items-center gap-2">
-              <ListChecks className="size-4 text-muted-foreground" />
-              <h3 className="text-[13px] font-medium text-foreground">
-                Subtasks
-              </h3>
-              {subtasks.length > 0 && (
-                <span className="text-[11px] tabular-nums text-muted-foreground">
-                  {subtasks.length}
-                </span>
-              )}
-            </div>
-            {subtasks.length > 0 && (
-              <div className="mb-1 rounded-lg border border-border bg-background/15 px-1 py-1">
-                <SubtaskList items={subtasks} onChange={setSubtasks} editable />
+            <section className="mt-5 border-t border-border/70 pt-4">
+              <div className="mb-1 flex items-center gap-2 text-muted-foreground">
+                <AlignLeft className="size-4" aria-hidden="true" />
+                <Label htmlFor="task-notes" className="text-[12px]">
+                  Notes
+                </Label>
               </div>
-            )}
-            <div className="flex min-h-10 items-center gap-2 rounded-lg border border-input bg-background/20 px-2.5 text-muted-foreground focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50">
-              <Plus className="size-4 shrink-0" />
-              <Input
-                name="todo-new-subtask"
-                type="text"
-                inputMode="text"
+              <Textarea
+                id="task-notes"
+                name="todo-task-description"
                 autoComplete="off"
                 autoCapitalize="sentences"
                 spellCheck
                 data-1p-ignore
                 data-lpignore="true"
-                className="h-9 min-w-0 flex-1 border-0 bg-transparent px-0 text-[13px] shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[16px]"
-                value={subtaskTitle}
-                maxLength={300}
-                placeholder="Add subtask"
-                aria-label="New subtask"
-                onChange={(event) => setSubtaskTitle(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') {
-                    event.preventDefault();
-                    event.stopPropagation();
-                    addSubtask();
-                  }
-                }}
+                className="task-notes min-h-9 max-h-[170px] resize-none overflow-y-auto rounded-none border-0 bg-transparent px-0 py-1.5 text-[14px]! leading-6 shadow-none [field-sizing:content] placeholder:text-muted-foreground/60 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:max-h-[144px] max-[760px]:text-[16px]! max-[760px]:leading-6"
+                value={notes}
+                onChange={(event) => setNotes(event.target.value)}
+                placeholder="Add context, links, or a few useful details…"
+                maxLength={10000}
+                rows={1}
               />
-              {subtaskTitle.trim() && (
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="ghost"
-                  onClick={addSubtask}
+            </section>
+
+            <section
+              className="mt-5 border-t border-border/70 pt-4"
+              aria-labelledby="task-subtasks-title"
+            >
+              <div className="flex items-center gap-2">
+                <ListChecks
+                  className="size-4 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <h3
+                  id="task-subtasks-title"
+                  className="text-[13px] font-medium"
                 >
-                  Add
-                </Button>
+                  Subtasks
+                </h3>
+                {subtasks.length > 0 && (
+                  <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+                    {completedSubtasks} of {subtasks.length} done
+                  </span>
+                )}
+              </div>
+              {subtasks.length > 0 && (
+                <div
+                  className="mt-3 h-0.5 overflow-hidden rounded-full bg-secondary"
+                  aria-hidden="true"
+                >
+                  <div
+                    className="h-full bg-primary transition-[width] duration-200"
+                    style={{
+                      width: `${(completedSubtasks / subtasks.length) * 100}%`,
+                    }}
+                  />
+                </div>
+              )}
+              <div className="mt-2 border-y border-border/70">
+                {subtasks.length > 0 && (
+                  <SubtaskList
+                    items={subtasks}
+                    onChange={setSubtasks}
+                    editable
+                  />
+                )}
+                <div className="flex min-h-11 items-center gap-2 text-muted-foreground max-[760px]:min-h-12">
+                  <span
+                    className="size-8 shrink-0 max-[760px]:size-9"
+                    aria-hidden="true"
+                  />
+                  <span
+                    className="grid size-[18px] shrink-0 place-items-center"
+                    aria-hidden="true"
+                  >
+                    <Plus className="size-4" />
+                  </span>
+                  <Input
+                    name="todo-new-subtask"
+                    type="text"
+                    inputMode="text"
+                    autoComplete="off"
+                    autoCapitalize="sentences"
+                    spellCheck
+                    data-1p-ignore
+                    data-lpignore="true"
+                    className="h-10 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 text-[14px]! shadow-none placeholder:text-muted-foreground/65 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[16px]!"
+                    value={subtaskTitle}
+                    maxLength={300}
+                    placeholder={
+                      subtasks.length
+                        ? 'Add another step'
+                        : 'Break this task into steps'
+                    }
+                    aria-label="New subtask"
+                    onChange={(event) => setSubtaskTitle(event.target.value)}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        event.stopPropagation();
+                        addSubtask();
+                      }
+                    }}
+                  />
+                  {subtaskTitle.trim() && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      className="text-primary-text hover:text-primary-text"
+                      onClick={addSubtask}
+                    >
+                      Add
+                    </Button>
+                  )}
+                </div>
+              </div>
+            </section>
+
+            {task && (
+              <div className="mt-5 border-t border-border/70 pt-5">
+                <TaskAttachments taskId={task.id} disabled={store.busy} />
+              </div>
+            )}
+          </main>
+
+          <aside
+            className="border-l border-border/70 bg-background/25 px-5 py-5 sm:min-h-full max-[760px]:border-t max-[760px]:border-l-0 max-[760px]:bg-transparent max-[760px]:px-5 max-[760px]:py-4"
+            aria-label="Task plan"
+          >
+            <h3 className="text-[12px] font-medium text-muted-foreground">
+              Plan
+            </h3>
+            <div className="mt-2 grid max-[760px]:grid-cols-2 max-[760px]:gap-x-5">
+              <div className="border-b border-border/70 py-3 max-[760px]:border-t">
+                <p className="mb-0.5 text-[11px] text-muted-foreground">
+                  Project
+                </p>
+                <ProjectPicker
+                  value={project}
+                  onChange={setProject}
+                  className="h-8 w-full justify-start border-0 bg-transparent px-0 text-[13px] shadow-none hover:bg-transparent hover:text-primary-text dark:bg-transparent dark:hover:bg-transparent"
+                />
+              </div>
+              <div className="border-b border-border/70 py-3 max-[760px]:border-t">
+                <p className="mb-0.5 text-[11px] text-muted-foreground">Date</p>
+                <DatePicker
+                  value={date}
+                  className="h-8 w-full justify-start border-0 bg-transparent px-0 text-[13px] shadow-none hover:bg-transparent hover:text-primary-text dark:bg-transparent dark:hover:bg-transparent"
+                  onChange={(value) => {
+                    setDate(value);
+                    if (!value) setTime('');
+                  }}
+                />
+              </div>
+              {date && (
+                <div className="border-b border-border/70 py-3 max-[760px]:col-span-2">
+                  <p className="mb-1.5 text-[11px] text-muted-foreground">
+                    Time
+                  </p>
+                  <TimePicker
+                    value={time}
+                    onChange={setTime}
+                    compact
+                    className="h-8 w-full border-0 bg-transparent px-0 text-[13px] shadow-none hover:bg-transparent hover:text-primary-text dark:bg-transparent dark:hover:bg-transparent"
+                  />
+                </div>
               )}
             </div>
-          </section>
-
-          {task && (
-            <div className="border-t border-border pt-3">
-              <TaskAttachments taskId={task.id} disabled={store.busy} />
-            </div>
-          )}
+          </aside>
         </div>
 
-        <div className="task-editor-actions z-10 flex shrink-0 items-center gap-1.5 border-t border-border bg-popover px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+        <div className="task-editor-actions z-10 flex shrink-0 items-center gap-1.5 border-t border-border/80 bg-popover px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))] sm:px-7">
           {task && (
             <Button
               variant="ghost"
               type="button"
-              size="icon"
-              className="size-8 text-destructive hover:text-destructive"
+              size="sm"
+              className="text-destructive hover:text-destructive max-[480px]:size-10 max-[480px]:px-0"
               aria-label="Delete task"
               title="Delete task"
               onClick={() => setConfirmDelete(true)}
             >
               <Trash2 className="size-4" />
+              <span className="max-[480px]:sr-only">Delete</span>
             </Button>
           )}
           {task && (
             <Button
               type="button"
               variant="ghost"
-              size="icon"
-              className="size-8 text-muted-foreground"
+              size="sm"
+              className="text-muted-foreground max-[480px]:size-10 max-[480px]:px-0"
               aria-label="Duplicate task"
               title="Duplicate task"
               disabled={store.busy}
               onClick={() => void duplicate()}
             >
               <Copy className="size-4" />
+              <span className="max-[480px]:sr-only">Duplicate</span>
             </Button>
           )}
-          <span className="ml-auto hidden text-[11px] text-muted-foreground sm:inline">
+          <span className="hidden text-[11px] text-muted-foreground sm:inline">
             Ctrl/⌘ Enter
           </span>
-          <Button type="button" variant="ghost" size="sm" onClick={onClose}>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="ml-auto"
+            onClick={onClose}
+          >
             Cancel
           </Button>
           <Button
@@ -323,7 +408,7 @@ export function TaskEditor({
             type="submit"
             size="sm"
           >
-            {store.busy ? 'Saving…' : 'Save'}
+            {store.busy ? 'Saving…' : task ? 'Save changes' : 'Create task'}
           </Button>
         </div>
 

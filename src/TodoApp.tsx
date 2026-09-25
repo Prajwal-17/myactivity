@@ -1193,29 +1193,20 @@ export default function App() {
                 : ''
           }
         />
-        <Dialog
+        <TaskEditor
+          key={creating ? 'new-task-open' : 'new-task-closed'}
           open={creating}
-          onOpenChange={setCreating}
-          title="Add a task"
-          mobileDrawer={mobile}
-          mobileDrawerExpandable={mobile}
-          className="max-w-[560px] gap-0 border-0 bg-transparent p-0 shadow-none sm:max-w-[560px] [&_[data-slot=dialog-header]]:sr-only [&_[data-slot=dialog-close]]:hidden"
-        >
-          {creating && (
-            <TaskComposer
-              onClose={() => setCreating(false)}
-              projectId={currentProject?.id ?? null}
-              continueAfterAdd
-              defaultDate={
-                view === 'today'
-                  ? dayKey()
-                  : view === 'upcoming'
-                    ? selectedDate
-                    : ''
-              }
-            />
-          )}
-        </Dialog>
+          onClose={() => setCreating(false)}
+          projectId={null}
+          mobile={mobile}
+          defaultDate={
+            view === 'today'
+              ? dayKey()
+              : view === 'upcoming'
+                ? selectedDate
+                : ''
+          }
+        />
         {!mobile && (
           <Dialog
             open={search}

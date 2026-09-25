@@ -1,4 +1,5 @@
 import { projectText } from '@/src/lib/project-colors';
+import { cn } from '@/src/lib/utils';
 import { useStore } from '@/src/store';
 import { Check, Hash, Inbox } from '@/src/components/ui/icons';
 import { useState } from 'react';
@@ -14,9 +15,11 @@ import {
 export function ProjectPicker({
   value,
   onChange,
+  className,
 }: {
   value: string | null;
   onChange: (id: string | null) => void;
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const allProjects = useStore((s) => s.projects);
@@ -26,6 +29,7 @@ export function ProjectPicker({
       <Button
         type="button"
         variant="outline"
+        className={cn(className)}
         onClick={() => setOpen(true)}
         aria-label="Move to project"
       >
