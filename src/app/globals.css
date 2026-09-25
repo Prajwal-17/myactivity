@@ -144,8 +144,8 @@ a {
 .task-dialog {
   overflow: hidden !important;
 }
-.task-dialog [data-slot='input'],
-.task-dialog [data-slot='textarea'] {
+.task-editor-form [data-slot='input'],
+.task-editor-form [data-slot='textarea'] {
   background: transparent;
 }
 @media (max-width: 760px) {

@@ -118,7 +118,8 @@ export function AppDialog({
           side="bottom"
           showCloseButton={false}
           data-expanded={drawerExpanded || undefined}
-          className={`task-mobile-drawer gap-0 transition-[height,border-radius] duration-200 motion-reduce:transition-none overflow-hidden border-x-0 border-b-0 bg-popover p-0 outline-none [&_.task-composer]:rounded-none [&_.task-composer]:border-0 [&_.task-composer]:bg-transparent [&_.task-composer]:shadow-none [&[data-expanded=true]_.task-notes]:max-h-[45dvh] [&[data-expanded=true]_.task-composer-notes]:max-h-[40dvh] ${drawerExpanded ? 'h-dvh max-h-none rounded-none border-t-0' : mobileDrawerExpandable ? 'h-[82dvh] max-h-[92dvh] rounded-t-[18px]' : 'min-h-[54dvh] max-h-[92dvh] rounded-t-[18px]'}`}
+          {...(!description ? { 'aria-describedby': undefined } : {})}
+          className={`task-mobile-drawer gap-0 transition-[height,border-radius] duration-200 motion-reduce:transition-none overflow-hidden border-x-0 border-b-0 bg-popover p-0 outline-none [&_.task-composer]:rounded-none [&_.task-composer]:border-0 [&_.task-composer]:bg-transparent [&_.task-composer]:shadow-none ${drawerExpanded ? 'h-dvh max-h-none rounded-none border-t-0 pt-[env(safe-area-inset-top)]' : mobileDrawerExpandable ? 'h-[82dvh] max-h-[92dvh] rounded-t-[18px]' : 'min-h-[54dvh] max-h-[92dvh] rounded-t-[18px]'}`}
           style={
             drawerDragHeight === null
               ? undefined

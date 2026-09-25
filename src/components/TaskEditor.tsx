@@ -75,8 +75,10 @@ export function TaskEditor({
     const pending = task
       ? store.updateTask(task.id, data)
       : store.addTask(data);
-    onClose();
-    if (await pending) toast.success(task ? 'Task updated' : 'Task added');
+    if (await pending) {
+      onClose();
+      toast.success(task ? 'Task updated' : 'Task added');
+    }
   }
 
   function addSubtask() {
@@ -158,7 +160,7 @@ export function TaskEditor({
       open={open}
       onOpenChange={(next) => !next && onClose()}
       title={task ? 'Task details' : 'New task'}
-      className="task-dialog h-[min(85dvh,760px)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 min-[761px]:max-w-[900px] [&_>_[data-slot=dialog-header]]:shrink-0 [&_>_[data-slot=dialog-header]]:border-b [&_>_[data-slot=dialog-header]]:border-border/80 [&_>_[data-slot=dialog-header]]:px-7 [&_>_[data-slot=dialog-header]]:py-4 [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-[13px] [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:font-medium [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-muted-foreground max-[760px]:h-dvh max-[760px]:max-h-none max-[760px]:w-screen max-[760px]:[&_[data-slot=dialog-close]]:top-[calc(env(safe-area-inset-top)+14px)] max-[760px]:[&_>_[data-slot=dialog-header]]:px-5 max-[760px]:[&_>_[data-slot=dialog-header]]:pb-3.5 max-[760px]:[&_>_[data-slot=dialog-header]]:pt-[calc(env(safe-area-inset-top)+16px)]"
+      className="task-dialog max-h-[min(85dvh,760px)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[900px] [&_>_[data-slot=dialog-header]]:shrink-0 [&_>_[data-slot=dialog-header]]:border-b [&_>_[data-slot=dialog-header]]:border-border/80 [&_>_[data-slot=dialog-header]]:px-7 [&_>_[data-slot=dialog-header]]:py-4 [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-[13px] [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:font-medium [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-muted-foreground"
       mobileDrawer={mobile}
       mobileDrawerExpandable={mobile}
       mobileBodyClassName="flex min-h-0 flex-col overflow-hidden p-0"

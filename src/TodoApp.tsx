@@ -1177,7 +1177,7 @@ export default function App() {
           </Button>
         </Dialog>
         <TaskEditor
-          key={editor?.task.id ?? 'closed'}
+          key={editor ? `task-editor-${editor.task.id}` : 'task-editor-closed'}
           open={editor !== null}
           onClose={() => setEditor(null)}
           task={editor?.task}
