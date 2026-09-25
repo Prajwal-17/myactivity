@@ -4,127 +4,109 @@ import {
   FolderKanban,
   Inbox,
   Search,
-} from 'lucide-react';
+  SpinnerGap,
+} from '@/src/components/ui/icons';
+import { dayKey, weekNumber } from '@/src/lib/dates';
 import { Logo } from './Auth';
 
-const taskWidths = ['72%', '54%', '81%', '63%', '46%', '76%'];
+const rows = ['68%', '52%', '79%', '61%', '46%'];
 
 export function AppLoading() {
+  const week = weekNumber(dayKey());
+  const navigation = [
+    { label: 'Inbox', icon: Inbox },
+    { label: 'Today', icon: CalendarCheck },
+    { label: `Week ${week}`, icon: CalendarDays },
+  ];
+
   return (
-    <div className="app-shell flex min-h-[100dvh] [--sidebar-width:232px] max-[1050px]:[--sidebar-width:220px] min-[1500px]:[--sidebar-width:264px] max-[760px]:[--sidebar-width:0px]">
+    <div className="app-shell flex min-h-[100dvh] [--sidebar-width:248px] max-[1050px]:[--sidebar-width:232px] min-[1500px]:[--sidebar-width:260px] max-[760px]:[--sidebar-width:0px]">
       <output className="sr-only" aria-live="polite" aria-busy="true">
-        Loading your tasks…
+        Loading your workspace…
       </output>
       <div className="contents" aria-hidden="true">
-        <aside className="fixed inset-y-0 left-0 z-[20] hidden w-[var(--sidebar-width)] overflow-hidden border-r border-[var(--sidebar-border)] bg-[var(--sidebar)] min-[761px]:block">
-          <div className="flex h-dvh flex-col gap-0 overflow-hidden p-[22px_12px_16px]">
-            <div className="flex min-h-[54px] items-center px-[6px] pb-[24px]">
+        <aside className="fixed inset-y-0 left-0 hidden w-[var(--sidebar-width)] border-r border-[var(--sidebar-border)] bg-[var(--sidebar)] px-2.5 py-3 min-[761px]:block">
+          <div className="flex h-full flex-col">
+            <div className="flex h-10 items-center px-1">
               <Logo small />
             </div>
-            <div className="loading-shape h-[40px] rounded-[8px] bg-[var(--primary-soft)]" />
-            <div className="loading-shape mt-[8px] h-[40px] rounded-[8px]" />
-            <nav className="mt-[18px] flex flex-col gap-[2px]">
-              {[
-                { label: 'Inbox', icon: Inbox, active: true },
-                { label: 'Today', icon: CalendarCheck, active: false },
-                { label: 'Upcoming', icon: CalendarDays, active: false },
-              ].map((item) => (
+            <div className="loading-shape mt-2 h-9 rounded-md bg-[var(--secondary)]" />
+            <div className="mt-1 flex h-9 items-center gap-2.5 px-2.5 text-[14px] text-muted-foreground">
+              <Search className="size-[17px]" />
+              Search
+            </div>
+            <nav className="mt-3 space-y-0.5">
+              {navigation.map((item, index) => (
                 <div
                   key={item.label}
-                  className={
-                    item.active
-                      ? 'flex min-h-[40px] items-center gap-[11px] rounded-[8px] bg-[var(--primary-soft)] px-[11px] text-[14px] text-[color:var(--primary-text)]'
-                      : 'flex min-h-[40px] items-center gap-[11px] rounded-[8px] px-[11px] text-[14px] text-[var(--sidebar-foreground)]'
-                  }
+                  className={`flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[14px] ${index === 0 ? 'bg-accent text-foreground' : 'text-[color:var(--sidebar-foreground)]'}`}
                 >
-                  <item.icon size={18} strokeWidth={1.7} />
-                  <span>{item.label}</span>
+                  <item.icon className="size-[18px]" />
+                  {item.label}
                 </div>
               ))}
             </nav>
-            <div className="mt-[25px] flex items-center justify-between px-[8px]">
-              <span className="text-[11px] font-medium uppercase tracking-[0.09em] text-muted-foreground">
-                Projects
-              </span>
-              <FolderKanban size={15} className="text-muted-foreground" />
+            <div className="mt-5 flex h-7 items-center gap-1.5 px-2 text-[11px] font-medium text-muted-foreground">
+              <FolderKanban className="size-3.5" />
+              Projects
             </div>
-            <div className="mt-[16px] flex flex-col gap-[16px] px-[9px]">
-              <span className="loading-shape h-[12px] w-[72%] rounded-[4px]" />
-              <span className="loading-shape h-[12px] w-[58%] rounded-[4px]" />
-              <span className="loading-shape h-[12px] w-[67%] rounded-[4px]" />
+            <div className="mt-1 space-y-1 px-2.5">
+              <span className="loading-shape h-4 w-[72%] rounded" />
+              <span className="loading-shape h-4 w-[55%] rounded" />
+              <span className="loading-shape h-4 w-[64%] rounded" />
+            </div>
+            <div className="mt-auto border-t border-[var(--sidebar-border)] pt-3">
+              <span className="loading-shape h-8 w-full rounded-md" />
             </div>
           </div>
         </aside>
 
-        <div className="ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))] min-w-0 max-[760px]:ml-0 max-[760px]:w-full">
-          <main className="mx-auto flex min-h-dvh w-full max-w-[960px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pb-40 max-[760px]:pt-5">
+        <div className="ml-[var(--sidebar-width)] min-w-0 w-[calc(100%_-_var(--sidebar-width))] max-[760px]:ml-0 max-[760px]:w-full">
+          <main className="mx-auto flex min-h-dvh w-full max-w-[960px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pb-32 max-[760px]:pt-5">
             <div className="flex items-center justify-between gap-4">
-              <div className="flex min-h-[36px] items-center gap-[13px]">
-                <Inbox
-                  className="text-[color:var(--primary-text)] max-[760px]:hidden"
-                  size={25}
-                  strokeWidth={1.6}
-                />
-                <h1 className="text-[26px] font-[650] tracking-[-0.7px] max-[760px]:text-[25px]">
+              <div className="flex items-center gap-3">
+                <Inbox className="size-6 text-[color:var(--primary-text)] max-[760px]:hidden" />
+                <h1 className="text-[26px] font-[650] tracking-[-0.7px]">
                   Inbox
                 </h1>
               </div>
-              <div className="flex items-center gap-2">
-                <span className="loading-shape h-[32px] w-[82px] rounded-[7px]" />
-                <span className="loading-shape size-[32px] rounded-[8px] max-[760px]:hidden" />
+              <div className="flex items-center gap-2 text-[12px] text-muted-foreground">
+                <SpinnerGap className="size-4 animate-spin" />
+                <span className="max-[420px]:hidden">Loading workspace</span>
               </div>
             </div>
 
-            <section className="mt-5" aria-hidden="true">
-              <div className="flex items-center justify-between border-b border-border pb-2 text-muted-foreground">
-                <div className="flex items-center gap-2">
-                  <h2 className="text-[14px] font-medium">Tasks</h2>
-                  <span className="loading-shape h-[19px] w-[24px] rounded-[5px]" />
+            <section className="mt-5">
+              <div className="flex h-9 items-center border-b border-border text-[13px] text-muted-foreground">
+                Tasks
+              </div>
+              {rows.map((width, index) => (
+                <div
+                  key={`${width}-${index}`}
+                  className="flex min-h-12 items-center gap-3 border-b border-border"
+                >
+                  <span className="size-[18px] shrink-0 rounded-full border border-input" />
+                  <span
+                    className="loading-shape h-3.5 max-w-[460px] rounded"
+                    style={{ width }}
+                  />
                 </div>
-                <Search size={15} className="opacity-60" />
-              </div>
-              <div className="flex flex-col">
-                {taskWidths.map((width) => (
-                  <div
-                    key={width}
-                    className="flex min-h-[44px] items-start gap-[11px] border-b border-border py-[14px] pl-[1px]"
-                  >
-                    <span className="mt-[2px] size-[17px] shrink-0 rounded-full border border-input" />
-                    <span
-                      className="loading-shape mt-[4px] h-[13px] max-w-[420px] rounded-[4px]"
-                      style={{ width }}
-                    />
-                  </div>
-                ))}
-              </div>
-              <div className="mt-[20px] flex items-center gap-[11px] pl-[28px]">
-                <span className="size-[14px] rounded-full bg-[var(--primary-soft)]" />
-                <span className="loading-shape h-[12px] w-[84px] rounded-[4px]" />
-              </div>
+              ))}
             </section>
           </main>
         </div>
 
-        <div className="fixed bottom-[calc(88px_+_env(safe-area-inset-bottom))] right-[20px] z-[34] hidden size-[52px] items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_6px_20px_oklch(0.05_0_0_/_0.4)] max-[760px]:flex">
-          <span className="text-[28px] leading-none">+</span>
-        </div>
-        <nav className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-5 border-t border-border bg-background p-[8px_5px_max(9px,_env(safe-area-inset-bottom))] max-[760px]:grid">
+        <nav className="fixed inset-x-0 bottom-0 hidden grid-cols-5 border-t border-border bg-background px-1 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 max-[760px]:grid">
           {[
-            { label: 'Inbox', icon: Inbox, active: true },
-            { label: 'Today', icon: CalendarCheck, active: false },
-            { label: 'Upcoming', icon: CalendarDays, active: false },
-            { label: 'Search', icon: Search, active: false },
-            { label: 'Projects', icon: FolderKanban, active: false },
-          ].map((item) => (
+            ...navigation,
+            { label: 'Search', icon: Search },
+            { label: 'Projects', icon: FolderKanban },
+          ].map((item, index) => (
             <div
               key={item.label}
-              className={
-                item.active
-                  ? 'flex h-[54px] flex-col items-center justify-center gap-[5px] rounded-[9px] bg-[var(--accent)] text-[12px] text-[color:var(--primary-text)]'
-                  : 'flex h-[54px] flex-col items-center justify-center gap-[5px] rounded-[9px] text-[12px] text-muted-foreground'
-              }
+              className={`flex h-12 flex-col items-center justify-center gap-1 text-[11px] ${index === 0 ? 'text-[color:var(--primary-text)]' : 'text-muted-foreground'}`}
             >
-              <item.icon size={21} strokeWidth={1.8} />
+              <item.icon className="size-5" />
               <span>{item.label}</span>
             </div>
           ))}

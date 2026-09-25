@@ -7,7 +7,7 @@ import {
   Hash,
   Inbox,
   Search,
-} from 'lucide-react';
+} from '@/src/components/ui/icons';
 import { useEffect, useRef } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';

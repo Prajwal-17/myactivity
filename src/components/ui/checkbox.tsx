@@ -1,7 +1,7 @@
 'use client';
 
 import { cn } from '@/src/lib/utils';
-import { CheckIcon } from 'lucide-react';
+import { CheckIcon } from '@/src/components/ui/icons';
 import { Checkbox as CheckboxPrimitive } from 'radix-ui';
 import * as React from 'react';
 

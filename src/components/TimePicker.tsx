@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { X } from '@/src/components/ui/icons';
 import { Button } from './ui/button';
 import {
   Select,
@@ -16,16 +16,25 @@ export function TimePicker({
   onChange: (value: string) => void;
   disabled?: boolean;
 }) {
-  const [hour, minute] = value ? value.split(':') : [];
+  const [storedHour, minute] = value ? value.split(':') : [];
+  const hour24 = storedHour ? Number(storedHour) : null;
+  const hour =
+    hour24 === null ? '' : String(hour24 % 12 || 12).padStart(2, '0');
+  const period = hour24 === null ? '' : hour24 >= 12 ? 'PM' : 'AM';
+  function updateHour(nextHour: string, nextPeriod = period || 'AM') {
+    const base = Number(nextHour) % 12;
+    const next = base + (nextPeriod === 'PM' ? 12 : 0);
+    onChange(`${String(next).padStart(2, '0')}:${minute || '00'}`);
+  }
   return (
-    <fieldset className="flex items-center gap-1">
+    <fieldset className="flex min-w-0 items-center gap-1">
       <legend className="sr-only">Task time</legend>
       <Select
         disabled={disabled}
         value={hour || ''}
-        onValueChange={(v) => onChange(`${v}:${minute || '00'}`)}
+        onValueChange={(next) => updateHour(next)}
       >
-        <SelectTrigger aria-label="Hour" className="h-9 w-[76px] text-xs">
+        <SelectTrigger aria-label="Hour" className="h-9 w-[68px] px-2 text-xs">
           <SelectValue placeholder="Hour" />
         </SelectTrigger>
         <SelectContent
@@ -33,13 +42,13 @@ export function TimePicker({
           align="start"
           className="max-h-60 [&_[data-radix-select-viewport]]:max-h-52"
         >
-          {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')).map(
-            (h) => (
-              <SelectItem key={h} value={h}>
-                {h}
-              </SelectItem>
-            ),
-          )}
+          {Array.from({ length: 12 }, (_, i) =>
+            String(i + 1).padStart(2, '0'),
+          ).map((h) => (
+            <SelectItem key={h} value={h}>
+              {h}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
       <span aria-hidden className="text-muted-foreground">
@@ -48,9 +57,16 @@ export function TimePicker({
       <Select
         disabled={disabled}
         value={minute || ''}
-        onValueChange={(v) => onChange(`${hour || '00'}:${v}`)}
+        onValueChange={(next) => {
+          const selectedHour = Number(hour || '12') % 12;
+          const nextHour = selectedHour + (period === 'PM' ? 12 : 0);
+          onChange(`${String(nextHour).padStart(2, '0')}:${next}`);
+        }}
       >
-        <SelectTrigger aria-label="Minute" className="h-9 w-[76px] text-xs">
+        <SelectTrigger
+          aria-label="Minute"
+          className="h-9 w-[66px] px-2 text-xs"
+        >
           <SelectValue placeholder="Min" />
         </SelectTrigger>
         <SelectContent
@@ -65,6 +81,22 @@ export function TimePicker({
               </SelectItem>
             ),
           )}
+        </SelectContent>
+      </Select>
+      <Select
+        disabled={disabled}
+        value={period}
+        onValueChange={(next) => updateHour(hour || '12', next)}
+      >
+        <SelectTrigger
+          aria-label="AM or PM"
+          className="h-9 w-[62px] px-2 text-xs"
+        >
+          <SelectValue placeholder="AM" />
+        </SelectTrigger>
+        <SelectContent position="popper" align="start">
+          <SelectItem value="AM">AM</SelectItem>
+          <SelectItem value="PM">PM</SelectItem>
         </SelectContent>
       </Select>
       {value && (

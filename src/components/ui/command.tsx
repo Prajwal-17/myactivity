@@ -1,6 +1,6 @@
 import { cn } from '@/src/lib/utils';
 import { Command as CommandPrimitive } from 'cmdk';
-import { SearchIcon } from 'lucide-react';
+import { SearchIcon } from '@/src/components/ui/icons';
 import * as React from 'react';
 
 import {

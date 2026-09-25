@@ -1,7 +1,7 @@
 import { projectFill } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { colors, type Project } from '@/src/types';
-import { Check, Shuffle } from 'lucide-react';
+import { Check, Shuffle } from '@/src/components/ui/icons';
 import { useState, type SubmitEvent } from 'react';
 import { toast } from 'sonner';
 import { AppDialog } from './AppDialog';
@@ -76,7 +76,7 @@ export function ProjectEditor({
                 aria-label={c}
                 aria-pressed={color === c}
                 onClick={() => setColor(c)}
-                className={`size-7 rounded-full p-0 text-background transition-transform hover:-translate-y-0.5 hover:opacity-90 ${projectFill[c]} ${color === c ? 'outline-2 outline-offset-3 outline-foreground' : ''}`}
+                className={`size-7 rounded-full p-0 text-background hover:opacity-90 ${projectFill[c]} ${color === c ? 'outline-2 outline-offset-3 outline-foreground' : ''}`}
               >
                 {color === c && <Check size={15} />}
               </Button>

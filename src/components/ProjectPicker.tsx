@@ -1,6 +1,6 @@
 import { projectText } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
-import { Check, Hash, Inbox } from 'lucide-react';
+import { Check, Hash, Inbox } from '@/src/components/ui/icons';
 import { useState } from 'react';
 import { AppDialog } from './AppDialog';
 import { Button } from './ui/button';

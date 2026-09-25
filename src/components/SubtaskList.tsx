@@ -17,15 +17,17 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { Trash2 } from 'lucide-react';
+import { DotsSixVertical, Trash2 } from '@/src/components/ui/icons';
 import { DropIndicator } from './DropIndicator';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
+import { Input } from './ui/input';
 type Sub = Task['subtasks'][number];
 function Row({
   item,
   onToggle,
   onDelete,
+  onTitleChange,
   disabled,
   editable,
   parentId,
@@ -34,6 +36,7 @@ function Row({
   item: Sub;
   onToggle: () => void;
   onDelete?: () => void;
+  onTitleChange?: (title: string) => void;
   disabled: boolean;
   editable: boolean;
   parentId?: string;
@@ -65,7 +68,7 @@ function Row({
   return (
     <div
       ref={setNodeRef}
-      className={`inline-subtask relative flex items-center gap-2 pr-1 [&_.task-check]:mt-0 ${editable ? 'h-9' : 'h-7'}`}
+      className={`inline-subtask relative flex items-center gap-2 pr-1 [&_.task-check]:mt-0 ${editable ? 'min-h-10' : 'min-h-8'}`}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
@@ -85,16 +88,53 @@ function Row({
         aria-label={`${item.done ? 'Reopen' : 'Complete'} subtask: ${item.title}`}
         onCheckedChange={onToggle}
       />
-      <Button
-        type="button"
-        variant="ghost"
-        className={`subtask-drag-title min-w-0 flex-1 justify-start overflow-hidden text-ellipsis whitespace-nowrap rounded-md px-3 font-[450] cursor-grab [touch-action:pan-y] [&:active]:[cursor:grabbing] ${editable ? 'h-8 text-[14px]' : 'h-7 text-[12px]'} ${item.done ? 'struck [text-decoration:line-through] text-muted-foreground' : ''}`}
-        {...attributes}
-        {...listeners}
-        aria-label={`Reorder subtask: ${item.title}`}
-      >
-        {item.title}
-      </Button>
+      {editable ? (
+        <>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-7 shrink-0 cursor-grab text-muted-foreground active:cursor-grabbing"
+            {...attributes}
+            {...listeners}
+            aria-label={`Reorder subtask: ${item.title}`}
+          >
+            <DotsSixVertical className="size-4" />
+          </Button>
+          <Input
+            name={`subtask-${item.id}`}
+            type="text"
+            inputMode="text"
+            autoComplete="off"
+            autoCapitalize="sentences"
+            spellCheck
+            data-1p-ignore
+            data-lpignore="true"
+            value={item.title}
+            maxLength={300}
+            aria-label="Subtask name"
+            className={`h-9 min-w-0 flex-1 border-transparent bg-transparent px-2 text-[14px] shadow-none hover:border-input focus-visible:bg-background ${item.done ? 'text-muted-foreground [text-decoration:line-through]' : ''}`}
+            onChange={(event) => onTitleChange?.(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter') {
+                event.preventDefault();
+                event.currentTarget.blur();
+              }
+            }}
+          />
+        </>
+      ) : (
+        <Button
+          type="button"
+          variant="ghost"
+          className={`subtask-drag-title h-8 min-w-0 flex-1 cursor-grab justify-start overflow-hidden text-ellipsis whitespace-nowrap rounded-md px-3 text-[15px] font-[425] [touch-action:pan-y] active:cursor-grabbing ${item.done ? 'struck text-muted-foreground [text-decoration:line-through]' : ''}`}
+          {...attributes}
+          {...listeners}
+          aria-label={`Reorder subtask: ${item.title}`}
+        >
+          {item.title}
+        </Button>
+      )}
       {onDelete && (
         <Button
           type="button"
@@ -157,6 +197,16 @@ export function SubtaskList({
                 entry.id === item.id ? { ...entry, done: !entry.done } : entry,
               ),
             )
+          }
+          onTitleChange={
+            editable
+              ? (title) =>
+                  onChange(
+                    items.map((entry) =>
+                      entry.id === item.id ? { ...entry, title } : entry,
+                    ),
+                  )
+              : undefined
           }
           onDelete={
             editable

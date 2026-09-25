@@ -1,7 +1,9 @@
 import { projectText } from '@/src/lib/project-colors';
+import { dayKey, weekNumber } from '@/src/lib/dates';
 import { useStore } from '@/src/store';
 import type { View } from '@/src/types';
 import {
+  Archive,
   CalendarCheck,
   CalendarDays,
   Folder,
@@ -9,9 +11,10 @@ import {
   Inbox,
   Plus,
   Search,
-} from 'lucide-react';
+} from '@/src/components/ui/icons';
 import { useState } from 'react';
 import { AppDialog } from './AppDialog';
+import { ArchivedProjects } from './ArchivedProjects';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { ScrollArea } from './ui/scroll-area';
@@ -31,25 +34,29 @@ export function MobileNavigation({
   const store = useStore();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [archived, setArchived] = useState(false);
+  const [archiveOpen, setArchiveOpen] = useState(false);
   return (
     <>
       <Button
-        className={`mobile-fab hidden max-[760px]:fixed max-[760px]:bottom-[calc(88px_+_env(safe-area-inset-bottom))] max-[760px]:right-[20px] max-[760px]:w-[52px] max-[760px]:h-[52px] max-[760px]:rounded-[50%] max-[760px]:z-[34] max-[760px]:shadow-[0_6px_20px_oklch(0.05_0_0_/_0.4)] ${searchActive ? '' : 'max-[760px]:flex'}`}
+        className={`mobile-fab hidden max-[760px]:fixed max-[760px]:bottom-[calc(72px_+_env(safe-area-inset-bottom))] max-[760px]:right-4 max-[760px]:z-[34] max-[760px]:h-12 max-[760px]:w-12 max-[760px]:rounded-full max-[760px]:shadow-[0_6px_20px_oklch(0.05_0_0_/_0.4)] ${searchActive ? '' : 'max-[760px]:flex'}`}
         size="icon"
         aria-label="Add task"
         onClick={onAdd}
       >
-        <Plus size={26} />
+        <Plus size={23} />
       </Button>
       <nav
-        className="mobile-bottom-nav hidden max-[760px]:grid max-[760px]:grid-cols-[repeat(5,_1fr)] max-[760px]:fixed max-[760px]:bottom-[0] max-[760px]:left-[0] max-[760px]:right-[0] max-[760px]:z-[35] max-[760px]:bg-background max-[760px]:[border-top:1px_solid_var(--border)] max-[760px]:p-[8px_5px_max(9px,_env(safe-area-inset-bottom))] max-[760px]:h-[auto] max-[760px]:[&_button]:flex max-[760px]:[&_button]:flex-col max-[760px]:[&_button]:gap-[5px] max-[760px]:[&_button]:h-[54px] max-[760px]:[&_button]:rounded-[9px] max-[760px]:[&_button]:text-[12px] max-[760px]:[&_button]:text-muted-foreground max-[760px]:[&_button.active]:text-[color:var(--primary-text)] max-[760px]:[&_button.active]:bg-[var(--accent)]"
+        className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-5 border-t border-border bg-background px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid max-[760px]:[&_button]:flex max-[760px]:[&_button]:h-12 max-[760px]:[&_button]:flex-col max-[760px]:[&_button]:gap-1 max-[760px]:[&_button]:rounded-md max-[760px]:[&_button]:text-[11px] max-[760px]:[&_button]:text-muted-foreground max-[760px]:[&_button.active]:bg-[var(--accent)] max-[760px]:[&_button.active]:text-[color:var(--primary-text)]"
         aria-label="Mobile navigation"
       >
         {[
           { id: 'inbox', label: 'Inbox', icon: Inbox },
           { id: 'today', label: 'Today', icon: CalendarCheck },
-          { id: 'upcoming', label: 'Upcoming', icon: CalendarDays },
+          {
+            id: 'upcoming',
+            label: `Week ${weekNumber(dayKey())}`,
+            icon: CalendarDays,
+          },
         ].map((item) => (
           <Button
             key={item.id}
@@ -63,7 +70,7 @@ export function MobileNavigation({
               onNavigate(item.id as 'inbox' | 'today' | 'upcoming')
             }
           >
-            <item.icon size={21} />
+            <item.icon size={20} />
             <span>{item.label}</span>
           </Button>
         ))}
@@ -74,7 +81,7 @@ export function MobileNavigation({
           aria-current={searchActive ? 'page' : undefined}
           onClick={onSearch}
         >
-          <Search size={21} />
+          <Search size={20} />
           <span>Search</span>
         </Button>
         <Button
@@ -86,21 +93,23 @@ export function MobileNavigation({
           }
           onClick={() => setOpen(true)}
         >
-          <Folder size={21} />
+          <Folder size={20} />
           <span>Projects</span>
         </Button>
       </nav>
-      <AppDialog open={open} onOpenChange={setOpen} title="Projects">
+      <AppDialog
+        open={open}
+        onOpenChange={setOpen}
+        title="Projects"
+        mobileDrawer
+      >
         <Input
           aria-label="Search projects"
           placeholder="Search projects…"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <div className="mobile-project-actions flex items-center justify-between gap-[8px] m-[10px_0]">
-          <Button variant="ghost" onClick={() => setArchived(!archived)}>
-            {archived ? 'Show active' : 'Show archived'}
-          </Button>
+        <div className="mobile-project-actions my-2 flex items-center justify-end gap-2">
           <Button
             variant="ghost"
             onClick={() => {
@@ -116,7 +125,7 @@ export function MobileNavigation({
           {store.projects
             .filter(
               (p) =>
-                !!p.archived === archived &&
+                !p.archived &&
                 p.name.toLowerCase().includes(query.toLowerCase()),
             )
             .map((p) => (
@@ -143,7 +152,28 @@ export function MobileNavigation({
               </Button>
             ))}
         </ScrollArea>
+        <Button
+          variant="ghost"
+          className="mt-2 w-full justify-start gap-2 border-t border-border px-2 pt-3 text-muted-foreground"
+          onClick={() => {
+            setOpen(false);
+            setArchiveOpen(true);
+          }}
+        >
+          <Archive className="size-4" />
+          Archived projects
+          {store.projects.filter((project) => project.archived).length > 0 && (
+            <span className="ml-auto text-xs tabular-nums">
+              {store.projects.filter((project) => project.archived).length}
+            </span>
+          )}
+        </Button>
       </AppDialog>
+      <ArchivedProjects
+        open={archiveOpen}
+        onOpenChange={setArchiveOpen}
+        mobile
+      />
     </>
   );
 }

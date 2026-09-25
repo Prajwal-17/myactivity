@@ -1,6 +1,9 @@
 import type { Task } from '@/src/types';
-import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
-import { AnimatePresence } from 'motion/react';
+import {
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+} from '@/src/components/ui/icons';
 import { useState } from 'react';
 import { TaskRow } from './TaskRow';
 import { Button } from './ui/button';
@@ -13,10 +16,12 @@ export function CompletedTasks({
   tasks,
   onEdit,
   onComplete,
+  subtasksExpanded,
 }: {
   tasks: Task[];
   onEdit: (task: Task) => void;
   onComplete: (task: Task) => Promise<void>;
+  subtasksExpanded?: boolean;
 }) {
   const [page, setPage] = useState(0);
   if (!tasks.length) return null;
@@ -35,17 +40,16 @@ export function CompletedTasks({
       </CollapsibleTrigger>
       <CollapsibleContent>
         <div className="mt-2 border-t border-border" />
-        <AnimatePresence initial={false}>
-          {tasks.slice(current * 20, current * 20 + 20).map((t) => (
-            <TaskRow
-              key={t.id}
-              task={t}
-              onEdit={() => onEdit(t)}
-              onComplete={() => onComplete(t)}
-              draggable={false}
-            />
-          ))}
-        </AnimatePresence>
+        {tasks.slice(current * 20, current * 20 + 20).map((t) => (
+          <TaskRow
+            key={`${t.id}:${subtasksExpanded ?? 'local'}`}
+            task={t}
+            onEdit={() => onEdit(t)}
+            onComplete={() => onComplete(t)}
+            draggable={false}
+            subtasksExpanded={subtasksExpanded}
+          />
+        ))}
         {pages > 1 && (
           <div className="history-pages text-muted-foreground text-[12px] flex items-center [justify-content:flex-end] gap-[12px] m-[12px_0]">
             <Button

@@ -4,6 +4,7 @@ import {
   dateObject,
   dayKey,
   shiftDay,
+  weekNumber,
   weekStart,
 } from '@/src/lib/dates';
 import type { Task } from '@/src/types';
@@ -13,13 +14,18 @@ import {
   SortableContext,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { ChevronLeft, ChevronRight, Columns3, List, Plus } from 'lucide-react';
-import { AnimatePresence } from 'motion/react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Columns3,
+  List,
+  Plus,
+} from '@/src/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
-import { DatePicker } from './DatePicker';
 import { TaskComposer } from './TaskComposer';
 import { TaskRow } from './TaskRow';
 import { Button } from './ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 function DateColumn({
   date,
@@ -28,6 +34,7 @@ function DateColumn({
   onComplete,
   draggable,
   dropHint,
+  subtasksExpanded,
 }: {
   date: string;
   tasks: Task[];
@@ -35,6 +42,7 @@ function DateColumn({
   onComplete: (task: Task) => Promise<void>;
   draggable: boolean;
   dropHint?: HierarchyTarget | null;
+  subtasksExpanded?: boolean;
 }) {
   const [adding, setAdding] = useState(false);
   const { setNodeRef, isOver } = useDroppable({
@@ -61,10 +69,10 @@ function DateColumn({
     <section
       ref={setNodeRef}
       data-date={date}
-      className={`upcoming-column min-h-[280px] w-[280px] shrink-0 rounded-lg pb-3 transition-colors min-[1500px]:w-[300px] max-[760px]:w-[calc(100vw-48px)] motion-reduce:transition-none ${isOver ? 'bg-accent/50' : ''}`}
+      className={`upcoming-column min-h-[260px] w-[260px] shrink-0 rounded-lg pb-3 transition-colors min-[1500px]:w-[280px] max-[760px]:w-[calc(100vw-48px)] motion-reduce:transition-none ${isOver ? 'bg-accent/50' : ''}`}
       aria-label={`${fullDate} tasks`}
     >
-      <h2 className="flex items-baseline gap-2 pb-4 text-base font-semibold text-foreground">
+      <h2 className="flex items-baseline gap-2 pb-3 text-[14px] font-semibold text-foreground">
         <span>
           {dateObject(date).toLocaleDateString(undefined, {
             day: 'numeric',
@@ -82,25 +90,28 @@ function DateColumn({
         strategy={verticalListSortingStrategy}
       >
         <div className="space-y-2">
-          <AnimatePresence initial={false}>
-            {tasks.map((task) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                onEdit={() => onEdit(task)}
-                onComplete={() => onComplete(task)}
-                draggable={draggable}
-                dropHint={dropHint}
-                board
-                className="rounded-xl border border-border bg-card px-3 shadow-sm [&_.task-row]:min-h-0 [&_.task-row]:gap-2 [&_.task-row]:border-0 [&_.task-row]:py-2 [&_.task-heading]:flex-wrap [&_.task-heading]:gap-x-2 [&_.task-heading]:min-h-0 [&_.task-main]:min-h-6 [&_.task-main]:flex-none [&_.task-main]:max-w-[calc(100%-36px)] [&_.task-meta]:ml-0 [&_.task-meta]:min-h-5 [&_.task-meta]:w-full [&_.task-meta]:max-w-none [&_.task-meta]:flex-row [&_.task-meta]:items-center [&_.task-meta]:justify-start [&_.task-meta]:gap-3 [&_.task-meta]:pl-0 [&_.task-meta]:leading-5 [&_.project-tag]:leading-5 [&_.task-name]:whitespace-normal [&_.task-name]:text-[15px] [&_.task-date]:hidden"
-              />
-            ))}
-          </AnimatePresence>
+          {tasks.map((task) => (
+            <TaskRow
+              key={`${task.id}:${subtasksExpanded ?? 'local'}`}
+              task={task}
+              onEdit={() => onEdit(task)}
+              onComplete={() => onComplete(task)}
+              draggable={draggable}
+              dropHint={dropHint}
+              subtasksExpanded={subtasksExpanded}
+              board
+              className="rounded-xl border border-border bg-card px-3 shadow-sm [&_.task-row]:min-h-0 [&_.task-row]:gap-2 [&_.task-row]:border-0 [&_.task-row]:py-2 [&_.task-heading]:flex-wrap [&_.task-heading]:gap-x-2 [&_.task-heading]:min-h-0 [&_.task-main]:min-h-6 [&_.task-main]:flex-none [&_.task-main]:max-w-[calc(100%-36px)] [&_.task-meta]:ml-0 [&_.task-meta]:min-h-5 [&_.task-meta]:w-full [&_.task-meta]:max-w-none [&_.task-meta]:flex-row [&_.task-meta]:items-center [&_.task-meta]:justify-start [&_.task-meta]:gap-3 [&_.task-meta]:pl-0 [&_.task-meta]:leading-5 [&_.project-tag]:leading-5 [&_.task-name]:whitespace-normal [&_.task-name]:text-[16px] [&_.task-date]:hidden"
+            />
+          ))}
         </div>
       </SortableContext>
       {adding ? (
         <div className="mt-3">
-          <TaskComposer onClose={() => setAdding(false)} defaultDate={date} />
+          <TaskComposer
+            onClose={() => setAdding(false)}
+            defaultDate={date}
+            continueAfterAdd
+          />
         </div>
       ) : (
         <Button
@@ -124,6 +135,7 @@ function SelectedDateList({
   onComplete,
   draggable,
   dropHint,
+  subtasksExpanded,
 }: {
   date: string;
   tasks: Task[];
@@ -131,6 +143,7 @@ function SelectedDateList({
   onComplete: (task: Task) => Promise<void>;
   draggable: boolean;
   dropHint?: HierarchyTarget | null;
+  subtasksExpanded?: boolean;
 }) {
   const [adding, setAdding] = useState(false);
   const dayTasks = tasks.filter((task) => !task.done && task.date === date);
@@ -146,7 +159,7 @@ function SelectedDateList({
   return (
     <section
       ref={setNodeRef}
-      className={`upcoming-day-list mt-5 min-h-[180px] min-w-0 rounded-lg transition-colors motion-reduce:transition-none ${isOver ? 'bg-accent/35' : ''}`}
+      className={`upcoming-day-list mt-3 min-h-[180px] min-w-0 rounded-lg transition-colors motion-reduce:transition-none ${isOver ? 'bg-accent/35' : ''}`}
       aria-label={`${fullDate} tasks`}
     >
       <div className="mb-2 flex min-h-9 items-center justify-between gap-3">
@@ -170,7 +183,11 @@ function SelectedDateList({
       </div>
       {adding && (
         <div className="mb-3">
-          <TaskComposer onClose={() => setAdding(false)} defaultDate={date} />
+          <TaskComposer
+            onClose={() => setAdding(false)}
+            defaultDate={date}
+            continueAfterAdd
+          />
         </div>
       )}
       <SortableContext
@@ -178,18 +195,17 @@ function SelectedDateList({
         strategy={verticalListSortingStrategy}
       >
         <div className="task-list">
-          <AnimatePresence initial={false}>
-            {dayTasks.map((task) => (
-              <TaskRow
-                key={task.id}
-                task={task}
-                onEdit={() => onEdit(task)}
-                onComplete={() => onComplete(task)}
-                draggable={draggable}
-                dropHint={dropHint}
-              />
-            ))}
-          </AnimatePresence>
+          {dayTasks.map((task) => (
+            <TaskRow
+              key={`${task.id}:${subtasksExpanded ?? 'local'}`}
+              task={task}
+              onEdit={() => onEdit(task)}
+              onComplete={() => onComplete(task)}
+              draggable={draggable}
+              dropHint={dropHint}
+              subtasksExpanded={subtasksExpanded}
+            />
+          ))}
         </div>
       </SortableContext>
       {!dayTasks.length && !adding && (
@@ -213,6 +229,7 @@ export function Upcoming({
   onComplete,
   draggable,
   dropHint,
+  subtasksExpanded,
 }: {
   selected: string;
   onSelect: (date: string) => void;
@@ -223,6 +240,7 @@ export function Upcoming({
   onComplete: (task: Task) => Promise<void>;
   draggable: boolean;
   dropHint?: HierarchyTarget | null;
+  subtasksExpanded?: boolean;
 }) {
   const boardRef = useRef<HTMLDivElement>(null);
   const dayButtons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -231,7 +249,15 @@ export function Upcoming({
     shiftDay(firstDay, index),
   );
   const today = dayKey();
-  const isCurrentWeek = weekStart(today) === firstDay;
+  const rangeLabel = `${dateObject(dates[0]).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    timeZone: APP_TIME_ZONE,
+  })} – ${dateObject(dates[6]).toLocaleDateString(undefined, {
+    month: dates[0].slice(0, 7) === dates[6].slice(0, 7) ? undefined : 'short',
+    day: 'numeric',
+    timeZone: APP_TIME_ZONE,
+  })}`;
   useEffect(() => {
     if (layout !== 'board') return;
     const board = boardRef.current;
@@ -250,26 +276,80 @@ export function Upcoming({
   }, [selected, layout]);
   return (
     <section
-      className="upcoming-calendar mt-4 min-w-0"
-      aria-label="Upcoming schedule"
+      className="upcoming-calendar mt-3 min-w-0"
+      aria-label="Weekly schedule"
     >
-      <div className="flex h-8 items-center justify-between gap-2">
-        <DatePicker
-          value={selected}
-          onChange={onSelect}
-          label="Jump to date"
-          heading
-          clearable={false}
-        />
-        <div className="flex items-center gap-1">
+      <div className="flex min-h-8 items-center justify-between gap-2 border-b border-border pb-2">
+        <p className="min-w-0 truncate text-[12px] text-muted-foreground">
+          <span className="font-medium text-foreground">
+            Week {weekNumber(firstDay)}
+          </span>{' '}
+          <span className="max-[420px]:hidden">· {rangeLabel}</span>
+        </p>
+        <div className="hidden shrink-0 items-center gap-0.5 min-[761px]:flex">
           <Button
             variant="ghost"
             size="sm"
-            className="h-8 px-2 text-xs text-muted-foreground"
+            className="h-7 px-2 text-[11px] text-muted-foreground"
             onClick={() => onSelect(dayKey())}
           >
             Today
           </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7"
+            aria-label="Previous week"
+            onClick={() => onSelect(shiftDay(selected, -7))}
+          >
+            <ChevronLeft className="size-4" />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7"
+            aria-label="Next week"
+            onClick={() => onSelect(shiftDay(selected, 7))}
+          >
+            <ChevronRight className="size-4" />
+          </Button>
+          <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className={`size-7 ${layout === 'list' ? 'bg-secondary text-foreground' : 'text-muted-foreground'}`}
+                aria-label="List view"
+                aria-pressed={layout === 'list'}
+                onClick={() => onLayoutChange('list')}
+              >
+                <List className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              List view
+            </TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className={`size-7 ${layout === 'board' ? 'bg-secondary text-foreground' : 'text-muted-foreground'}`}
+                aria-label="Board view"
+                aria-pressed={layout === 'board'}
+                onClick={() => onLayoutChange('board')}
+              >
+                <Columns3 className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              Board view
+            </TooltipContent>
+          </Tooltip>
+        </div>
+        <div className="hidden shrink-0 items-center gap-0.5 max-[760px]:flex">
           <Button
             variant="ghost"
             size="icon"
@@ -290,42 +370,7 @@ export function Upcoming({
           </Button>
         </div>
       </div>
-      <div className="mt-3 flex items-center justify-between gap-3">
-        <div className="flex min-w-0 items-center gap-3">
-          <span className="shrink-0 text-[12px] font-medium text-secondary-foreground">
-            {isCurrentWeek ? 'This week' : 'Week of'}
-          </span>
-          <span className="truncate text-[11px] tabular-nums text-muted-foreground max-[390px]:hidden">
-            {dateLabel(dates[0])} – {dateLabel(dates[6])}
-          </span>
-        </div>
-        <fieldset className="flex shrink-0 items-center rounded-lg bg-[var(--muted)] p-0.5">
-          <legend className="sr-only">Upcoming layout</legend>
-          <Button
-            variant="ghost"
-            size="sm"
-            className={`h-8 gap-1.5 px-2 text-xs max-[390px]:[&_span]:hidden ${layout === 'list' ? 'bg-[var(--secondary)] text-foreground shadow-sm' : 'text-muted-foreground'}`}
-            aria-label="List view"
-            aria-pressed={layout === 'list'}
-            onClick={() => onLayoutChange('list')}
-          >
-            <List className="size-3.5" />
-            <span>List</span>
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            className={`h-8 gap-1.5 px-2 text-xs max-[390px]:[&_span]:hidden ${layout === 'board' ? 'bg-[var(--secondary)] text-foreground shadow-sm' : 'text-muted-foreground'}`}
-            aria-label="Board view"
-            aria-pressed={layout === 'board'}
-            onClick={() => onLayoutChange('board')}
-          >
-            <Columns3 className="size-3.5" />
-            <span>Board</span>
-          </Button>
-        </fieldset>
-      </div>
-      <fieldset className="m-0 mt-1 grid min-w-0 grid-cols-7 gap-1 border-0 p-0 max-[760px]:gap-0.5 max-[390px]:-mx-4 max-[390px]:gap-0">
+      <fieldset className="m-0 mt-1 grid min-w-0 grid-cols-7 gap-1 border-0 p-0 max-[760px]:gap-0.5 max-[390px]:-mx-2 max-[390px]:gap-0">
         <legend className="sr-only">
           Week of{' '}
           {dateObject(dates[0]).toLocaleDateString(undefined, {
@@ -351,7 +396,7 @@ export function Upcoming({
               }}
               data-week-date={date}
               variant="ghost"
-              className={`relative h-12 min-h-11 w-full min-w-0 flex-col gap-0 rounded-lg px-1 text-muted-foreground ${activeDate ? 'bg-[var(--primary-soft)] text-[var(--primary-text)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary-text)]' : 'hover:bg-accent hover:text-foreground'} ${currentDate && !activeDate ? 'text-foreground' : ''}`}
+              className={`relative h-11 min-h-10 w-full min-w-0 flex-col gap-0 rounded-md px-1 text-muted-foreground ${activeDate ? 'bg-[var(--primary-soft)] text-[var(--primary-text)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary-text)]' : 'hover:bg-accent hover:text-foreground'} ${currentDate && !activeDate ? 'text-foreground' : ''}`}
               aria-label={`${weekday}, ${dateObject(date).toLocaleDateString(undefined, { dateStyle: 'long', timeZone: APP_TIME_ZONE })}, ${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`}
               aria-pressed={activeDate}
               aria-current={currentDate ? 'date' : undefined}
@@ -373,15 +418,15 @@ export function Upcoming({
                 );
               }}
             >
-              <span className="text-[11px] font-medium leading-4">
+              <span className="text-[10px] font-medium leading-4">
                 {weekday}
               </span>
-              <span className="text-[14px] font-semibold leading-5 tabular-nums">
+              <span className="text-[13px] font-semibold leading-4 tabular-nums">
                 {Number(date.slice(-2))}
               </span>
               <span
                 aria-hidden="true"
-                className={`absolute bottom-1 size-1 rounded-full ${taskCount ? 'bg-[var(--primary-text)]' : 'bg-transparent'}`}
+                className={`absolute bottom-0.5 size-1 rounded-full ${taskCount ? 'bg-[var(--primary-text)]' : 'bg-transparent'}`}
               />
             </Button>
           );
@@ -390,7 +435,7 @@ export function Upcoming({
       {layout === 'board' ? (
         <div
           ref={boardRef}
-          className="upcoming-board mt-3 flex snap-x snap-mandatory gap-4 overflow-x-auto pb-5 pt-2 [scrollbar-width:thin] [&>*]:snap-start max-[760px]:gap-3"
+          className="upcoming-board mt-2 flex snap-x snap-mandatory gap-3 overflow-x-auto pb-5 pt-2 [scrollbar-width:thin] [&>*]:snap-start"
         >
           {dates.map((date) => (
             <DateColumn
@@ -413,6 +458,7 @@ export function Upcoming({
           onComplete={onComplete}
           draggable={draggable}
           dropHint={dropHint}
+          subtasksExpanded={subtasksExpanded}
         />
       )}
     </section>

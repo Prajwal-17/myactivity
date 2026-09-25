@@ -18,7 +18,7 @@ import {
   LoaderCircle,
   Paperclip,
   Trash2,
-} from 'lucide-react';
+} from '@/src/components/ui/icons';
 import {
   useEffect,
   useRef,
@@ -605,7 +605,7 @@ export function TaskAttachments({
                 {isPreviewableImageType(attachment.contentType) ? (
                   <button
                     type="button"
-                    className="group/image size-12 shrink-0 overflow-hidden rounded-md bg-secondary ring-1 ring-border transition-transform duration-150 hover:scale-[1.03] hover:ring-[var(--control-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                    className="group/image size-12 shrink-0 overflow-hidden rounded-md bg-secondary ring-1 ring-border hover:ring-[var(--control-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                     aria-label={'View ' + attachment.fileName}
                     onClick={(event) => {
                       viewerTrigger.current = event.currentTarget;
@@ -617,7 +617,7 @@ export function TaskAttachments({
                       alt=""
                       loading="lazy"
                       decoding="async"
-                      className="size-full object-cover transition-transform duration-200 group-hover/image:scale-105"
+                      className="size-full object-cover"
                     />
                   </button>
                 ) : (
