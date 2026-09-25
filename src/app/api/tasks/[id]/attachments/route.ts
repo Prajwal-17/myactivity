@@ -59,8 +59,6 @@ export const POST = (
       contentLength === null
         ? await new Response(limited.stream).arrayBuffer()
         : fixedLengthUploadStream(limited.stream, contentLength);
-    if (limited.size() === 0)
-      throw new ApiError(400, 'Empty files are not supported.');
 
     const stored = await env.FILES.put(objectKey, body, {
       httpMetadata: {
