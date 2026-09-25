@@ -166,7 +166,7 @@ Task creation and editing share one focused workspace. On desktop, the writing a
 
 ## Elevation & Depth
 
-Task rows remain flat. Dates show only the day number within the current month and add the abbreviated month outside it. Tonal separation establishes the sidebar, main surface, card, and popover hierarchy. Menus, dialogs, and selects share a diffuse downward shadow: `0 16px 48px oklch(0 0 0 / 0.35)`. Their subtle borders separate adjacent dark surfaces. No glows, glass panels, or decorative gradients are used.
+Task rows remain flat. Task dates show the day number and weekday, such as `17 Thu`, and add the abbreviated month only outside the current month. Tonal separation establishes the sidebar, main surface, card, and popover hierarchy. Menus, dialogs, and selects share a diffuse downward shadow: `0 16px 48px oklch(0 0 0 / 0.35)`. Their subtle borders separate adjacent dark surfaces. No glows, glass panels, or decorative gradients are used.
 
 ## Shapes
 

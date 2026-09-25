@@ -495,7 +495,7 @@ test('subtasks move between parents and cannot cross owners or projects', async 
 });
 
 test('dates follow India time and task labels use 12-hour time', async () => {
-  const { APP_TIME_ZONE, dayKey, formatTime, scheduledInstant } =
+  const { APP_TIME_ZONE, dayKey, formatTime, scheduledInstant, taskDateLabel } =
     await loadSourceModule('src/lib/dates.ts');
   assert.equal(APP_TIME_ZONE, 'Asia/Kolkata');
   assert.equal(dayKey(new Date('2026-02-01T18:29:59.000Z')), '2026-02-01');
@@ -512,6 +512,8 @@ test('dates follow India time and task labels use 12-hour time', async () => {
   assert.equal(formatTime('09:05'), '9:05 AM');
   assert.equal(formatTime('12:00'), '12:00 PM');
   assert.equal(formatTime('23:59'), '11:59 PM');
+  assert.equal(taskDateLabel('2026-09-17', '2026-09-25'), '17 Thu');
+  assert.equal(taskDateLabel('2026-10-02', '2026-09-25'), '2 Oct Fri');
 });
 
 test('attachment types, filenames, and stream size cap are enforced', async () => {

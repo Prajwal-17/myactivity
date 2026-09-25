@@ -68,12 +68,18 @@ export function dateLabel(key: string) {
 }
 
 export function taskDateLabel(key: string, today = dayKey()) {
-  const sameMonth = key.slice(0, 7) === today.slice(0, 7);
-  return new Intl.DateTimeFormat(undefined, {
+  const date = dateObject(key);
+  const day = Number(key.slice(-2));
+  const weekday = new Intl.DateTimeFormat('en-US', {
     timeZone: APP_TIME_ZONE,
-    ...(sameMonth ? {} : { month: 'short' as const }),
-    day: 'numeric',
-  }).format(dateObject(key));
+    weekday: 'short',
+  }).format(date);
+  if (key.slice(0, 7) === today.slice(0, 7)) return day + ' ' + weekday;
+  const month = new Intl.DateTimeFormat('en-US', {
+    timeZone: APP_TIME_ZONE,
+    month: 'short',
+  }).format(date);
+  return day + ' ' + month + ' ' + weekday;
 }
 
 export function formatTime(value: string) {
