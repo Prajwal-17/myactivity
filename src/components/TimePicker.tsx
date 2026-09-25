@@ -25,8 +25,7 @@ export function TimePicker({
 }) {
   const [storedHour, minute] = value ? value.split(':') : [];
   const hour24 = storedHour ? Number(storedHour) : null;
-  const hour =
-    hour24 === null ? '' : String(hour24 % 12 || 12).padStart(2, '0');
+  const hour = hour24 === null ? '' : String(hour24 % 12 || 12);
   const period = hour24 === null ? '' : hour24 >= 12 ? 'PM' : 'AM';
   function updateHour(nextHour: string, nextPeriod = period || 'AM') {
     const base = Number(nextHour) % 12;
@@ -37,13 +36,13 @@ export function TimePicker({
     <fieldset
       className={cn('flex min-w-0 items-center gap-1', !compact && className)}
     >
-      <legend className="sr-only">Task time</legend>
+      <legend className="sr-only">Task time, 12-hour format</legend>
       <Select
         disabled={disabled}
         value={hour || ''}
         onValueChange={(next) => updateHour(next)}
       >
-        <SelectTrigger aria-label="Hour" className="h-9 w-[68px] px-2 text-xs">
+        <SelectTrigger aria-label="Hour" className="h-9 w-[58px] px-2 text-xs">
           <SelectValue placeholder="Hour" />
         </SelectTrigger>
         <SelectContent
@@ -51,9 +50,7 @@ export function TimePicker({
           align="start"
           className="max-h-60 [&_[data-radix-select-viewport]]:max-h-52"
         >
-          {Array.from({ length: 12 }, (_, i) =>
-            String(i + 1).padStart(2, '0'),
-          ).map((h) => (
+          {Array.from({ length: 12 }, (_, i) => String(i + 1)).map((h) => (
             <SelectItem key={h} value={h}>
               {h}
             </SelectItem>
@@ -145,7 +142,7 @@ export function TimePicker({
         sideOffset={6}
         collisionPadding={12}
         className="w-[min(272px,calc(100vw-24px))] p-3"
-        aria-label="Choose task time"
+        aria-label="Choose a 12-hour task time"
       >
         <p className="mb-2 text-[12px] font-medium">Choose a time</p>
         {controls}
