@@ -215,18 +215,17 @@ async function persistChanges(previous: Workspace, next: Workspace) {
 export const useStore = create<Store>((set, get) => ({
   ...empty,
   user: null,
-  mode: 'loading',
+  mode: 'auth',
   bootError: null,
   view: 'inbox',
   busy: false,
   setView: (view) => set({ view }),
   boot: async () => {
-    set({ mode: 'loading', bootError: null });
+    set({ bootError: null });
     try {
-      const [session, resources] = await Promise.all([
-        fetchSession(),
-        fetchResources(),
-      ]);
+      const session = await fetchSession();
+      set({ user: session.user, mode: 'loading' });
+      const resources = await fetchResources();
       set({
         projects: resources.projects,
         tasks: nestTasks(resources.tasks),
@@ -240,7 +239,7 @@ export const useStore = create<Store>((set, get) => ({
           ? (error as Error & { status?: number }).status
           : undefined;
       if (status === 401) {
-        set({ mode: 'auth', bootError: null });
+        set({ ...empty, user: null, mode: 'auth', bootError: null });
       } else {
         set({
           mode: 'error',

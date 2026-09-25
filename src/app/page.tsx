@@ -2,7 +2,7 @@
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import TodoApp from '../TodoApp';
-import { AppLoading } from '@/src/components/AppLoading';
+import { Auth } from '@/src/components/Auth';
 import { Toaster } from '@/src/components/ui/sonner';
 import { TooltipProvider } from '@/src/components/ui/tooltip';
 import { queryClient } from '@/src/lib/query';
@@ -49,7 +49,7 @@ export default function Page() {
     clientSnapshot,
     serverSnapshot,
   );
-  if (!mounted) return <AppLoading />;
+  if (!mounted) return <Auth />;
   return (
     <>
       <TooltipProvider>
