@@ -352,13 +352,13 @@ export default function App() {
     function key(event: KeyboardEvent) {
       const workspaceCommand =
         event.altKey &&
-        event.shiftKey &&
+        !event.shiftKey &&
         !event.metaKey &&
         !event.ctrlKey &&
         !event.repeat;
       if (!workspaceCommand) return;
 
-      if (event.code === 'KeyF') {
+      if (event.code === 'KeyS') {
         event.preventDefault();
         if (
           editor ||
@@ -1121,7 +1121,7 @@ export default function App() {
                       >
                         <Plus size={19} />
                         <span>Add task</span>
-                        <Kbd>Alt ⇧ N</Kbd>
+                        <Kbd>Alt N</Kbd>
                       </Button>
                     )}
                     {inlineAdd && (
@@ -1298,31 +1298,31 @@ export default function App() {
             <div>
               <span>Add a task</span>
               <span>
-                <Kbd>Alt</Kbd> <Kbd>Shift</Kbd> <Kbd>N</Kbd>
+                <Kbd>Alt</Kbd> <Kbd>N</Kbd>
               </span>
             </div>
             <div>
               <span>Search your workspace</span>
               <span>
-                <Kbd>Alt</Kbd> <Kbd>Shift</Kbd> <Kbd>F</Kbd>
+                <Kbd>Alt</Kbd> <Kbd>S</Kbd>
               </span>
             </div>
             <div>
               <span>Someday / Today / Week</span>
               <span>
-                <Kbd>Alt</Kbd> <Kbd>Shift</Kbd> <Kbd>1–3</Kbd>
+                <Kbd>Alt</Kbd> <Kbd>1–3</Kbd>
               </span>
             </div>
             <div>
               <span>Toggle sidebar</span>
               <span>
-                <Kbd>Alt</Kbd> <Kbd>Shift</Kbd> <Kbd>B</Kbd>
+                <Kbd>Alt</Kbd> <Kbd>B</Kbd>
               </span>
             </div>
             <div>
               <span>Show these shortcuts</span>
               <span>
-                <Kbd>Alt</Kbd> <Kbd>Shift</Kbd> <Kbd>/</Kbd>
+                <Kbd>Alt</Kbd> <Kbd>/</Kbd>
               </span>
             </div>
             <div>
