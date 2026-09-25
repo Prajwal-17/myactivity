@@ -1,5 +1,8 @@
-import { X } from 'lucide-react';
+import { Clock, X } from '@/src/components/ui/icons';
+import { formatTime } from '@/src/lib/dates';
+import { cn } from '@/src/lib/utils';
 import { Button } from './ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import {
   Select,
   SelectTrigger,
@@ -11,21 +14,35 @@ export function TimePicker({
   value,
   onChange,
   disabled = false,
+  className,
+  compact = false,
 }: {
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
+  className?: string;
+  compact?: boolean;
 }) {
-  const [hour, minute] = value ? value.split(':') : [];
-  return (
-    <fieldset className="flex items-center gap-1">
-      <legend className="sr-only">Task time</legend>
+  const [storedHour, minute] = value ? value.split(':') : [];
+  const hour24 = storedHour ? Number(storedHour) : null;
+  const hour = hour24 === null ? '' : String(hour24 % 12 || 12);
+  const period = hour24 === null ? '' : hour24 >= 12 ? 'PM' : 'AM';
+  function updateHour(nextHour: string, nextPeriod = period || 'AM') {
+    const base = Number(nextHour) % 12;
+    const next = base + (nextPeriod === 'PM' ? 12 : 0);
+    onChange(`${String(next).padStart(2, '0')}:${minute || '00'}`);
+  }
+  const controls = (
+    <fieldset
+      className={cn('flex min-w-0 items-center gap-1', !compact && className)}
+    >
+      <legend className="sr-only">Task time, 12-hour format</legend>
       <Select
         disabled={disabled}
         value={hour || ''}
-        onValueChange={(v) => onChange(`${v}:${minute || '00'}`)}
+        onValueChange={(next) => updateHour(next)}
       >
-        <SelectTrigger aria-label="Hour" className="h-9 w-[76px] text-xs">
+        <SelectTrigger aria-label="Hour" className="h-9 w-[58px] px-2 text-xs">
           <SelectValue placeholder="Hour" />
         </SelectTrigger>
         <SelectContent
@@ -33,13 +50,11 @@ export function TimePicker({
           align="start"
           className="max-h-60 [&_[data-radix-select-viewport]]:max-h-52"
         >
-          {Array.from({ length: 24 }, (_, i) => String(i).padStart(2, '0')).map(
-            (h) => (
-              <SelectItem key={h} value={h}>
-                {h}
-              </SelectItem>
-            ),
-          )}
+          {Array.from({ length: 12 }, (_, i) => String(i + 1)).map((h) => (
+            <SelectItem key={h} value={h}>
+              {h}
+            </SelectItem>
+          ))}
         </SelectContent>
       </Select>
       <span aria-hidden className="text-muted-foreground">
@@ -48,9 +63,16 @@ export function TimePicker({
       <Select
         disabled={disabled}
         value={minute || ''}
-        onValueChange={(v) => onChange(`${hour || '00'}:${v}`)}
+        onValueChange={(next) => {
+          const selectedHour = Number(hour || '12') % 12;
+          const nextHour = selectedHour + (period === 'PM' ? 12 : 0);
+          onChange(`${String(nextHour).padStart(2, '0')}:${next}`);
+        }}
       >
-        <SelectTrigger aria-label="Minute" className="h-9 w-[76px] text-xs">
+        <SelectTrigger
+          aria-label="Minute"
+          className="h-9 w-[66px] px-2 text-xs"
+        >
           <SelectValue placeholder="Min" />
         </SelectTrigger>
         <SelectContent
@@ -67,6 +89,22 @@ export function TimePicker({
           )}
         </SelectContent>
       </Select>
+      <Select
+        disabled={disabled}
+        value={period}
+        onValueChange={(next) => updateHour(hour || '12', next)}
+      >
+        <SelectTrigger
+          aria-label="AM or PM"
+          className="h-9 w-[62px] px-2 text-xs"
+        >
+          <SelectValue placeholder="AM" />
+        </SelectTrigger>
+        <SelectContent position="popper" align="start">
+          <SelectItem value="AM">AM</SelectItem>
+          <SelectItem value="PM">PM</SelectItem>
+        </SelectContent>
+      </Select>
       {value && (
         <Button
           type="button"
@@ -80,5 +118,35 @@ export function TimePicker({
         </Button>
       )}
     </fieldset>
+  );
+
+  if (!compact) return controls;
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          disabled={disabled}
+          className={cn('justify-start', className)}
+          aria-label={value ? `Task time: ${formatTime(value)}` : 'Set time'}
+        >
+          <Clock className="size-3.5" />
+          {value ? formatTime(value) : 'Set time'}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        side="bottom"
+        align="start"
+        sideOffset={6}
+        collisionPadding={12}
+        className="w-[min(272px,calc(100vw-24px))] p-3"
+        aria-label="Choose a 12-hour task time"
+      >
+        <p className="mb-2 text-[12px] font-medium">Choose a time</p>
+        {controls}
+      </PopoverContent>
+    </Popover>
   );
 }

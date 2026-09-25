@@ -7,7 +7,7 @@ import {
   Hash,
   Inbox,
   Search,
-} from 'lucide-react';
+} from '@/src/components/ui/icons';
 import { useEffect, useRef } from 'react';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -113,7 +113,7 @@ export function MobileSearchScreen({
                       ) : (
                         <Inbox className="size-3" aria-hidden="true" />
                       )}
-                      {project?.name || 'Inbox'}
+                      {project?.name || 'Someday'}
                       {task.done ? ' · Completed' : ''}
                     </span>
                   </span>

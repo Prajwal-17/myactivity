@@ -48,12 +48,54 @@ export function weekStart(key: string) {
   return shiftDay(key, -((weekday + 6) % 7));
 }
 
+export function weekNumber(key: string) {
+  const date = dateObject(key);
+  const weekday = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - weekday);
+  const yearStart = new Date(Date.UTC(date.getUTCFullYear(), 0, 1, 12));
+
+  return Math.ceil(
+    ((date.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7,
+  );
+}
+
 export function dateLabel(key: string) {
   return new Intl.DateTimeFormat(undefined, {
     timeZone: APP_TIME_ZONE,
     month: 'short',
     day: 'numeric',
   }).format(dateObject(key));
+}
+
+export function taskDateLabel(key: string, today = dayKey()) {
+  const date = dateObject(key);
+  const day = Number(key.slice(-2));
+  const weekday = new Intl.DateTimeFormat('en-US', {
+    timeZone: APP_TIME_ZONE,
+    weekday: 'short',
+  }).format(date);
+  if (key.slice(0, 7) === today.slice(0, 7)) return day + ' ' + weekday;
+  const month = new Intl.DateTimeFormat('en-US', {
+    timeZone: APP_TIME_ZONE,
+    month: 'short',
+  }).format(date);
+  return day + ' ' + month + ' ' + weekday;
+}
+
+export function formatTime(value: string) {
+  const [rawHour, rawMinute] = value.split(':').map(Number);
+  if (
+    !Number.isInteger(rawHour) ||
+    !Number.isInteger(rawMinute) ||
+    rawHour < 0 ||
+    rawHour > 23 ||
+    rawMinute < 0 ||
+    rawMinute > 59
+  )
+    return value;
+  const period = rawHour >= 12 ? 'PM' : 'AM';
+  const hour = rawHour % 12 || 12;
+  return `${hour}:${String(rawMinute).padStart(2, '0')} ${period}`;
 }
 
 export function scheduledInstant(date: string, time = '00:00') {

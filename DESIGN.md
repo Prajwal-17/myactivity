@@ -64,9 +64,9 @@ typography:
   empty-title:
     fontSize: 17px
   task-title-mobile:
-    fontSize: 18px
+    fontSize: 24px
   task-title:
-    fontSize: 20px
+    fontSize: 27px
   brand-small:
     fontSize: 24px
   headline-mobile:
@@ -131,13 +131,13 @@ components:
 
 **Creative North Star: "A Quiet Workspace"**
 
-ToDo is dark-only by explicit user direction. Graphite surfaces, near-white task text, and a warm coral accent create a familiar, refined task interface. Todoist informs the organization and TickTick informs the restrained action color. Optional scheduling and list/board views extend this operational workspace without changing its identity.
+ToDo is dark-only by explicit user direction. Graphite surfaces, near-white task text, and a warm coral accent create a focused task interface with its own navigation and command language. Optional scheduling and list/board views extend this operational workspace without changing its identity.
 
 The foundation is installed shadcn/ui registry components using Radix primitives, now hosted inside Vinext. Components are owned in `src/components/ui`; application-specific compositions sit one directory above. Customize semantic tokens and component variants rather than recreating native controls throughout the application. Style compositions with Tailwind utilities; global CSS holds tokens, shared base rules, and keyframes.
 
 ## Colors
 
-All authored palette values are OKLCH. The frontmatter is extracted from `src/styles.css`. Background/foreground pairs follow shadcn's semantic token convention.
+All authored palette values are OKLCH. The frontmatter is extracted from `src/app/globals.css`. Background/foreground pairs follow shadcn's semantic token convention.
 
 - Graphite background and a slightly darker sidebar define the working surfaces.
 - Card and popover surfaces become incrementally lighter, preserving depth without decorative gradients.
@@ -154,17 +154,19 @@ Self-hosted Inter Variable serves the workspace with `font-display: swap` and sy
 
 ## Layout
 
-The desktop sidebar is normally 232px, adapting to 220px on narrower desktops and 264px on wide screens, with a consistent 64px collapsible icon rail. Collapse and layout choices are temporary UI state. The sidebar never scrolls: a ResizeObserver sizes project pages to the available height. Brand, capture, search, Inbox, Today, Upcoming, and active/archived projects form its hierarchy. A single account control opens email and Sign out. Save failures appear as an error toast. There is no workspace menu or breadcrumb toolbar.
+The desktop sidebar is normally 232px, adapting to 220px on narrower desktops and 264px on wide screens, with a consistent 64px collapsible icon rail. Collapse and layout choices are temporary UI state. The sidebar never scrolls: a ResizeObserver sizes project pages to the available height. Brand, capture, search, Someday, Today, Upcoming, and active/archived projects form its hierarchy. A single account control opens email and Sign out. Save failures appear as an error toast. There is no workspace menu or breadcrumb toolbar.
 
 The main page starts directly with its title and list/board toggle. Lists use a maximum width of 960px; project boards cap at 1240px, while the Upcoming date board can expand to 1400px. Desktop content starts with 32px top and 40px horizontal padding, with 20px top padding on mobile and horizontal breakpoint adjustments. Compact task rows retain left-side expanders and circular completion controls, wrapping titles aligned with their completion controls, and a single horizontal metadata line for date/time and project on desktop. Metadata stacks within a narrow right-aligned column on mobile.
 
 Upcoming uses a compact toolbar: its month heading opens the date picker, with Today and week arrows opposite. A Monday-to-Sunday strip selects a day and marks dates that have open tasks. List mode shows the selected day's tasks; board mode shows seven horizontally scrollable date columns for that week, each with an inline Add task action. Completed tasks leave the date board. Project boards use To do and Done columns.
 
-At 760px and below, the sidebar is absent. A fixed five-item bottom navigation exposes Inbox, Today, Upcoming, Search, and Projects; a floating capture button sits above it. Projects open in a dialog. Upcoming opens by default on mobile. The content reserves bottom space for navigation, and board columns scroll horizontally with snap alignment. Inputs use 16px text on mobile. Parent and child completion controls share the same circular styling. Inline children expand into the page flow without independent scrolling. List completion history is collapsed by default, searchable, and paginated at 20 tasks; board columns reveal additional cards in batches of 20.
+At 760px and below, the sidebar is absent. A fixed five-item bottom navigation exposes Someday, Today, Upcoming, Search, and Projects; a floating capture button sits above it. Projects open in a dialog. Upcoming opens by default on mobile. The content reserves bottom space for navigation, and board columns scroll horizontally with snap alignment. Inputs use 16px text on mobile. Parent and child completion controls share the same circular styling. Inline children expand into the page flow without independent scrolling. List completion history is collapsed by default, searchable, and paginated at 20 tasks; board columns reveal additional cards in batches of 20.
+
+Task creation and editing share one focused workspace. On desktop, the writing area and checklist sit beside a narrow planning rail so a normal task fits without scrolling. Task name and notes are borderless, content-sized writing surfaces rather than boxed fields. Subtasks form a quiet, unruled checklist with inline progress, editing, reordering, completion, deletion, and capture. On mobile, this workspace opens as an 82% bottom drawer with a safe-area-aware header and pinned actions. Pulling its handle upward expands it to full screen; the expand control provides the same action for keyboard users. Long content, attachments, or unusually large checklists use one central scroll region while the action footer remains pinned. Titles and notes grow with their content instead of creating nested scroll areas.
 
 ## Elevation & Depth
 
-Task rows remain flat. Tonal separation establishes the sidebar, main surface, card, and popover hierarchy. Menus, dialogs, and selects share a diffuse downward shadow: `0 16px 48px oklch(0 0 0 / 0.35)`. Their subtle borders separate adjacent dark surfaces. No glows, glass panels, or decorative gradients are used.
+Task rows remain flat. Task dates show the day number and weekday, such as `17 Thu`, and add the abbreviated month only outside the current month. Tonal separation establishes the sidebar, main surface, card, and popover hierarchy. Menus, dialogs, and selects share a diffuse downward shadow: `0 16px 48px oklch(0 0 0 / 0.35)`. Their subtle borders separate adjacent dark surfaces. No glows, glass panels, or decorative gradients are used.
 
 ## Shapes
 
@@ -174,12 +176,14 @@ Controls generally have 8px corners, informational panels 9px, and dialogs 13px.
 
 - **Button, Input, Textarea, Label:** shared shadcn bases for all application actions and fields. Borderless task-title and quick-entry treatments still use Input.
 - **Checkbox:** accessible checked semantics for tasks and subtasks. Completion draws the check before the row exits and exposes Undo. Reduced motion removes the pause and animation.
-- **Project picker:** searchable Command choices in a focused dialog select an active project or Inbox. Task actions expose Edit, Move to project, and Duplicate.
+- **Project picker:** searchable Command choices in a focused dialog select an active project or Someday. Task actions expose Edit, Move to project, and Duplicate.
 - **Collapsible:** parent chevrons expand or collapse directly visible children, without a separate subtask heading or progress count. Subtasks are visible and checkable directly in the list; the page or dialog handles scrolling.
-- **Task dragging:** parent rows and inline subtasks share one dnd-kit context for mouse, touch, and keyboard. A 250ms touch hold preserves normal scrolling. A full-width coral line marks placement: between rows for sibling order and below the parent title for nesting. The line remains visible across the entire row without relationship labels. Subtasks can move between parents or become top-level tasks by dropping at the left edge of a task. A parent moved under another task becomes a subtask; its existing children flatten into the destination's one-level subtask list, while notes and scheduling remain attached to the moved task. Inline subtasks use page scrolling rather than an inner scroll area. The edit dialog scrolls as one surface. Sidebar project and Inbox targets accept task drops. Manual ordering persists; alphabetical list sorting disables reordering. Board drops change task status and completion.
-- **Dialog and AlertDialog:** focused editing versus destructive confirmation. AppDialog and ConfirmDialog compose the shared primitives. Titles, descriptions, focus handling, and Escape behavior belong to those primitives.
+- **Task dragging:** parent rows and inline subtasks share one dnd-kit context for mouse, touch, and keyboard. A 250ms touch hold preserves normal scrolling. A full-width coral line marks placement: between rows for sibling order and below the parent title for nesting. The line remains visible across the entire row without relationship labels. Subtasks can move between parents or become top-level tasks by dropping at the left edge of a task. A parent moved under another task becomes a subtask; its existing children flatten into the destination's one-level subtask list, while notes and scheduling remain attached to the moved task. Inline subtasks use page scrolling rather than an inner scroll area. The edit dialog scrolls as one surface. Sidebar project and Someday targets accept task drops. Manual ordering persists; alphabetical list sorting disables reordering. Board drops change task status and completion.
+- **Dialog and AlertDialog:** focused editing versus destructive confirmation. AppDialog and ConfirmDialog compose the shared primitives. Titles, descriptions, focus handling, and Escape behavior belong to those primitives. The task editor uses a wide two-zone desktop dialog and an expandable mobile bottom drawer; quick inline capture remains compact.
 - **DropdownMenu:** manual/alphabetical ordering and project edit, archive/restore, and delete actions. Project color selection includes a Random action.
-- **Scheduling fields:** DatePicker composes the official shadcn Calendar and Popover, with month/year dropdowns and an optional Remove date action. TimePicker composes shadcn Select controls for hours 00–23 and minutes 00–59, with a Remove time action. There are no native date/time inputs. Capture from Today or Upcoming prefills its date.
+- **Task attachments:** Previewable images render as an image-first gallery with filename, type, and size in a separate metadata line. Documents remain compact ruled rows. Download is immediate; deletion always uses a destructive confirmation. The empty state is only the Add files action.
+- **Workspace shortcuts:** App commands use an original two-key `Alt` command layer, never bare single-letter shortcuts. Number keys 1–3 open Someday, Today, and Week; letter commands add, find, toggle the sidebar, or open the shortcut reference.
+- **Scheduling fields:** DatePicker composes the official shadcn Calendar and Popover, with month/year dropdowns and an optional Remove date action. TimePicker composes shadcn Select controls for hours 1–12, minutes 00–59, AM/PM, and a Remove time action. Every user-facing task and completion time uses the 12-hour format; the task editor presents those controls behind one compact time action. There are no native date/time inputs. Capture from Today or Upcoming prefills its date.
 - **Command:** search with Arrow keys and Enter selection, accessible options, and empty results.
 - **Mobile navigation:** fixed bottom destinations and a Projects dialog replace the sidebar. A round Account button in the mobile page header opens email details and Sign out. Search is its own workspace screen with a back control, search field, and task results. The bottom navigation remains available, and the floating capture button is hidden while searching.
 - **Badge and Kbd:** shared presentation primitives for counts and shortcuts.

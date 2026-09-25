@@ -33,6 +33,8 @@ import {
 import {
   Archive,
   ArrowDownAZ,
+  ArrowsInLineVertical,
+  ArrowsOutLineVertical,
   CalendarCheck,
   CalendarDays,
   Check,
@@ -41,17 +43,18 @@ import {
   Columns3,
   Hash,
   Inbox,
+  Keyboard,
   Layers,
   List,
   LogOut,
   MoreHorizontal,
+  PanelLeftOpen,
   Pencil,
   Plus,
   SlidersHorizontal,
   Trash2,
   UserRound,
-} from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+} from '@/src/components/ui/icons';
 import {
   useCallback,
   useEffect,
@@ -74,9 +77,14 @@ import { TaskEditor } from './components/TaskEditor';
 import { TaskComposer } from './components/TaskComposer';
 import { TaskRow } from './components/TaskRow';
 import { Button } from './components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from './components/ui/tooltip';
 import { Upcoming } from './components/Upcoming';
 import { completionTimestamp } from './lib/completion';
-import { dateLabel, dayKey } from './lib/dates';
+import { dateLabel, dayKey, weekNumber } from './lib/dates';
 import {
   moveTaskHierarchy,
   type HierarchySource,
@@ -86,9 +94,9 @@ import { useStore } from './store';
 import { type Project, type Task } from './types';
 const icons = { inbox: Inbox, today: CalendarCheck, upcoming: CalendarDays };
 const viewNames = {
-  inbox: 'Inbox',
+  inbox: 'Someday',
   today: 'Today',
-  upcoming: 'Upcoming',
+  upcoming: 'Week',
 };
 function MenuItem({
   children,
@@ -149,6 +157,7 @@ export default function App() {
   );
   const [deleteProject, setDeleteProject] = useState<Project | null>(null);
   const [sort, setSort] = useState('manual');
+  const [subtasksExpanded, setSubtasksExpanded] = useState(true);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [draggingTitle, setDraggingTitle] = useState<string | null>(null);
   const [draggingWidth, setDraggingWidth] = useState<number | null>(null);
@@ -316,7 +325,7 @@ export default function App() {
       return `Move to ${dateLabel(String(over.data.current?.date))}`;
     if (kind === 'project') {
       const projectId = over.data.current?.projectId as string | null;
-      return `Move to ${projects.find((project) => project.id === projectId)?.name || 'Inbox'}`;
+      return `Move to ${projects.find((project) => project.id === projectId)?.name || 'Someday'}`;
     }
     return null;
   }
@@ -340,9 +349,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    function key(e: KeyboardEvent) {
-      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
+    function key(event: KeyboardEvent) {
+      const workspaceCommand =
+        event.altKey &&
+        !event.shiftKey &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.repeat;
+      if (!workspaceCommand) return;
+
+      if (event.code === 'KeyS') {
+        event.preventDefault();
         if (
           editor ||
           creating ||
@@ -352,22 +369,50 @@ export default function App() {
           sidebar
         )
           return;
-        setSearch((v) => !v);
+        setSearch((open) => !open);
         return;
       }
+
       if (
-        e.target instanceof HTMLElement &&
-        (e.target.matches('input,textarea,select') ||
-          e.target.isContentEditable)
+        event.target instanceof HTMLElement &&
+        (event.target.matches('input,textarea,select') ||
+          event.target.isContentEditable)
       )
         return;
       if (document.querySelector('[role=dialog]')) return;
-      if (e.key === 'q' && !e.metaKey && !e.ctrlKey) {
-        e.preventDefault();
+
+      if (event.code === 'KeyN') {
+        event.preventDefault();
         setInlineAdd(false);
         setCreating(true);
+        return;
       }
-      if (e.key === '?') setShortcuts(true);
+
+      const destination =
+        event.code === 'Digit1'
+          ? 'inbox'
+          : event.code === 'Digit2'
+            ? 'today'
+            : event.code === 'Digit3'
+              ? 'upcoming'
+              : null;
+      if (destination) {
+        event.preventDefault();
+        setSearch(false);
+        useStore.getState().setView(destination);
+        return;
+      }
+
+      if (event.code === 'KeyB' && !mobile) {
+        event.preventDefault();
+        setSidebarCollapsed((collapsed) => !collapsed);
+        return;
+      }
+
+      if (event.code === 'Slash') {
+        event.preventDefault();
+        setShortcuts(true);
+      }
     }
     if (mode === 'account') window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -379,6 +424,7 @@ export default function App() {
     deleteProject,
     shortcuts,
     sidebar,
+    mobile,
     setInlineAdd,
   ]);
   const canUseBoard = view.startsWith('project:');
@@ -386,8 +432,9 @@ export default function App() {
   const currentProject = projects.find((p) => view === `project:${p.id}`);
   const title =
     currentProject?.name ||
-    viewNames[view as keyof typeof viewNames] ||
-    'Inbox';
+    (view === 'upcoming'
+      ? `Week ${weekNumber(selectedDate)}`
+      : viewNames[view as keyof typeof viewNames] || 'Someday');
   const active = tasks.filter((task) => !task.done);
   function inView(task: Task) {
     if (view.startsWith('project:'))
@@ -405,6 +452,10 @@ export default function App() {
   const completed = tasks
     .filter((task) => task.done && inView(task))
     .sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+  const showSubtaskToggle =
+    !showBoard &&
+    (view !== 'upcoming' || upcomingLayout === 'list') &&
+    [...filtered, ...completed].some((task) => task.subtasks.length > 0);
   const results = tasks
     .filter((t) =>
       `${t.title} ${t.notes} ${projects.find((p) => p.id === t.projectId)?.name || ''}`
@@ -543,7 +594,7 @@ export default function App() {
         (await store.updateTask(task.id, { projectId }))
       )
         toast.success(
-          `Moved to ${projects.find((p) => p.id === projectId)?.name || 'Inbox'}`,
+          `Moved to ${projects.find((p) => p.id === projectId)?.name || 'Someday'}`,
         );
     } else if (dragged && active.id !== over.id) {
       if (
@@ -583,7 +634,7 @@ export default function App() {
     );
   const navigation = (
     <Navigation
-      collapsed={sidebarCollapsed}
+      collapsed={false}
       mobile={mobile}
       onCollapse={toggleSidebar}
       onAdd={() => {
@@ -595,6 +646,10 @@ export default function App() {
         setSidebar(false);
         setSearch(true);
         setQuery('');
+      }}
+      onShortcuts={() => {
+        setSidebar(false);
+        setShortcuts(true);
       }}
       onProject={(project) => {
         setSidebar(false);
@@ -629,12 +684,13 @@ export default function App() {
         },
       }}
     >
-      <div
-        className={`app-shell flex min-h-[100dvh] [--sidebar-width:232px] [&.sidebar-is-collapsed]:[--sidebar-width:64px] ${sidebarCollapsed && !mobile ? 'sidebar-is-collapsed' : ''}`}
-      >
+      <div className="app-shell flex min-h-[100dvh] [--sidebar-width:248px] max-[1050px]:[--sidebar-width:232px] min-[1500px]:[--sidebar-width:260px]">
         {!mobile && (
           <aside
-            className={`sidebar w-[var(--sidebar-width)] bg-[var(--sidebar)] [border-right:1px_solid_var(--sidebar-border)] fixed inset-[0_auto_0_0] z-[20] overflow-hidden ${sidebarCollapsed ? '' : '[@media(min-width:_1500px)]:w-[264px] max-[1050px]:w-[220px]'}`}
+            id="desktop-sidebar"
+            aria-hidden={sidebarCollapsed}
+            inert={sidebarCollapsed}
+            className={`sidebar fixed inset-[0_auto_0_0] z-[20] w-[var(--sidebar-width)] overflow-hidden bg-[var(--sidebar)] [border-right:1px_solid_var(--sidebar-border)] transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none -translate-x-full opacity-0' : 'translate-x-0 opacity-100'}`}
           >
             {navigation}
           </aside>
@@ -662,9 +718,9 @@ export default function App() {
         )}
 
         <div
-          className={`main-shell ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))] min-w-0 max-[760px]:ml-[0] max-[760px]:w-full ${sidebarCollapsed ? '' : '[@media(min-width:_1500px)]:ml-[264px] [@media(min-width:_1500px)]:w-[calc(100%_-_264px)] max-[1050px]:ml-[220px] max-[1050px]:w-[calc(100%_-_220px)]'}`}
+          className={`main-shell min-w-0 transition-[margin-left,width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:w-full ${sidebarCollapsed ? 'ml-0 w-full' : 'ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))]'}`}
         >
-          <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[960px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-40 [&:has(.kanban-board)]:max-w-[1240px] [&:has(.upcoming-board)]:max-w-[1400px]">
+          <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[960px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px] [&:has(.upcoming-board)]:max-w-[1400px]">
             {mobile && search ? (
               <MobileSearchScreen
                 query={query}
@@ -681,6 +737,20 @@ export default function App() {
               <>
                 <div className="page-heading flex items-center justify-between gap-[16px] max-[760px]:gap-[8px] max-[760px]:mb-0">
                   <div className="page-title flex items-center gap-[13px] min-w-0 [&_h1]:text-[26px] [&_h1]:font-[650] [&_h1]:tracking-[-0.7px] [&_h1]:leading-[1.3] [&_h1]:[overflow-wrap:anywhere] max-[760px]:[&_h1]:text-[25px] max-[390px]:gap-[10px] max-[760px]:gap-[8px] max-[760px]:[&_>_button]:w-[28px] max-[760px]:[&_>_button]:h-[30px] max-[760px]:[&_>_button]:ml-[-5px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden">
+                    {sidebarCollapsed && !mobile && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="-ml-1 size-8 shrink-0 rounded-md bg-[var(--secondary)] text-muted-foreground hover:bg-[var(--accent)] hover:text-foreground"
+                        aria-label="Expand sidebar"
+                        aria-controls="desktop-sidebar"
+                        aria-expanded="false"
+                        onClick={toggleSidebar}
+                        title="Expand sidebar"
+                      >
+                        <PanelLeftOpen size={18} />
+                      </Button>
+                    )}
                     <span
                       className={`view-icon flex text-[color:var(--primary-text)] ${currentProject ? `${projectText[currentProject.color as keyof typeof projectText] || ''}` : ''}`}
                     >
@@ -689,7 +759,175 @@ export default function App() {
                     <h1>{title}</h1>
                   </div>
                   <div className="page-controls flex items-center gap-[8px] shrink-[0]">
-                    {canUseBoard && view !== 'upcoming' && (
+                    {mobile && (
+                      <Dropdown.DropdownMenu>
+                        <Dropdown.DropdownMenuTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-9 rounded-full border border-border bg-card text-muted-foreground"
+                            aria-label="More page options"
+                          >
+                            <MoreHorizontal size={19} />
+                          </Button>
+                        </Dropdown.DropdownMenuTrigger>
+                        <Dropdown.DropdownMenuContent
+                          align="end"
+                          sideOffset={7}
+                        >
+                          <Dropdown.DropdownMenuLabel className="text-[11px] text-muted-foreground">
+                            View
+                          </Dropdown.DropdownMenuLabel>
+                          <MenuItem onSelect={() => setSort('manual')}>
+                            <Layers size={15} />
+                            Manual order
+                            {sort === 'manual' && (
+                              <Check size={14} className="ml-auto" />
+                            )}
+                          </MenuItem>
+                          <MenuItem onSelect={() => setSort('title')}>
+                            <ArrowDownAZ size={15} />
+                            Alphabetical
+                            {sort === 'title' && (
+                              <Check size={14} className="ml-auto" />
+                            )}
+                          </MenuItem>
+                          {view === 'upcoming' && (
+                            <>
+                              <Dropdown.DropdownMenuSeparator />
+                              <MenuItem
+                                onSelect={() => setSelectedDate(dayKey())}
+                              >
+                                <CalendarCheck size={15} />
+                                Jump to today
+                              </MenuItem>
+                              <MenuItem
+                                onSelect={() => setUpcomingLayout('list')}
+                              >
+                                <List size={15} />
+                                List view
+                                {upcomingLayout === 'list' && (
+                                  <Check size={14} className="ml-auto" />
+                                )}
+                              </MenuItem>
+                              <MenuItem
+                                onSelect={() => setUpcomingLayout('board')}
+                              >
+                                <Columns3 size={15} />
+                                Board view
+                                {upcomingLayout === 'board' && (
+                                  <Check size={14} className="ml-auto" />
+                                )}
+                              </MenuItem>
+                            </>
+                          )}
+                          {showSubtaskToggle && (
+                            <MenuItem
+                              onSelect={() =>
+                                setSubtasksExpanded((expanded) => !expanded)
+                              }
+                            >
+                              {subtasksExpanded ? (
+                                <ArrowsInLineVertical size={15} />
+                              ) : (
+                                <ArrowsOutLineVertical size={15} />
+                              )}
+                              {subtasksExpanded
+                                ? 'Collapse subtasks'
+                                : 'Expand subtasks'}
+                            </MenuItem>
+                          )}
+                          {canUseBoard && view !== 'upcoming' && (
+                            <MenuItem
+                              onSelect={() =>
+                                setLayout(layout === 'list' ? 'board' : 'list')
+                              }
+                            >
+                              {layout === 'list' ? (
+                                <Columns3 size={15} />
+                              ) : (
+                                <List size={15} />
+                              )}
+                              {layout === 'list' ? 'Board view' : 'List view'}
+                            </MenuItem>
+                          )}
+                          {currentProject && (
+                            <>
+                              <Dropdown.DropdownMenuSeparator />
+                              <MenuItem
+                                onSelect={() => openProject(currentProject)}
+                              >
+                                <Pencil size={15} />
+                                Edit project
+                              </MenuItem>
+                              <MenuItem
+                                onSelect={() => {
+                                  void (async () => {
+                                    if (
+                                      await store.saveProject({
+                                        ...currentProject,
+                                        archived: !currentProject.archived,
+                                      })
+                                    ) {
+                                      toast.success('Project archived');
+                                      store.setView('inbox');
+                                    }
+                                  })();
+                                }}
+                              >
+                                <Archive size={15} />
+                                Archive project
+                              </MenuItem>
+                              <MenuItem
+                                danger
+                                onSelect={() =>
+                                  setDeleteProject(currentProject)
+                                }
+                              >
+                                <Trash2 size={15} />
+                                Delete project
+                              </MenuItem>
+                            </>
+                          )}
+                          <Dropdown.DropdownMenuSeparator />
+                          <MenuItem onSelect={() => setAccountOpen(true)}>
+                            <UserRound size={15} />
+                            Account
+                          </MenuItem>
+                        </Dropdown.DropdownMenuContent>
+                      </Dropdown.DropdownMenu>
+                    )}
+                    {!mobile && showSubtaskToggle && (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 text-muted-foreground"
+                            aria-label={
+                              subtasksExpanded
+                                ? 'Collapse all subtasks'
+                                : 'Expand all subtasks'
+                            }
+                            onClick={() =>
+                              setSubtasksExpanded((expanded) => !expanded)
+                            }
+                          >
+                            {subtasksExpanded ? (
+                              <ArrowsInLineVertical className="size-4" />
+                            ) : (
+                              <ArrowsOutLineVertical className="size-4" />
+                            )}
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom" sideOffset={6}>
+                          {subtasksExpanded
+                            ? 'Collapse all subtasks'
+                            : 'Expand all subtasks'}
+                        </TooltipContent>
+                      </Tooltip>
+                    )}
+                    {!mobile && canUseBoard && view !== 'upcoming' && (
                       <Button
                         variant="ghost"
                         size="icon"
@@ -709,51 +947,42 @@ export default function App() {
                         )}
                       </Button>
                     )}
-                    <Dropdown.DropdownMenu modal={false}>
-                      <Dropdown.DropdownMenuTrigger
-                        className="display-button flex items-center gap-[7px] text-[12px] p-[7px_10px] [border:1px_solid_var(--border)] rounded-[7px] text-muted-foreground bg-[var(--card)] [&:hover]:text-foreground [&:hover]:bg-[var(--secondary)] max-[390px]:[&_span]:hidden"
-                        aria-label="Display options"
-                      >
-                        <SlidersHorizontal size={15} />
-                        <span>Display</span>
-                      </Dropdown.DropdownMenuTrigger>
+                    {!mobile && (
+                      <Dropdown.DropdownMenu modal={false}>
+                        <Dropdown.DropdownMenuTrigger
+                          className="display-button flex items-center gap-[7px] text-[12px] p-[7px_10px] [border:1px_solid_var(--border)] rounded-[7px] text-muted-foreground bg-[var(--card)] [&:hover]:text-foreground [&:hover]:bg-[var(--secondary)] max-[390px]:[&_span]:hidden"
+                          aria-label="Display options"
+                        >
+                          <SlidersHorizontal size={15} />
+                          <span>Display</span>
+                        </Dropdown.DropdownMenuTrigger>
 
-                      <Dropdown.DropdownMenuContent
-                        className="dropdown-menu"
-                        sideOffset={8}
-                        align="end"
-                      >
-                        <Dropdown.DropdownMenuLabel className="menu-label text-[11px] text-muted-foreground font-[500]">
-                          Sort tasks
-                        </Dropdown.DropdownMenuLabel>
-                        <MenuItem onSelect={() => setSort('manual')}>
-                          <Layers size={15} />
-                          Manual order
-                          {sort === 'manual' && (
-                            <Check size={14} className="menu-check ml-auto" />
-                          )}
-                        </MenuItem>
-                        <MenuItem onSelect={() => setSort('title')}>
-                          <ArrowDownAZ size={15} />
-                          Alphabetical
-                          {sort === 'title' && (
-                            <Check size={14} className="menu-check ml-auto" />
-                          )}
-                        </MenuItem>
-                      </Dropdown.DropdownMenuContent>
-                    </Dropdown.DropdownMenu>
-                    {mobile && (
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        className="size-9 shrink-0 rounded-full text-muted-foreground"
-                        aria-label="Account"
-                        onClick={() => setAccountOpen(true)}
-                      >
-                        <UserRound size={18} />
-                      </Button>
+                        <Dropdown.DropdownMenuContent
+                          className="dropdown-menu"
+                          sideOffset={8}
+                          align="end"
+                        >
+                          <Dropdown.DropdownMenuLabel className="menu-label text-[11px] text-muted-foreground font-[500]">
+                            Sort tasks
+                          </Dropdown.DropdownMenuLabel>
+                          <MenuItem onSelect={() => setSort('manual')}>
+                            <Layers size={15} />
+                            Manual order
+                            {sort === 'manual' && (
+                              <Check size={14} className="menu-check ml-auto" />
+                            )}
+                          </MenuItem>
+                          <MenuItem onSelect={() => setSort('title')}>
+                            <ArrowDownAZ size={15} />
+                            Alphabetical
+                            {sort === 'title' && (
+                              <Check size={14} className="menu-check ml-auto" />
+                            )}
+                          </MenuItem>
+                        </Dropdown.DropdownMenuContent>
+                      </Dropdown.DropdownMenu>
                     )}
-                    {currentProject && (
+                    {!mobile && currentProject && (
                       <Dropdown.DropdownMenu modal={false}>
                         <Dropdown.DropdownMenuTrigger
                           className="icon-button w-[30px] h-[30px] p-[0] shrink-[0] text-muted-foreground button-ghost"
@@ -826,6 +1055,7 @@ export default function App() {
                     onComplete={complete}
                     draggable={sort === 'manual'}
                     dropHint={dropHint}
+                    subtasksExpanded={subtasksExpanded}
                   />
                 )}
                 {view === 'upcoming' ? null : showBoard ? (
@@ -853,49 +1083,36 @@ export default function App() {
                       strategy={verticalListSortingStrategy}
                     >
                       <div className="task-list">
-                        <AnimatePresence initial={false}>
-                          {filtered.map((task) => (
-                            <TaskRow
-                              key={task.id}
-                              task={task}
-                              onEdit={() => setEditor({ task })}
-                              onComplete={() => complete(task)}
-                              draggable={sort === 'manual'}
-                              dropHint={dropHint}
-                            />
-                          ))}
-                        </AnimatePresence>
+                        {filtered.map((task) => (
+                          <TaskRow
+                            key={`${task.id}:${subtasksExpanded}`}
+                            task={task}
+                            onEdit={() => setEditor({ task })}
+                            onComplete={() => complete(task)}
+                            draggable={sort === 'manual'}
+                            dropHint={dropHint}
+                            subtasksExpanded={subtasksExpanded}
+                          />
+                        ))}
                       </div>
                     </SortableContext>
-                    <AnimatePresence initial={false}>
-                      {!filtered.length && !inlineAdd && (
-                        <motion.div
-                          key="empty-state"
-                          initial={{ opacity: 0, transform: 'translateY(4px)' }}
-                          animate={{ opacity: 1, transform: 'translateY(0px)' }}
-                          exit={{
-                            opacity: 0,
-                            transform: 'translateY(-2px)',
-                            transition: { duration: 0.12 },
-                          }}
-                          className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]"
-                        >
-                          <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-[color:var(--primary-text)] bg-[var(--primary-soft)] rounded-[17px] mb-[17px]">
-                            <ViewIcon size={30} strokeWidth={1.3} />
-                          </div>
-                          <h2>No tasks</h2>
-                          {
-                            <Button
-                              variant="secondary"
-                              onClick={() => setInlineAdd(true)}
-                            >
-                              <Plus size={16} />
-                              Add your first task
-                            </Button>
-                          }
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                    {!filtered.length && !inlineAdd && (
+                      <div className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]">
+                        <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-[color:var(--primary-text)] bg-[var(--primary-soft)] rounded-[17px] mb-[17px]">
+                          <ViewIcon size={30} strokeWidth={1.3} />
+                        </div>
+                        <h2>No tasks</h2>
+                        {
+                          <Button
+                            variant="secondary"
+                            onClick={() => setInlineAdd(true)}
+                          >
+                            <Plus size={16} />
+                            Add your first task
+                          </Button>
+                        }
+                      </div>
+                    )}
                     {filtered.length > 0 && !inlineAdd && (
                       <Button
                         variant="ghost"
@@ -904,39 +1121,26 @@ export default function App() {
                       >
                         <Plus size={19} />
                         <span>Add task</span>
-                        <Kbd>Q</Kbd>
+                        <Kbd>Alt N</Kbd>
                       </Button>
                     )}
-                    <AnimatePresence initial={false}>
-                      {inlineAdd && (
-                        <motion.div
-                          key="inline-task-composer"
-                          initial={{
-                            opacity: 0,
-                            transform: 'translateY(-4px)',
-                          }}
-                          animate={{ opacity: 1, transform: 'translateY(0px)' }}
-                          exit={{
-                            opacity: 0,
-                            transform: 'translateY(-2px)',
-                            transition: { duration: 0.12 },
-                          }}
-                          className="mt-3"
-                        >
-                          <TaskComposer
-                            key={`${view}:${selectedDate}`}
-                            onClose={() => setInlineAdd(false)}
-                            projectId={currentProject?.id ?? null}
-                            defaultDate={view === 'today' ? dayKey() : ''}
-                          />
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
+                    {inlineAdd && (
+                      <div className="mt-3">
+                        <TaskComposer
+                          key={`${view}:${selectedDate}`}
+                          onClose={() => setInlineAdd(false)}
+                          projectId={currentProject?.id ?? null}
+                          defaultDate={view === 'today' ? dayKey() : ''}
+                          continueAfterAdd
+                        />
+                      </div>
+                    )}
                     <CompletedTasks
                       key={`${view}:${selectedDate}`}
                       tasks={completed}
                       onEdit={(task) => setEditor({ task })}
                       onComplete={complete}
+                      subtasksExpanded={subtasksExpanded}
                     />
                   </section>
                 )}
@@ -973,11 +1177,12 @@ export default function App() {
           </Button>
         </Dialog>
         <TaskEditor
-          key={editor?.task.id ?? 'closed'}
+          key={editor ? `task-editor-${editor.task.id}` : 'task-editor-closed'}
           open={editor !== null}
           onClose={() => setEditor(null)}
           task={editor?.task}
           projectId={null}
+          mobile={mobile}
           defaultDate={
             view === 'today'
               ? dayKey()
@@ -986,26 +1191,20 @@ export default function App() {
                 : ''
           }
         />
-        <Dialog
+        <TaskEditor
+          key={creating ? 'new-task-open' : 'new-task-closed'}
           open={creating}
-          onOpenChange={setCreating}
-          title="Add a task"
-          className="max-w-[560px] gap-0 border-0 bg-transparent p-0 shadow-none sm:max-w-[560px] [&_[data-slot=dialog-header]]:sr-only [&_[data-slot=dialog-close]]:hidden"
-        >
-          {creating && (
-            <TaskComposer
-              onClose={() => setCreating(false)}
-              projectId={currentProject?.id ?? null}
-              defaultDate={
-                view === 'today'
-                  ? dayKey()
-                  : view === 'upcoming'
-                    ? selectedDate
-                    : ''
-              }
-            />
-          )}
-        </Dialog>
+          onClose={() => setCreating(false)}
+          projectId={null}
+          mobile={mobile}
+          defaultDate={
+            view === 'today'
+              ? dayKey()
+              : view === 'upcoming'
+                ? selectedDate
+                : ''
+          }
+        />
         {!mobile && (
           <Dialog
             open={search}
@@ -1047,7 +1246,7 @@ export default function App() {
                         {t.title}
                         <small>
                           {projects.find((p) => p.id === t.projectId)?.name ||
-                            'Inbox'}
+                            'Someday'}
                           {t.done ? ' · Completed' : ''}
                         </small>
                       </span>
@@ -1075,7 +1274,7 @@ export default function App() {
           open={deleteProject !== null}
           onOpenChange={(v) => !v && setDeleteProject(null)}
           title="Delete this project?"
-          description={`Tasks in ${deleteProject?.name || 'this project'} will move to Inbox. Your tasks will be kept.`}
+          description={`Tasks in ${deleteProject?.name || 'this project'} will move to Someday. Your tasks will be kept.`}
           cancelLabel="Keep project"
           confirmLabel="Delete project"
           busy={store.busy}
@@ -1086,37 +1285,59 @@ export default function App() {
             ) {
               setDeleteProject(null);
               store.setView('inbox');
-              toast.success('Project deleted. Tasks moved to Inbox.');
+              toast.success('Project deleted. Tasks moved to Someday.');
             }
           }}
         />
         <Dialog
           open={shortcuts}
           onOpenChange={setShortcuts}
-          title="Keyboard shortcuts"
+          title="Workspace shortcuts"
         >
-          <div className="shortcut-list [&_>_div]:flex [&_>_div]:items-center [&_>_div]:justify-between [&_>_div]:text-[13px] [&_>_div]:text-[color:var(--secondary-foreground)] [&_>_div]:p-[13px_0] [&_>_div]:[border-bottom:1px_solid_var(--border)] [&_>_div_>_span:last-child]:flex [&_>_div_>_span:last-child]:gap-[4px]">
+          <div className="shortcut-list [&_>_div]:flex [&_>_div]:items-center [&_>_div]:justify-between [&_>_div]:gap-4 [&_>_div]:text-[13px] [&_>_div]:text-[color:var(--secondary-foreground)] [&_>_div]:p-[13px_0] [&_>_div]:[border-bottom:1px_solid_var(--border)] [&_>_div_>_span:last-child]:flex [&_>_div_>_span:last-child]:gap-[4px]">
             <div>
               <span>Add a task</span>
-              <Kbd>Q</Kbd>
+              <span>
+                <Kbd>Alt</Kbd> <Kbd>N</Kbd>
+              </span>
             </div>
             <div>
               <span>Search your workspace</span>
               <span>
-                <Kbd>⌘ / Ctrl</Kbd> <Kbd>K</Kbd>
+                <Kbd>Alt</Kbd> <Kbd>S</Kbd>
+              </span>
+            </div>
+            <div>
+              <span>Someday / Today / Week</span>
+              <span>
+                <Kbd>Alt</Kbd> <Kbd>1–3</Kbd>
+              </span>
+            </div>
+            <div>
+              <span>Toggle sidebar</span>
+              <span>
+                <Kbd>Alt</Kbd> <Kbd>B</Kbd>
+              </span>
+            </div>
+            <div>
+              <span>Show these shortcuts</span>
+              <span>
+                <Kbd>Alt</Kbd> <Kbd>/</Kbd>
+              </span>
+            </div>
+            <div>
+              <span>Save task changes</span>
+              <span>
+                <Kbd>⌘ / Ctrl</Kbd> <Kbd>Enter</Kbd>
               </span>
             </div>
             <div>
               <span>Close a dialog</span>
               <Kbd>Esc</Kbd>
             </div>
-            <div>
-              <span>Show these shortcuts</span>
-              <Kbd>?</Kbd>
-            </div>
           </div>
           <div className="shortcut-tip mt-[5px] flex gap-[12px] items-center bg-[var(--card)] p-[14px] rounded-[8px] text-[color:var(--primary-text)] [&_p]:text-[12px] [&_p]:leading-[1.7] [&_p]:text-muted-foreground">
-            <Layers size={18} />
+            <Keyboard size={18} />
             <p>
               Drag a task to arrange your list, or hold it first on touch
               screens. With the task title selected, press Space, use the arrow

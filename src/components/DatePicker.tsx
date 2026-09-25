@@ -1,5 +1,11 @@
 import { useState } from 'react';
-import { CalendarDays, ChevronDown } from 'lucide-react';
+import {
+  CalendarBlank,
+  CalendarCheck,
+  CalendarDays,
+  ChevronDown,
+  X,
+} from '@/src/components/ui/icons';
 import {
   APP_TIME_ZONE,
   calendarDate,
@@ -7,7 +13,10 @@ import {
   dateObject,
   dayKey,
   dateLabel,
+  shiftDay,
+  weekStart,
 } from '@/src/lib/dates';
+import { cn } from '@/src/lib/utils';
 import { Button } from './ui/button';
 import { Calendar } from './ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -17,12 +26,14 @@ export function DatePicker({
   label = 'Task date',
   heading = false,
   clearable = true,
+  className,
 }: {
   value: string;
   onChange: (value: string) => void;
   label?: string;
   heading?: boolean;
   clearable?: boolean;
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -32,11 +43,12 @@ export function DatePicker({
           type="button"
           variant={heading ? 'ghost' : 'outline'}
           aria-label={label}
-          className={
+          className={cn(
             heading
               ? 'h-8 gap-2 px-0 text-sm font-medium hover:bg-transparent'
-              : 'h-9 justify-start gap-2 text-xs'
-          }
+              : 'h-9 justify-start gap-2 text-xs',
+            className,
+          )}
         >
           {!heading && <CalendarDays className="size-3.5" />}
           {value
@@ -54,10 +66,45 @@ export function DatePicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        side="bottom"
         align="start"
-        className="w-auto p-0"
+        sideOffset={8}
+        collisionPadding={12}
+        sticky="always"
+        className="max-h-[var(--radix-popover-content-available-height)] w-[min(300px,calc(100vw-24px))] overflow-y-auto overscroll-contain p-0"
         aria-label="Choose date"
       >
+        <div className="grid grid-cols-4 gap-1 border-b border-border p-2">
+          {[
+            { label: 'Today', date: dayKey(), icon: CalendarCheck },
+            {
+              label: 'Tmrw',
+              date: shiftDay(dayKey(), 1),
+              icon: CalendarDays,
+            },
+            {
+              label: 'Week',
+              date: shiftDay(weekStart(dayKey()), 6),
+              icon: CalendarBlank,
+            },
+            ...(clearable ? [{ label: 'None', date: '', icon: X }] : []),
+          ].map((shortcut) => (
+            <Button
+              key={shortcut.label}
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-9 min-w-0 flex-col justify-center gap-0.5 px-1 text-[10px] font-normal text-muted-foreground hover:text-foreground"
+              onClick={() => {
+                onChange(shortcut.date);
+                setOpen(false);
+              }}
+            >
+              <shortcut.icon className="size-3.5" />
+              {shortcut.label}
+            </Button>
+          ))}
+        </div>
         <Calendar
           mode="single"
           selected={value ? calendarDate(value) : undefined}
@@ -69,6 +116,7 @@ export function DatePicker({
             }
           }}
           captionLayout="dropdown"
+          className="mx-auto max-[340px]:[--cell-size:--spacing(7)]"
           startMonth={new Date(1970, 0, 1, 12)}
           endMonth={
             new Date(
@@ -82,22 +130,6 @@ export function DatePicker({
             )
           }
         />
-        {clearable && value && (
-          <div className="border-t border-border p-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="w-full text-xs"
-              onClick={() => {
-                onChange('');
-                setOpen(false);
-              }}
-            >
-              Remove date
-            </Button>
-          </div>
-        )}
       </PopoverContent>
     </Popover>
   );

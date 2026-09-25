@@ -18,7 +18,8 @@ import {
   LoaderCircle,
   Paperclip,
   Trash2,
-} from 'lucide-react';
+  X,
+} from '@/src/components/ui/icons';
 import {
   useEffect,
   useRef,
@@ -27,6 +28,7 @@ import {
   type WheelEvent as ReactWheelEvent,
 } from 'react';
 import { toast } from 'sonner';
+import { ConfirmDialog } from './ConfirmDialog';
 
 const extensionTypes: Record<string, string> = {
   avif: 'image/avif',
@@ -56,6 +58,16 @@ function previewUrl(attachmentId: string) {
 function fileSize(size: number) {
   if (size < 1024 * 1024) return Math.max(1, Math.round(size / 1024)) + ' KB';
   return (size / (1024 * 1024)).toFixed(1) + ' MB';
+}
+
+function fileKind(attachment: Attachment) {
+  const extension = attachment.fileName.split('.').at(-1)?.toLowerCase();
+  if (extension) return extension.toUpperCase();
+  return attachment.contentType.split('/').at(-1) || 'File';
+}
+
+function downloadUrl(attachmentId: string) {
+  return '/api/attachments/' + encodeURIComponent(attachmentId) + '/download';
 }
 
 function contentType(file: File) {
@@ -467,6 +479,13 @@ export function TaskAttachments({
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [viewer, setViewer] = useState<Attachment | null>(null);
+  const [pendingDelete, setPendingDelete] = useState<Attachment | null>(null);
+  const imageAttachments = attachments.filter((attachment) =>
+    isPreviewableImageType(attachment.contentType),
+  );
+  const fileAttachments = attachments.filter(
+    (attachment) => !isPreviewableImageType(attachment.contentType),
+  );
 
   useEffect(() => {
     let active = true;
@@ -542,6 +561,8 @@ export function TaskAttachments({
       setAttachments((current) =>
         current.filter((item) => item.id !== attachment.id),
       );
+      if (viewer?.id === attachment.id) setViewer(null);
+      setPendingDelete(null);
       toast.success('Attachment deleted');
     } catch (error) {
       toast.error(
@@ -562,9 +583,11 @@ export function TaskAttachments({
           >
             <Paperclip size={15} aria-hidden="true" />
             Attachments
-            <span className="text-xs font-normal text-muted-foreground">
-              {attachments.length}
-            </span>
+            {attachments.length > 0 && (
+              <span className="text-xs font-normal tabular-nums text-muted-foreground">
+                {attachments.length}
+              </span>
+            )}
           </h3>
           <input
             ref={input}
@@ -578,7 +601,8 @@ export function TaskAttachments({
           <Button
             type="button"
             size="sm"
-            variant="outline"
+            variant="ghost"
+            className="text-primary-text hover:text-primary-text"
             disabled={disabled || uploading}
             onClick={() => input.current?.click()}
           >
@@ -587,60 +611,109 @@ export function TaskAttachments({
             ) : (
               <Paperclip size={15} />
             )}
-            Add files
+            {uploading ? 'Adding…' : 'Add files'}
           </Button>
         </div>
-        <p className="text-xs text-muted-foreground">
-          Images, PDFs, spreadsheets, and documents up to 30 MB each.
-        </p>
-        {loading ? (
-          <p className="text-xs text-muted-foreground">Loading attachments…</p>
-        ) : attachments.length ? (
-          <ul className="divide-y divide-border rounded-md border border-border">
-            {attachments.map((attachment) => (
+
+        {loading && (
+          <p className="text-xs text-muted-foreground">Loading files…</p>
+        )}
+
+        {imageAttachments.length > 0 && (
+          <ul
+            className={
+              imageAttachments.length === 1
+                ? 'grid grid-cols-1 gap-4'
+                : 'grid grid-cols-2 gap-x-4 gap-y-5 max-[380px]:grid-cols-1'
+            }
+            aria-label="Attached images"
+          >
+            {imageAttachments.map((attachment) => (
+              <li key={attachment.id} className="min-w-0">
+                <button
+                  ref={viewer?.id === attachment.id ? viewerTrigger : undefined}
+                  type="button"
+                  className="group/image relative block aspect-[16/10] w-full overflow-hidden rounded-lg bg-secondary ring-1 ring-border/80 hover:ring-[var(--control-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  aria-label={'View ' + attachment.fileName}
+                  onClick={(event) => {
+                    viewerTrigger.current = event.currentTarget;
+                    setViewer(attachment);
+                  }}
+                >
+                  <img
+                    src={previewUrl(attachment.id)}
+                    alt={attachment.fileName}
+                    loading="lazy"
+                    decoding="async"
+                    className="size-full object-cover transition-transform duration-200 group-hover/image:scale-[1.015]"
+                  />
+                </button>
+                <div className="mt-2 flex min-w-0 items-start gap-1">
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-[12px] text-secondary-foreground">
+                      {attachment.fileName}
+                    </p>
+                    <p className="mt-0.5 flex gap-2 text-[11px] text-muted-foreground">
+                      <span>{fileKind(attachment)}</span>
+                      <span>{fileSize(attachment.size)}</span>
+                    </p>
+                  </div>
+                  <a
+                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+                    href={downloadUrl(attachment.id)}
+                    download={attachment.fileName}
+                    aria-label={'Download ' + attachment.fileName}
+                    title="Download image"
+                  >
+                    <Download size={15} />
+                  </a>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-8 shrink-0 text-muted-foreground hover:text-destructive"
+                    disabled={disabled || deleting === attachment.id}
+                    aria-label={'Delete ' + attachment.fileName}
+                    title="Delete image"
+                    onClick={() => setPendingDelete(attachment)}
+                  >
+                    {deleting === attachment.id ? (
+                      <LoaderCircle className="size-4 animate-spin" />
+                    ) : (
+                      <Trash2 size={15} />
+                    )}
+                  </Button>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {fileAttachments.length > 0 && (
+          <ul
+            className="divide-y divide-border/70 border-y border-border/70"
+            aria-label="Attached documents"
+          >
+            {fileAttachments.map((attachment) => (
               <li
                 key={attachment.id}
-                className="flex min-w-0 items-center gap-3 px-3 py-2"
+                className="flex min-w-0 items-center gap-3 py-2.5"
               >
-                {isPreviewableImageType(attachment.contentType) ? (
-                  <button
-                    type="button"
-                    className="group/image size-12 shrink-0 overflow-hidden rounded-md bg-secondary ring-1 ring-border transition-transform duration-150 hover:scale-[1.03] hover:ring-[var(--control-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                    aria-label={'View ' + attachment.fileName}
-                    onClick={(event) => {
-                      viewerTrigger.current = event.currentTarget;
-                      setViewer(attachment);
-                    }}
-                  >
-                    <img
-                      src={previewUrl(attachment.id)}
-                      alt=""
-                      loading="lazy"
-                      decoding="async"
-                      className="size-full object-cover transition-transform duration-200 group-hover/image:scale-105"
-                    />
-                  </button>
-                ) : (
-                  <FileText
-                    className="size-4 shrink-0 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                )}
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm">
-                    {attachment.fileName}
-                  </span>
-                  <span className="text-xs text-muted-foreground">
-                    {fileSize(attachment.size)}
-                  </span>
-                </span>
+                <FileText
+                  className="size-4 shrink-0 text-muted-foreground"
+                  aria-hidden="true"
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[13px]">{attachment.fileName}</p>
+                  <p className="mt-0.5 flex gap-2 text-[11px] text-muted-foreground">
+                    <span>{fileKind(attachment)}</span>
+                    <span>{fileSize(attachment.size)}</span>
+                  </p>
+                </div>
                 <a
                   className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  href={
-                    '/api/attachments/' +
-                    encodeURIComponent(attachment.id) +
-                    '/download'
-                  }
+                  href={downloadUrl(attachment.id)}
+                  download={attachment.fileName}
                   aria-label={'Download ' + attachment.fileName}
                   title="Download file"
                 >
@@ -654,7 +727,7 @@ export function TaskAttachments({
                   disabled={disabled || deleting === attachment.id}
                   aria-label={'Delete ' + attachment.fileName}
                   title="Delete file"
-                  onClick={() => void remove(attachment)}
+                  onClick={() => setPendingDelete(attachment)}
                 >
                   {deleting === attachment.id ? (
                     <LoaderCircle className="size-4 animate-spin" />
@@ -665,10 +738,6 @@ export function TaskAttachments({
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="rounded-md border border-dashed border-border px-3 py-4 text-center text-xs text-muted-foreground">
-            No files attached yet.
-          </p>
         )}
       </section>
       <Dialog
@@ -697,14 +766,76 @@ export function TaskAttachments({
             outside the image to close.
           </DialogDescription>
           {viewer && (
-            <ZoomableAttachmentImage
-              key={viewer.id}
-              attachment={viewer}
-              onClose={() => setViewer(null)}
-            />
+            <>
+              <div className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 bg-black/70 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-sm">
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm text-white">
+                    {viewer.fileName}
+                  </p>
+                  <p className="mt-0.5 flex gap-2 text-[11px] text-white/60">
+                    <span>{fileKind(viewer)}</span>
+                    <span>{fileSize(viewer.size)}</span>
+                  </p>
+                </div>
+                <a
+                  className="inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-xs text-white/75 hover:bg-white/10 hover:text-white"
+                  href={downloadUrl(viewer.id)}
+                  download={viewer.fileName}
+                >
+                  <Download size={16} />
+                  <span className="max-[520px]:sr-only">Download</span>
+                </a>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="text-white/75 hover:bg-white/10 hover:text-white"
+                  onClick={() => {
+                    setViewer(null);
+                    setPendingDelete(viewer);
+                  }}
+                >
+                  <Trash2 size={16} />
+                  <span className="max-[520px]:sr-only">Delete</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-9 text-white/75 hover:bg-white/10 hover:text-white"
+                  aria-label="Close image"
+                  onClick={() => setViewer(null)}
+                >
+                  <X size={17} />
+                </Button>
+              </div>
+              <ZoomableAttachmentImage
+                key={viewer.id}
+                attachment={viewer}
+                onClose={() => setViewer(null)}
+              />
+            </>
           )}
         </DialogContent>
       </Dialog>
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open && !deleting) setPendingDelete(null);
+        }}
+        title="Delete this attachment?"
+        description={
+          pendingDelete
+            ? pendingDelete.fileName + ' will be permanently deleted.'
+            : 'This file will be permanently deleted.'
+        }
+        cancelLabel="Keep file"
+        confirmLabel="Delete attachment"
+        busy={deleting !== null}
+        onConfirm={() => {
+          if (pendingDelete) void remove(pendingDelete);
+        }}
+      />
     </>
   );
 }

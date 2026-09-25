@@ -1,16 +1,18 @@
 import { Button } from '@/src/components/ui/button';
+import { Input } from '@/src/components/ui/input';
 import { Checkbox } from '@/src/components/ui/checkbox';
 import {
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/src/components/ui/collapsible';
-import { APP_TIME_ZONE, dateLabel } from '@/src/lib/dates';
+import { APP_TIME_ZONE, formatTime, taskDateLabel } from '@/src/lib/dates';
 import { projectText } from '@/src/lib/project-colors';
 import type { HierarchyTarget } from '@/src/lib/task-hierarchy';
 import { useStore } from '@/src/store';
 import type { Task } from '@/src/types';
 import { useSortable } from '@dnd-kit/sortable';
+import { motion } from 'motion/react';
 import {
   Check,
   ChevronDown,
@@ -18,9 +20,10 @@ import {
   Hash,
   Inbox,
   ListChecks,
-} from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
-import { useState, type SyntheticEvent } from 'react';
+  Plus,
+  X,
+} from '@/src/components/ui/icons';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { DropIndicator } from './DropIndicator';
 import { SubtaskList } from './SubtaskList';
 import { TaskActions } from './TaskActions';
@@ -34,6 +37,7 @@ export function TaskRow({
   board = false,
   dropHint = null,
   className = '',
+  subtasksExpanded,
 }: {
   task: Task;
   onEdit: () => void;
@@ -43,15 +47,21 @@ export function TaskRow({
   board?: boolean;
   dropHint?: HierarchyTarget | null;
   className?: string;
+  subtasksExpanded?: boolean;
 }) {
   const { projects, updateTask, busy } = useStore();
   const project = projects.find((p) => p.id === task.projectId);
   const [completing, setCompleting] = useState(false);
-  const [expanded, setExpanded] = useState(true);
+  const [expanded, setExpanded] = useState(subtasksExpanded ?? true);
+  const [addingSubtask, setAddingSubtask] = useState(false);
+  const [quickSubtask, setQuickSubtask] = useState('');
+  const quickSubtaskInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (addingSubtask) quickSubtaskInput.current?.focus();
+  }, [addingSubtask]);
   const completedSubtasks = task.subtasks.filter(
     (subtask) => subtask.done,
   ).length;
-  const reduceMotion = useReducedMotion();
   const taskHint =
     dropHint?.kind === 'task' && dropHint.taskId === task.id
       ? dropHint.placement
@@ -86,13 +96,25 @@ export function TaskRow({
     !completing &&
     event.target instanceof Element &&
     !event.target.closest('[data-no-drag]');
+  async function addQuickSubtask() {
+    const title = quickSubtask.trim();
+    if (!title || busy) return;
+    setQuickSubtask('');
+    setExpanded(true);
+    if (
+      !(await updateTask(task.id, {
+        subtasks: [
+          ...task.subtasks,
+          { id: crypto.randomUUID(), title, done: false },
+        ],
+      }))
+    )
+      setQuickSubtask(title);
+    quickSubtaskInput.current?.focus();
+  }
   async function handleComplete() {
     if (busy || completing) return;
-    if (!task.done) {
-      setCompleting(true);
-      if (!reduceMotion)
-        await new Promise((resolve) => setTimeout(resolve, 180));
-    }
+    setCompleting(true);
     await onComplete();
     setCompleting(false);
   }
@@ -100,22 +122,9 @@ export function TaskRow({
     <Collapsible open={expanded} onOpenChange={setExpanded} asChild>
       <motion.div
         ref={setNodeRef}
-        initial={{ opacity: 0, transform: 'translateY(4px)' }}
-        animate={{
-          opacity: isDragging ? 0.3 : 1,
-          transform: 'translateY(0px)',
-        }}
-        exit={
-          reduceMotion
-            ? { opacity: 0, transition: { duration: 0.12 } }
-            : {
-                opacity: 0,
-                transform: 'translateY(-3px)',
-                transition: { duration: 0.12 },
-              }
-        }
+        style={{ opacity: isDragging ? 0.3 : 1 }}
         data-task-id={task.id}
-        className={`sortable-task relative ${className} ${subtaskDropInsets} ${draggable ? 'task-draggable [&_.task-row]:cursor-grab [&_.task-main]:cursor-grab [&_.task-main]:[user-select:none] [&_.task-main]:[-webkit-touch-callout:none] [&:active_.task-main]:[cursor:grabbing]' : ''}`}
+        className={`sortable-task relative ${className} ${subtaskDropInsets} ${draggable ? 'task-draggable [&_.task-main]:[user-select:none] [&_.task-main]:[-webkit-touch-callout:none]' : ''}`}
         onMouseDown={(event) => {
           if (canDragFrom(event)) listeners?.onMouseDown?.(event);
         }}
@@ -125,7 +134,7 @@ export function TaskRow({
       >
         {line && <DropIndicator edge={line} />}
         <div
-          className={`task-row grid gap-[8px] [align-items:start] min-h-[44px] p-[8px_0] [border-bottom:1px_solid_var(--border)] relative [&:hover_.task-edit]:opacity-[1] [&:focus-within_.task-edit]:opacity-[1] max-[760px]:gap-[5px] max-[760px]:p-[8px_0] [&_>_.task-check]:mt-[5px] max-[760px]:min-h-[44px] ${board ? 'grid-cols-[18px_minmax(0,_1fr)_24px]' : compact ? (task.subtasks.length ? 'grid-cols-[20px_18px_minmax(0,_1fr)_24px]' : 'grid-cols-[18px_minmax(0,_1fr)_24px]') : 'grid-cols-[20px_18px_minmax(0,_1fr)_24px] max-[760px]:grid-cols-[18px_18px_minmax(0,_1fr)_24px]'} ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
+          className={`task-row relative grid min-h-[44px] items-start gap-2 border-b border-border py-2 min-[761px]:[&:hover_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:hover_.task-actions-desktop]:opacity-100 min-[761px]:[&:hover_.task-meta]:pointer-events-none min-[761px]:[&:hover_.task-meta]:opacity-0 min-[761px]:[&:focus-within_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:focus-within_.task-actions-desktop]:opacity-100 min-[761px]:[&:focus-within_.task-meta]:pointer-events-none min-[761px]:[&:focus-within_.task-meta]:opacity-0 max-[760px]:min-h-[44px] max-[760px]:gap-[5px] max-[760px]:py-2 [&_>_.task-check]:mt-[5px] ${board ? 'grid-cols-[18px_minmax(0,_1fr)_24px]' : compact ? (task.subtasks.length ? 'grid-cols-[20px_18px_minmax(0,_1fr)_24px]' : 'grid-cols-[18px_minmax(0,_1fr)_24px]') : 'grid-cols-[20px_18px_minmax(0,_1fr)_0px] max-[760px]:grid-cols-[18px_18px_minmax(0,_1fr)_28px]'} ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
         >
           {!board && (!compact || task.subtasks.length > 0) && (
             <div className="task-toggle-slot w-[20px] h-[26px] grid [place-items:center] [&_.parent-collapse]:w-[24px] [&_.parent-collapse]:h-[26px] max-[760px]:w-[18px]">
@@ -154,7 +163,7 @@ export function TaskRow({
             aria-busy={completing}
           />
           <div className="task-body flex-1 min-w-0">
-            <div className="task-heading flex min-h-7 items-start gap-1.5">
+            <div className="task-heading flex min-h-7 items-start gap-1.5 max-[760px]:flex-col max-[760px]:gap-0">
               <Button
                 ref={setActivatorNodeRef}
                 {...(draggable ? attributes : {})}
@@ -163,12 +172,13 @@ export function TaskRow({
                 }}
                 aria-label={`Task: ${task.title}`}
                 variant="ghost"
+                style={{ cursor: isDragging ? 'grabbing' : undefined }}
                 className="task-main h-auto min-h-7 min-w-0 flex-1 justify-start gap-1.5 whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent hover:text-[var(--primary-text)]"
                 onClick={() => {
                   if (!isDragging) onEdit();
                 }}
               >
-                <span className="task-name text-[15px] font-[450] leading-[1.5] text-foreground [overflow-wrap:anywhere] max-w-[100%] [transition:color_0.15s] max-[760px]:text-[15px] max-[760px]:[white-space:normal]">
+                <span className="task-name max-w-full text-[16px] font-[475] leading-[1.5] text-foreground [overflow-wrap:anywhere] [transition:color_0.15s] max-[760px]:whitespace-normal max-[760px]:text-[16px]">
                   {task.title}
                 </span>
                 {task.notes.trim() && (
@@ -178,11 +188,11 @@ export function TaskRow({
                   />
                 )}
               </Button>
-              <div className="task-meta ml-auto flex min-h-7 shrink-0 items-center gap-3 pl-3 text-[12px] max-[760px]:max-w-24 max-[760px]:flex-col max-[760px]:items-end max-[760px]:gap-0 max-[760px]:pl-1">
+              <div className="task-meta ml-auto flex min-h-7 shrink-0 items-center gap-3 pl-3 text-[12px] transition-opacity duration-100 motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:min-h-5 max-[760px]:max-w-full max-[760px]:flex-row max-[760px]:flex-wrap max-[760px]:items-center max-[760px]:gap-x-2 max-[760px]:gap-y-0 max-[760px]:pl-0">
                 {task.date && (
                   <span className="task-date whitespace-nowrap text-[12px] leading-7 text-[var(--primary-text)] max-[760px]:text-[12px] max-[760px]:leading-5">
-                    {dateLabel(task.date)}
-                    {task.time ? ` · ${task.time}` : ''}
+                    {taskDateLabel(task.date)}
+                    {task.time ? ` · ${formatTime(task.time)}` : ''}
                   </span>
                 )}
                 {project ? (
@@ -195,7 +205,7 @@ export function TaskRow({
                 ) : (
                   <span className="project-tag inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-7 text-muted-foreground max-[760px]:max-w-24 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3 ">
                     <Inbox size={12} />
-                    Inbox
+                    Someday
                   </span>
                 )}
                 {board && task.subtasks.length > 0 && (
@@ -212,11 +222,68 @@ export function TaskRow({
                 )}
               </div>
             </div>
+            {addingSubtask && (
+              <div
+                data-no-drag
+                className="mt-1 flex min-h-9 items-center gap-1.5 border-y border-border/70 text-muted-foreground"
+              >
+                <Plus className="size-3.5 shrink-0" aria-hidden="true" />
+                <Input
+                  ref={quickSubtaskInput}
+                  name={`quick-subtask-${task.id}`}
+                  value={quickSubtask}
+                  maxLength={300}
+                  autoComplete="off"
+                  placeholder="Add a subtask"
+                  aria-label={`New subtask for ${task.title}`}
+                  className="h-9 min-w-0 flex-1 rounded-none border-0 bg-transparent! px-0 text-[14px]! shadow-none focus-visible:border-0 focus-visible:ring-0"
+                  onChange={(event) => setQuickSubtask(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      void addQuickSubtask();
+                    }
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      setQuickSubtask('');
+                      setAddingSubtask(false);
+                    }
+                  }}
+                />
+                {quickSubtask.trim() && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-primary-text hover:text-primary-text"
+                    disabled={busy}
+                    onClick={() => void addQuickSubtask()}
+                  >
+                    Add
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0 text-muted-foreground"
+                  aria-label="Close subtask entry"
+                  onClick={() => {
+                    setQuickSubtask('');
+                    setAddingSubtask(false);
+                  }}
+                >
+                  <X className="size-3.5" />
+                </Button>
+              </div>
+            )}
             {task.done && task.completedAt && (
               <div
                 className="flex items-center gap-1.5 pb-1 text-[12px] text-muted-foreground"
                 title={new Date(task.completedAt).toLocaleString(undefined, {
                   timeZone: APP_TIME_ZONE,
+                  hour12: true,
                 })}
               >
                 <Check
@@ -231,6 +298,7 @@ export function TaskRow({
                     year: 'numeric',
                     hour: 'numeric',
                     minute: '2-digit',
+                    hour12: true,
                     timeZone: APP_TIME_ZONE,
                   }).format(new Date(task.completedAt))}
                 </span>
@@ -258,8 +326,17 @@ export function TaskRow({
               </CollapsibleContent>
             )}
           </div>
-          <TaskActions task={task} onEdit={onEdit} />
-          {taskHint === 'inside' && <DropIndicator edge="after" />}
+          <TaskActions
+            task={task}
+            onEdit={onEdit}
+            onAddSubtask={() => {
+              setExpanded(true);
+              setAddingSubtask(true);
+            }}
+          />
+          {taskHint === 'inside' && (
+            <DropIndicator edge="after" indent="inside" />
+          )}
         </div>
       </motion.div>
     </Collapsible>

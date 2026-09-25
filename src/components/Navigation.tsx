@@ -1,4 +1,4 @@
-import { dayKey } from '@/src/lib/dates';
+import { dayKey, shiftDay, weekNumber, weekStart } from '@/src/lib/dates';
 import { projectText } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import type { Project } from '@/src/types';
@@ -12,15 +12,16 @@ import {
   FolderKanban,
   Hash,
   Inbox,
+  Keyboard,
   LogOut,
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
   Search,
-  UserRound,
-} from 'lucide-react';
+} from '@/src/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { Logo } from './Auth';
+import { ArchivedProjects } from './ArchivedProjects';
 import { TaskDestination } from './TaskDestination';
 import { Button } from './ui/button';
 import {
@@ -39,6 +40,7 @@ export function Navigation({
   onCollapse,
   onAdd,
   onSearch,
+  onShortcuts,
   onProject,
 }: {
   collapsed: boolean;
@@ -46,6 +48,7 @@ export function Navigation({
   onCollapse: () => void;
   onAdd: () => void;
   onSearch: () => void;
+  onShortcuts: () => void;
   onProject: (project?: Project) => void;
 }) {
   const {
@@ -57,19 +60,27 @@ export function Navigation({
     user,
     logout,
   } = useStore();
-  const [archived, setArchived] = useState(false);
-  const projects = allProjects.filter((p) => !!p.archived === archived);
+  const currentWeekStart = weekStart(dayKey());
+  const currentWeekEnd = shiftDay(currentWeekStart, 6);
+  const [archiveOpen, setArchiveOpen] = useState(false);
+  const projects = allProjects.filter((project) => !project.archived);
+  const archivedCount = allProjects.filter(
+    (project) => project.archived,
+  ).length;
   const [page, setPage] = useState(0);
   const [pageOverrideView, setPageOverrideView] = useState<string | null>(null);
   const [capacity, setCapacity] = useState(6);
   const projectRegion = useRef<HTMLDivElement>(null);
   const compact = collapsed && !mobile;
+  const currentWeek = weekNumber(dayKey());
+  const navItemClass =
+    'nav-item relative flex h-9 min-h-9 w-full items-center justify-start gap-2.5 rounded-md px-2.5 text-left text-[14px] font-[450] text-[color:var(--sidebar-foreground)] hover:bg-[var(--accent)] hover:text-foreground [&.active]:bg-[var(--accent)] [&.active]:font-[550] [&.active]:text-foreground [&.active]:before:absolute [&.active]:before:left-0 [&.active]:before:top-1/2 [&.active]:before:h-4 [&.active]:before:w-0.5 [&.active]:before:-translate-y-1/2 [&.active]:before:rounded-full [&.active]:before:bg-[var(--primary-text)] [&_>_span:first-of-type]:min-w-0 [&_>_span:first-of-type]:flex-1 [&_>_span:first-of-type]:truncate';
   useEffect(() => {
     const element = projectRegion.current;
     if (!element) return;
     const observer = new ResizeObserver(([entry]) =>
       setCapacity(
-        Math.max(1, Math.floor((entry.contentRect.height - 38) / 42)),
+        Math.max(1, Math.floor((entry.contentRect.height - 38) / 44)),
       ),
     );
     observer.observe(element);
@@ -96,9 +107,9 @@ export function Navigation({
     active.filter((t) => t.projectId === id).length;
   return (
     <div
-      className={`sidebar-body p-[22px_12px_16px] flex flex-col min-h-[0] h-[100dvh] [&_>_*]:shrink-[0] overflow-hidden gap-[0] [&_>_.sidebar-projects]:[flex:1_1_0] [&_>_.sidebar-projects]:min-h-[0] [&_>_.sidebar-projects]:relative [&_>_.sidebar-projects]:overflow-hidden [@media(max-height:_600px)]:pt-[12px] [@media(max-height:_600px)]:pb-[8px] ${compact ? 'sidebar-compact px-[10px] [&_.sidebar-top]:justify-center [&_.sidebar-top]:p-[0_0_24px] [&_.sidebar-add]:justify-center [&_.sidebar-add]:pl-[0] [&_.sidebar-add]:pr-[0] [&_.search-trigger]:justify-center [&_.search-trigger]:pl-[0] [&_.search-trigger]:pr-[0] [&_.nav-item]:justify-center [&_.nav-item]:pl-[0] [&_.nav-item]:pr-[0] [&_.projects-heading]:p-[25px_0_8px] [&_.projects-heading]:justify-center [&_.project-pages_button]:w-[22px] [@media(max-height:_600px)]:[&_.sidebar-top]:min-h-[36px] [@media(max-height:_600px)]:[&_.sidebar-top]:pb-[8px] [@media(max-height:_600px)]:[&_.projects-heading]:pt-[10px]' : '[@media(min-width:_1500px)]:px-[20px]'}`}
+      className={`sidebar-body flex h-[100dvh] min-h-0 flex-col overflow-hidden p-[12px_10px_10px] [&_>_*]:shrink-0 [&_>_.sidebar-projects]:relative [&_>_.sidebar-projects]:min-h-0 [&_>_.sidebar-projects]:flex-1 [&_>_.sidebar-projects]:overflow-hidden [@media(max-height:_600px)]:pt-2 ${compact ? 'sidebar-compact px-2 [&_.sidebar-top]:justify-center [&_.sidebar-add]:justify-center [&_.sidebar-add]:px-0 [&_.search-trigger]:justify-center [&_.search-trigger]:px-0 [&_.nav-item]:justify-center [&_.nav-item]:px-0 [&_.nav-item]:before:hidden [&_.projects-heading]:justify-center [&_.projects-heading]:px-0 [&_.project-pages_button]:w-6' : '[@media(min-width:_1500px)]:px-3'}`}
     >
-      <div className="sidebar-top p-[0_6px_24px] flex items-center justify-between min-h-[54px] [&_.brand-small]:text-[21px] [@media(max-height:_600px)]:min-h-[36px] [@media(max-height:_600px)]:pb-[8px]">
+      <div className="sidebar-top mb-2 flex min-h-10 items-center justify-between px-1">
         {!compact && <Logo small />}
         {!mobile && (
           <Button
@@ -119,7 +130,7 @@ export function Navigation({
         )}
       </div>
       <Button
-        className="sidebar-add w-full h-[40px] [justify-content:flex-start] p-[0_12px] bg-[var(--muted)] text-[color:var(--secondary-foreground)] text-[14px] font-[550] [&:hover]:bg-[var(--secondary)] [&_svg]:text-[color:var(--primary-text)] [&_span]:flex-1 [&_span]:[text-align:left] [&_[data-slot=kbd]]:bg-[var(--accent)] [&_[data-slot=kbd]]:text-muted-foreground [&_[data-slot=kbd]]:text-[11px] [&_[data-slot=kbd]]:border-0 rounded-[8px]"
+        className="sidebar-add h-9 w-full justify-start gap-2.5 rounded-md bg-[var(--secondary)] px-2.5 text-[14px] font-[550] text-[color:var(--secondary-foreground)] shadow-[inset_0_0_0_1px_oklch(1_0_0_/_0.035)] hover:bg-[var(--accent)] [&_svg]:text-[color:var(--primary-text)] [&_span]:flex-1 [&_span]:text-left [&_[data-slot=kbd]]:border-0 [&_[data-slot=kbd]]:bg-transparent [&_[data-slot=kbd]]:text-[10px] [&_[data-slot=kbd]]:text-muted-foreground"
         onClick={onAdd}
         title="Add task"
         aria-label={compact ? 'Add task' : undefined}
@@ -128,13 +139,13 @@ export function Navigation({
         {!compact && (
           <>
             <span>Add task</span>
-            <Kbd>Q</Kbd>
+            <Kbd>Alt N</Kbd>
           </>
         )}
       </Button>
       <Button
         variant="ghost"
-        className="search-trigger flex items-center gap-[10px] p-[0_12px] m-[8px_0_18px] w-full h-[40px] bg-[var(--muted)] text-muted-foreground text-[14px] [justify-content:flex-start] [&:hover]:bg-[var(--secondary)] [&:hover]:text-foreground [&_span]:flex-1 [&_span]:[text-align:left] [&_[data-slot=kbd]]:text-[11px] [@media(max-height:_600px)]:mb-[6px]"
+        className="search-trigger mb-3 mt-1 flex h-9 w-full items-center justify-start gap-2.5 rounded-md px-2.5 text-[14px] font-normal text-muted-foreground hover:bg-[var(--accent)] hover:text-foreground [&_span]:flex-1 [&_span]:text-left [&_[data-slot=kbd]]:text-[10px]"
         onClick={onSearch}
         title="Search tasks"
         aria-label={compact ? 'Search tasks' : undefined}
@@ -143,14 +154,14 @@ export function Navigation({
         {!compact && (
           <>
             <span>Search</span>
-            <Kbd>⌘ K</Kbd>
+            <Kbd>Alt S</Kbd>
           </>
         )}
       </Button>
       <nav className="main-nav flex flex-col gap-[2px]" aria-label="Task lists">
         {(
           [
-            { id: 'inbox', name: 'Inbox', icon: Inbox, count: count(null) },
+            { id: 'inbox', name: 'Someday', icon: Inbox, count: count(null) },
             {
               id: 'today',
               name: 'Today',
@@ -164,12 +175,13 @@ export function Navigation({
             },
             {
               id: 'upcoming',
-              name: 'Upcoming',
+              name: `Week ${currentWeek}`,
               icon: CalendarDays,
               count: active.filter(
                 (t) =>
                   t.date &&
-                  t.date > dayKey() &&
+                  t.date >= currentWeekStart &&
+                  t.date <= currentWeekEnd &&
                   !allProjects.find((p) => p.id === t.projectId)?.archived,
               ).length,
             },
@@ -183,7 +195,7 @@ export function Navigation({
           >
             <Button
               variant="ghost"
-              className={`nav-item flex items-center gap-[11px] min-h-[40px] h-[40px] w-full p-[7px_11px] [justify-content:flex-start] [text-align:left] rounded-[8px] text-[color:var(--sidebar-foreground)] text-[14px] font-[450] [&_>_span:first-of-type]:flex-1 [&_>_span:first-of-type]:overflow-hidden [&_>_span:first-of-type]:text-ellipsis [&_>_span:first-of-type]:whitespace-nowrap [&.active]:bg-[var(--primary-soft)] [&.active]:text-[color:var(--primary-text)] [&.active]:font-[600] ${view === item.id ? 'active [&_.nav-count]:text-[color:var(--primary-text)]' : ''}`}
+              className={`${navItemClass} ${view === item.id ? 'active [&_.nav-count]:text-muted-foreground [&_svg]:text-[color:var(--primary-text)]' : ''}`}
               onClick={() => setView(item.id)}
               aria-current={view === item.id ? 'page' : undefined}
               aria-label={compact ? item.name : undefined}
@@ -202,17 +214,12 @@ export function Navigation({
           </TaskDestination>
         ))}
       </nav>
-      <div className="projects-heading [&_button:first-child]:px-0 flex items-center justify-between p-[25px_8px_8px_9px] text-[11px] font-medium uppercase tracking-[0.09em] text-muted-foreground [&_.icon-button]:h-[28px] [&_.icon-button]:w-[28px] [&_button:last-child]:w-[28px] [&_button]:h-[28px] [@media(max-height:_600px)]:pt-[10px]">
+      <div className="projects-heading flex items-center justify-between px-2 pb-1 pt-5 text-[11px] font-[550] text-muted-foreground [&_button:last-child]:size-7">
         {!compact && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-[28px] gap-[7px] p-0 text-[11px] font-medium uppercase tracking-[0.09em] text-muted-foreground [&:hover]:bg-transparent [&:hover]:text-foreground"
-            onClick={() => setArchived(!archived)}
-          >
-            {archived ? <Archive size={13} /> : <FolderKanban size={14} />}
-            {archived ? 'Archived' : 'Projects'}
-          </Button>
+          <div className="flex h-7 items-center gap-1.5" aria-label="Projects">
+            <FolderKanban size={14} />
+            <span>Projects</span>
+          </div>
         )}
         <Button
           variant="ghost"
@@ -236,11 +243,11 @@ export function Navigation({
                 key={project.id}
                 id={project.id}
                 projectId={project.id}
-                className={`project-nav-row [&.active_.nav-item]:bg-[var(--primary-soft)] [&.active_.nav-item]:text-[color:var(--primary-text)] relative rounded-[8px] [&:hover_.project-edit]:flex [&:focus-within_.project-edit]:flex [&:hover_.nav-count]:[visibility:visible] [&:focus-within_.nav-count]:[visibility:visible] [&.active_.project-edit]:bg-[var(--primary-soft)] [&:hover_.nav-count]:opacity-[1] [&:hover_.nav-count]:text-foreground [&:focus-within_.nav-count]:opacity-[1] [&:focus-within_.nav-count]:text-foreground ${view === `project:${project.id}` ? 'active [&_.nav-count]:text-[color:var(--primary-text)]' : ''}`}
+                className={`project-nav-row relative rounded-md [&.active_.nav-item]:bg-[var(--accent)] [&.active_.nav-item]:font-[550] [&.active_.nav-item]:text-foreground [&.active_.nav-item]:before:absolute [&.active_.nav-item]:before:left-0 [&.active_.nav-item]:before:top-1/2 [&.active_.nav-item]:before:h-4 [&.active_.nav-item]:before:w-0.5 [&.active_.nav-item]:before:-translate-y-1/2 [&.active_.nav-item]:before:rounded-full [&.active_.nav-item]:before:bg-[var(--primary-text)] [&.active_.project-edit]:bg-[var(--accent)] [&:focus-within_.nav-count]:text-foreground [&:hover_.nav-count]:text-foreground ${view === `project:${project.id}` ? 'active [&_.nav-count]:text-muted-foreground' : ''}`}
               >
                 <Button
                   variant="ghost"
-                  className="nav-item flex items-center gap-[11px] min-h-[40px] h-[40px] w-full p-[7px_11px] [justify-content:flex-start] [text-align:left] rounded-[8px] text-[color:var(--sidebar-foreground)] text-[14px] font-[450] [&_>_span:first-of-type]:flex-1 [&_>_span:first-of-type]:overflow-hidden [&_>_span:first-of-type]:text-ellipsis [&_>_span:first-of-type]:whitespace-nowrap [&.active]:bg-[var(--primary-soft)] [&.active]:text-[color:var(--primary-text)] [&.active]:font-[600]"
+                  className={navItemClass}
                   onClick={() => setView(`project:${project.id}`)}
                   aria-current={
                     view === `project:${project.id}` ? 'page' : undefined
@@ -266,7 +273,7 @@ export function Navigation({
           {!projects.length && !compact && (
             <Button
               variant="ghost"
-              className="empty-projects block [text-align:left] h-[auto] [white-space:normal] p-[10px_13px] text-[11px] leading-[1.8] text-muted-foreground [&_span]:flex [&_span]:gap-[6px] [&_span]:items-center [&_span]:text-[color:var(--primary-text)] [&_span]:mt-[3px]"
+              className="empty-projects h-auto w-full justify-start whitespace-normal px-2.5 py-2 text-left text-[12px] font-normal leading-5 text-muted-foreground"
               onClick={() => onProject()}
             >
               Create a project
@@ -301,16 +308,47 @@ export function Navigation({
           </div>
         )}
       </div>
-      <div className="sidebar-account mt-3 border-t border-border pt-3">
+      {!compact && (
+        <Button
+          variant="ghost"
+          className="mt-1 h-9 w-full justify-start gap-2.5 px-2.5 text-[13px] font-normal text-muted-foreground hover:text-foreground"
+          onClick={() => setArchiveOpen(true)}
+        >
+          <Archive size={16} />
+          <span className="flex-1 text-left">Archived projects</span>
+          {archivedCount > 0 && (
+            <span className="text-[11px] tabular-nums text-[color:var(--subtle-foreground)]">
+              {archivedCount}
+            </span>
+          )}
+        </Button>
+      )}
+      {!compact && (
+        <Button
+          variant="ghost"
+          className="mt-0.5 h-9 w-full justify-start gap-2.5 px-2.5 text-[13px] font-normal text-muted-foreground hover:text-foreground [&_[data-slot=kbd]]:ml-auto [&_[data-slot=kbd]]:text-[10px]"
+          onClick={onShortcuts}
+        >
+          <Keyboard size={16} />
+          <span>Keyboard shortcuts</span>
+          <Kbd>Alt /</Kbd>
+        </Button>
+      )}
+      <div className="sidebar-account mt-2 border-t border-[var(--sidebar-border)] pt-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className={`w-full justify-start gap-2.5 overflow-hidden rounded-lg text-[13px] text-[color:var(--sidebar-foreground)] hover:text-foreground ${compact ? 'h-11 justify-center px-0' : 'h-10 px-2'}`}
+              className={`w-full justify-start gap-2.5 overflow-hidden rounded-md text-[12px] font-normal text-[color:var(--sidebar-foreground)] hover:bg-[var(--accent)] hover:text-foreground ${compact ? 'h-9 justify-center px-0' : 'h-9 px-2'}`}
               aria-label="Account"
               title={compact ? 'Account' : undefined}
             >
-              <UserRound size={19} />
+              <span
+                className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--secondary)] text-[10px] font-semibold text-secondary-foreground"
+                aria-hidden="true"
+              >
+                {user?.email?.charAt(0).toUpperCase() || 'U'}
+              </span>
               {!compact && (
                 <>
                   <span
@@ -347,6 +385,11 @@ export function Navigation({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+      <ArchivedProjects
+        open={archiveOpen}
+        onOpenChange={setArchiveOpen}
+        mobile={mobile}
+      />
     </div>
   );
 }
