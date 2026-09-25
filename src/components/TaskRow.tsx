@@ -1,4 +1,5 @@
 import { Button } from '@/src/components/ui/button';
+import { Input } from '@/src/components/ui/input';
 import { Checkbox } from '@/src/components/ui/checkbox';
 import {
   Collapsible,
@@ -19,8 +20,10 @@ import {
   Hash,
   Inbox,
   ListChecks,
+  Plus,
+  X,
 } from '@/src/components/ui/icons';
-import { useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { DropIndicator } from './DropIndicator';
 import { SubtaskList } from './SubtaskList';
 import { TaskActions } from './TaskActions';
@@ -50,6 +53,12 @@ export function TaskRow({
   const project = projects.find((p) => p.id === task.projectId);
   const [completing, setCompleting] = useState(false);
   const [expanded, setExpanded] = useState(subtasksExpanded ?? true);
+  const [addingSubtask, setAddingSubtask] = useState(false);
+  const [quickSubtask, setQuickSubtask] = useState('');
+  const quickSubtaskInput = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (addingSubtask) quickSubtaskInput.current?.focus();
+  }, [addingSubtask]);
   const completedSubtasks = task.subtasks.filter(
     (subtask) => subtask.done,
   ).length;
@@ -87,6 +96,22 @@ export function TaskRow({
     !completing &&
     event.target instanceof Element &&
     !event.target.closest('[data-no-drag]');
+  async function addQuickSubtask() {
+    const title = quickSubtask.trim();
+    if (!title || busy) return;
+    setQuickSubtask('');
+    setExpanded(true);
+    if (
+      !(await updateTask(task.id, {
+        subtasks: [
+          ...task.subtasks,
+          { id: crypto.randomUUID(), title, done: false },
+        ],
+      }))
+    )
+      setQuickSubtask(title);
+    quickSubtaskInput.current?.focus();
+  }
   async function handleComplete() {
     if (busy || completing) return;
     setCompleting(true);
@@ -99,7 +124,7 @@ export function TaskRow({
         ref={setNodeRef}
         style={{ opacity: isDragging ? 0.3 : 1 }}
         data-task-id={task.id}
-        className={`sortable-task relative ${className} ${subtaskDropInsets} ${draggable ? 'task-draggable [&_.task-row]:cursor-grab [&_.task-main]:cursor-grab [&_.task-main]:[user-select:none] [&_.task-main]:[-webkit-touch-callout:none] [&:active_.task-main]:[cursor:grabbing]' : ''}`}
+        className={`sortable-task relative ${className} ${subtaskDropInsets} ${draggable ? 'task-draggable [&_.task-main]:[user-select:none] [&_.task-main]:[-webkit-touch-callout:none]' : ''}`}
         onMouseDown={(event) => {
           if (canDragFrom(event)) listeners?.onMouseDown?.(event);
         }}
@@ -147,6 +172,7 @@ export function TaskRow({
                 }}
                 aria-label={`Task: ${task.title}`}
                 variant="ghost"
+                style={{ cursor: isDragging ? 'grabbing' : undefined }}
                 className="task-main h-auto min-h-7 min-w-0 flex-1 justify-start gap-1.5 whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent hover:text-[var(--primary-text)]"
                 onClick={() => {
                   if (!isDragging) onEdit();
@@ -196,6 +222,62 @@ export function TaskRow({
                 )}
               </div>
             </div>
+            {addingSubtask && (
+              <div
+                data-no-drag
+                className="mt-1 flex min-h-9 items-center gap-1.5 border-y border-border/70 text-muted-foreground"
+              >
+                <Plus className="size-3.5 shrink-0" aria-hidden="true" />
+                <Input
+                  ref={quickSubtaskInput}
+                  name={`quick-subtask-${task.id}`}
+                  value={quickSubtask}
+                  maxLength={300}
+                  autoComplete="off"
+                  placeholder="Add a subtask"
+                  aria-label={`New subtask for ${task.title}`}
+                  className="h-9 min-w-0 flex-1 rounded-none border-0 bg-transparent! px-0 text-[14px]! shadow-none focus-visible:border-0 focus-visible:ring-0"
+                  onChange={(event) => setQuickSubtask(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      void addQuickSubtask();
+                    }
+                    if (event.key === 'Escape') {
+                      event.preventDefault();
+                      setQuickSubtask('');
+                      setAddingSubtask(false);
+                    }
+                  }}
+                />
+                {quickSubtask.trim() && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="text-primary-text hover:text-primary-text"
+                    disabled={busy}
+                    onClick={() => void addQuickSubtask()}
+                  >
+                    Add
+                  </Button>
+                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-8 shrink-0 text-muted-foreground"
+                  aria-label="Close subtask entry"
+                  onClick={() => {
+                    setQuickSubtask('');
+                    setAddingSubtask(false);
+                  }}
+                >
+                  <X className="size-3.5" />
+                </Button>
+              </div>
+            )}
             {task.done && task.completedAt && (
               <div
                 className="flex items-center gap-1.5 pb-1 text-[12px] text-muted-foreground"
@@ -243,7 +325,14 @@ export function TaskRow({
               </CollapsibleContent>
             )}
           </div>
-          <TaskActions task={task} onEdit={onEdit} />
+          <TaskActions
+            task={task}
+            onEdit={onEdit}
+            onAddSubtask={() => {
+              setExpanded(true);
+              setAddingSubtask(true);
+            }}
+          />
           {taskHint === 'inside' && (
             <DropIndicator edge="after" indent="inside" />
           )}

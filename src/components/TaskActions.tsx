@@ -4,6 +4,7 @@ import {
   FolderInput,
   MoreHorizontal,
   Pencil,
+  Plus,
   Trash2,
 } from '@/src/components/ui/icons';
 import { useStore } from '@/src/store';
@@ -27,9 +28,11 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 export function TaskActions({
   task,
   onEdit,
+  onAddSubtask,
 }: {
   task: Task;
   onEdit: () => void;
+  onAddSubtask: () => void;
 }) {
   const store = useStore();
   const [moving, setMoving] = useState(false);
@@ -94,6 +97,22 @@ export function TaskActions({
                 variant="ghost"
                 size="icon"
                 className="size-7 text-muted-foreground"
+                aria-label={`Add subtask to ${task.title}`}
+                onClick={onAddSubtask}
+              >
+                <Plus className="size-3.5" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="top" sideOffset={6}>
+              Add subtask
+            </TooltipContent>
+          </Tooltip>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-7 text-muted-foreground"
                 aria-label={`Edit ${task.title}`}
                 onClick={onEdit}
               >
@@ -152,6 +171,10 @@ export function TaskActions({
               </Button>
             </Menu.DropdownMenuTrigger>
             <Menu.DropdownMenuContent align="end">
+              <Menu.DropdownMenuItem onSelect={onAddSubtask}>
+                <Plus size={14} />
+                Add subtask
+              </Menu.DropdownMenuItem>
               <Menu.DropdownMenuItem onSelect={onEdit}>
                 <Pencil size={14} />
                 Edit task

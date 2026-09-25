@@ -73,6 +73,7 @@ function Row({
         transform: CSS.Transform.toString(transform),
         transition,
         opacity: isDragging ? 0.4 : 1,
+        cursor: isDragging ? 'grabbing' : undefined,
       }}
     >
       {placement && (
@@ -127,8 +128,9 @@ function Row({
         <Button
           type="button"
           variant="ghost"
-          className={`subtask-drag-title h-8 min-w-0 flex-1 cursor-grab justify-start overflow-hidden text-ellipsis whitespace-nowrap rounded-md px-3 text-[15px] font-[425] [touch-action:pan-y] active:cursor-grabbing ${item.done ? 'struck text-muted-foreground [text-decoration:line-through]' : ''}`}
+          className={`subtask-drag-title h-8 min-w-0 flex-1 justify-start overflow-hidden text-ellipsis whitespace-nowrap rounded-md px-3 text-[15px] font-[425] [touch-action:pan-y] ${item.done ? 'struck text-muted-foreground [text-decoration:line-through]' : ''}`}
           {...attributes}
+          style={{ cursor: isDragging ? 'grabbing' : undefined }}
           {...listeners}
           aria-label={`Reorder subtask: ${item.title}`}
         >
@@ -142,6 +144,7 @@ function Row({
           size="icon"
           className="size-8 shrink-0 text-muted-foreground/60 opacity-0 hover:text-destructive group-hover/subtask:opacity-100 focus-visible:opacity-100 max-[760px]:size-9 max-[760px]:opacity-100"
           aria-label={`Delete subtask: ${item.title}`}
+          disabled={disabled}
           onClick={onDelete}
         >
           <Trash2 size={14} />
@@ -210,7 +213,7 @@ export function SubtaskList({
               : undefined
           }
           onDelete={
-            editable
+            editable || parentId
               ? () => onChange(items.filter((entry) => entry.id !== item.id))
               : undefined
           }
