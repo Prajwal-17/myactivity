@@ -512,20 +512,41 @@ test('date keys and scheduled instants follow India time at midnight', async () 
 
 test('attachment types, filenames, and stream size cap are enforced', async () => {
   const uploads = await loadSourceModule('src/app/api/_lib/uploads.ts');
-  const { MAX_ATTACHMENT_SIZE } = await loadSourceModule(
-    'src/lib/constants.ts',
-  );
+  const { isPreviewableImageType, MAX_ATTACHMENT_SIZE } =
+    await loadSourceModule('src/lib/constants.ts');
   assert.equal(
     uploads.normalizeContentType('text/csv; charset=utf-8'),
     'text/csv',
   );
   assert.equal(uploads.normalizeContentType('application/octet-stream'), null);
+  assert.equal(isPreviewableImageType('image/jpeg'), true);
+  assert.equal(isPreviewableImageType('image/svg+xml'), false);
   assert.equal(uploads.safeFileName('../results.csv'), 'results.csv');
   assert.equal(uploads.safeFileName('bad\u0000name.pdf'), 'badname.pdf');
-  uploads.assertUploadLength(String(MAX_ATTACHMENT_SIZE));
+  assert.equal(
+    uploads.assertUploadLength(String(MAX_ATTACHMENT_SIZE)),
+    MAX_ATTACHMENT_SIZE,
+  );
+  assert.equal(uploads.assertUploadLength(null), null);
   assert.throws(
     () => uploads.assertUploadLength(String(MAX_ATTACHMENT_SIZE + 1)),
     (error) => error.status === 413,
+  );
+  assert.throws(
+    () => uploads.assertUploadLength('unknown'),
+    (error) => error.status === 400,
+  );
+  assert.throws(
+    () => uploads.assertUploadLength('0'),
+    (error) => error.status === 400,
+  );
+  assert.match(
+    uploads.attachmentDisposition('Screenshot_20260923_010105.jpg', true),
+    /^inline;/,
+  );
+  assert.match(
+    uploads.attachmentDisposition('Screenshot_20260923_010105.jpg'),
+    /^attachment;/,
   );
 
   function bodyOfSize(totalSize) {
@@ -553,6 +574,39 @@ test('attachment types, filenames, and stream size cap are enforced', async () =
       if (done) return size;
       size += value.byteLength;
     }
+  }
+
+  const originalFixedLengthStream = globalThis.FixedLengthStream;
+  globalThis.FixedLengthStream = class extends TransformStream {
+    constructor(length) {
+      let size = 0;
+      super({
+        transform(chunk, controller) {
+          size += chunk.byteLength;
+          if (size > length) throw new RangeError('Too many bytes');
+          controller.enqueue(chunk);
+        },
+        flush() {
+          if (size !== length) throw new RangeError('Unexpected stream length');
+        },
+      });
+    }
+  };
+  try {
+    const fixedLength = uploads.fixedLengthUploadStream(bodyOfSize(16), 16);
+    assert.equal(await countBytes(fixedLength), 16);
+    await assert.rejects(
+      countBytes(uploads.fixedLengthUploadStream(bodyOfSize(17), 16)),
+      RangeError,
+    );
+    await assert.rejects(
+      countBytes(uploads.fixedLengthUploadStream(bodyOfSize(15), 16)),
+      RangeError,
+    );
+  } finally {
+    if (originalFixedLengthStream === undefined)
+      delete globalThis.FixedLengthStream;
+    else globalThis.FixedLengthStream = originalFixedLengthStream;
   }
 
   const exactlyMaximum = uploads.limitUploadStream(

@@ -10,6 +10,7 @@ import {
 import { MAX_ATTACHMENT_SIZE } from '@/src/lib/constants';
 import {
   assertUploadLength,
+  fixedLengthUploadStream,
   limitUploadStream,
   normalizeContentType,
   safeFileName,
@@ -38,7 +39,9 @@ export const POST = (
     const { id: taskId } = await params;
     if (!(await findTask(env.DB, user.id, taskId)))
       throw new ApiError(404, 'Task not found.');
-    assertUploadLength(request.headers.get('content-length'));
+    const contentLength = assertUploadLength(
+      request.headers.get('content-length'),
+    );
     const fileName = safeFileName(
       new URL(request.url).searchParams.get('filename'),
     );
@@ -52,7 +55,14 @@ export const POST = (
     const id = crypto.randomUUID();
     const objectKey = 'attachments/' + id;
     const limited = limitUploadStream(request.body, MAX_ATTACHMENT_SIZE);
-    const stored = await env.FILES.put(objectKey, limited.stream, {
+    const body =
+      contentLength === null
+        ? await new Response(limited.stream).arrayBuffer()
+        : fixedLengthUploadStream(limited.stream, contentLength);
+    if (limited.size() === 0)
+      throw new ApiError(400, 'Empty files are not supported.');
+
+    const stored = await env.FILES.put(objectKey, body, {
       httpMetadata: {
         contentType,
         contentDisposition: 'attachment',

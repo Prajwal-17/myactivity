@@ -39,14 +39,18 @@ export function safeFileName(value: string | null) {
   return baseName;
 }
 
-export function attachmentDisposition(fileName: string) {
+export function attachmentDisposition(fileName: string, inline = false) {
   const asciiName = fileName.replace(/[^\x20-\x7e]|["\\]/g, '_');
   const encodedName = encodeURIComponent(fileName).replace(
     /['()*]/g,
     (character) => '%' + character.charCodeAt(0).toString(16).toUpperCase(),
   );
   return (
-    'attachment; filename="' + asciiName + "\"; filename*=UTF-8''" + encodedName
+    (inline ? 'inline' : 'attachment') +
+    '; filename="' +
+    asciiName +
+    "\"; filename*=UTF-8''" +
+    encodedName
   );
 }
 
@@ -70,10 +74,23 @@ export function limitUploadStream(
   return { stream, size: () => size };
 }
 
+export function fixedLengthUploadStream(
+  source: ReadableStream<Uint8Array>,
+  length: number,
+) {
+  return source.pipeThrough(new FixedLengthStream(length));
+}
+
 export function assertUploadLength(value: string | null) {
-  if (value !== null) {
-    const size = Number(value);
-    if (Number.isFinite(size) && size > MAX_ATTACHMENT_SIZE)
-      throw new ApiError(413, 'Files may not exceed 30 MB.');
-  }
+  if (value === null) return null;
+  if (!/^\d+$/.test(value))
+    throw new ApiError(400, 'The uploaded file size could not be verified.');
+
+  const size = Number(value);
+  if (!Number.isSafeInteger(size))
+    throw new ApiError(400, 'The uploaded file size could not be verified.');
+  if (size > MAX_ATTACHMENT_SIZE)
+    throw new ApiError(413, 'Files may not exceed 30 MB.');
+  if (size === 0) throw new ApiError(400, 'Empty files are not supported.');
+  return size;
 }
