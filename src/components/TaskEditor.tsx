@@ -158,7 +158,7 @@ export function TaskEditor({
       open={open}
       onOpenChange={(next) => !next && onClose()}
       title={task ? 'Task details' : 'New task'}
-      className="task-dialog max-h-[min(90dvh,760px)] w-[calc(100%-2rem)] gap-0 overflow-hidden p-0 sm:max-w-[900px] [&_>_[data-slot=dialog-header]]:shrink-0 [&_>_[data-slot=dialog-header]]:border-b [&_>_[data-slot=dialog-header]]:border-border/80 [&_>_[data-slot=dialog-header]]:px-7 [&_>_[data-slot=dialog-header]]:py-4 [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-[13px] [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:font-medium [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-muted-foreground max-[760px]:h-dvh max-[760px]:max-h-none max-[760px]:w-screen max-[760px]:[&_[data-slot=dialog-close]]:top-[calc(env(safe-area-inset-top)+14px)] max-[760px]:[&_>_[data-slot=dialog-header]]:px-5 max-[760px]:[&_>_[data-slot=dialog-header]]:pb-3.5 max-[760px]:[&_>_[data-slot=dialog-header]]:pt-[calc(env(safe-area-inset-top)+16px)]"
+      className="task-dialog h-[min(85dvh,760px)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[900px] [&_>_[data-slot=dialog-header]]:shrink-0 [&_>_[data-slot=dialog-header]]:border-b [&_>_[data-slot=dialog-header]]:border-border/80 [&_>_[data-slot=dialog-header]]:px-7 [&_>_[data-slot=dialog-header]]:py-4 [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-[13px] [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:font-medium [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-muted-foreground max-[760px]:h-dvh max-[760px]:max-h-none max-[760px]:w-screen max-[760px]:[&_[data-slot=dialog-close]]:top-[calc(env(safe-area-inset-top)+14px)] max-[760px]:[&_>_[data-slot=dialog-header]]:px-5 max-[760px]:[&_>_[data-slot=dialog-header]]:pb-3.5 max-[760px]:[&_>_[data-slot=dialog-header]]:pt-[calc(env(safe-area-inset-top)+16px)]"
       mobileFullscreen={mobile}
     >
       <form
@@ -167,7 +167,7 @@ export function TaskEditor({
         autoComplete="off"
         className="task-editor-form flex min-h-0 flex-1 flex-col overflow-hidden"
       >
-        <div className="task-editor-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain sm:grid sm:grid-cols-[minmax(0,1fr)_238px]">
+        <div className="task-editor-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] sm:grid sm:grid-cols-[minmax(0,1fr)_238px]">
           <main className="min-w-0 px-7 py-6 max-[760px]:px-5 max-[760px]:py-5">
             <Label htmlFor="task-title" className="sr-only">
               Task name
@@ -180,7 +180,7 @@ export function TaskEditor({
               spellCheck
               data-1p-ignore
               data-lpignore="true"
-              className="min-h-10 max-h-[112px] resize-none overflow-y-auto rounded-none border-0 bg-transparent p-0 text-[27px]! font-[650] leading-[1.25] tracking-[-0.7px] shadow-none [field-sizing:content] placeholder:font-[550] placeholder:text-muted-foreground/55 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:max-h-[96px] max-[760px]:text-[24px]! max-[760px]:leading-[1.3]"
+              className="min-h-10 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 text-[27px]! font-[650] leading-[1.25] tracking-[-0.7px] shadow-none [field-sizing:content] placeholder:font-[550] placeholder:text-muted-foreground/55 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[24px]! max-[760px]:leading-[1.3]"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               placeholder="What needs to be done?"
@@ -204,7 +204,7 @@ export function TaskEditor({
                 spellCheck
                 data-1p-ignore
                 data-lpignore="true"
-                className="task-notes min-h-9 max-h-[170px] resize-none overflow-y-auto rounded-none border-0 bg-transparent px-0 py-1.5 text-[14px]! leading-6 shadow-none [field-sizing:content] placeholder:text-muted-foreground/60 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:max-h-[144px] max-[760px]:text-[16px]! max-[760px]:leading-6"
+                className="task-notes min-h-9 resize-none overflow-hidden rounded-none border-0 bg-transparent px-0 py-1.5 text-[14px]! leading-6 shadow-none [field-sizing:content] placeholder:text-muted-foreground/60 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[16px]! max-[760px]:leading-6"
                 value={notes}
                 onChange={(event) => setNotes(event.target.value)}
                 placeholder="Add context, links, or a few useful details…"
@@ -247,7 +247,7 @@ export function TaskEditor({
                   />
                 </div>
               )}
-              <div className="mt-2 border-y border-border/70">
+              <div className="mt-2 space-y-0.5">
                 {subtasks.length > 0 && (
                   <SubtaskList
                     items={subtasks}

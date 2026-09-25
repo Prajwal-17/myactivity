@@ -68,7 +68,7 @@ function Row({
   return (
     <div
       ref={setNodeRef}
-      className={`inline-subtask group/subtask relative flex items-center [&_.task-check]:mt-0 ${editable ? 'min-h-11 gap-2 border-b border-border/70 last:border-b-0' : 'min-h-8 gap-2 pr-1'}`}
+      className={`inline-subtask group/subtask relative flex items-center [&_.task-check]:mt-0 ${editable ? 'min-h-11 gap-2 rounded-md' : 'min-h-8 gap-2 pr-1'}`}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
