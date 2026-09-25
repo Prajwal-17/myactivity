@@ -137,7 +137,7 @@ The foundation is installed shadcn/ui registry components using Radix primitives
 
 ## Colors
 
-All authored palette values are OKLCH. The frontmatter is extracted from `src/styles.css`. Background/foreground pairs follow shadcn's semantic token convention.
+All authored palette values are OKLCH. The frontmatter is extracted from `src/app/globals.css`. Background/foreground pairs follow shadcn's semantic token convention.
 
 - Graphite background and a slightly darker sidebar define the working surfaces.
 - Card and popover surfaces become incrementally lighter, preserving depth without decorative gradients.
