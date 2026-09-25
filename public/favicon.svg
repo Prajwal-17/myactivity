@@ -1,1 +1,5 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="oklch(0.56 0.16 34)"/><path d="M11 13h18M11 20h13M11 27h8" stroke="oklch(0.99 0.002 60)" stroke-width="3.5" stroke-linecap="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <title>ToDo</title>
+  <rect width="64" height="64" rx="15" fill="#BDA0EF"/>
+  <path d="M25 17h10v9h10v9H35v9c0 3 1.5 4 4.5 4H45v9h-7c-9 0-13-4-13-13v-9h-7v-9h7V17Z" transform="translate(0 -5)" fill="#17131D"/>
+</svg>

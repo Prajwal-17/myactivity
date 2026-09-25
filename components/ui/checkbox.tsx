@@ -1,8 +1,6 @@
 'use client';
 import { Checkbox as CheckboxPrimitive } from '@base-ui/react/checkbox';
-import { CheckIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
-
 export function Checkbox({
   className,
   ...props
@@ -10,18 +8,34 @@ export function Checkbox({
   return (
     <CheckboxPrimitive.Root
       data-slot="checkbox"
-      className={cn(
-        'peer size-4 shrink-0 rounded border border-input outline-none transition-shadow data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50',
-        className,
-      )}
+      className={cn('todo-checkbox', className)}
       {...props}
     >
-      <CheckboxPrimitive.Indicator
-        data-slot="checkbox-indicator"
-        className="flex items-center justify-center"
+      <svg
+        className="completion-glyph"
+        width="22"
+        height="22"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
       >
-        <CheckIcon className="size-3.5" />
-      </CheckboxPrimitive.Indicator>
+        <circle
+          className="completion-ring"
+          cx="12"
+          cy="12"
+          r="9"
+          stroke="currentColor"
+          strokeWidth="1.7"
+        />
+        <path
+          className="completion-tick"
+          d="m8 12 2.6 2.6 5.4-5.2"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
     </CheckboxPrimitive.Root>
   );
 }

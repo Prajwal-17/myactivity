@@ -35,6 +35,7 @@ next-env.d.ts
 dist/
 .wrangler/
 /outputs/
+/work/
 
 # TypeScript incremental cache
 *.tsbuildinfo
@@ -44,9 +45,3 @@ dist/
 !.env.example
 
 wrangler.cloudflare.jsonc
-
-.agents/
-.impeccable/
-.playwright-mcp/
-.docs/
-/docs/

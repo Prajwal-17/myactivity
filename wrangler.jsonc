@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "todo-v2",
+  "name": "todo",
   "main": "vinext/server/fetch-handler",
   "compatibility_date": "2026-05-15",
   "compatibility_flags": ["nodejs_compat"],
@@ -8,14 +8,15 @@
     {
       "binding": "DB",
       "database_name": "todo",
-      "database_id": "8d5ca889-b575-498c-aa1a-0e3a9475d0ee",
+      // Replace with the ID returned by: pnpm exec wrangler d1 create todo
+      "database_id": "REPLACE_WITH_TODO_DATABASE_ID",
       "migrations_dir": "drizzle",
-      "remote": false,
+      "remote": true,
     },
   ],
   "r2_buckets": [
     {
-      "binding": "FILES",
+      "binding": "IMAGES",
       "bucket_name": "todo-images",
     },
   ],
@@ -31,6 +32,6 @@
       "https://todo.prajwal.sh",
       "https://todo.prajwalreddy-dev.workers.dev",
     ],
-    "OWNER_EMAILS": "prajwalreddy.dev@gmail.com",
+    "OWNER_EMAIL": "prajwalreddy.dev@gmail.com",
   },
 }

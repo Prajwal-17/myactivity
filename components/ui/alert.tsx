@@ -22,14 +22,12 @@ const alertVariants = cva(
 function Alert({
   className,
   variant,
-  as: Component = 'div',
   ...props
-}: React.HTMLAttributes<HTMLElement> &
-  VariantProps<typeof alertVariants> & { as?: 'div' | 'output' }) {
+}: React.ComponentProps<'div'> & VariantProps<typeof alertVariants>) {
   return (
-    <Component
+    <div
       data-slot="alert"
-      role={Component === 'output' ? undefined : 'alert'}
+      role="alert"
       className={cn(alertVariants({ variant }), className)}
       {...props}
     />

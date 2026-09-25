@@ -8,9 +8,7 @@ export default defineConfig(async () => {
     css: { postcss: { plugins: [tailwindcss()] } },
     plugins: [
       vinext(),
-      cloudflare({
-        viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] },
-      }),
+      cloudflare({ viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] } }),
     ],
   };
 });

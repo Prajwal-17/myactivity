@@ -1,4 +1,3 @@
-import type * as React from 'react';
 import { cn } from '@/lib/utils';
 
 function Kbd({ className, ...props }: React.ComponentProps<'kbd'>) {
@@ -6,7 +5,7 @@ function Kbd({ className, ...props }: React.ComponentProps<'kbd'>) {
     <kbd
       data-slot="kbd"
       className={cn(
-        'inline-flex min-w-5 items-center justify-center rounded border border-border bg-muted px-1.5 py-0.5 font-sans text-[10px] leading-none font-medium text-muted-foreground shadow-[0_1px_0_var(--border)]',
+        "bg-muted text-muted-foreground in-data-[slot=tooltip-content]:bg-background/20 in-data-[slot=tooltip-content]:text-background dark:in-data-[slot=tooltip-content]:bg-background/10 h-5 w-fit min-w-5 gap-1 rounded-sm px-1 font-sans text-xs font-medium [&_svg:not([class*='size-'])]:size-3 pointer-events-none inline-flex items-center justify-center select-none",
         className,
       )}
       {...props}
@@ -14,11 +13,11 @@ function Kbd({ className, ...props }: React.ComponentProps<'kbd'>) {
   );
 }
 
-function KbdGroup({ className, ...props }: React.ComponentProps<'span'>) {
+function KbdGroup({ className, ...props }: React.ComponentProps<'div'>) {
   return (
-    <span
+    <kbd
       data-slot="kbd-group"
-      className={cn('inline-flex items-center gap-1', className)}
+      className={cn('gap-1 inline-flex items-center', className)}
       {...props}
     />
   );

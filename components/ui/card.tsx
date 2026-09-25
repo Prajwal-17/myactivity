@@ -5,14 +5,10 @@ import { cn } from '@/lib/utils';
 function Card({
   className,
   size = 'default',
-  as: Component = 'div',
   ...props
-}: React.ComponentProps<'div'> & {
-  size?: 'default' | 'sm';
-  as?: 'div' | 'aside';
-}) {
+}: React.ComponentProps<'div'> & { size?: 'default' | 'sm' }) {
   return (
-    <Component
+    <div
       data-slot="card"
       data-size={size}
       className={cn(
