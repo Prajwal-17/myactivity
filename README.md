@@ -24,6 +24,17 @@ Run `pnpm db:studio` to start Drizzle Studio for the local D1 database, then ope
 
 Dates and times are stored as India-local values using `Asia/Kolkata`; timezone selection is not stored per account or task. Each attachment is limited to 30 MB and is streamed to R2. Its filename, media type, size, and R2 object key are stored in D1, never the file bytes.
 
+## Browser regression checks
+
+With the dev server running at `http://127.0.0.1:3000`, run:
+
+```sh
+pnpm exec playwright install chromium
+pnpm test:browser
+```
+
+Set `BROWSER_BASE_URL` for another local origin. The suite intercepts all API requests with isolated fixtures; it never signs in or changes a real workspace. It checks desktop/mobile editor geometry, scrolling, touch expansion, save/reload, date/time scheduling, failure recovery, attachment actions, and inline subtasks. Screenshots are saved in `outputs/editor-browser/`. Phone coverage uses Chromium touch emulation, not a physical device or its software keyboard.
+
 ## Project commands
 
 ```sh

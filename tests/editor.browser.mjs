@@ -1,0 +1,340 @@
+import { checkTaskWorkflows } from './task-workflows.browser.mjs';
+// Run against a local dev server: pnpm dev, then pnpm test:browser.
+// All API calls are intercepted. These checks never mutate a real workspace.
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+const baseURL = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
+const output = 'outputs/editor-browser';
+await mkdir(output, { recursive: true });
+const browser = await chromium.launch();
+const stamp = '2026-09-25T10:00:00Z';
+const png = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=',
+  'base64',
+);
+const task = (id, title, extra = {}) => ({
+  id,
+  title,
+  notes: '',
+  projectId: null,
+  parentId: null,
+  date: '2026-09-25',
+  time: '17:30',
+  completedAt: null,
+  position: 0,
+  createdAt: stamp,
+  updatedAt: stamp,
+  ...extra,
+});
+
+async function fixture(width, height, options = {}) {
+  const context = await browser.newContext({
+    viewport: { width, height },
+    isMobile: width <= 760,
+    hasTouch: width <= 760,
+    serviceWorkers: 'block',
+  });
+  const page = await context.newPage();
+  await page.clock.setFixedTime(new Date(stamp));
+  page.setDefaultTimeout(10000);
+  const errors = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().includes('status of 401'))
+      errors.push(message.text());
+  });
+  const state = {
+    tasks: [
+      ...Array.from({ length: options.leadingTasks || 0 }, (_, i) =>
+        task('filler-' + i, 'Earlier task ' + i, { position: i }),
+      ),
+      task('review', 'Review task details', {
+        position: options.leadingTasks || 0,
+      }),
+    ],
+    attachments: [],
+    writes: [],
+    failNext: false,
+  };
+  await page.route('**/api/**', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    const method = request.method();
+    if (path === '/api/me')
+      return route.fulfill({
+        status: options.signedOut ? 401 : 200,
+        json: options.signedOut
+          ? { error: 'Unauthorized' }
+          : { user: { id: 'reviewer', email: 'review@example.test' } },
+      });
+    if (path === '/api/projects')
+      return route.fulfill({ json: { projects: [] } });
+    if (path.endsWith('/download'))
+      return route.fulfill({
+        contentType: 'image/png',
+        headers: url.searchParams.has('inline')
+          ? {}
+          : { 'Content-Disposition': 'attachment; filename="sample.png"' },
+        body: png,
+      });
+    if (method !== 'GET') {
+      state.writes.push({ path, method });
+      if (state.failNext) {
+        state.failNext = false;
+        return route.fulfill({
+          status: 500,
+          json: { error: 'Test save failed. Try again.' },
+        });
+      }
+    }
+    if (path.endsWith('/attachments')) {
+      if (method === 'POST') {
+        const attachment = {
+          id: 'image-' + state.attachments.length,
+          fileName: url.searchParams.get('filename'),
+          contentType: request.headers()['content-type'],
+          size: request.postDataBuffer().length,
+          createdAt: stamp,
+        };
+        state.attachments.push(attachment);
+        return route.fulfill({ json: { attachment } });
+      }
+      return route.fulfill({ json: { attachments: state.attachments } });
+    }
+    if (path.startsWith('/api/attachments/') && method === 'DELETE') {
+      state.attachments = state.attachments.filter(
+        (a) => a.id !== path.split('/').at(-1),
+      );
+      return route.fulfill({ json: {} });
+    }
+    if (path === '/api/tasks') {
+      if (method === 'POST') {
+        const created = {
+          ...request.postDataJSON(),
+          createdAt: stamp,
+          updatedAt: stamp,
+        };
+        state.tasks.push(created);
+        return route.fulfill({ json: { task: created } });
+      }
+      return route.fulfill({ json: { tasks: state.tasks } });
+    }
+    if (path.startsWith('/api/tasks/')) {
+      const id = path.split('/').at(-1);
+      if (method === 'DELETE')
+        state.tasks = state.tasks.filter((t) => t.id !== id);
+      else
+        Object.assign(
+          state.tasks.find((t) => t.id === id),
+          request.postDataJSON(),
+        );
+      return route.fulfill({
+        json: { task: state.tasks.find((t) => t.id === id) },
+      });
+    }
+    throw new Error('Unmocked API request: ' + method + ' ' + path);
+  });
+  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  return { page, state, errors, context };
+}
+
+async function settled(page) {
+  await page.waitForTimeout(250);
+}
+async function openEditor(page, title = 'Review task details') {
+  await page
+    .getByRole('button', { name: 'Task: ' + title, exact: true })
+    .click();
+  await page.locator('.task-editor-form').waitFor();
+  await settled(page);
+}
+async function geometry(page, width, height) {
+  const result = await page.locator('.task-editor-form').evaluate((form) => {
+    const dialog = form.closest('[role=dialog]');
+    const rect = dialog.getBoundingClientRect();
+    const footer = form
+      .querySelector('.task-editor-actions')
+      .getBoundingClientRect();
+    const scroll = form.querySelector('.task-editor-scroll');
+    return {
+      width: rect.width,
+      top: rect.top,
+      bottom: rect.bottom,
+      footerTop: footer.top,
+      footerBottom: footer.bottom,
+      scrollWidth: scroll.scrollWidth,
+      clientWidth: scroll.clientWidth,
+      fields: [...form.querySelectorAll('input:not([type=file]),textarea')].map(
+        (el) => ({
+          background: getComputedStyle(el).backgroundColor,
+          clientHeight: el.clientHeight,
+          scrollHeight: el.scrollHeight,
+        }),
+      ),
+    };
+  });
+  assert(
+    result.top >= -1 && result.bottom <= height + 1,
+    JSON.stringify(result),
+  );
+  assert(
+    result.footerBottom <= height + 1 && result.footerTop >= 0,
+    'Footer outside viewport',
+  );
+  assert(result.scrollWidth <= result.clientWidth + 1, 'Horizontal overflow');
+  if (width > 760)
+    assert(
+      Math.abs(result.width - Math.min(900, width - 32)) < 2,
+      'Desktop editor width regressed: ' + result.width,
+    );
+  for (const field of result.fields) {
+    assert.equal(
+      field.background,
+      'rgba(0, 0, 0, 0)',
+      'Field became an opaque input box',
+    );
+    assert(
+      field.scrollHeight <= field.clientHeight + 2,
+      'Growing field content is clipped',
+    );
+  }
+  return result;
+}
+async function touchDrag(page, delta) {
+  const handle = page.locator('.task-mobile-drawer > div').first();
+  const rect = await handle.boundingBox();
+  const cdp = await page.context().newCDPSession(page);
+  const x = rect.x + rect.width / 2,
+    y = rect.y + rect.height / 2;
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchStart',
+    touchPoints: [{ x, y }],
+  });
+  for (let i = 1; i <= 5; i++)
+    await cdp.send('Input.dispatchTouchEvent', {
+      type: 'touchMove',
+      touchPoints: [{ x, y: y + (delta * i) / 5 }],
+    });
+  await cdp.send('Input.dispatchTouchEvent', {
+    type: 'touchEnd',
+    touchPoints: [],
+  });
+  await cdp.detach();
+  await settled(page);
+}
+
+try {
+  for (const [width, height] of [
+    [1920, 1080],
+    [1440, 900],
+    [1024, 768],
+    [761, 720],
+    [760, 720],
+    [640, 800],
+    [430, 932],
+    [390, 844],
+    [320, 568],
+  ]) {
+    const { page, state, errors, context } = await fixture(width, height);
+    await openEditor(page);
+    const initial = await geometry(page, width, height);
+    if (width <= 760) assert(initial.top > 0, 'Mobile must open as a drawer');
+    await page.screenshot({ path: `${output}/${width}-short.png` });
+    const longNotes = Array.from(
+      { length: 65 },
+      (_, i) => `Note ${i + 1}: a useful detail that must remain reachable.`,
+    ).join('\n');
+    await page.getByLabel('Notes', { exact: true }).fill(longNotes);
+    await page
+      .getByLabel('Task name', { exact: true })
+      .fill(
+        'A longer task title that should wrap naturally without pushing the save controls beyond the visible screen',
+      );
+    await geometry(page, width, height);
+    if (width <= 760) {
+      await touchDrag(page, -90);
+      assert.equal(
+        await page.locator('.task-mobile-drawer').getAttribute('data-expanded'),
+        'true',
+        'Pull up did not expand',
+      );
+      await geometry(page, width, height);
+      await touchDrag(page, 100);
+      assert.equal(
+        await page.locator('.task-mobile-drawer').getAttribute('data-expanded'),
+        null,
+        'Pull down did not restore',
+      );
+      await page
+        .getByRole('button', { name: 'Expand drawer', exact: true })
+        .click();
+      await settled(page);
+      await geometry(page, width, height);
+    }
+    await page
+      .getByRole('textbox', { name: 'New subtask', exact: true })
+      .fill('Check the finishing details');
+    await page
+      .getByRole('textbox', { name: 'New subtask', exact: true })
+      .press('Enter');
+    const scroll = page.locator('.task-editor-scroll');
+    await scroll.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+    });
+    assert(
+      await scroll.evaluate(
+        (el) =>
+          el.scrollTop > 100 &&
+          el.scrollTop + el.clientHeight >= el.scrollHeight - 2,
+      ),
+      'Cannot reach bottom of long editor',
+    );
+    await geometry(page, width, height);
+    await page.screenshot({ path: `${output}/${width}-long-bottom.png` });
+    await page
+      .getByRole('button', { name: 'Save changes', exact: true })
+      .click();
+    await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
+    assert.equal(state.tasks.find((t) => t.id === 'review').notes, longNotes);
+    assert(
+      state.tasks.some(
+        (t) =>
+          t.parentId === 'review' && t.title === 'Check the finishing details',
+      ),
+    );
+    await page.reload();
+    await openEditor(page, state.tasks.find((t) => t.id === 'review').title);
+    assert.equal(
+      await page.getByLabel('Notes', { exact: true }).inputValue(),
+      longNotes,
+      'Saved notes did not survive reload',
+    );
+    if (width <= 760)
+      assert.equal(
+        await page.locator('.task-mobile-drawer').getAttribute('data-expanded'),
+        null,
+        'Reopened drawer unexpectedly fullscreen',
+      );
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.keyboard.press('Alt+n');
+    await page.getByLabel('Task name', { exact: true }).fill('A fresh task');
+    await settled(page);
+    await geometry(page, width, height);
+    await page
+      .getByRole('button', { name: 'Create task', exact: true })
+      .click();
+    await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
+    assert(state.tasks.some((t) => t.title === 'A fresh task'));
+    assert.deepEqual(errors, []);
+    console.log(
+      `PASS editor ${width} × ${height}: fields, wrapping, scroll, fixed footer, gestures, edit/reload/create`,
+    );
+    await context.close();
+  }
+  await checkTaskWorkflows({ fixture, openEditor, geometry, output, png });
+} finally {
+  await browser.close();
+}
