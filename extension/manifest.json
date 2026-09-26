@@ -1,0 +1,35 @@
+{
+  "manifest_version": 3,
+  "name": "ToDo — quick capture",
+  "version": "2.0.0",
+  "description": "Capture and clear your ToDo tasks from the Chrome toolbar.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAlgFYTUP5Cn0lfGZprg+1JEF/JCj1Fb3McVHxwHQEnGjURSOrNFsIQSEHexvYRe+bLwrak7FQFH01gtVwRQOLY3klF1w3neEmPJ870Vt+tPqzkZ+vrhAPIzZHIIbK1A/Jx45grRhkKlM3Fqhz9NpPpS1Jw2MQOkOXTk64PEWlRYBOgt+H//p2lZzlvLxjtUpHo99k83neVCHEoMMIXv7siGtevytr+XH43UiyN7mPnFIwksJiv2xjz7uA/81YIz4+QfQJD8DE2QH2a94clkeYcnfnwocxWH/B+cdScv1mt7ajgtCGDIi7e95ewvoaAne/ia1eoctAWMZnsV+L/DhPEwIDAQAB",
+  "permissions": ["storage"],
+  "action": {
+    "default_title": "Open ToDo quick capture",
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icon-192.png",
+      "32": "icon-192.png",
+      "128": "icon-192.png"
+    }
+  },
+  "icons": {
+    "16": "icon-192.png",
+    "32": "icon-192.png",
+    "128": "icon-192.png"
+  },
+  "options_ui": {
+    "page": "options.html",
+    "open_in_tab": true
+  },
+  "content_security_policy": {
+    "extension_pages": "script-src 'self'; object-src 'none'"
+  },
+  "host_permissions": [
+    "https://todo.prajwal.sh/*",
+    "https://todo.prajwalreddy-dev.workers.dev/*",
+    "http://localhost:3000/*",
+    "http://127.0.0.1:3000/*"
+  ]
+}

@@ -1,0 +1,297 @@
+:root {
+  color-scheme: dark;
+  --bg: #1b1a19;
+  --surface: #242220;
+  --surface-raised: #2b2927;
+  --line: #3b3835;
+  --text: #f2eee9;
+  --muted: #a49d96;
+  --subtle: #746e68;
+  --ember: #e3773b;
+  --ember-text: #f0a16f;
+  --ember-soft: #452b20;
+  --danger: #ed8b78;
+  font-family:
+    Inter,
+    ui-sans-serif,
+    system-ui,
+    -apple-system,
+    BlinkMacSystemFont,
+    'Segoe UI',
+    sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  min-width: 320px;
+  min-height: 100%;
+}
+
+body {
+  min-width: 320px;
+  min-height: 100vh;
+  margin: 0;
+  background:
+    radial-gradient(
+      circle at 50% 0,
+      rgba(227, 119, 59, 0.07),
+      transparent 430px
+    ),
+    var(--bg);
+}
+
+button,
+select {
+  color: inherit;
+  font: inherit;
+}
+
+button,
+select {
+  cursor: pointer;
+}
+
+button:focus-visible,
+select:focus-visible {
+  outline: 2px solid var(--ember-text);
+  outline-offset: 3px;
+}
+
+.settings-page {
+  width: min(100% - 48px, 640px);
+  margin: 0 auto;
+  padding: 42px 0 50px;
+}
+
+.settings-header,
+.brand-lockup,
+.button-row {
+  display: flex;
+  align-items: center;
+}
+
+.settings-header {
+  justify-content: space-between;
+}
+
+.brand-lockup {
+  gap: 10px;
+}
+
+.brand-mark {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 3px;
+  width: 29px;
+  height: 29px;
+  padding-left: 7px;
+  border-radius: 8px;
+  background: var(--ember);
+  transform: rotate(-3deg);
+}
+
+.brand-mark i {
+  display: block;
+  width: 15px;
+  height: 2px;
+  border-radius: 3px;
+  background: #fff8f2;
+}
+
+.brand-mark i:nth-child(2) {
+  width: 11px;
+}
+.brand-mark i:nth-child(3) {
+  width: 7px;
+}
+
+.brand-name {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 680;
+  letter-spacing: -0.4px;
+  line-height: 1;
+}
+
+.brand-dot {
+  color: var(--ember-text);
+}
+
+.brand-caption,
+.version,
+.eyebrow,
+.privacy-note {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.brand-caption {
+  margin: 3px 0 0;
+  line-height: 1;
+}
+.version {
+  color: var(--subtle);
+}
+
+.settings-card {
+  margin-top: 34px;
+  padding: 26px 28px 28px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.14);
+}
+
+.secondary-card {
+  margin-top: 13px;
+}
+
+.eyebrow {
+  margin: 0 0 8px;
+  letter-spacing: 0.02em;
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  max-width: 460px;
+  font-size: 26px;
+  font-weight: 620;
+  letter-spacing: -0.7px;
+  line-height: 1.2;
+}
+
+h2 {
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.2px;
+}
+
+.intro {
+  max-width: 505px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.75;
+}
+
+form {
+  margin-top: 25px;
+}
+
+label {
+  display: block;
+  margin-bottom: 7px;
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 550;
+}
+
+select {
+  width: 100%;
+  height: 43px;
+  padding: 0 12px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  appearance: none;
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+select option {
+  color: var(--text);
+  background: var(--surface-raised);
+}
+
+.primary-button,
+.secondary-button,
+.text-button {
+  min-height: 38px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 550;
+}
+
+.primary-button {
+  margin-top: 12px;
+  background: var(--ember);
+  color: #fff8f2;
+}
+
+.primary-button:hover {
+  background: #ec8647;
+}
+
+.secondary-button {
+  background: var(--surface-raised);
+  color: var(--text);
+}
+
+.secondary-button:hover {
+  background: #34312e;
+}
+
+.text-button {
+  padding: 0 3px;
+  background: transparent;
+  color: var(--ember-text);
+}
+
+.text-button:hover {
+  color: #f4b184;
+}
+
+.status {
+  min-height: 18px;
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.status.is-error {
+  color: var(--danger);
+}
+.status.is-success {
+  color: #8bc2a4;
+}
+
+.button-row {
+  gap: 18px;
+  margin-top: 20px;
+}
+.button-row + .status {
+  margin-top: 10px;
+}
+
+.privacy-note {
+  margin-top: 20px;
+  text-align: center;
+}
+
+.privacy-note span {
+  color: #79b899;
+  font-size: 8px;
+  vertical-align: 1px;
+}
+
+@media (max-width: 560px) {
+  .settings-page {
+    width: min(100% - 30px, 640px);
+    padding-top: 25px;
+  }
+  .settings-card {
+    padding: 22px 20px 23px;
+  }
+}
