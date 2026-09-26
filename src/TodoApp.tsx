@@ -1051,6 +1051,7 @@ export default function App() {
                       .sort((a, b) =>
                         sort === 'title' ? a.title.localeCompare(b.title) : 0,
                       )}
+                    completedTasks={completed}
                     onEdit={(task) => setEditor({ task })}
                     onComplete={complete}
                     draggable={sort === 'manual'}

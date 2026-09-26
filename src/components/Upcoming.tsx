@@ -22,6 +22,7 @@ import {
   Plus,
 } from '@/src/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
+import { CompletedTasks } from './CompletedTasks';
 import { TaskComposer } from './TaskComposer';
 import { TaskRow } from './TaskRow';
 import { Button } from './ui/button';
@@ -225,6 +226,7 @@ export function Upcoming({
   layout,
   onLayoutChange,
   tasks,
+  completedTasks,
   onEdit,
   onComplete,
   draggable,
@@ -236,6 +238,7 @@ export function Upcoming({
   layout: 'list' | 'board';
   onLayoutChange: (layout: 'list' | 'board') => void;
   tasks: Task[];
+  completedTasks: Task[];
   onEdit: (task: Task) => void;
   onComplete: (task: Task) => Promise<void>;
   draggable: boolean;
@@ -460,6 +463,15 @@ export function Upcoming({
           onComplete={onComplete}
           draggable={draggable}
           dropHint={dropHint}
+          subtasksExpanded={subtasksExpanded}
+        />
+      )}
+      {layout === 'list' && (
+        <CompletedTasks
+          key={`completed:${selected}`}
+          tasks={completedTasks}
+          onEdit={onEdit}
+          onComplete={onComplete}
           subtasksExpanded={subtasksExpanded}
         />
       )}
