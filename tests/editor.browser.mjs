@@ -319,12 +319,23 @@ try {
         'Reopened drawer unexpectedly fullscreen',
       );
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await page.keyboard.press('Alt+n');
-    await page.getByLabel('Task name', { exact: true }).fill('A fresh task');
+    if (width < 760)
+      await page.locator('.mobile-fab').click();
+    else await page.keyboard.press('Alt+n');
+    const newTaskTitle = page.getByLabel('Task name', { exact: true });
+    await newTaskTitle.waitFor();
+    assert(
+      await newTaskTitle.evaluate((element) => element === document.activeElement),
+      'New task title should receive focus when the editor opens',
+    );
+    await newTaskTitle.fill('A fresh task');
     await settled(page);
     await geometry(page, width, height);
     await page
-      .getByRole('button', { name: 'Create task', exact: true })
+      .getByRole('button', {
+        name: width <= 760 ? 'Create' : 'Create task',
+        exact: true,
+      })
       .click();
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
     assert(state.tasks.some((t) => t.title === 'A fresh task'));

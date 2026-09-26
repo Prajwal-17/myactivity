@@ -30,6 +30,8 @@ export function AppDialog({
   mobileDrawerExpandable = false,
   mobileDrawerExpanded = false,
   onMobileDrawerExpandedChange,
+  mobileHeaderAction,
+  onOpenAutoFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -43,6 +45,8 @@ export function AppDialog({
   mobileDrawerExpandable?: boolean;
   mobileDrawerExpanded?: boolean;
   onMobileDrawerExpandedChange?: (expanded: boolean) => void;
+  mobileHeaderAction?: ReactNode;
+  onOpenAutoFocus?: (event: Event) => void;
 }) {
   const [internalExpanded, setInternalExpanded] = useState(false);
   const drawerExpanded = onMobileDrawerExpandedChange
@@ -129,6 +133,7 @@ export function AppDialog({
                   transition: 'none',
                 }
           }
+          onOpenAutoFocus={onOpenAutoFocus}
         >
           <div
             className={`flex h-5 shrink-0 items-center justify-center ${mobileDrawerExpandable ? 'cursor-ns-resize touch-none select-none' : ''}`}
@@ -154,6 +159,7 @@ export function AppDialog({
               )}
             </div>
             <div className="flex shrink-0 items-center gap-1">
+              {mobileHeaderAction}
               {mobileDrawerExpandable && (
                 <Button
                   type="button"
@@ -206,6 +212,7 @@ export function AppDialog({
         data-mobile-fullscreen={mobileFullscreen || undefined}
         className={`app-dialog w-[calc(100%-2rem)] max-w-[450px] gap-[20px] ${mobileFullscreen ? 'max-[760px]:inset-0 max-[760px]:h-dvh max-[760px]:w-screen max-[760px]:max-h-none max-[760px]:max-w-none max-[760px]:translate-x-0 max-[760px]:translate-y-0 max-[760px]:flex max-[760px]:min-h-0 max-[760px]:flex-col max-[760px]:rounded-none max-[760px]:border-0 max-[760px]:shadow-none' : 'max-[760px]:max-h-[85dvh] max-[760px]:[overflow-y:auto]'} ${className}`}
         {...(!description ? { 'aria-describedby': undefined } : {})}
+        onOpenAutoFocus={onOpenAutoFocus}
       >
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>

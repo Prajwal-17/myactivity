@@ -38,6 +38,7 @@ export function TaskEditor({
 }) {
   const store = useStore();
   const form = useRef<HTMLFormElement>(null);
+  const titleInput = useRef<HTMLTextAreaElement>(null);
   const [title, setTitle] = useState(task?.title || '');
   const [notes, setNotes] = useState(task?.notes || '');
   const [date, setDate] = useState(task?.date || defaultDate);
@@ -51,6 +52,17 @@ export function TaskEditor({
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
   const completedSubtasks = subtasks.filter((subtask) => subtask.done).length;
+
+  useEffect(() => {
+    if (!open || task || confirmDelete) return;
+    const frame = requestAnimationFrame(() => {
+      const input = titleInput.current;
+      if (!input) return;
+      input.focus({ preventScroll: true });
+      input.setSelectionRange(input.value.length, input.value.length);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [open, task, confirmDelete]);
 
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -164,6 +176,24 @@ export function TaskEditor({
       mobileDrawer={mobile}
       mobileDrawerExpandable={mobile}
       mobileBodyClassName="flex min-h-0 flex-col overflow-hidden p-0"
+      mobileHeaderAction={
+        mobile ? (
+          <Button
+            type="button"
+            size="sm"
+            className="h-8 px-3"
+            disabled={store.busy || !title.trim()}
+            onClick={() => form.current?.requestSubmit()}
+          >
+            {store.busy ? 'Saving…' : task ? 'Save' : 'Create'}
+          </Button>
+        ) : undefined
+      }
+      onOpenAutoFocus={(event) => {
+        if (task) return;
+        event.preventDefault();
+        titleInput.current?.focus({ preventScroll: true });
+      }}
     >
       <form
         ref={form}
@@ -185,6 +215,7 @@ export function TaskEditor({
               data-1p-ignore
               data-lpignore="true"
               className="min-h-10 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 text-[27px]! font-[650] leading-[1.25] tracking-[-0.7px] shadow-none [field-sizing:content] placeholder:font-[550] placeholder:text-muted-foreground/55 focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[24px]! max-[760px]:leading-[1.3]"
+              ref={titleInput}
               value={title}
               onChange={(event) => setTitle(event.target.value)}
               placeholder="What needs to be done?"
