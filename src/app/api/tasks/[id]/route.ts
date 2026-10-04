@@ -37,6 +37,10 @@ export const PATCH = (request: Request, { params }: TaskParams) =>
       date: current.date,
       time: current.time,
       completedAt: current.completedAt,
+      aiAgent: current.aiAgent,
+      cancelledAt: current.cancelledAt,
+      cancellationReason: current.cancellationReason,
+      goalWeek: current.goalWeek,
       position: current.position,
       ...parsed.data,
     });

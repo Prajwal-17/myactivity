@@ -1,3 +1,4 @@
+import { checkDeveloperWorkflows } from './developer-workflows.browser.mjs';
 import { checkTaskWorkflows } from './task-workflows.browser.mjs';
 // Run against a local dev server: pnpm dev, then pnpm test:browser.
 // All API calls are intercepted. These checks never mutate a real workspace.
@@ -5,10 +6,15 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
+const suite = process.env.BROWSER_SUITE || 'all';
+if (!['all', 'developer', 'editor', 'tasks'].includes(suite))
+  throw new Error('Unknown browser suite: ' + suite);
 const baseURL = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
 const output = 'outputs/editor-browser';
 await mkdir(output, { recursive: true });
-const browser = await chromium.launch();
+const browser = await chromium.launch({
+  executablePath: process.env.BROWSER_EXECUTABLE_PATH || undefined,
+});
 const stamp = '2026-09-25T10:00:00Z';
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=',
@@ -39,6 +45,7 @@ async function fixture(width, height, options = {}) {
   const page = await context.newPage();
   await page.clock.setFixedTime(new Date(stamp));
   page.setDefaultTimeout(10000);
+  page.setDefaultNavigationTimeout(60000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -55,6 +62,7 @@ async function fixture(width, height, options = {}) {
       }),
     ],
     attachments: [],
+    goals: [],
     writes: [],
     failNext: false,
   };
@@ -70,6 +78,39 @@ async function fixture(width, height, options = {}) {
           ? { error: 'Unauthorized' }
           : { user: { id: 'reviewer', email: 'review@example.test' } },
       });
+    if (path === '/api/weekly-goals') {
+      if (method === 'PUT') {
+        const goal = { ...request.postDataJSON(), updatedAt: stamp };
+        state.goals = [
+          ...state.goals.filter((item) => item.weekStart !== goal.weekStart),
+          goal,
+        ];
+        return route.fulfill({ json: { goal } });
+      }
+      return route.fulfill({ json: { goals: state.goals } });
+    }
+    if (path.endsWith('/duplicate') && method === 'POST') {
+      const id = path.split('/').at(-2);
+      const source = state.tasks.find((task) => task.id === id);
+      const rootId = 'copy-' + id;
+      const copies = [
+        source,
+        ...state.tasks.filter((task) => task.parentId === id),
+      ].map((task, index) => ({
+        ...task,
+        id: index === 0 ? rootId : 'copy-' + task.id,
+        title: index === 0 ? task.title + ' (copy)' : task.title,
+        projectId: request.postDataJSON().projectId,
+        parentId: index === 0 ? null : rootId,
+        date: null,
+        time: null,
+        completedAt: null,
+        cancelledAt: null,
+        cancellationReason: '',
+      }));
+      state.tasks.push(...copies);
+      return route.fulfill({ json: { tasks: copies } });
+    }
     if (path === '/api/projects')
       return route.fulfill({ json: { projects: [] } });
     if (path.endsWith('/download'))
@@ -227,17 +268,21 @@ async function touchDrag(page, delta) {
 }
 
 try {
-  for (const [width, height] of [
-    [1920, 1080],
-    [1440, 900],
-    [1024, 768],
-    [761, 720],
-    [760, 720],
-    [640, 800],
-    [430, 932],
-    [390, 844],
-    [320, 568],
-  ]) {
+  if (suite === 'all' || suite === 'developer')
+    await checkDeveloperWorkflows({ fixture, openEditor, output });
+  for (const [width, height] of suite === 'all' || suite === 'editor'
+    ? [
+        [1920, 1080],
+        [1440, 900],
+        [1024, 768],
+        [761, 720],
+        [760, 720],
+        [640, 800],
+        [430, 932],
+        [390, 844],
+        [320, 568],
+      ]
+    : []) {
     const { page, state, errors, context } = await fixture(width, height);
     await openEditor(page);
     const initial = await geometry(page, width, height);
@@ -319,13 +364,14 @@ try {
         'Reopened drawer unexpectedly fullscreen',
       );
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    if (width < 760)
-      await page.locator('.mobile-fab').click();
+    if (width < 760) await page.locator('.mobile-fab').click();
     else await page.keyboard.press('Alt+n');
     const newTaskTitle = page.getByLabel('Task name', { exact: true });
     await newTaskTitle.waitFor();
     assert(
-      await newTaskTitle.evaluate((element) => element === document.activeElement),
+      await newTaskTitle.evaluate(
+        (element) => element === document.activeElement,
+      ),
       'New task title should receive focus when the editor opens',
     );
     await newTaskTitle.fill('A fresh task');
@@ -345,7 +391,8 @@ try {
     );
     await context.close();
   }
-  await checkTaskWorkflows({ fixture, openEditor, geometry, output, png });
+  if (suite === 'all' || suite === 'tasks')
+    await checkTaskWorkflows({ fixture, openEditor, geometry, output, png });
 } finally {
   await browser.close();
 }

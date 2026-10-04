@@ -145,8 +145,9 @@ export function MobileNavigation({
                 {p.name}
                 <span>
                   {
-                    store.tasks.filter((t) => !t.done && t.projectId === p.id)
-                      .length
+                    store.tasks.filter(
+                      (t) => !t.done && !t.cancelledAt && t.projectId === p.id,
+                    ).length
                   }
                 </span>
               </Button>

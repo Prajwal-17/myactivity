@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import type { Project, TaskResource, User } from '@/src/types';
+import type { Project, TaskResource, User, WeeklyGoal } from '@/src/types';
 
 export const queryClient = new QueryClient({
   defaultOptions: {
@@ -38,11 +38,16 @@ export async function request<T = unknown>(
 }
 
 export async function fetchResources() {
-  const [projectResult, taskResult] = await Promise.all([
+  const [projectResult, taskResult, goalResult] = await Promise.all([
     request<{ projects: Project[] }>('/projects'),
     request<{ tasks: TaskResource[] }>('/tasks'),
+    request<{ goals: WeeklyGoal[] }>('/weekly-goals'),
   ]);
-  return { projects: projectResult.projects, tasks: taskResult.tasks };
+  return {
+    projects: projectResult.projects,
+    tasks: taskResult.tasks,
+    weeklyGoals: goalResult.goals,
+  };
 }
 
 export function fetchSession() {

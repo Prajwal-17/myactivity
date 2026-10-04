@@ -80,7 +80,7 @@ function projectFor(task) {
 
 function incompleteRoots() {
   return (state.workspace?.tasks || []).filter(
-    (task) => !task.parentId && !task.completedAt,
+    (task) => !task.parentId && !task.completedAt && !task.cancelledAt,
   );
 }
 

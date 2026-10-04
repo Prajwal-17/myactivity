@@ -26,11 +26,32 @@ const taskFieldsSchema = z
       .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
       .nullable(),
     completedAt: z.iso.datetime().nullable(),
+    aiAgent: z.boolean().optional(),
+    cancelledAt: z.iso.datetime().nullable().optional(),
+    cancellationReason: z.string().trim().max(1000).optional(),
+    goalWeek: z.iso.date().nullable().optional(),
     position: z.number(),
   })
   .strict();
 
 export const taskWriteSchema = taskFieldsSchema.superRefine((task, ctx) => {
+  if (task.completedAt && task.cancelledAt) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'A task cannot be completed and canceled.',
+      path: ['cancelledAt'],
+    });
+  }
+  if (
+    task.goalWeek &&
+    new Date(task.goalWeek + 'T12:00:00Z').getUTCDay() !== 1
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'Choose a Monday for the goal week.',
+      path: ['goalWeek'],
+    });
+  }
   if (task.time && !task.date) {
     ctx.addIssue({
       code: 'custom',
@@ -62,6 +83,10 @@ export type TaskResource = {
   date: string | null;
   time: string | null;
   completedAt: string | null;
+  aiAgent?: boolean;
+  cancelledAt?: string | null;
+  cancellationReason?: string;
+  goalWeek?: string | null;
   position: number;
   createdAt: string;
   updatedAt: string;
@@ -92,4 +117,21 @@ export type Attachment = {
   contentType: string;
   size: number;
   createdAt: string;
+};
+
+export const weeklyGoalWriteSchema = z
+  .object({
+    weekStart: z.iso
+      .date()
+      .refine(
+        (date) => new Date(date + 'T12:00:00Z').getUTCDay() === 1,
+        'The week must start on Monday.',
+      ),
+    title: z.string().trim().max(300),
+  })
+  .strict();
+export type WeeklyGoal = {
+  weekStart: string;
+  title: string;
+  updatedAt: string;
 };

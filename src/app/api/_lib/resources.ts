@@ -1,4 +1,4 @@
-import type { TaskResource } from '@/src/types';
+import type { TaskResource, WeeklyGoal } from '@/src/types';
 import { ApiError } from './http';
 
 export type ProjectResource = {
@@ -21,20 +21,26 @@ export type AttachmentResource = {
 
 export type AttachmentRecord = AttachmentResource & { objectKey: string };
 
-export type TaskDbRow = Omit<TaskResource, 'position'> & {
+export type TaskDbRow = Omit<TaskResource, 'position' | 'aiAgent'> & {
+  aiAgent: number | boolean;
   position: number | string;
 };
 
 export const TASK_COLUMNS =
   'id, title, notes, project_id AS projectId, parent_id AS parentId, ' +
   'due_date AS date, due_time AS time, completed_at AS completedAt, ' +
+  'ai_agent AS aiAgent, cancelled_at AS cancelledAt, cancellation_reason AS cancellationReason, goal_week AS goalWeek, ' +
   'position, created_at AS createdAt, updated_at AS updatedAt';
 
 export const PROJECT_COLUMNS =
   'id, name, color, archived, position, created_at AS createdAt, updated_at AS updatedAt';
 
 export function taskResource(row: TaskDbRow): TaskResource {
-  return { ...row, position: Number(row.position) };
+  return {
+    ...row,
+    aiAgent: Boolean(row.aiAgent),
+    position: Number(row.position),
+  };
 }
 
 export function projectResource(
@@ -157,7 +163,7 @@ export async function createTask(
   const now = nowIso();
   await db
     .prepare(
-      'INSERT INTO tasks (id, user_id, project_id, parent_id, title, notes, due_date, due_time, completed_at, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+      'INSERT INTO tasks (id, user_id, project_id, parent_id, title, notes, due_date, due_time, completed_at, ai_agent, cancelled_at, cancellation_reason, goal_week, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     )
     .bind(
       task.id,
@@ -169,6 +175,10 @@ export async function createTask(
       task.date,
       task.time,
       task.completedAt,
+      Number(task.aiAgent ?? false),
+      task.cancelledAt ?? null,
+      task.cancellationReason ?? '',
+      task.goalWeek ?? null,
       task.position,
       now,
       now,
@@ -191,7 +201,7 @@ export async function updateTask(
   const now = nowIso();
   const update = db
     .prepare(
-      'UPDATE tasks SET project_id = ?, parent_id = ?, title = ?, notes = ?, due_date = ?, due_time = ?, completed_at = ?, position = ?, updated_at = ? WHERE user_id = ? AND id = ?',
+      'UPDATE tasks SET project_id = ?, parent_id = ?, title = ?, notes = ?, due_date = ?, due_time = ?, completed_at = ?, ai_agent = ?, cancelled_at = ?, cancellation_reason = ?, goal_week = ?, position = ?, updated_at = ? WHERE user_id = ? AND id = ?',
     )
     .bind(
       task.projectId,
@@ -201,6 +211,10 @@ export async function updateTask(
       task.date,
       task.time,
       task.completedAt,
+      Number(task.aiAgent ?? false),
+      task.cancelledAt ?? null,
+      task.cancellationReason ?? '',
+      task.goalWeek ?? null,
       task.position,
       now,
       userId,
@@ -404,4 +418,109 @@ export async function deleteProject(
 
 export function nowIso() {
   return new Date().toISOString();
+}
+
+// D1 batch commits the parent and children together. Attachments remain on the source.
+export async function duplicateTask(
+  db: D1Database,
+  userId: string,
+  id: string,
+  projectId: string | null,
+) {
+  const source = await findTask(db, userId, id);
+  if (!source) throw new ApiError(404, 'Task not found.');
+  if (projectId && !(await findProject(db, userId, projectId)))
+    throw new ApiError(400, 'Project not found.');
+  const children = await db
+    .prepare(
+      'SELECT ' +
+        TASK_COLUMNS +
+        ' FROM tasks WHERE user_id = ? AND parent_id = ? ORDER BY position, created_at',
+    )
+    .bind(userId, id)
+    .all<TaskDbRow>();
+  const rootId = crypto.randomUUID();
+  const now = nowIso();
+  const position =
+    (
+      await db
+        .prepare(
+          'SELECT COALESCE(MAX(position), -1) + 1 AS position FROM tasks WHERE user_id = ? AND parent_id IS NULL',
+        )
+        .bind(userId)
+        .first<{ position: number }>()
+    )?.position ?? 0;
+  const copies = [source, ...children.results.map(taskResource)].map(
+    (task, index) => ({
+      ...task,
+      id: index === 0 ? rootId : crypto.randomUUID(),
+      title: index === 0 ? task.title.slice(0, 293) + ' (copy)' : task.title,
+      parentId: index === 0 ? null : rootId,
+      projectId,
+      date: null,
+      time: null,
+      completedAt: null,
+      cancelledAt: null,
+      cancellationReason: '',
+      position: index === 0 ? position : task.position,
+      createdAt: now,
+      updatedAt: now,
+    }),
+  );
+  await db.batch(
+    copies.map((task) =>
+      db
+        .prepare(
+          'INSERT INTO tasks (id, user_id, project_id, parent_id, title, notes, due_date, due_time, completed_at, ai_agent, cancelled_at, cancellation_reason, goal_week, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
+        )
+        .bind(
+          task.id,
+          userId,
+          projectId,
+          task.parentId,
+          task.title,
+          task.notes,
+          null,
+          null,
+          null,
+          Number(task.aiAgent ?? false),
+          null,
+          '',
+          task.goalWeek ?? null,
+          task.position,
+          now,
+          now,
+        ),
+    ),
+  );
+  return copies;
+}
+
+export async function listWeeklyGoals(
+  db: D1Database,
+  userId: string,
+): Promise<WeeklyGoal[]> {
+  const result = await db
+    .prepare(
+      'SELECT week_start AS weekStart, title, updated_at AS updatedAt FROM weekly_goals WHERE user_id = ? ORDER BY week_start DESC',
+    )
+    .bind(userId)
+    .all<WeeklyGoal>();
+  return result.results;
+}
+
+export async function saveWeeklyGoal(
+  db: D1Database,
+  userId: string,
+  weekStart: string,
+  title: string,
+): Promise<WeeklyGoal> {
+  const goal = { weekStart, title, updatedAt: nowIso() };
+  await db
+    .prepare(
+      'INSERT INTO weekly_goals (user_id, week_start, title, updated_at) VALUES (?, ?, ?, ?) ON CONFLICT(user_id, week_start) DO UPDATE SET title = excluded.title, updated_at = excluded.updated_at',
+    )
+    .bind(userId, weekStart, title, goal.updatedAt)
+    .run();
+  return goal;
 }

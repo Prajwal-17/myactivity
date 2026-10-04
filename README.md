@@ -8,6 +8,18 @@ Routes and layouts live in `src/app`; the interactive client interface is `src/T
 
 Someday, Today, Upcoming, projects, search, list and board layouts, task notes, dates and times, sortable tasks and subtasks, completed history, archive and restore, private file attachments, keyboard shortcuts, and responsive mobile navigation are available. Google sign-in is restricted to the verified accounts in `OWNER_EMAILS`. Each account sees only its own projects, tasks, and attachments.
 
+## Developer planning
+
+Mark tasks **For AI agent** in their Plan settings or task actions. The badge records intended handoff; it does not start an agent. Use **Copy task list with subtasks** in the page header, or **Copy task text** in task actions, to paste Markdown checklists and notes into an agent prompt.
+
+**Duplicate with subtasks** creates a fresh task in the chosen project or Someday. Notes and AI intent are copied; dates, completion, and cancellation are reset for the whole tree. Attachments remain with the original.
+
+Set one **Weekly goal** above Today or Week, and link tasks from their Plan settings. Progress counts linked top-level tasks, excluding canceled tasks. Week navigation lets you review and edit earlier goals; week boundaries follow Monday in Asia/Kolkata.
+
+Choose **Won’t do** to preserve a task and its subtasks with an optional reason. They leave active lists, boards, counts, and the extension. Open **Won’t do history** from the page header to view or restore them, including their notes and attachments.
+
+Run `pnpm db:local` to apply the additive planning migration locally. Apply migrations to the production D1 database before deploying code that uses the new fields and weekly goals.
+
 ## Local development
 
 Use Node 22.13+ and pnpm. Configure `.dev.vars` with `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `OWNER_EMAILS`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. `OWNER_EMAILS` is a comma-separated allowlist of verified Google account addresses. Register `http://localhost:3000/api/auth/callback/google` as a Google OAuth redirect for local sign-in. The auth URL must include the local origin.
@@ -33,7 +45,7 @@ pnpm exec playwright install chromium
 pnpm test:browser
 ```
 
-Set `BROWSER_BASE_URL` for another local origin. The suite intercepts all API requests with isolated fixtures; it never signs in or changes a real workspace. It checks desktop/mobile editor geometry, scrolling, touch expansion, save/reload, date/time scheduling, failure recovery, attachment actions, and inline subtasks. Screenshots are saved in `outputs/editor-browser/`. Phone coverage uses Chromium touch emulation, not a physical device or its software keyboard.
+Set `BROWSER_BASE_URL` for another local origin. Set `BROWSER_EXECUTABLE_PATH` to use an already installed Chromium executable instead of downloading the Playwright browser. Set `BROWSER_SUITE=developer`, `editor`, or `tasks` to run a focused browser suite; the default runs all three. The suite intercepts all API requests with isolated fixtures; it never signs in or changes a real workspace. It checks desktop/mobile editor geometry, scrolling, touch expansion, save/reload, date/time scheduling, failure recovery, attachment actions, and inline subtasks. Screenshots are saved in `outputs/editor-browser/`. Phone coverage uses Chromium touch emulation, not a physical device or its software keyboard.
 
 ## Project commands
 

@@ -22,6 +22,7 @@ import {
   ListChecks,
   Plus,
   X,
+  Robot,
 } from '@/src/components/ui/icons';
 import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { DropIndicator } from './DropIndicator';
@@ -159,7 +160,7 @@ export function TaskRow({
             checked={task.done || completing}
             aria-label={`${task.done ? 'Reopen' : 'Complete'} task: ${task.title}`}
             onCheckedChange={() => void handleComplete()}
-            disabled={busy || completing}
+            disabled={busy || completing || !!task.cancelledAt}
             aria-busy={completing}
           />
           <div className="task-body flex-1 min-w-0">
@@ -181,6 +182,20 @@ export function TaskRow({
                 <span className="task-name max-w-full text-[16px] font-[475] leading-[1.5] text-foreground [overflow-wrap:anywhere] [transition:color_0.15s] max-[760px]:whitespace-normal max-[760px]:text-[16px]">
                   {task.title}
                 </span>
+                {task.aiAgent && (
+                  <span
+                    className="inline-flex shrink-0 items-center gap-1 rounded bg-[var(--primary-soft)] px-1.5 py-0.5 text-[10px] text-[var(--primary-text)]"
+                    title="For an AI agent"
+                  >
+                    <Robot className="size-3" aria-hidden="true" />
+                    AI agent
+                  </span>
+                )}
+                {task.cancelledAt && (
+                  <span className="text-xs text-muted-foreground">
+                    Won’t do
+                  </span>
+                )}
                 {task.notes.trim() && (
                   <FileText
                     aria-hidden="true"

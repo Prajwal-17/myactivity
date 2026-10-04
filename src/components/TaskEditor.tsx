@@ -4,6 +4,7 @@ import {
   ListChecks,
   Plus,
   Trash2,
+  X,
 } from '@/src/components/ui/icons';
 import { Input } from '@/src/components/ui/input';
 import { Label } from '@/src/components/ui/label';
@@ -20,6 +21,10 @@ import { SubtaskList } from './SubtaskList';
 import { TaskAttachments } from './TaskAttachments';
 import { TimePicker } from './TimePicker';
 import { Button } from './ui/button';
+import { Checkbox } from './ui/checkbox';
+import { DuplicateTask } from './DuplicateTask';
+import { CancelTask } from './CancelTask';
+import { dateLabel } from '../lib/dates';
 
 export function TaskEditor({
   open,
@@ -40,6 +45,10 @@ export function TaskEditor({
   const form = useRef<HTMLFormElement>(null);
   const titleInput = useRef<HTMLTextAreaElement>(null);
   const [title, setTitle] = useState(task?.title || '');
+  const [aiAgent, setAiAgent] = useState(task?.aiAgent ?? false);
+  const [goalWeek, setGoalWeek] = useState(task?.goalWeek ?? '');
+  const [duplicating, setDuplicating] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [notes, setNotes] = useState(task?.notes || '');
   const [date, setDate] = useState(task?.date || defaultDate);
   const [time, setTime] = useState(task?.time || '');
@@ -79,6 +88,8 @@ export function TaskEditor({
     const data = {
       title: title.trim(),
       notes: notes.trim(),
+      aiAgent,
+      goalWeek: goalWeek || null,
       date: date || null,
       time: date ? time || null : null,
       projectId: project,
@@ -143,28 +154,6 @@ export function TaskEditor({
         },
       },
     });
-  }
-
-  async function duplicate() {
-    if (!task) return;
-    if (
-      await store.addTask({
-        title: `${task.title} (copy)`,
-        notes: task.notes,
-        projectId: task.projectId,
-        date: task.date,
-        time: task.time,
-        done: false,
-        completedAt: null,
-        subtasks: subtasks.map((subtask) => ({
-          ...subtask,
-          id: crypto.randomUUID(),
-        })),
-      })
-    ) {
-      toast.success('Task duplicated');
-      onClose();
-    }
   }
 
   return (
@@ -357,6 +346,49 @@ export function TaskEditor({
             <h3 className="text-[12px] font-medium text-muted-foreground">
               Plan
             </h3>
+            <div className="mt-3 flex items-center gap-2">
+              <Checkbox
+                id="task-ai-agent"
+                checked={aiAgent}
+                onCheckedChange={(value) => setAiAgent(value === true)}
+              />
+              <Label htmlFor="task-ai-agent" className="text-[13px]">
+                For AI agent
+              </Label>
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Mark work you want to hand off to an AI agent.
+            </p>
+            <Label
+              htmlFor="task-goal-week"
+              className="mt-4 block text-[11px] text-muted-foreground"
+            >
+              Weekly goal
+            </Label>
+            <select
+              id="task-goal-week"
+              value={goalWeek}
+              onChange={(event) => setGoalWeek(event.target.value)}
+              className="mt-1 h-9 w-full rounded-md border border-input bg-background px-2 text-[13px]"
+            >
+              <option value="">No weekly goal</option>
+              {goalWeek &&
+                !store.weeklyGoals.some(
+                  (goal) => goal.weekStart === goalWeek && goal.title,
+                ) && (
+                  <option value={goalWeek}>
+                    Week of {dateLabel(goalWeek)}
+                  </option>
+                )}
+              {store.weeklyGoals
+                .filter((goal) => goal.title)
+                .sort((a, b) => b.weekStart.localeCompare(a.weekStart))
+                .map((goal) => (
+                  <option key={goal.weekStart} value={goal.weekStart}>
+                    {dateLabel(goal.weekStart)} · {goal.title}
+                  </option>
+                ))}
+            </select>
             <div className="mt-2 grid max-[760px]:grid-cols-2 max-[760px]:gap-x-5">
               <div className="border-b border-border/70 py-3 max-[760px]:border-t">
                 <p className="mb-0.5 text-[11px] text-muted-foreground">
@@ -420,10 +452,38 @@ export function TaskEditor({
               aria-label="Duplicate task"
               title="Duplicate task"
               disabled={store.busy}
-              onClick={() => void duplicate()}
+              onClick={() => setDuplicating(true)}
             >
               <Copy className="size-4" />
               <span className="max-[480px]:sr-only">Duplicate</span>
+            </Button>
+          )}
+          {task && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground max-[480px]:size-10 max-[480px]:px-0"
+              aria-label={task.cancelledAt ? 'Restore task' : 'Won’t do'}
+              disabled={store.busy}
+              onClick={async () => {
+                if (task.cancelledAt) {
+                  if (
+                    await store.updateTask(task.id, {
+                      cancelledAt: null,
+                      cancellationReason: '',
+                    })
+                  ) {
+                    onClose();
+                    toast.success('Task restored');
+                  }
+                } else setCancelling(true);
+              }}
+            >
+              <X className="size-4" />
+              <span className="max-[480px]:sr-only">
+                {task.cancelledAt ? 'Restore' : 'Won’t do'}
+              </span>
             </Button>
           )}
           <span className="hidden text-[11px] text-muted-foreground min-[761px]:inline">
@@ -447,6 +507,22 @@ export function TaskEditor({
           </Button>
         </div>
 
+        {task && (
+          <DuplicateTask
+            task={task}
+            open={duplicating}
+            onOpenChange={setDuplicating}
+            onDuplicated={onClose}
+          />
+        )}
+        {task && (
+          <CancelTask
+            task={task}
+            open={cancelling}
+            onOpenChange={setCancelling}
+            onSaved={onClose}
+          />
+        )}
         <ConfirmDialog
           open={confirmDelete}
           onOpenChange={setConfirmDelete}

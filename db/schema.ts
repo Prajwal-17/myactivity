@@ -5,6 +5,7 @@ import {
   index,
   integer,
   real,
+  primaryKey,
   sqliteTable,
   text,
   uniqueIndex,
@@ -137,6 +138,10 @@ export const tasks = sqliteTable(
     dueDate: text('due_date'),
     dueTime: text('due_time'),
     completedAt: text('completed_at'),
+    aiAgent: integer('ai_agent', { mode: 'boolean' }).notNull().default(false),
+    cancelledAt: text('cancelled_at'),
+    cancellationReason: text('cancellation_reason').notNull().default(''),
+    goalWeek: text('goal_week'),
     position: real('position').notNull().default(0),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
@@ -189,4 +194,17 @@ export const attachments = sqliteTable(
     check('attachments_size_valid', sql.raw('size > 0 AND size <= 31457280')),
     check('attachments_file_name_valid', sql.raw('length(file_name) > 0')),
   ],
+);
+
+export const weeklyGoals = sqliteTable(
+  'weekly_goals',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    weekStart: text('week_start').notNull(),
+    title: text('title').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.weekStart] })],
 );

@@ -2,6 +2,7 @@
 // components migrate away from Lucide's naming conventions.
 export {
   ArchiveIcon as Archive,
+  RobotIcon as Robot,
   ArrowCounterClockwiseIcon as ArrowCounterClockwise,
   ArrowLeftIcon as ArrowLeft,
   ArrowRightIcon as ArrowRight,

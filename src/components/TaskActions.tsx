@@ -6,11 +6,16 @@ import {
   Pencil,
   Plus,
   Trash2,
+  Robot,
+  X,
 } from '@/src/components/ui/icons';
 import { useStore } from '@/src/store';
 import type { Task } from '@/src/types';
 import { useState } from 'react';
 import { toast } from 'sonner';
+import { DuplicateTask } from './DuplicateTask';
+import { CancelTask } from './CancelTask';
+import { taskListText } from '../lib/task-export';
 import { AppDialog } from './AppDialog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { TaskSchedule } from './TaskSchedule';
@@ -35,27 +40,10 @@ export function TaskActions({
   onAddSubtask: () => void;
 }) {
   const store = useStore();
+  const [duplicating, setDuplicating] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
   const [moving, setMoving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-
-  async function duplicate() {
-    if (
-      await store.addTask({
-        title: `${task.title} (copy)`,
-        notes: task.notes,
-        projectId: task.projectId,
-        date: task.date,
-        time: task.time,
-        done: false,
-        completedAt: null,
-        subtasks: task.subtasks.map((subtask) => ({
-          ...subtask,
-          id: crypto.randomUUID(),
-        })),
-      })
-    )
-      toast.success('Task duplicated');
-  }
 
   async function remove() {
     if (!(await store.removeTask(task.id))) return;
@@ -88,7 +76,7 @@ export function TaskActions({
     <>
       <div
         data-no-drag
-        className="task-actions relative self-start min-[761px]:absolute min-[761px]:right-0 min-[761px]:top-1.5 min-[761px]:z-10"
+        className="task-actions relative flex items-center gap-0.5 self-start min-[761px]:absolute min-[761px]:right-0 min-[761px]:top-1.5 min-[761px]:z-10"
       >
         <div className="task-actions-desktop pointer-events-none hidden items-center gap-0.5 rounded-md border border-border bg-popover/95 p-0.5 opacity-0 shadow-sm transition-opacity min-[761px]:flex motion-reduce:transition-none">
           <Tooltip>
@@ -158,7 +146,7 @@ export function TaskActions({
           </Tooltip>
         </div>
 
-        <div className="min-[761px]:hidden">
+        <div className="task-actions-desktop min-[761px]:pointer-events-none min-[761px]:opacity-0">
           <Menu.DropdownMenu>
             <Menu.DropdownMenuTrigger asChild>
               <Button
@@ -185,10 +173,46 @@ export function TaskActions({
               </Menu.DropdownMenuItem>
               <Menu.DropdownMenuItem
                 disabled={store.busy}
-                onSelect={() => void duplicate()}
+                onSelect={() => setDuplicating(true)}
               >
                 <Copy size={14} />
-                Duplicate
+                Duplicate with subtasks
+              </Menu.DropdownMenuItem>
+              <Menu.DropdownMenuItem
+                disabled={store.busy}
+                onSelect={() =>
+                  void store.updateTask(task.id, { aiAgent: !task.aiAgent })
+                }
+              >
+                <Robot size={14} />
+                {task.aiAgent ? 'Do myself' : 'Mark for AI agent'}
+              </Menu.DropdownMenuItem>
+              <Menu.DropdownMenuItem
+                onSelect={() => {
+                  void navigator.clipboard
+                    .writeText(taskListText([task]))
+                    .then(() => toast.success('Task and subtasks copied'))
+                    .catch(() =>
+                      toast.error('Could not access the clipboard.'),
+                    );
+                }}
+              >
+                <Copy size={14} />
+                Copy task text
+              </Menu.DropdownMenuItem>
+              <Menu.DropdownMenuItem
+                disabled={store.busy}
+                onSelect={() =>
+                  task.cancelledAt
+                    ? void store.updateTask(task.id, {
+                        cancelledAt: null,
+                        cancellationReason: '',
+                      })
+                    : setCancelling(true)
+                }
+              >
+                <X size={14} />
+                {task.cancelledAt ? 'Restore task' : 'Won’t do'}
               </Menu.DropdownMenuItem>
               <Menu.DropdownMenuItem
                 className="text-destructive focus:text-destructive"
@@ -202,6 +226,12 @@ export function TaskActions({
         </div>
       </div>
 
+      <DuplicateTask
+        task={task}
+        open={duplicating}
+        onOpenChange={setDuplicating}
+      />
+      <CancelTask task={task} open={cancelling} onOpenChange={setCancelling} />
       <AppDialog open={moving} onOpenChange={setMoving} title="Move to project">
         <Command>
           <CommandInput placeholder="Search projects…" />

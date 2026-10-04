@@ -76,10 +76,14 @@ class TestD1 {
   }
 }
 
-async function createDatabase() {
+async function createDatabase(migrated = true) {
   const database = new DatabaseSync(':memory:');
   database.exec('PRAGMA foreign_keys = ON');
   database.exec(await readFile(migrationPath, 'utf8'));
+  if (migrated)
+    database.exec(
+      await readFile(resolve(root, 'drizzle/0001_tense_exiles.sql'), 'utf8'),
+    );
   return { database, d1: new TestD1(database) };
 }
 
@@ -108,7 +112,7 @@ function taskData(id, overrides = {}) {
 }
 
 test('fresh baseline contains only Better Auth and resource tables', async () => {
-  const { database } = await createDatabase();
+  const { database } = await createDatabase(false);
   try {
     const tables = database
       .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
@@ -627,5 +631,267 @@ test('attachment types, filenames, and stream size cap are enforced', async () =
   await assert.rejects(
     countBytes(tooLarge.stream),
     (error) => error.status === 413,
+  );
+});
+
+test('planning migration preserves existing tasks with safe defaults', async () => {
+  const { database, d1 } = await createDatabase(false);
+  try {
+    addUser(database, 'alice', 'alice@example.com');
+    database
+      .prepare(
+        "INSERT INTO tasks (id, user_id, title, created_at, updated_at) VALUES ('existing', 'alice', 'Existing task', '2026-09-25', '2026-09-25')",
+      )
+      .run();
+    database.exec(
+      await readFile(resolve(root, 'drizzle/0001_tense_exiles.sql'), 'utf8'),
+    );
+    const resources = await loadSourceModule('src/app/api/_lib/resources.ts');
+    const task = await resources.findTask(d1, 'alice', 'existing');
+    assert.equal(task.title, 'Existing task');
+    assert.equal(task.aiAgent, false);
+    assert.equal(task.cancelledAt, null);
+    assert.equal(task.goalWeek, null);
+  } finally {
+    database.close();
+  }
+});
+
+test('duplicate resets the whole task tree, preserves context, and isolates owners', async () => {
+  const resources = await loadSourceModule('src/app/api/_lib/resources.ts');
+  const { database, d1 } = await createDatabase();
+  try {
+    addUser(database, 'alice', 'alice@example.com');
+    addUser(database, 'bob', 'bob@example.com');
+    await resources.createProject(d1, 'alice', {
+      id: 'destination',
+      name: 'Destination',
+      color: 'blue',
+    });
+    await resources.createProject(d1, 'bob', {
+      id: 'private',
+      name: 'Private',
+      color: 'rose',
+    });
+    await resources.createTask(
+      d1,
+      'alice',
+      taskData('parent', {
+        notes: 'Context',
+        aiAgent: true,
+        goalWeek: '2026-09-21',
+        date: '2026-09-25',
+        time: '17:30',
+        completedAt: '2026-09-25T10:00:00Z',
+      }),
+    );
+    await resources.createTask(
+      d1,
+      'alice',
+      taskData('child', {
+        parentId: 'parent',
+        notes: 'Child context',
+        aiAgent: true,
+        date: '2026-09-26',
+        completedAt: '2026-09-25T10:00:00Z',
+        position: 7,
+      }),
+    );
+    await resources.createAttachment(d1, 'alice', 'parent', {
+      id: 'attachment',
+      objectKey: 'private-object',
+      fileName: 'context.txt',
+      contentType: 'text/plain',
+      size: 20,
+      createdAt: '2026-09-25T10:00:00Z',
+    });
+    await assert.rejects(
+      resources.duplicateTask(d1, 'bob', 'parent', null),
+      /Task not found/,
+    );
+    await assert.rejects(
+      resources.duplicateTask(d1, 'alice', 'parent', 'private'),
+      /Project not found/,
+    );
+    const copies = await resources.duplicateTask(
+      d1,
+      'alice',
+      'parent',
+      'destination',
+    );
+    assert.equal(copies.length, 2);
+    assert.equal(copies[0].parentId, null);
+    assert.equal(copies[1].parentId, copies[0].id);
+    assert.equal(copies[0].notes, 'Context');
+    assert.equal(copies[1].notes, 'Child context');
+    assert.equal(copies[1].position, 7);
+    for (const copy of copies) {
+      assert.equal(copy.date, null);
+      assert.equal(copy.time, null);
+      assert.equal(copy.completedAt, null);
+      assert.equal(copy.cancelledAt, null);
+      assert.equal(copy.aiAgent, true);
+      assert.equal(copy.projectId, 'destination');
+      assert.deepEqual(
+        await resources.listTaskAttachments(d1, 'alice', copy.id),
+        [],
+      );
+    }
+    assert.equal(
+      (await resources.listTaskAttachments(d1, 'alice', 'parent')).length,
+      1,
+    );
+    assert.equal(
+      (await resources.findTask(d1, 'alice', 'parent')).completedAt,
+      '2026-09-25T10:00:00Z',
+    );
+    // A failing child insert must not leave a partial duplicate behind.
+    database.exec(
+      "CREATE TRIGGER fail_duplicate_child BEFORE INSERT ON tasks WHEN NEW.parent_id IS NOT NULL AND NEW.id != 'child' BEGIN SELECT RAISE(ABORT, 'forced child failure'); END",
+    );
+    const before = (await resources.listTasks(d1, 'alice', null)).length;
+    await assert.rejects(
+      resources.duplicateTask(d1, 'alice', 'parent', null),
+      /forced child failure/,
+    );
+    assert.equal((await resources.listTasks(d1, 'alice', null)).length, before);
+  } finally {
+    database.close();
+  }
+});
+
+test('AI assignment, cancellation, and restoration preserve subtasks and files', async () => {
+  const resources = await loadSourceModule('src/app/api/_lib/resources.ts');
+  const { database, d1 } = await createDatabase();
+  try {
+    addUser(database, 'alice', 'alice@example.com');
+    addUser(database, 'bob', 'bob@example.com');
+    const source = await resources.createTask(
+      d1,
+      'alice',
+      taskData('parent', { aiAgent: true }),
+    );
+    await resources.createTask(
+      d1,
+      'alice',
+      taskData('child', { parentId: 'parent' }),
+    );
+    await resources.createAttachment(d1, 'alice', 'parent', {
+      id: 'file',
+      objectKey: 'object',
+      fileName: 'notes.txt',
+      contentType: 'text/plain',
+      size: 10,
+      createdAt: '2026-09-25T10:00:00Z',
+    });
+    const canceled = await resources.updateTask(d1, 'alice', 'parent', {
+      ...source,
+      cancelledAt: '2026-09-25T10:00:00Z',
+      cancellationReason: 'Changed plans',
+    });
+    assert.equal(canceled.aiAgent, true);
+    assert.equal(canceled.cancellationReason, 'Changed plans');
+    assert.equal(canceled.completedAt, null);
+    assert.equal((await resources.listTasks(d1, 'alice', null)).length, 2);
+    assert.equal(
+      (await resources.listTaskAttachments(d1, 'alice', 'parent')).length,
+      1,
+    );
+    assert.equal(
+      await resources.updateTask(d1, 'bob', 'parent', canceled),
+      null,
+    );
+    const restored = await resources.updateTask(d1, 'alice', 'parent', {
+      ...canceled,
+      cancelledAt: null,
+      cancellationReason: '',
+    });
+    assert.equal(restored.cancelledAt, null);
+    assert.equal(restored.aiAgent, true);
+  } finally {
+    database.close();
+  }
+});
+
+test('weekly goals retain history and remain private to each owner', async () => {
+  const resources = await loadSourceModule('src/app/api/_lib/resources.ts');
+  const { database, d1 } = await createDatabase();
+  try {
+    addUser(database, 'alice', 'alice@example.com');
+    addUser(database, 'bob', 'bob@example.com');
+    await resources.saveWeeklyGoal(
+      d1,
+      'alice',
+      '2026-09-21',
+      'Ship authentication',
+    );
+    await resources.saveWeeklyGoal(d1, 'alice', '2026-09-28', 'Ship uploads');
+    await resources.saveWeeklyGoal(d1, 'bob', '2026-09-21', 'Private goal');
+    await resources.saveWeeklyGoal(
+      d1,
+      'alice',
+      '2026-09-21',
+      'Ship secure authentication',
+    );
+    const goals = await resources.listWeeklyGoals(d1, 'alice');
+    assert.deepEqual(
+      goals.map((goal) => goal.title),
+      ['Ship uploads', 'Ship secure authentication'],
+    );
+    assert.deepEqual(
+      (await resources.listWeeklyGoals(d1, 'bob')).map((goal) => goal.title),
+      ['Private goal'],
+    );
+    await resources.saveWeeklyGoal(d1, 'alice', '2026-09-21', '');
+    assert.equal(
+      (await resources.listWeeklyGoals(d1, 'alice'))[0].title,
+      'Ship uploads',
+    );
+  } finally {
+    database.close();
+  }
+});
+
+test('planning validation and clipboard exports include subtasks and AI intent', async () => {
+  const { taskWriteSchema, weeklyGoalWriteSchema } =
+    await loadSourceModule('src/types.ts');
+  assert.equal(taskWriteSchema.safeParse(taskData('valid')).success, true);
+  assert.equal(
+    taskWriteSchema.safeParse(
+      taskData('both', {
+        completedAt: '2026-09-25T10:00:00Z',
+        cancelledAt: '2026-09-25T10:00:00Z',
+      }),
+    ).success,
+    false,
+  );
+  assert.equal(
+    taskWriteSchema.safeParse(
+      taskData('wrong-week', { goalWeek: '2026-09-22' }),
+    ).success,
+    false,
+  );
+  assert.equal(
+    weeklyGoalWriteSchema.safeParse({ weekStart: '2026-09-21', title: 'Ship' })
+      .success,
+    true,
+  );
+  assert.equal(
+    weeklyGoalWriteSchema.safeParse({ weekStart: '2026-09-22', title: 'Ship' })
+      .success,
+    false,
+  );
+  const { taskListText } = await loadSourceModule('src/lib/task-export.ts');
+  const text = taskListText([
+    {
+      title: 'Ship',
+      notes: 'Use the feature branch',
+      aiAgent: true,
+      subtasks: [{ title: 'Test', done: true }],
+    },
+  ]);
+  assert.equal(
+    text,
+    '- [ ] Ship [AI agent]\n  Use the feature branch\n  - [x] Test',
   );
 });

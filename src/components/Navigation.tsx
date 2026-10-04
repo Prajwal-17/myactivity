@@ -102,7 +102,7 @@ export function Navigation({
     setPage(nextPage);
     setPageOverrideView(view);
   }
-  const active = tasks.filter((t) => !t.done);
+  const active = tasks.filter((t) => !t.done && !t.cancelledAt);
   const count = (id: string | null) =>
     active.filter((t) => t.projectId === id).length;
   return (

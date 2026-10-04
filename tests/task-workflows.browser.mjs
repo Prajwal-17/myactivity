@@ -144,7 +144,11 @@ export async function checkTaskWorkflows({
     await page.getByRole('option', { name: '12', exact: true }).click();
     await page.getByRole('combobox', { name: 'AM or PM', exact: true }).click();
     await page.getByRole('option', { name: 'AM', exact: true }).click();
+    await page.getByRole('listbox').waitFor({ state: 'hidden' });
     await page.keyboard.press('Escape');
+    await page
+      .getByRole('dialog', { name: 'Choose a 12-hour time', exact: true })
+      .waitFor({ state: 'hidden' });
     await geometry(page, width, height);
     state.failNext = true;
     await page

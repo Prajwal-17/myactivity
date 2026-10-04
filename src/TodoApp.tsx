@@ -40,6 +40,8 @@ import {
   Check,
   ChevronRight,
   CircleCheck,
+  Copy,
+  X,
   Columns3,
   Hash,
   Inbox,
@@ -66,6 +68,9 @@ import { toast } from 'sonner';
 import { AppDialog as Dialog } from './components/AppDialog';
 import { Auth } from './components/Auth';
 import { AppLoading } from './components/AppLoading';
+import { CancelledTasks } from './components/CancelledTasks';
+import { WeeklyGoal } from './components/WeeklyGoal';
+import { taskListText } from './lib/task-export';
 import { CompletedTasks } from './components/CompletedTasks';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { KanbanBoard } from './components/KanbanBoard';
@@ -84,7 +89,13 @@ import {
 } from './components/ui/tooltip';
 import { Upcoming } from './components/Upcoming';
 import { completionTimestamp } from './lib/completion';
-import { dateLabel, dayKey, weekNumber } from './lib/dates';
+import {
+  dateLabel,
+  dayKey,
+  weekNumber,
+  weekStart,
+  shiftDay,
+} from './lib/dates';
 import {
   moveTaskHierarchy,
   type HierarchySource,
@@ -139,6 +150,7 @@ export default function App() {
   );
   const [editor, setEditor] = useState<{ task: Task } | null>(null);
   const [creating, setCreating] = useState(false);
+  const [cancelledOpen, setCancelledOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const [inlineAddState, setInlineAddState] = useState({
     view,
@@ -435,7 +447,7 @@ export default function App() {
     (view === 'upcoming'
       ? `Week ${weekNumber(selectedDate)}`
       : viewNames[view as keyof typeof viewNames] || 'Someday');
-  const active = tasks.filter((task) => !task.done);
+  const active = tasks.filter((task) => !task.done && !task.cancelledAt);
   function inView(task: Task) {
     if (view.startsWith('project:'))
       return `project:${task.projectId}` === view;
@@ -447,11 +459,24 @@ export default function App() {
         : task.date === selectedDate;
   }
   const filtered = tasks
-    .filter((task) => !task.done && inView(task))
+    .filter((task) => !task.done && !task.cancelledAt && inView(task))
     .sort((a, b) => (sort === 'title' ? a.title.localeCompare(b.title) : 0));
   const completed = tasks
-    .filter((task) => task.done && inView(task))
+    .filter((task) => task.done && !task.cancelledAt && inView(task))
     .sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+  const copiedTasks =
+    view === 'upcoming' && upcomingLayout === 'board'
+      ? tasks.filter(
+          (task) =>
+            !task.done &&
+            !task.cancelledAt &&
+            task.date &&
+            task.date >= weekStart(selectedDate) &&
+            task.date <= shiftDay(weekStart(selectedDate), 6) &&
+            !projects.find((project) => project.id === task.projectId)
+              ?.archived,
+        )
+      : [...filtered, ...completed];
   const showSubtaskToggle =
     !showBoard &&
     (view !== 'upcoming' || upcomingLayout === 'list') &&
@@ -559,7 +584,9 @@ export default function App() {
         } else if (target && dragged.id !== target.id && sort === 'manual') {
           await store.reorderTasks(
             tasks
-              .filter((task) => !task.done && task.date === date)
+              .filter(
+                (task) => !task.done && !task.cancelledAt && task.date === date,
+              )
               .map((task) => task.id),
             dragged.id,
             target.id,
@@ -579,7 +606,9 @@ export default function App() {
       });
       if (target && dragged.id !== target.id)
         await store.reorderTasks(
-          tasks.filter(inView).map((t) => t.id),
+          tasks
+            .filter((task) => !task.cancelledAt && inView(task))
+            .map((t) => t.id),
           dragged.id,
           target.id,
         );
@@ -897,6 +926,45 @@ export default function App() {
                         </Dropdown.DropdownMenuContent>
                       </Dropdown.DropdownMenu>
                     )}
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 text-muted-foreground"
+                          aria-label="Copy task list with subtasks"
+                          onClick={() => {
+                            void navigator.clipboard
+                              .writeText(taskListText(copiedTasks))
+                              .then(() =>
+                                toast.success('Task list and subtasks copied'),
+                              )
+                              .catch(() =>
+                                toast.error('Could not access the clipboard.'),
+                              );
+                          }}
+                        >
+                          <Copy className="size-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>
+                        Copy task list with subtasks
+                      </TooltipContent>
+                    </Tooltip>
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 text-muted-foreground"
+                          aria-label="Won’t do history"
+                          onClick={() => setCancelledOpen(true)}
+                        >
+                          <X className="size-4" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Won’t do history</TooltipContent>
+                    </Tooltip>
                     {!mobile && showSubtaskToggle && (
                       <Tooltip>
                         <TooltipTrigger asChild>
@@ -1035,6 +1103,16 @@ export default function App() {
                     )}
                   </div>
                 </div>
+                {(view === 'today' || view === 'upcoming') && (
+                  <WeeklyGoal
+                    key={weekStart(
+                      view === 'upcoming' ? selectedDate : dayKey(),
+                    )}
+                    week={weekStart(
+                      view === 'upcoming' ? selectedDate : dayKey(),
+                    )}
+                  />
+                )}
                 {view === 'upcoming' && (
                   <Upcoming
                     selected={selectedDate}
@@ -1044,6 +1122,7 @@ export default function App() {
                     tasks={tasks
                       .filter(
                         (task) =>
+                          !task.cancelledAt &&
                           !projects.find(
                             (project) => project.id === task.projectId,
                           )?.archived,
@@ -1061,7 +1140,9 @@ export default function App() {
                 )}
                 {view === 'upcoming' ? null : showBoard ? (
                   <KanbanBoard
-                    tasks={tasks.filter(inView)}
+                    tasks={tasks.filter(
+                      (task) => !task.cancelledAt && inView(task),
+                    )}
                     onEdit={(task) => setEditor({ task })}
                     onComplete={complete}
                     dropHint={dropHint}
@@ -1149,6 +1230,11 @@ export default function App() {
             )}
           </main>
         </div>
+        <CancelledTasks
+          open={cancelledOpen}
+          onOpenChange={setCancelledOpen}
+          onEdit={(task) => setEditor({ task })}
+        />
         <Dialog
           open={accountOpen}
           onOpenChange={setAccountOpen}

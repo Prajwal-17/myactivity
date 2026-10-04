@@ -16,6 +16,7 @@ import type {
   User,
   View,
   Workspace,
+  WeeklyGoal,
 } from './types';
 
 const empty: Workspace = { tasks: [], projects: [] };
@@ -28,6 +29,9 @@ type ProjectWrite = Required<Pick<Project, 'id' | 'name' | 'color'>> & {
 };
 
 type Store = Workspace & {
+  weeklyGoals: WeeklyGoal[];
+  saveWeeklyGoal: (weekStart: string, title: string) => Promise<boolean>;
+  duplicateTask: (id: string, projectId: string | null) => Promise<boolean>;
   user: User | null;
   mode: 'loading' | 'auth' | 'account' | 'error';
   bootError: string | null;
@@ -73,6 +77,10 @@ function asSubtask(task: Task): TaskSubtask {
     title: task.title,
     done: task.done,
     notes: task.notes,
+    aiAgent: task.aiAgent,
+    cancelledAt: task.cancelledAt,
+    cancellationReason: task.cancellationReason,
+    goalWeek: task.goalWeek,
     projectId: task.projectId,
     parentId: task.parentId,
     date: task.date,
@@ -123,6 +131,10 @@ function taskWrite(
     date: task.date ?? null,
     time: task.date ? (task.time ?? null) : null,
     completedAt,
+    aiAgent: task.aiAgent ?? false,
+    cancelledAt: task.cancelledAt ?? null,
+    cancellationReason: task.cancellationReason ?? '',
+    goalWeek: task.goalWeek ?? null,
     position,
   };
 }
@@ -214,6 +226,7 @@ async function persistChanges(previous: Workspace, next: Workspace) {
 
 export const useStore = create<Store>((set, get) => ({
   ...empty,
+  weeklyGoals: [],
   user: null,
   mode: 'auth',
   bootError: null,
@@ -229,6 +242,7 @@ export const useStore = create<Store>((set, get) => ({
       set({
         projects: resources.projects,
         tasks: nestTasks(resources.tasks),
+        weeklyGoals: resources.weeklyGoals,
         user: session.user,
         mode: 'account',
         bootError: null,
@@ -239,7 +253,13 @@ export const useStore = create<Store>((set, get) => ({
           ? (error as Error & { status?: number }).status
           : undefined;
       if (status === 401) {
-        set({ ...empty, user: null, mode: 'auth', bootError: null });
+        set({
+          ...empty,
+          weeklyGoals: [],
+          user: null,
+          mode: 'auth',
+          bootError: null,
+        });
       } else {
         set({
           mode: 'error',
@@ -257,6 +277,7 @@ export const useStore = create<Store>((set, get) => ({
     queryClient.clear();
     set({
       ...empty,
+      weeklyGoals: [],
       user: null,
       mode: 'auth',
       bootError: null,
@@ -281,11 +302,64 @@ export const useStore = create<Store>((set, get) => ({
       return false;
     }
   },
+  saveWeeklyGoal: async (weekStart, title) => {
+    if (get().busy) return false;
+    set({ busy: true });
+    try {
+      const { goal } = await request<{ goal: WeeklyGoal }>('/weekly-goals', {
+        method: 'PUT',
+        body: JSON.stringify({ weekStart, title }),
+      });
+      set({
+        weeklyGoals: [
+          ...get().weeklyGoals.filter((item) => item.weekStart !== weekStart),
+          goal,
+        ],
+        busy: false,
+      });
+      return true;
+    } catch (error) {
+      set({ busy: false });
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Unable to save your weekly goal.',
+      );
+      return false;
+    }
+  },
+  duplicateTask: async (id, projectId) => {
+    if (get().busy) return false;
+    set({ busy: true });
+    try {
+      const result = await request<{ tasks: TaskResource[] }>(
+        '/tasks/' + encodeURIComponent(id) + '/duplicate',
+        {
+          method: 'POST',
+          body: JSON.stringify({ projectId }),
+        },
+      );
+      set({ tasks: [...get().tasks, ...nestTasks(result.tasks)], busy: false });
+      return true;
+    } catch (error) {
+      set({ busy: false });
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Unable to duplicate this task.',
+      );
+      return false;
+    }
+  },
   addTask: async (data) => {
     const newTask: Task = {
       id: crypto.randomUUID(),
       title: data.title.trim(),
       notes: data.notes ?? '',
+      aiAgent: data.aiAgent ?? false,
+      cancelledAt: data.cancelledAt ?? null,
+      cancellationReason: data.cancellationReason ?? '',
+      goalWeek: data.goalWeek ?? null,
       projectId: data.projectId ?? null,
       parentId: null,
       done: data.done ?? false,
