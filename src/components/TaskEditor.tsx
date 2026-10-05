@@ -292,9 +292,9 @@ export function TaskEditor({
                   aria-hidden="true"
                 >
                   <div
-                    className="h-full bg-primary transition-[width] duration-200"
+                    className="h-full origin-left bg-primary transition-transform duration-200 ease-[var(--ease-out)] motion-reduce:transition-none"
                     style={{
-                      width: `${(completedSubtasks / subtasks.length) * 100}%`,
+                      transform: `scaleX(${completedSubtasks / subtasks.length})`,
                     }}
                   />
                 </div>

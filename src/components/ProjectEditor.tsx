@@ -1,4 +1,4 @@
-import { projectFill } from '@/src/lib/project-colors';
+import { projectFill, projectColorNames } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { colors, type Project } from '@/src/types';
 import { Check, Shuffle } from '@/src/components/ui/icons';
@@ -86,7 +86,8 @@ export function ProjectEditor({
                   key={c}
                   type="button"
                   variant="ghost"
-                  aria-label={c}
+                  aria-label={projectColorNames[c]}
+                  title={projectColorNames[c]}
                   aria-pressed={color === c}
                   onClick={() => setColor(c)}
                   className={`size-9 rounded-full p-0 text-background hover:opacity-90 ${projectFill[c]} ${color === c ? 'outline-2 outline-offset-3 outline-foreground' : ''}`}

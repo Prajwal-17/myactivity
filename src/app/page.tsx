@@ -6,6 +6,7 @@ import { Auth } from '@/src/components/Auth';
 import { Toaster } from '@/src/components/ui/sonner';
 import { TooltipProvider } from '@/src/components/ui/tooltip';
 import { queryClient } from '@/src/lib/query';
+import { ThemeProvider } from '@/src/lib/theme';
 import { useEffect, useSyncExternalStore } from 'react';
 
 const subscribe = () => () => {};
@@ -49,9 +50,14 @@ export default function Page() {
     clientSnapshot,
     serverSnapshot,
   );
-  if (!mounted) return <Auth />;
+  if (!mounted)
+    return (
+      <ThemeProvider>
+        <Auth />
+      </ThemeProvider>
+    );
   return (
-    <>
+    <ThemeProvider>
       <TooltipProvider>
         <QueryClientProvider client={queryClient}>
           <TodoApp />
@@ -68,6 +74,6 @@ export default function Page() {
         closeButton
         toastOptions={{ className: 'todo-toast' }}
       />
-    </>
+    </ThemeProvider>
   );
 }

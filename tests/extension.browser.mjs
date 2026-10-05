@@ -4,6 +4,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 import { resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { checkPalette } from './visual-checks.browser.mjs';
 
 export async function checkExtensionWorkflows(browser) {
   const root = resolve('extension');
@@ -57,8 +58,22 @@ export async function checkExtensionWorkflows(browser) {
     window.chrome = {
       storage: {
         local: {
-          get: async () => ({ origin: 'http://localhost:3000' }),
-          set: async () => {},
+          get: async () => ({
+            origin: 'http://localhost:3000',
+            ...JSON.parse(
+              localStorage.getItem('extension-test-storage') || '{}',
+            ),
+          }),
+          set: async (patch) =>
+            localStorage.setItem(
+              'extension-test-storage',
+              JSON.stringify({
+                ...JSON.parse(
+                  localStorage.getItem('extension-test-storage') || '{}',
+                ),
+                ...patch,
+              }),
+            ),
         },
       },
       tabs: { create: async () => {} },
@@ -197,9 +212,41 @@ export async function checkExtensionWorkflows(browser) {
     await page.goto(origin + '/options.html');
     await page.evaluate(() => document.fonts.ready);
     await page.screenshot({ path: '.impeccable/review/extension-options.png' });
+    for (const theme of ['light', 'dark']) {
+      await page.locator('#appearance').selectOption(theme);
+      await page.waitForFunction(
+        (theme) => document.documentElement.dataset.theme === theme,
+        theme,
+      );
+      await checkPalette(page);
+      await page.screenshot({
+        path: `.impeccable/review/extension-options-${theme}.png`,
+      });
+      await page.setViewportSize({ width: 420, height: 740 });
+      await page.goto(origin + '/popup.html');
+      await page.waitForFunction(
+        (theme) => document.documentElement.dataset.theme === theme,
+        theme,
+      );
+      await checkPalette(page);
+      await page.screenshot({
+        path: `.impeccable/review/extension-popup-${theme}.png`,
+      });
+      await page.setViewportSize({ width: 900, height: 740 });
+      await page.goto(origin + '/options.html');
+    }
+    await page.locator('#appearance').selectOption('system');
+    await page.emulateMedia({ colorScheme: 'light' });
+    await page.waitForFunction(
+      () => document.documentElement.dataset.theme === 'light',
+    );
+    await page.emulateMedia({ colorScheme: 'dark' });
+    await page.waitForFunction(
+      () => document.documentElement.dataset.theme === 'dark',
+    );
     assert.deepEqual(errors, []);
     console.log(
-      'PASS extension: concurrent capture/completion, preserved draft, retry, no full reload',
+      'PASS extension: concurrent capture/completion, preserved draft, retry, light/dark palettes, saved appearance and device changes',
     );
   } finally {
     await context.close();

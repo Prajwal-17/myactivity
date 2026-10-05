@@ -77,6 +77,7 @@ import { SyncStatus } from './components/SyncStatus';
 import { TaskEditor } from './components/TaskEditor';
 import { TaskComposer } from './components/TaskComposer';
 import { TaskRow } from './components/TaskRow';
+import { ThemeControl } from './components/ThemeControl';
 import { Button } from './components/ui/button';
 import {
   Tooltip,
@@ -692,7 +693,7 @@ export default function App() {
             id="desktop-sidebar"
             aria-hidden={sidebarCollapsed}
             inert={sidebarCollapsed}
-            className={`sidebar fixed inset-[0_auto_0_0] z-[20] w-[var(--sidebar-width)] overflow-hidden bg-[var(--sidebar)] [border-right:1px_solid_var(--sidebar-border)] transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none -translate-x-full opacity-0' : 'translate-x-0 opacity-100'}`}
+            className={`sidebar fixed inset-[0_auto_0_0] z-[20] w-[var(--sidebar-width)] overflow-hidden bg-[var(--sidebar)] [border-right:1px_solid_var(--sidebar-border)] transition-[transform,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none -translate-x-full opacity-0' : 'translate-x-0 opacity-100'}`}
           >
             {navigation}
           </aside>
@@ -720,7 +721,7 @@ export default function App() {
         )}
 
         <div
-          className={`main-shell min-w-0 transition-[margin-left,width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:w-full ${sidebarCollapsed ? 'ml-0 w-full' : 'ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))]'}`}
+          className={`main-shell min-w-0 transition-[margin-left,width] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:w-full ${sidebarCollapsed ? 'ml-0 w-full' : 'ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))]'}`}
         >
           <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[960px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px] [&:has(.upcoming-board)]:max-w-[1400px]">
             {mobile && search ? (
@@ -761,6 +762,7 @@ export default function App() {
                     <h1>{title}</h1>
                   </div>
                   <div className="page-controls flex items-center gap-[8px] shrink-[0]">
+                    <ThemeControl />
                     {mobile && (
                       <Dropdown.DropdownMenu>
                         <Dropdown.DropdownMenuTrigger asChild>

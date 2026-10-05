@@ -24,7 +24,7 @@ Google OAuth for a fixed allowlist of verified accounts, with each account's dat
 
 ## Brand Commitments
 
-ToDo uses its own direct task organization and restrained interaction language. User explicitly requires dark-only styling, premium restrained accent colors, an OKLCH palette, and shadcn/ui for all base components. The user chose a premium dark direction referencing Linear and Vercel: neutral charcoal surfaces, off-white primary actions, restrained violet selection and scheduling cues, and Geist typography. The web workspace has no Focus destination; the browser extension retains its existing Focus and Upcoming tabs. Task dragging and visible subtasks support direct list editing, cross-level moves, and page-level scrolling.
+ToDo uses its own direct task organization and restrained interaction language. User explicitly requires both light and dark themes, premium neutral colors, small accents, an OKLCH palette, and shadcn/ui for all base components. Pink, blue, and violet styling are excluded. Light uses porcelain and stone; dark uses graphite and charcoal. Primary actions are neutral, with small olive selection, scheduling, and focus cues and muted stone, slate, olive, ochre, and clay project markers. Geist is the shared typeface. Appearance can follow the device or a saved light/dark preference. The browser extension has the same palettes and its own saved appearance setting. The web workspace has no Focus destination; the browser extension retains its existing Focus and Upcoming tabs. Task dragging and visible subtasks support direct list editing, cross-level moves, and page-level scrolling.
 
 ## Assumptions selected for this build
 

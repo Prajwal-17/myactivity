@@ -38,7 +38,7 @@ export function MobileNavigation({
   return (
     <>
       <Button
-        className={`mobile-fab hidden max-[760px]:fixed max-[760px]:bottom-[calc(72px_+_env(safe-area-inset-bottom))] max-[760px]:right-4 max-[760px]:z-[34] max-[760px]:h-12 max-[760px]:w-12 max-[760px]:rounded-full max-[760px]:shadow-[0_6px_20px_oklch(0.05_0_0_/_0.4)] ${searchActive ? '' : 'max-[760px]:flex'}`}
+        className={`mobile-fab hidden max-[760px]:fixed max-[760px]:bottom-[calc(72px_+_env(safe-area-inset-bottom))] max-[760px]:right-4 max-[760px]:z-[34] max-[760px]:h-12 max-[760px]:w-12 max-[760px]:rounded-full max-[760px]:shadow-[var(--shadow-capture)] ${searchActive ? '' : 'max-[760px]:flex'}`}
         size="icon"
         aria-label="Add task"
         onClick={onAdd}

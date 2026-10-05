@@ -9,6 +9,7 @@ import {
   Search,
 } from '@/src/components/ui/icons';
 import { useEffect, useRef } from 'react';
+import { ThemeControl } from './ThemeControl';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 
@@ -54,6 +55,9 @@ export function MobileSearchScreen({
         >
           Search
         </h1>
+        <div className="ml-auto">
+          <ThemeControl />
+        </div>
       </div>
 
       <div className="relative">

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
-import { checkPalette } from './visual-checks.browser.mjs';
+import { checkPalette, checkAppearance } from './visual-checks.browser.mjs';
 
 const stamp = '2026-09-25T10:00:00Z';
 const task = (id, title, position, extra = {}) => ({
@@ -156,6 +156,13 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         .getByRole('button', { name: 'Task: ' + tasks[0].title, exact: true })
         .waitFor();
       await page.evaluate(() => document.fonts.ready);
+      await checkAppearance(page, screenshot);
+      if (width <= 760)
+        await page
+          .getByRole('navigation', { name: 'Mobile navigation' })
+          .getByRole('button', { name: 'Someday', exact: true })
+          .click();
+      else await page.keyboard.press('Alt+1');
       await checkPalette(page);
       await screenshot(width > 760 ? 'desktop' : 'mobile');
       await page
@@ -282,6 +289,8 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         });
         await page.mouse.up();
         await waitForGate('PATCH:first');
+        // dnd-kit suppresses clicks for 50ms after a pointer drag ends.
+        await page.waitForTimeout(60);
         assert.deepEqual(writes.at(-1).body, { projectId: 'project' });
         await page
           .getByRole('button', {

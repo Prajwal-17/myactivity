@@ -6,11 +6,13 @@ import {
   TriangleAlertIcon,
 } from '@/src/components/ui/icons';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
+import { useTheme } from '@/src/lib/theme';
 
 const Toaster = ({ ...props }: ToasterProps) => {
+  const { preference } = useTheme();
   return (
     <Sonner
-      theme="dark"
+      theme={preference}
       className="toaster group"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

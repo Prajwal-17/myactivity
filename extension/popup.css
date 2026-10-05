@@ -1,3 +1,5 @@
+@import './palette.css';
+
 @font-face {
   font-family: 'Geist Variable';
   font-style: normal;
@@ -7,20 +9,6 @@
 }
 
 :root {
-  color-scheme: dark;
-  --bg: oklch(0.16 0.004 285);
-  --surface: oklch(0.215 0.006 285);
-  --surface-raised: oklch(0.24 0.007 285);
-  --surface-quiet: oklch(0.185 0.006 285);
-  --line: oklch(0.29 0.008 285);
-  --line-strong: oklch(0.56 0.012 285);
-  --text: oklch(0.96 0.003 285);
-  --muted: oklch(0.75 0.008 285);
-  --subtle: oklch(0.72 0.008 285);
-  --primary: oklch(0.94 0.004 285);
-  --primary-text: oklch(0.8 0.095 285);
-  --primary-soft: oklch(0.285 0.025 285);
-  --danger: #f3a598;
   font-family:
     'Geist Variable',
     ui-sans-serif,
@@ -126,7 +114,7 @@ select:focus-visible {
   width: 15px;
   height: 2px;
   border-radius: 3px;
-  background: oklch(0.19 0.006 285);
+  background: var(--primary-foreground);
 }
 
 .brand-mark i:nth-child(2) {
@@ -151,7 +139,7 @@ select:focus-visible {
 .brand-caption,
 .section-kicker,
 .capture-card > label {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 11px;
   letter-spacing: 0.01em;
 }
@@ -167,7 +155,7 @@ select:focus-visible {
 
 .connection {
   gap: 6px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 11px;
 }
 
@@ -175,18 +163,19 @@ select:focus-visible {
   width: 6px;
   height: 6px;
   border-radius: 50%;
-  background: #6db895;
-  box-shadow: 0 0 0 3px rgba(109, 184, 149, 0.12);
+  background: var(--success);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--success) 12%, transparent);
 }
 
 .connection.is-syncing .connection-dot {
   background: var(--primary);
-  box-shadow: 0 0 0 3px oklch(0.8 0.095 285 / 0.12);
+  box-shadow: 0 0 0 3px
+    color-mix(in oklch, var(--primary-text) 12%, transparent);
 }
 
 .connection.is-error .connection-dot {
   background: var(--danger);
-  box-shadow: 0 0 0 3px rgba(237, 139, 120, 0.12);
+  box-shadow: 0 0 0 3px color-mix(in oklch, var(--danger) 12%, transparent);
 }
 
 .icon-button,
@@ -197,11 +186,11 @@ select:focus-visible {
   height: 29px;
   padding: 0;
   border-radius: 7px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   background: transparent;
   transition:
-    background 140ms ease,
-    color 140ms ease;
+    background-color var(--duration-feedback) ease,
+    color var(--duration-feedback) ease;
 }
 
 .icon-button:hover,
@@ -234,7 +223,7 @@ select:focus-visible {
   border: 1px solid var(--line);
   border-radius: 10px;
   background: var(--surface);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+  box-shadow: var(--shadow-floating);
 }
 
 .capture-card > label {
@@ -276,14 +265,14 @@ select:focus-visible {
   height: 31px;
   border-radius: 7px;
   background: var(--primary);
-  color: oklch(0.19 0.006 285);
+  color: var(--primary-foreground);
   transition:
-    background 140ms ease,
-    transform 140ms ease;
+    background-color var(--duration-feedback) ease,
+    transform var(--duration-feedback) var(--ease-out);
 }
 
 .add-button:hover {
-  background: oklch(0.99 0.001 285);
+  background: var(--primary-hover);
 }
 
 .add-button:active {
@@ -340,14 +329,14 @@ select {
   border: 0;
   appearance: none;
   background: transparent;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 11px;
   text-overflow: ellipsis;
 }
 
 select option {
-  color: oklch(0.96 0.003 285);
-  background: oklch(0.215 0.006 285);
+  color: var(--text);
+  background: var(--surface);
 }
 
 .view-bar {
@@ -367,12 +356,12 @@ select option {
   color: var(--subtle);
   font-size: 12px;
   transition:
-    color 140ms ease,
-    background 140ms ease;
+    color var(--duration-feedback) ease,
+    background-color var(--duration-feedback) ease;
 }
 
 .view-tab:hover {
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .view-tab.is-active {
@@ -445,11 +434,11 @@ h2 {
   border: 1px solid var(--line-strong);
   border-radius: 50%;
   background: transparent;
-  color: oklch(0.19 0.006 285);
+  color: var(--primary-foreground);
   transition:
-    background 140ms ease,
-    border-color 140ms ease,
-    transform 140ms ease;
+    background-color var(--duration-feedback) ease,
+    border-color var(--duration-feedback) ease,
+    transform var(--duration-feedback) var(--ease-out);
 }
 
 .task-check:hover {
@@ -532,19 +521,19 @@ h2 {
 }
 
 .project-dot.violet {
-  background: #b99af4;
+  background: var(--project-stone);
 }
 .project-dot.blue {
-  background: #8fb7ef;
+  background: var(--project-slate);
 }
 .project-dot.green {
-  background: #7dc6a3;
+  background: var(--project-olive);
 }
 .project-dot.orange {
-  background: #e7ad6e;
+  background: var(--project-ochre);
 }
 .project-dot.rose {
-  background: #df91a4;
+  background: var(--project-clay);
 }
 
 .empty-state {
@@ -558,9 +547,9 @@ h2 {
   width: 26px;
   height: 26px;
   margin: 0 auto 10px;
-  border: 1px solid #596c61;
+  border: 1px solid var(--control-border);
   border-radius: 50%;
-  color: #8bc2a4;
+  color: var(--success);
   font-size: 13px;
 }
 
@@ -605,7 +594,7 @@ h2 {
 }
 
 .open-planner:hover {
-  color: oklch(0.99 0.001 285);
+  color: var(--primary-hover);
 }
 
 .open-planner svg {
@@ -616,11 +605,13 @@ h2 {
   stroke-linecap: round;
   stroke-linejoin: round;
   stroke-width: 1.5;
-  transition: transform 140ms ease;
+  transition: transform var(--duration-feedback) var(--ease-out);
 }
 
-.open-planner:hover svg {
-  transform: translateX(2px);
+@media (hover: hover) and (pointer: fine) {
+  .open-planner:hover svg {
+    transform: translateX(2px);
+  }
 }
 
 .shortcut-hint {
@@ -637,7 +628,7 @@ kbd {
   border: 1px solid var(--line);
   border-radius: 4px;
   background: var(--surface);
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 10px;
 }
 
@@ -663,7 +654,7 @@ kbd {
 .state-panel p {
   max-width: 275px;
   margin-top: 9px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 12px;
   line-height: 1.65;
 }
@@ -709,16 +700,16 @@ kbd {
 
 .primary-button {
   background: var(--primary);
-  color: oklch(0.19 0.006 285);
+  color: var(--primary-foreground);
 }
 
 .primary-button:hover {
-  background: oklch(0.99 0.001 285);
+  background: var(--primary-hover);
 }
 
 .quiet-button {
   background: var(--surface-raised);
-  color: var(--muted);
+  color: var(--muted-foreground);
 }
 
 .quiet-button:hover {

@@ -2,6 +2,7 @@ import { authClient } from '@/lib/auth-client';
 import { GoogleLogo, SpinnerGap } from '@/src/components/ui/icons';
 import { useState } from 'react';
 import { Button } from './ui/button';
+import { ThemeControl } from './ThemeControl';
 
 export function Logo({ small = false }: { small?: boolean }) {
   return (
@@ -46,6 +47,9 @@ export function Auth() {
 
   return (
     <main className="auth-page flex min-h-[100dvh] items-center justify-center px-6 py-12">
+      <div className="absolute right-5 top-5">
+        <ThemeControl />
+      </div>
       <div className="w-full max-w-[360px]">
         <div className="flex justify-center">
           <Logo />

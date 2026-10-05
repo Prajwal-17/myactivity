@@ -1,6 +1,9 @@
 // Phosphor is the product icon system. Aliases keep semantic names stable while
 // components migrate away from Lucide's naming conventions.
 export {
+  DesktopIcon as Monitor,
+  MoonIcon as Moon,
+  SunIcon as Sun,
   ArchiveIcon as Archive,
   ArrowCounterClockwiseIcon as ArrowCounterClockwise,
   ArrowLeftIcon as ArrowLeft,

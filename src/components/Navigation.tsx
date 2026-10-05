@@ -131,6 +131,7 @@ export function Navigation({
       </div>
       <Button
         className="sidebar-add h-9 w-full justify-start gap-2.5 rounded-md bg-[var(--secondary)] px-2.5 text-[14px] font-[550] text-[color:var(--secondary-foreground)] shadow-[inset_0_0_0_1px_oklch(1_0_0_/_0.035)] hover:bg-[var(--accent)] [&_svg]:text-[color:var(--primary-text)] [&_span]:flex-1 [&_span]:text-left [&_[data-slot=kbd]]:border-0 [&_[data-slot=kbd]]:bg-transparent [&_[data-slot=kbd]]:text-[10px] [&_[data-slot=kbd]]:text-muted-foreground"
+        variant="secondary"
         onClick={onAdd}
         title="Add task"
         aria-label={compact ? 'Add task' : undefined}
