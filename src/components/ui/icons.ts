@@ -25,6 +25,7 @@ export {
   CaretUpIcon as ChevronUpIcon,
   CheckIcon as Check,
   CheckIcon,
+  CheckSquareIcon as SquareCheck,
   CheckCircleIcon as CircleCheck,
   CheckCircleIcon as CircleCheckIcon,
   CircleIcon as Circle,

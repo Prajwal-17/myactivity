@@ -7,6 +7,137 @@ export async function checkTaskWorkflows({
   output,
   png,
 }) {
+  for (const width of [1440, 390]) {
+    const { page, state, errors, context } = await fixture(width, 900);
+    const row = page.locator('[data-task-id="review"]');
+    const complete = page.getByRole('checkbox', {
+      name: 'Complete task: Review task details',
+      exact: true,
+    });
+    await complete.click();
+    const toggle = page.locator('.completed-toggle');
+    await toggle.click();
+    await row.locator('.task-completion').waitFor();
+    const time = row.locator('time');
+    const savedTime = '2026-09-25T10:00:00.000Z';
+    assert.equal(
+      state.tasks.find((task) => task.id === 'review').completedAt,
+      savedTime,
+    );
+    assert.equal(await time.getAttribute('datetime'), savedTime);
+    assert.match(await time.textContent(), /25 Sept 2026, 3:30 pm IST/);
+    const reveal = row.getByRole('button', {
+      name: 'Completion time for Review task details',
+      exact: true,
+    });
+    for (const theme of ['Light', 'Dark']) {
+      await page
+        .getByRole('button', { name: 'Appearance', exact: true })
+        .click();
+      await page
+        .getByRole('menuitemradio', { name: theme, exact: true })
+        .click();
+      if (width > 760) {
+        await page.mouse.move(0, 0);
+        await page
+          .getByRole('button', { name: 'Appearance', exact: true })
+          .focus();
+        await page.waitForTimeout(180);
+        assert.equal(
+          await row
+            .locator('.task-completion')
+            .evaluate((el) => getComputedStyle(el).opacity),
+          '0',
+        );
+        const before = await row.boundingBox();
+        await row.hover();
+        await page.waitForTimeout(180);
+        assert.equal(
+          await row
+            .locator('.task-completion')
+            .evaluate((el) => getComputedStyle(el).opacity),
+          '1',
+        );
+        assert.equal(
+          (await row.boundingBox()).height,
+          before.height,
+          'Hover should not shift the task list',
+        );
+        await page.screenshot({
+          path: `${output}/${width}-completion-hover-${theme.toLowerCase()}.png`,
+        });
+        await page.mouse.move(0, 0);
+        await row.locator('.task-main').focus();
+        await page.waitForTimeout(180);
+        assert.equal(
+          await row
+            .locator('.task-completion')
+            .evaluate((el) => getComputedStyle(el).opacity),
+          '1',
+          'Keyboard focus should reveal completion time',
+        );
+      } else {
+        assert.equal(await time.isVisible(), false);
+        await reveal.tap();
+        assert.equal(await reveal.getAttribute('aria-expanded'), 'true');
+        assert.equal(await time.isVisible(), true);
+        assert.equal(await page.locator('.task-editor-form').count(), 0);
+        await page.screenshot({
+          path: `${output}/${width}-completion-expanded-${theme.toLowerCase()}.png`,
+        });
+        await reveal.tap();
+        assert.equal(await time.isVisible(), false);
+      }
+      await page.screenshot({
+        path: `${output}/${width}-completion-${theme.toLowerCase()}.png`,
+      });
+    }
+    await page.reload();
+    await toggle.click();
+    assert.equal(
+      await time.getAttribute('datetime'),
+      savedTime,
+      'Completion time should survive reload',
+    );
+    const reopen = row.getByRole('checkbox', {
+      name: 'Reopen task: Review task details',
+      exact: true,
+    });
+    state.failNext = true;
+    await reopen.click();
+    await page
+      .getByText('Test save failed. Try again.', { exact: true })
+      .waitFor();
+    await toggle.click();
+    assert.equal(
+      await time.getAttribute('datetime'),
+      savedTime,
+      'Failed reopening should retain the saved completion time',
+    );
+    await reopen.click();
+    await complete.waitFor();
+    assert.equal(
+      state.tasks.find((task) => task.id === 'review').completedAt,
+      null,
+    );
+    assert.equal(await row.locator('.task-completion').count(), 0);
+    await page.clock.setFixedTime(new Date('2026-09-26T00:30:00Z'));
+    await complete.click();
+    await toggle.click();
+    assert.equal(
+      await time.getAttribute('datetime'),
+      '2026-09-26T00:30:00.000Z',
+      'Completing again should show the new completion time',
+    );
+    assert.deepEqual(
+      errors.filter((error) => !error.includes('status of 500')),
+      [],
+    );
+    console.log(
+      `PASS completion ${width}px: hover/focus or touch reveal in both themes, reload, failed reopen, fresh timestamp`,
+    );
+    await context.close();
+  }
   // 1536 × 718 approximates the CSS viewport in the reported 125%-zoom screenshot.
   // Also check a short window, where neither side of the trigger fits a full calendar.
   for (const [width, height] of [

@@ -20,6 +20,7 @@
   --muted-foreground: oklch(0.48 0.008 95);
   --subtle-foreground: oklch(0.5 0.008 95);
   --accent: oklch(0.915 0.008 95);
+  --task-hover: oklch(0 0 0 / 0.02);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.51 0.15 32);
   --destructive-foreground: oklch(0.48 0.14 32);
@@ -69,6 +70,7 @@
   --muted-foreground: oklch(0.75 0.008 95);
   --subtle-foreground: oklch(0.72 0.008 95);
   --accent: oklch(0.345 0.008 95);
+  --task-hover: oklch(1 0 0 / 0.025);
   --destructive: oklch(0.55 0.15 32);
   --destructive-foreground: oklch(0.79 0.1 32);
   --border: oklch(0.335 0.006 95);
@@ -456,9 +458,43 @@ textarea {
 .task-row {
   min-height: 56px;
   padding-block: 12px;
+  border-radius: 6px;
+  transition: background-color var(--duration-feedback) var(--ease-out);
 }
-.task-row:hover {
-  background: color-mix(in oklch, var(--accent) 25%, transparent);
+.task-completion-label {
+  display: none;
+}
+.task-completion-time {
+  display: none;
+}
+.task-completion[data-expanded='true'] .task-completion-time {
+  display: inline;
+}
+@media (hover: hover) and (pointer: fine) {
+  .task-row:hover {
+    background: var(--task-hover);
+  }
+  .subtask-drag-title:hover {
+    background: var(--task-hover);
+  }
+}
+@media (min-width: 761px) and (hover: hover) and (pointer: fine) {
+  .task-completion {
+    opacity: 0;
+    transition: opacity var(--duration-feedback) var(--ease-out);
+  }
+  .task-completion-label {
+    display: inline-flex;
+  }
+  .task-completion-toggle {
+    display: none;
+  }
+  .task-completion-time {
+    display: inline;
+  }
+  .task-row:is(:hover, :focus-within) .task-completion {
+    opacity: 1;
+  }
 }
 .task-name {
   font-weight: 450;

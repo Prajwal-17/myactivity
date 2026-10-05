@@ -3,7 +3,7 @@ import type { Project, Task } from '@/src/types';
 import {
   ArrowLeft,
   ChevronRight,
-  CircleCheck,
+  SquareCheck,
   Hash,
   Inbox,
   Search,
@@ -94,13 +94,13 @@ export function MobileSearchScreen({
                   onClick={() => onOpenTask(task)}
                 >
                   {task.done ? (
-                    <CircleCheck
+                    <SquareCheck
                       className="size-[18px] shrink-0 text-muted-foreground"
                       aria-hidden="true"
                     />
                   ) : (
                     <span
-                      className="size-[18px] shrink-0 rounded-full border border-[var(--control-border)]"
+                      className="size-[18px] shrink-0 rounded-[4px] border border-[var(--control-border)]"
                       aria-hidden="true"
                     />
                   )}

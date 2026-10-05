@@ -39,7 +39,7 @@ import {
   CalendarDays,
   Check,
   ChevronRight,
-  CircleCheck,
+  SquareCheck,
   Columns3,
   Hash,
   Inbox,
@@ -1243,9 +1243,9 @@ export default function App() {
                       }}
                     >
                       {t.done ? (
-                        <CircleCheck size={17} />
+                        <SquareCheck size={17} />
                       ) : (
-                        <span className="search-circle w-[16px] h-[16px] [border:1px_solid_var(--input)] rounded-[50%] shrink-[0]" />
+                        <span className="search-check w-[16px] h-[16px] [border:1px_solid_var(--input)] rounded-[4px] shrink-[0]" />
                       )}
                       <span className="search-result-title flex-1 min-w-0 [overflow-wrap:anywhere] [&_small]:block [&_small]:text-[11px] [&_small]:text-muted-foreground [&_small]:mt-[4px]">
                         {t.title}

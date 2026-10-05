@@ -6,7 +6,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/src/components/ui/collapsible';
-import { APP_TIME_ZONE, formatTime, taskDateLabel } from '@/src/lib/dates';
+import { formatTime, taskDateLabel } from '@/src/lib/dates';
 import { projectText } from '@/src/lib/project-colors';
 import type { HierarchyTarget } from '@/src/lib/task-hierarchy';
 import { useStore } from '@/src/store';
@@ -14,7 +14,6 @@ import type { Task } from '@/src/types';
 import { useSortable } from '@dnd-kit/sortable';
 import { motion } from 'motion/react';
 import {
-  Check,
   ChevronDown,
   FileText,
   Hash,
@@ -27,6 +26,7 @@ import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
 import { DropIndicator } from './DropIndicator';
 import { SubtaskList } from './SubtaskList';
 import { TaskActions } from './TaskActions';
+import { TaskCompletionTime } from './TaskCompletionTime';
 
 export function TaskRow({
   task,
@@ -154,7 +154,7 @@ export function TaskRow({
           )}
           <Checkbox
             data-no-drag
-            className={`task-check w-[18px] h-[18px] rounded-[50%] mt-[4px] relative border-[color:var(--control-border)] shadow-[none] [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-5px] [&:hover]:border-[color:var(--primary-text)] [&[data-state=checked]]:bg-primary [&[data-state=checked]]:border-[color:var(--primary)] [&.is-completing]:opacity-[1] [&.is-completing_svg]:[stroke-dasharray:30] [&.is-completing_svg]:[animation:check-draw_0.16s_ease-out_both] min-w-[18px] shrink-[0] [&_svg]:w-[12px] [&_svg]:h-[12px] [&_svg]:stroke-[2.2] [&[data-state=checked]]:text-primary-foreground ${completing ? 'is-completing' : ''}`}
+            className={`task-check w-[18px] h-[18px] rounded-[4px] mt-[4px] relative border-[color:var(--control-border)] shadow-[none] [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-5px] [&:hover]:border-[color:var(--primary-text)] [&[data-state=checked]]:bg-primary [&[data-state=checked]]:border-[color:var(--primary)] [&.is-completing]:opacity-[1] [&.is-completing_svg]:[stroke-dasharray:30] [&.is-completing_svg]:[animation:check-draw_0.16s_ease-out_both] min-w-[18px] shrink-[0] [&_svg]:w-[12px] [&_svg]:h-[12px] [&_svg]:stroke-[2.2] [&[data-state=checked]]:text-primary-foreground ${completing ? 'is-completing' : ''}`}
             checked={task.done || completing}
             aria-label={`${task.done ? 'Reopen' : 'Complete'} task: ${task.title}`}
             onCheckedChange={() => void handleComplete()}
@@ -277,31 +277,11 @@ export function TaskRow({
                 </Button>
               </div>
             )}
-            {task.done && task.completedAt && (
-              <div
-                className="flex items-center gap-1.5 pb-1 text-[12px] text-muted-foreground"
-                title={new Date(task.completedAt).toLocaleString(undefined, {
-                  timeZone: APP_TIME_ZONE,
-                  hour12: true,
-                })}
-              >
-                <Check
-                  className="size-3 text-[var(--project-green)]"
-                  aria-hidden="true"
-                />
-                <span>
-                  Completed{' '}
-                  {new Intl.DateTimeFormat(undefined, {
-                    month: 'short',
-                    day: 'numeric',
-                    year: 'numeric',
-                    hour: 'numeric',
-                    minute: '2-digit',
-                    hour12: true,
-                    timeZone: APP_TIME_ZONE,
-                  }).format(new Date(task.completedAt))}
-                </span>
-              </div>
+            {task.done && task.completedAt !== null && (
+              <TaskCompletionTime
+                completedAt={task.completedAt}
+                title={task.title}
+              />
             )}
             {!board && task.subtasks.length > 0 && (
               <CollapsibleContent

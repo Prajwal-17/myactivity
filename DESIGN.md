@@ -17,6 +17,7 @@ colors:
   muted-foreground: 'oklch(0.48 0.008 95)'
   subtle-foreground: 'oklch(0.5 0.008 95)'
   accent: 'oklch(0.915 0.008 95)'
+  task-hover: 'oklch(0 0 0 / 0.02)'
   accent-foreground: 'var(--foreground)'
   destructive: 'oklch(0.51 0.15 32)'
   destructive-foreground: 'oklch(0.48 0.14 32)'
@@ -59,6 +60,7 @@ dark-colors:
   muted-foreground: 'oklch(0.75 0.008 95)'
   subtle-foreground: 'oklch(0.72 0.008 95)'
   accent: 'oklch(0.345 0.008 95)'
+  task-hover: 'oklch(1 0 0 / 0.025)'
   destructive: 'oklch(0.55 0.15 32)'
   destructive-foreground: 'oklch(0.79 0.1 32)'
   border: 'oklch(0.335 0.006 95)'
@@ -217,7 +219,7 @@ components:
   completion:
     backgroundColor: '{colors.primary}'
     textColor: '{colors.primary-foreground}'
-    rounded: '{rounded.circle}'
+    rounded: '{rounded.keyboard}'
     size: '18px'
 ---
 
@@ -305,7 +307,7 @@ The main list is capped at (960px), project boards at (1240px), and the Upcoming
 
 At (760px) and below, the sidebar gives way to five fixed bottom destinations, a capture button, and a header account control. Content uses (16px) horizontal padding, (20px) top padding, and reserves space below for navigation. The page-heading separation becomes (16px). Mobile Search is a dedicated screen; Projects opens a bottom drawer. Board columns scroll horizontally with snap alignment. Safe-area insets protect pinned controls.
 
-Task rows have a minimum height of (56px) on desktop and (60px) on mobile, with (12px) vertical padding. Disclosure and circular completion precede the wrapping task name. Desktop metadata sits on the right and yields to the action tray on hover or keyboard focus. Mobile metadata wraps below the task name and the action menu stays visible. Inline subtasks expand in page flow rather than inside a nested scroll region.
+Task rows have a minimum height of (56px) on desktop and (60px) on mobile, with (12px) vertical padding. Disclosure and softly rounded square completion controls precede the wrapping task name. Desktop metadata sits on the right and yields to the action tray on hover or keyboard focus. Mobile metadata wraps below the task name and the action menu stays visible. Inline subtasks expand in page flow rather than inside a nested scroll region. Task hover uses a restrained neutral wash, separate from the menu accent, and only appears on devices with hover. Completed tasks reveal their saved completion date and time in IST on hover or keyboard focus, without shifting the row. Touch layouts use a small Completed button to reveal or hide the timestamp.
 
 The Upcoming week strip covers Monday through Sunday for the selected date's week. Selecting a day opens its list; board mode presents seven date columns. Project boards use To do and Done columns. Completed history remains collapsed by default and paginated; the layout does not add a second scrolling list inside a task row.
 
@@ -328,7 +330,7 @@ Depth comes primarily from tonal surfaces and quiet borders. Task rows remain fl
 
 ## Shapes
 
-Shared controls use the `control` radius; compact task cards and icon controls use `compact-control`. Board columns, menus, and popovers use `panel`. Dialogs use `dialog`; the mobile drawer uses `drawer` on its upper corners and becomes square when expanded. Count badges, date backgrounds, and keyboard hints use smaller functional radii. Task and subtask completion controls are circles. Project tags stay inline text and hash icons rather than colored pills.
+Shared controls use the `control` radius; compact task cards and icon controls use `compact-control`. Board columns, menus, and popovers use `panel`. Dialogs use `dialog`; the mobile drawer uses `drawer` on its upper corners and becomes square when expanded. Count badges, date backgrounds, and keyboard hints use smaller functional radii. Task and subtask completion controls use 4px corners. Project tags stay inline text and hash icons rather than colored pills.
 
 Icons come from the Phosphor product icon system through semantic aliases in `src/components/ui/icons.ts`. Keep labels or accessible names for actions and use SVG icons, including in the extension.
 

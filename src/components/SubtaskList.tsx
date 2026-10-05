@@ -96,7 +96,7 @@ function Row({
         </Button>
       )}
       <Checkbox
-        className="task-check w-[18px] h-[18px] rounded-[50%] mt-[4px] relative border-[color:var(--control-border)] shadow-[none] [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-5px] [&:hover]:border-[color:var(--primary-text)] [&[data-state=checked]]:bg-primary [&[data-state=checked]]:border-[color:var(--primary)] [&.is-completing]:opacity-[1] [&.is-completing_svg]:[stroke-dasharray:30] [&.is-completing_svg]:[animation:check-draw_0.16s_ease-out_both] min-w-[18px] shrink-[0] [&_svg]:w-[12px] [&_svg]:h-[12px] [&_svg]:stroke-[2.2] [&[data-state=checked]]:text-primary-foreground"
+        className="task-check w-[18px] h-[18px] rounded-[4px] mt-[4px] relative border-[color:var(--control-border)] shadow-[none] [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-5px] [&:hover]:border-[color:var(--primary-text)] [&[data-state=checked]]:bg-primary [&[data-state=checked]]:border-[color:var(--primary)] [&.is-completing]:opacity-[1] [&.is-completing_svg]:[stroke-dasharray:30] [&.is-completing_svg]:[animation:check-draw_0.16s_ease-out_both] min-w-[18px] shrink-[0] [&_svg]:w-[12px] [&_svg]:h-[12px] [&_svg]:stroke-[2.2] [&[data-state=checked]]:text-primary-foreground"
         checked={item.done}
         disabled={disabled}
         aria-label={`${item.done ? 'Reopen' : 'Complete'} subtask: ${item.title}`}
@@ -128,7 +128,7 @@ function Row({
         <Button
           type="button"
           variant="ghost"
-          className={`subtask-drag-title h-8 min-w-0 flex-1 justify-start overflow-hidden text-ellipsis whitespace-nowrap rounded-md px-3 text-[15px] font-[425] [touch-action:pan-y] ${item.done ? 'struck text-muted-foreground [text-decoration:line-through]' : ''}`}
+          className={`subtask-drag-title h-8 min-w-0 flex-1 justify-start overflow-hidden text-ellipsis whitespace-nowrap rounded-md bg-transparent px-3 text-[15px] hover:bg-transparent dark:hover:bg-transparent font-[425] [touch-action:pan-y] ${item.done ? 'struck text-muted-foreground [text-decoration:line-through]' : ''}`}
           {...attributes}
           style={{ cursor: isDragging ? 'grabbing' : undefined }}
           {...listeners}
