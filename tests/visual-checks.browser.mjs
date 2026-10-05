@@ -39,7 +39,7 @@ export async function checkPalette(page) {
       destructive:
         (destructive + 0.05) / (luminance(token('destructive')) + 0.05),
       ...Object.fromEntries(
-        ['stone', 'slate', 'olive', 'ochre', 'clay'].map((name) => [
+        ['violet', 'blue', 'green', 'orange', 'rose'].map((name) => [
           'project-' + name,
           contrast('project-' + name, 'popover'),
         ]),
@@ -55,12 +55,18 @@ export async function checkPalette(page) {
 }
 
 export async function checkAppearance(page, screenshot) {
-  const choose = async (label) => {
-    await page.getByRole('button', { name: 'Appearance', exact: true }).click();
-    await page.getByRole('menuitemradio', { name: label, exact: true }).click();
-  };
   const isDark = () =>
     page.evaluate(() => document.documentElement.classList.contains('dark'));
+  const choose = async (theme) => {
+    const targetDark = theme === 'Dark';
+    if ((await isDark()) === targetDark) return;
+    await page
+      .getByRole('button', {
+        name: targetDark ? 'Switch to dark theme' : 'Switch to light theme',
+        exact: true,
+      })
+      .click();
+  };
   const width = page.viewportSize().width;
   for (const label of ['Light', 'Dark']) {
     await choose(label);
@@ -93,36 +99,12 @@ export async function checkAppearance(page, screenshot) {
       'Saved appearance must survive reload',
     );
   }
-  // A saved choice overrides device changes; system mode responds live.
+  // A saved choice is explicit and does not change with the device theme.
   await page.emulateMedia({ colorScheme: 'light' });
   assert.equal(await isDark(), true);
-  await choose('Use device setting');
-  await page.waitForFunction(
-    () => !document.documentElement.classList.contains('dark'),
-  );
   await page.emulateMedia({ colorScheme: 'dark' });
-  await page.waitForFunction(() =>
-    document.documentElement.classList.contains('dark'),
-  );
-  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
-  await page.waitForFunction(
-    () => !document.documentElement.classList.contains('dark'),
-  );
-  await page.getByRole('button', { name: 'Appearance', exact: true }).click();
-  assert.equal(
-    await page
-      .getByRole('menuitemradio', { name: 'Use device setting', exact: true })
-      .getAttribute('aria-checked'),
-    'true',
-  );
-  const duration = await page
-    .locator('[data-slot="dropdown-menu-content"]')
-    .evaluate((element) =>
-      parseFloat(getComputedStyle(element).animationDuration),
-    );
-  assert(duration < 0.001, 'Reduced motion must suppress panel movement');
-  await page.keyboard.press('Escape');
-  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  assert.equal(await isDark(), true);
+  assert.equal(await page.getByText('Use device setting').count(), 0);
   const otherTab = await page.context().newPage();
   try {
     await otherTab.route('**/api/**', (route) =>
@@ -130,13 +112,10 @@ export async function checkAppearance(page, screenshot) {
     );
     await otherTab.goto(page.url(), { waitUntil: 'networkidle' });
     await otherTab
-      .getByRole('button', { name: 'Appearance', exact: true })
+      .getByRole('button', { name: 'Switch to light theme', exact: true })
       .click();
-    await otherTab
-      .getByRole('menuitemradio', { name: 'Dark', exact: true })
-      .click();
-    await page.waitForFunction(() =>
-      document.documentElement.classList.contains('dark'),
+    await page.waitForFunction(
+      () => !document.documentElement.classList.contains('dark'),
     );
     await otherTab.reload({ waitUntil: 'networkidle' });
     await otherTab
@@ -146,16 +125,13 @@ export async function checkAppearance(page, screenshot) {
       await otherTab.evaluate(() =>
         document.documentElement.classList.contains('dark'),
       ),
-      true,
+      false,
     );
     await otherTab
-      .getByRole('button', { name: 'Appearance', exact: true })
+      .getByRole('button', { name: 'Switch to dark theme', exact: true })
       .click();
-    await otherTab
-      .getByRole('menuitemradio', { name: 'Light', exact: true })
-      .click();
-    await page.waitForFunction(
-      () => !document.documentElement.classList.contains('dark'),
+    await page.waitForFunction(() =>
+      document.documentElement.classList.contains('dark'),
     );
   } finally {
     await otherTab.close();

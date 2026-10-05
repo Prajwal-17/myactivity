@@ -31,17 +31,16 @@ export async function checkTaskWorkflows({
       exact: true,
     });
     for (const theme of ['Light', 'Dark']) {
-      await page
-        .getByRole('button', { name: 'Appearance', exact: true })
-        .click();
-      await page
-        .getByRole('menuitemradio', { name: theme, exact: true })
-        .click();
+      const switchLabel =
+        theme === 'Light' ? 'Switch to light theme' : 'Switch to dark theme';
+      const switcher = page.getByRole('button', {
+        name: switchLabel,
+        exact: true,
+      });
+      if (await switcher.count()) await switcher.click();
       if (width > 760) {
         await page.mouse.move(0, 0);
-        await page
-          .getByRole('button', { name: 'Appearance', exact: true })
-          .focus();
+        await page.locator('.theme-control').focus();
         await page.waitForTimeout(180);
         assert.equal(
           await row
@@ -129,6 +128,42 @@ export async function checkTaskWorkflows({
       '2026-09-26T00:30:00.000Z',
       'Completing again should show the new completion time',
     );
+    await page.getByRole('button', { name: 'Week 39', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Weekly plan', exact: true })
+      .click();
+    const plan = page.getByRole('textbox', {
+      name: 'Weekly plan markdown',
+      exact: true,
+    });
+    await plan.fill('# Ship the release\n\n- Keep scope tight');
+    await page
+      .getByRole('heading', { name: 'Ship the release', exact: true })
+      .waitFor();
+    await page.getByRole('button', { name: 'Save plan', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Weekly review', exact: true })
+      .click();
+    const review = page.getByRole('textbox', {
+      name: 'Weekly review markdown',
+      exact: true,
+    });
+    await review.fill('## Review\n\n- The scope stayed focused');
+    await page.getByRole('heading', { name: 'Review', exact: true }).waitFor();
+    await page
+      .getByRole('button', { name: 'Save review', exact: true })
+      .click();
+    assert.equal(
+      state.weeklyNotes['2026-09-21'].plan,
+      '# Ship the release\n\n- Keep scope tight',
+    );
+    assert.equal(
+      state.weeklyNotes['2026-09-21'].review,
+      '## Review\n\n- The scope stayed focused',
+    );
+    await page.screenshot({
+      path: `${output}/${width}-weekly-notes.png`,
+    });
     assert.deepEqual(
       errors.filter((error) => !error.includes('status of 500')),
       [],

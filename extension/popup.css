@@ -521,19 +521,19 @@ h2 {
 }
 
 .project-dot.violet {
-  background: var(--project-stone);
+  background: var(--project-violet);
 }
 .project-dot.blue {
-  background: var(--project-slate);
+  background: var(--project-blue);
 }
 .project-dot.green {
-  background: var(--project-olive);
+  background: var(--project-green);
 }
 .project-dot.orange {
-  background: var(--project-ochre);
+  background: var(--project-orange);
 }
 .project-dot.rose {
-  background: var(--project-clay);
+  background: var(--project-rose);
 }
 
 .empty-state {

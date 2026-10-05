@@ -235,18 +235,14 @@ export async function checkExtensionWorkflows(browser) {
       await page.setViewportSize({ width: 900, height: 740 });
       await page.goto(origin + '/options.html');
     }
-    await page.locator('#appearance').selectOption('system');
-    await page.emulateMedia({ colorScheme: 'light' });
-    await page.waitForFunction(
-      () => document.documentElement.dataset.theme === 'light',
-    );
-    await page.emulateMedia({ colorScheme: 'dark' });
-    await page.waitForFunction(
-      () => document.documentElement.dataset.theme === 'dark',
+    assert.equal(await page.locator('#appearance option').count(), 2);
+    assert.equal(
+      await page.locator('#appearance option[value="system"]').count(),
+      0,
     );
     assert.deepEqual(errors, []);
     console.log(
-      'PASS extension: concurrent capture/completion, preserved draft, retry, light/dark palettes, saved appearance and device changes',
+      'PASS extension: concurrent capture/completion, preserved draft, retry, light/dark palettes, and saved appearance',
     );
   } finally {
     await context.close();

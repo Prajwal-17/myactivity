@@ -7,7 +7,7 @@ import {
   weekNumber,
   weekStart,
 } from '@/src/lib/dates';
-import type { Task } from '@/src/types';
+import type { Project, Task } from '@/src/types';
 import type { HierarchyTarget } from '@/src/lib/task-hierarchy';
 import { useDroppable } from '@dnd-kit/core';
 import {
@@ -23,6 +23,7 @@ import {
 } from '@/src/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { CompletedTasks } from './CompletedTasks';
+import { ProjectTaskList } from './ProjectTaskList';
 import { TaskComposer } from './TaskComposer';
 import { TaskRow } from './TaskRow';
 import { Button } from './ui/button';
@@ -137,6 +138,8 @@ function SelectedDateList({
   draggable,
   dropHint,
   subtasksExpanded,
+  projects,
+  groupByProject,
 }: {
   date: string;
   tasks: Task[];
@@ -145,6 +148,8 @@ function SelectedDateList({
   draggable: boolean;
   dropHint?: HierarchyTarget | null;
   subtasksExpanded?: boolean;
+  projects: Project[];
+  groupByProject: boolean;
 }) {
   const [adding, setAdding] = useState(false);
   const dayTasks = tasks.filter((task) => !task.done && task.date === date);
@@ -191,24 +196,16 @@ function SelectedDateList({
           />
         </div>
       )}
-      <SortableContext
-        items={dayTasks.map((task) => task.id)}
-        strategy={verticalListSortingStrategy}
-      >
-        <div className="task-list">
-          {dayTasks.map((task) => (
-            <TaskRow
-              key={`${task.id}:${subtasksExpanded ?? 'local'}`}
-              task={task}
-              onEdit={() => onEdit(task)}
-              onComplete={() => onComplete(task)}
-              draggable={draggable}
-              dropHint={dropHint}
-              subtasksExpanded={subtasksExpanded}
-            />
-          ))}
-        </div>
-      </SortableContext>
+      <ProjectTaskList
+        tasks={dayTasks}
+        projects={projects}
+        grouped={groupByProject}
+        onEdit={onEdit}
+        onComplete={onComplete}
+        draggable={draggable}
+        dropHint={dropHint}
+        subtasksExpanded={subtasksExpanded}
+      />
       {!dayTasks.length && !adding && (
         <p className="py-8 text-center text-[13px] text-muted-foreground">
           {active
@@ -232,6 +229,8 @@ export function Upcoming({
   draggable,
   dropHint,
   subtasksExpanded,
+  projects,
+  groupByProject,
 }: {
   selected: string;
   onSelect: (date: string) => void;
@@ -244,6 +243,8 @@ export function Upcoming({
   draggable: boolean;
   dropHint?: HierarchyTarget | null;
   subtasksExpanded?: boolean;
+  projects: Project[];
+  groupByProject: boolean;
 }) {
   const boardRef = useRef<HTMLDivElement>(null);
   const dayButtons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -464,6 +465,8 @@ export function Upcoming({
           draggable={draggable}
           dropHint={dropHint}
           subtasksExpanded={subtasksExpanded}
+          projects={projects}
+          groupByProject={groupByProject}
         />
       )}
       {layout === 'list' && (

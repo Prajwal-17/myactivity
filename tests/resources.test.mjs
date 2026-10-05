@@ -6,7 +6,10 @@ import test from 'node:test';
 import { build } from 'esbuild';
 
 const root = process.cwd();
-const migrationPath = resolve(root, 'drizzle/0000_yellow_malice.sql');
+const migrationPaths = [
+  resolve(root, 'drizzle/0000_yellow_malice.sql'),
+  resolve(root, 'drizzle/0001_cool_pretty_boy.sql'),
+];
 
 async function loadSourceModule(sourcePath) {
   const result = await build({
@@ -79,7 +82,8 @@ class TestD1 {
 async function createDatabase() {
   const database = new DatabaseSync(':memory:');
   database.exec('PRAGMA foreign_keys = ON');
-  database.exec(await readFile(migrationPath, 'utf8'));
+  for (const migrationPath of migrationPaths)
+    database.exec(await readFile(migrationPath, 'utf8'));
   return { database, d1: new TestD1(database) };
 }
 
@@ -124,6 +128,7 @@ test('fresh baseline contains only Better Auth and resource tables', async () =>
       'tasks',
       'user',
       'verification',
+      'weekly_notes',
     ]);
 
     const taskColumns = database
@@ -153,6 +158,37 @@ test('fresh baseline contains only Better Auth and resource tables', async () =>
     assert.equal(attachmentColumns.includes('content'), false);
     assert.equal(attachmentColumns.includes('body'), false);
     assert.equal(attachmentColumns.includes('timezone'), false);
+  } finally {
+    database.close();
+  }
+});
+
+test('weekly plans and reviews persist independently and stay owner-scoped', async () => {
+  const resources = await loadSourceModule('src/app/api/_lib/resources.ts');
+  const { database, d1 } = await createDatabase();
+  try {
+    addUser(database, 'alice', 'alice@example.com');
+    addUser(database, 'bob', 'bob@example.com');
+    const week = '2026-10-05';
+    assert.deepEqual(await resources.findWeeklyNote(d1, 'alice', week), {
+      weekStart: week,
+      plan: '',
+      review: '',
+      updatedAt: null,
+    });
+    await resources.updateWeeklyNote(d1, 'alice', week, {
+      plan: '# Ship the release',
+    });
+    await resources.updateWeeklyNote(d1, 'alice', week, {
+      review: '- Kept the scope tight',
+    });
+    const saved = await resources.findWeeklyNote(d1, 'alice', week);
+    assert.equal(saved.plan, '# Ship the release');
+    assert.equal(saved.review, '- Kept the scope tight');
+    assert.equal(
+      await resources.findWeeklyNote(d1, 'bob', week).then((note) => note.plan),
+      '',
+    );
   } finally {
     database.close();
   }

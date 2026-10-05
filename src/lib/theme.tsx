@@ -9,14 +9,14 @@ import {
 } from 'react';
 import { themeStorageKey as storageKey } from './theme-script';
 
-export type ThemePreference = 'light' | 'dark' | 'system';
-let memoryPreference: ThemePreference = 'system';
+export type ThemePreference = 'light' | 'dark';
+let memoryPreference: ThemePreference = 'dark';
 const changeEvent = 'todo-theme-change';
 
 function getPreference(): ThemePreference {
   try {
     const saved = localStorage.getItem(storageKey);
-    return saved === 'light' || saved === 'dark' ? saved : 'system';
+    return saved === 'light' || saved === 'dark' ? saved : 'dark';
   } catch {
     return memoryPreference;
   }
@@ -44,9 +44,9 @@ function setPreference(next: ThemePreference) {
   window.dispatchEvent(new Event(changeEvent));
 }
 
-const serverPreference = (): ThemePreference => 'system';
+const serverPreference = (): ThemePreference => 'dark';
 const ThemeContext = createContext({
-  preference: 'system' as ThemePreference,
+  preference: 'dark' as ThemePreference,
   setPreference,
 });
 
@@ -57,21 +57,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     serverPreference,
   );
   useEffect(() => {
-    const media = matchMedia('(prefers-color-scheme: dark)');
-    const apply = () => {
-      // Read the current preference even on the first hydration effect.
-      const current = getPreference();
-      const dark =
-        current === 'dark' || (current === 'system' && media.matches);
-      document.documentElement.classList.toggle('dark', dark);
-      document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
-      document
-        .querySelector('meta[name="theme-color"]')
-        ?.setAttribute('content', dark ? '#151512' : '#f7f7f5');
-    };
-    apply();
-    media.addEventListener('change', apply);
-    return () => media.removeEventListener('change', apply);
+    const dark = preference === 'dark';
+    document.documentElement.classList.toggle('dark', dark);
+    document.documentElement.style.colorScheme = preference;
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', dark ? '#121114' : '#f8f7fa');
   }, [preference]);
   return (
     <ThemeContext.Provider value={{ preference, setPreference }}>

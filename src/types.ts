@@ -45,6 +45,13 @@ export const taskPatchSchema = taskFieldsSchema
   .partial()
   .strict();
 
+export const weeklyNotePatchSchema = z
+  .object({
+    plan: z.string().max(10000).optional(),
+    review: z.string().max(10000).optional(),
+  })
+  .strict();
+
 export type Project = {
   id: string;
   name: string;
@@ -84,6 +91,12 @@ export type Task = TaskViewFields & {
 };
 
 export type Workspace = { projects: Project[]; tasks: Task[] };
+export type WeeklyNote = {
+  weekStart: string;
+  plan: string;
+  review: string;
+  updatedAt: string | null;
+};
 export type User = { id: string; email: string };
 export type View = 'inbox' | 'today' | 'upcoming' | `project:${string}`;
 export type Attachment = {

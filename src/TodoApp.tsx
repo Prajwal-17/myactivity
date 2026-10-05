@@ -25,14 +25,9 @@ import {
   type DragEndEvent,
   type DragMoveEvent,
 } from '@dnd-kit/core';
-import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
+import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import {
   Archive,
-  ArrowDownAZ,
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
   CalendarCheck,
@@ -41,6 +36,7 @@ import {
   ChevronRight,
   SquareCheck,
   Columns3,
+  Folders,
   Hash,
   Inbox,
   Keyboard,
@@ -51,7 +47,6 @@ import {
   PanelLeftOpen,
   Pencil,
   Plus,
-  SlidersHorizontal,
   Trash2,
   UserRound,
 } from '@/src/components/ui/icons';
@@ -73,11 +68,12 @@ import { MobileNavigation } from './components/MobileNavigation';
 import { MobileSearchScreen } from './components/MobileSearchScreen';
 import { Navigation } from './components/Navigation';
 import { ProjectEditor } from './components/ProjectEditor';
+import { ProjectTaskList } from './components/ProjectTaskList';
 import { SyncStatus } from './components/SyncStatus';
 import { TaskEditor } from './components/TaskEditor';
 import { TaskComposer } from './components/TaskComposer';
-import { TaskRow } from './components/TaskRow';
 import { ThemeControl } from './components/ThemeControl';
+import { WeeklyNotes } from './components/WeeklyNotes';
 import { Button } from './components/ui/button';
 import {
   Tooltip,
@@ -86,7 +82,7 @@ import {
 } from './components/ui/tooltip';
 import { Upcoming } from './components/Upcoming';
 import { completionTimestamp } from './lib/completion';
-import { dateLabel, dayKey, weekNumber } from './lib/dates';
+import { dateLabel, dayKey, weekNumber, weekStart } from './lib/dates';
 import {
   moveTaskHierarchy,
   type HierarchySource,
@@ -158,7 +154,7 @@ export default function App() {
     null,
   );
   const [deleteProject, setDeleteProject] = useState<Project | null>(null);
-  const [sort, setSort] = useState('manual');
+  const [groupByProject, setGroupByProject] = useState(false);
   const [subtasksExpanded, setSubtasksExpanded] = useState(true);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [draggingTitle, setDraggingTitle] = useState<string | null>(null);
@@ -197,23 +193,26 @@ export default function App() {
     }),
   );
   const collisionDetection: CollisionDetection = (args) => {
+    const droppableContainers = args.droppableContainers.filter(
+      (container) => container.id !== args.active.id,
+    );
     if (args.pointerCoordinates) {
       const hits = pointerWithin({
         ...args,
-        droppableContainers: args.droppableContainers.filter(
-          (c) => c.id !== args.active.id,
-        ),
+        droppableContainers,
       });
-      const subtask = hits.find(
-        (hit) =>
-          args.droppableContainers.find((container) => container.id === hit.id)
-            ?.data.current?.kind === 'subtask',
-      );
-      return subtask ? [subtask] : hits;
+      for (const kind of ['subtask', 'task', 'project', 'board', 'date']) {
+        const preferred = hits.find(
+          (hit) =>
+            droppableContainers.find((container) => container.id === hit.id)
+              ?.data.current?.kind === kind,
+        );
+        if (preferred) return [preferred];
+      }
     }
     return closestCenter({
       ...args,
-      droppableContainers: args.droppableContainers.filter(
+      droppableContainers: droppableContainers.filter(
         (c) =>
           c.data.current?.kind === 'task' ||
           c.data.current?.kind === 'subtask' ||
@@ -448,9 +447,7 @@ export default function App() {
         ? !!task.date && task.date <= dayKey()
         : task.date === selectedDate;
   }
-  const filtered = tasks
-    .filter((task) => !task.done && inView(task))
-    .sort((a, b) => (sort === 'title' ? a.title.localeCompare(b.title) : 0));
+  const filtered = tasks.filter((task) => !task.done && inView(task));
   const completed = tasks
     .filter((task) => task.done && inView(task))
     .sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
@@ -458,6 +455,9 @@ export default function App() {
     !showBoard &&
     (view !== 'upcoming' || upcomingLayout === 'list') &&
     [...filtered, ...completed].some((task) => task.subtasks.length > 0);
+  const canGroupByProject =
+    view === 'today' || (view === 'upcoming' && upcomingLayout === 'list');
+  const groupingActive = canGroupByProject && groupByProject;
   const results = tasks
     .filter((t) =>
       `${t.title} ${t.notes} ${projects.find((p) => p.id === t.projectId)?.name || ''}`
@@ -550,6 +550,30 @@ export default function App() {
             ? 'done'
             : 'todo'
           : null;
+    if (groupingActive && dragged) {
+      const overProject = over.data.current?.kind === 'project';
+      const hasProjectTarget = overProject || Boolean(target);
+      const projectId = overProject
+        ? (over.data.current?.projectId as string | null)
+        : target?.projectId;
+      if (
+        hasProjectTarget &&
+        projectId !== undefined &&
+        projectId !== dragged.projectId
+      ) {
+        const date =
+          view === 'upcoming'
+            ? over.data.current?.kind === 'date'
+              ? String(over.data.current.date)
+              : target?.date
+            : undefined;
+        await store.updateTask(dragged.id, {
+          projectId,
+          ...(date ? { date } : {}),
+        });
+        return;
+      }
+    }
     if (view === 'upcoming' && dragged) {
       const date =
         over.data.current?.kind === 'date'
@@ -558,10 +582,15 @@ export default function App() {
       if (date) {
         if (date !== dragged.date) {
           await store.updateTask(dragged.id, { date });
-        } else if (target && dragged.id !== target.id && sort === 'manual') {
+        } else if (target && dragged.id !== target.id) {
           await store.reorderTasks(
             tasks
-              .filter((task) => !task.done && task.date === date)
+              .filter(
+                (task) =>
+                  !task.done &&
+                  task.date === date &&
+                  (!groupingActive || task.projectId === dragged.projectId),
+              )
               .map((task) => task.id),
             dragged.id,
             target.id,
@@ -601,7 +630,11 @@ export default function App() {
     } else if (dragged && active.id !== over.id) {
       if (
         await store.reorderTasks(
-          filtered.map((t) => t.id),
+          filtered
+            .filter(
+              (task) => !groupingActive || task.projectId === dragged.projectId,
+            )
+            .map((t) => t.id),
           String(active.id),
           String(over.id),
         )
@@ -760,6 +793,13 @@ export default function App() {
                       <ViewIcon size={26} strokeWidth={1.6} />
                     </span>
                     <h1>{title}</h1>
+                    {view === 'upcoming' && (
+                      <WeeklyNotes
+                        key={weekStart(selectedDate)}
+                        weekStart={weekStart(selectedDate)}
+                        weekLabel={`Week ${weekNumber(selectedDate)}`}
+                      />
+                    )}
                   </div>
                   <div className="page-controls flex items-center gap-[8px] shrink-[0]">
                     <ThemeControl />
@@ -782,20 +822,19 @@ export default function App() {
                           <Dropdown.DropdownMenuLabel className="text-[11px] text-muted-foreground">
                             View
                           </Dropdown.DropdownMenuLabel>
-                          <MenuItem onSelect={() => setSort('manual')}>
-                            <Layers size={15} />
-                            Manual order
-                            {sort === 'manual' && (
-                              <Check size={14} className="ml-auto" />
-                            )}
-                          </MenuItem>
-                          <MenuItem onSelect={() => setSort('title')}>
-                            <ArrowDownAZ size={15} />
-                            Alphabetical
-                            {sort === 'title' && (
-                              <Check size={14} className="ml-auto" />
-                            )}
-                          </MenuItem>
+                          {canGroupByProject && (
+                            <MenuItem
+                              onSelect={() =>
+                                setGroupByProject((grouped) => !grouped)
+                              }
+                            >
+                              <Folders size={15} />
+                              Group by project
+                              {groupByProject && (
+                                <Check size={14} className="ml-auto" />
+                              )}
+                            </MenuItem>
+                          )}
                           {view === 'upcoming' && (
                             <>
                               <Dropdown.DropdownMenuSeparator />
@@ -951,40 +990,19 @@ export default function App() {
                         )}
                       </Button>
                     )}
-                    {!mobile && (
-                      <Dropdown.DropdownMenu modal={false}>
-                        <Dropdown.DropdownMenuTrigger
-                          className="display-button flex items-center gap-[7px] text-[12px] p-[7px_10px] [border:1px_solid_var(--border)] rounded-[7px] text-muted-foreground bg-[var(--card)] [&:hover]:text-foreground [&:hover]:bg-[var(--secondary)] max-[390px]:[&_span]:hidden"
-                          aria-label="Display options"
-                        >
-                          <SlidersHorizontal size={15} />
-                          <span>Display</span>
-                        </Dropdown.DropdownMenuTrigger>
-
-                        <Dropdown.DropdownMenuContent
-                          className="dropdown-menu"
-                          sideOffset={8}
-                          align="end"
-                        >
-                          <Dropdown.DropdownMenuLabel className="menu-label text-[11px] text-muted-foreground font-[500]">
-                            Sort tasks
-                          </Dropdown.DropdownMenuLabel>
-                          <MenuItem onSelect={() => setSort('manual')}>
-                            <Layers size={15} />
-                            Manual order
-                            {sort === 'manual' && (
-                              <Check size={14} className="menu-check ml-auto" />
-                            )}
-                          </MenuItem>
-                          <MenuItem onSelect={() => setSort('title')}>
-                            <ArrowDownAZ size={15} />
-                            Alphabetical
-                            {sort === 'title' && (
-                              <Check size={14} className="menu-check ml-auto" />
-                            )}
-                          </MenuItem>
-                        </Dropdown.DropdownMenuContent>
-                      </Dropdown.DropdownMenu>
+                    {!mobile && canGroupByProject && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className={`h-8 gap-1.5 rounded-[7px] px-2.5 text-[12px] shadow-none ${groupByProject ? 'border-[var(--primary-text)] bg-[var(--primary-soft)] text-[var(--primary-text)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary-text)]' : 'border-border bg-card text-muted-foreground'}`}
+                        aria-label="Group tasks by project"
+                        aria-pressed={groupByProject}
+                        onClick={() => setGroupByProject((grouped) => !grouped)}
+                      >
+                        <Folders size={15} />
+                        <span>Group by project</span>
+                      </Button>
                     )}
                     {!mobile && currentProject && (
                       <Dropdown.DropdownMenu modal={false}>
@@ -1045,20 +1063,18 @@ export default function App() {
                     onSelect={setSelectedDate}
                     layout={upcomingLayout}
                     onLayoutChange={setUpcomingLayout}
-                    tasks={tasks
-                      .filter(
-                        (task) =>
-                          !projects.find(
-                            (project) => project.id === task.projectId,
-                          )?.archived,
-                      )
-                      .sort((a, b) =>
-                        sort === 'title' ? a.title.localeCompare(b.title) : 0,
-                      )}
+                    tasks={tasks.filter(
+                      (task) =>
+                        !projects.find(
+                          (project) => project.id === task.projectId,
+                        )?.archived,
+                    )}
                     completedTasks={completed}
+                    projects={projects}
+                    groupByProject={groupByProject}
                     onEdit={(task) => setEditor({ task })}
                     onComplete={complete}
-                    draggable={sort === 'manual'}
+                    draggable
                     dropHint={dropHint}
                     subtasksExpanded={subtasksExpanded}
                   />
@@ -1083,24 +1099,16 @@ export default function App() {
                         </Badge>
                       </h2>
                     </div>
-                    <SortableContext
-                      items={filtered.map((t) => t.id)}
-                      strategy={verticalListSortingStrategy}
-                    >
-                      <div className="task-list">
-                        {filtered.map((task) => (
-                          <TaskRow
-                            key={`${task.id}:${subtasksExpanded}`}
-                            task={task}
-                            onEdit={() => setEditor({ task })}
-                            onComplete={() => complete(task)}
-                            draggable={sort === 'manual'}
-                            dropHint={dropHint}
-                            subtasksExpanded={subtasksExpanded}
-                          />
-                        ))}
-                      </div>
-                    </SortableContext>
+                    <ProjectTaskList
+                      tasks={filtered}
+                      projects={projects}
+                      grouped={groupingActive}
+                      onEdit={(task) => setEditor({ task })}
+                      onComplete={complete}
+                      draggable
+                      dropHint={dropHint}
+                      subtasksExpanded={subtasksExpanded}
+                    />
                     {!filtered.length && !inlineAdd && (
                       <div className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]">
                         <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-[color:var(--primary-text)] bg-[var(--primary-soft)] rounded-[17px] mb-[17px]">

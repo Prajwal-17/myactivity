@@ -12,6 +12,7 @@ import type { HierarchyTarget } from '@/src/lib/task-hierarchy';
 import { useStore } from '@/src/store';
 import type { Task } from '@/src/types';
 import { useSortable } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
 import { motion } from 'motion/react';
 import {
   ChevronDown,
@@ -22,7 +23,7 @@ import {
   Plus,
   X,
 } from '@/src/components/ui/icons';
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { DropIndicator } from './DropIndicator';
 import { SubtaskList } from './SubtaskList';
 import { TaskActions } from './TaskActions';
@@ -38,6 +39,7 @@ export function TaskRow({
   dropHint = null,
   className = '',
   subtasksExpanded,
+  hideProject = false,
 }: {
   task: Task;
   onEdit: () => void;
@@ -48,6 +50,7 @@ export function TaskRow({
   dropHint?: HierarchyTarget | null;
   className?: string;
   subtasksExpanded?: boolean;
+  hideProject?: boolean;
 }) {
   const { projects, updateTask } = useStore();
   const project = projects.find((p) => p.id === task.projectId);
@@ -82,19 +85,19 @@ export function TaskRow({
   const subtaskDropInsets = compact
     ? '[--subtask-drop-left:-54px] [--subtask-drop-right:-32px] max-[760px]:[--subtask-drop-left:-48px] max-[760px]:[--subtask-drop-right:-29px]'
     : '[--subtask-drop-left:-54px] [--subtask-drop-right:-32px] max-[760px]:[--subtask-drop-left:-46px] max-[760px]:[--subtask-drop-right:-29px]';
-  const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } =
-    useSortable({
-      id: task.id,
-      disabled: !draggable || completing,
-      data: { kind: 'task', title: task.title },
-    });
-  // Let parent-row surfaces start a drag while controls and scrollable children
-  // retain their own click, selection, and touch-scrolling behavior.
-  const canDragFrom = (event: SyntheticEvent) =>
-    draggable &&
-    !completing &&
-    event.target instanceof Element &&
-    !event.target.closest('[data-no-drag]');
+  const {
+    attributes,
+    listeners,
+    setNodeRef,
+    setActivatorNodeRef,
+    transform,
+    transition,
+    isDragging,
+  } = useSortable({
+    id: task.id,
+    disabled: !draggable || completing,
+    data: { kind: 'task', title: task.title },
+  });
   async function addQuickSubtask() {
     const title = quickSubtask.trim();
     if (!title) return;
@@ -121,15 +124,13 @@ export function TaskRow({
     <Collapsible open={expanded} onOpenChange={setExpanded} asChild>
       <motion.div
         ref={setNodeRef}
-        style={{ opacity: isDragging ? 0.3 : 1 }}
+        style={{
+          transform: CSS.Transform.toString(transform),
+          transition,
+          opacity: isDragging ? 0.3 : 1,
+        }}
         data-task-id={task.id}
         className={`sortable-task relative ${className} ${subtaskDropInsets} ${draggable ? 'task-draggable [&_.task-main]:[user-select:none] [&_.task-main]:[-webkit-touch-callout:none]' : ''}`}
-        onMouseDown={(event) => {
-          if (canDragFrom(event)) listeners?.onMouseDown?.(event);
-        }}
-        onTouchStart={(event) => {
-          if (canDragFrom(event)) listeners?.onTouchStart?.(event);
-        }}
       >
         {line && <DropIndicator edge={line} />}
         <div
@@ -166,13 +167,11 @@ export function TaskRow({
               <Button
                 ref={setActivatorNodeRef}
                 {...(draggable ? attributes : {})}
-                onKeyDown={(event) => {
-                  if (draggable) listeners?.onKeyDown?.(event);
-                }}
+                {...(draggable ? listeners : {})}
                 aria-label={`Task: ${task.title}`}
                 variant="ghost"
                 style={{ cursor: isDragging ? 'grabbing' : undefined }}
-                className="task-main h-auto min-h-7 min-w-0 flex-1 justify-start gap-1.5 whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent hover:text-[var(--primary-text)]"
+                className={`task-main h-auto min-h-7 min-w-0 flex-1 justify-start gap-1.5 whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent hover:text-[var(--primary-text)] [touch-action:pan-y] ${draggable ? 'active:cursor-grabbing' : ''}`}
                 onClick={() => {
                   if (!isDragging) onEdit();
                 }}
@@ -194,19 +193,20 @@ export function TaskRow({
                     {task.time ? ` · ${formatTime(task.time)}` : ''}
                   </span>
                 )}
-                {project ? (
-                  <span
-                    className={`project-tag inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-7 text-muted-foreground max-[760px]:max-w-24 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3 ${projectText[project.color as keyof typeof projectText] || ''}`}
-                  >
-                    <Hash size={12} />
-                    {project.name}
-                  </span>
-                ) : (
-                  <span className="project-tag inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-7 text-muted-foreground max-[760px]:max-w-24 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3 ">
-                    <Inbox size={12} />
-                    Someday
-                  </span>
-                )}
+                {!hideProject &&
+                  (project ? (
+                    <span
+                      className={`project-tag inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-7 text-muted-foreground max-[760px]:max-w-24 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3 ${projectText[project.color as keyof typeof projectText] || ''}`}
+                    >
+                      <Hash size={12} />
+                      {project.name}
+                    </span>
+                  ) : (
+                    <span className="project-tag inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-7 text-muted-foreground max-[760px]:max-w-24 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3 ">
+                      <Inbox size={12} />
+                      Someday
+                    </span>
+                  ))}
                 {board && task.subtasks.length > 0 && (
                   <span
                     className="inline-flex shrink-0 items-center gap-1 text-[12px] leading-7 text-muted-foreground [&_svg]:size-3"

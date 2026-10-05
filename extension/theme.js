@@ -1,10 +1,7 @@
-const media = matchMedia('(prefers-color-scheme: dark)');
-let preference = 'system';
+let preference = 'dark';
 
 function applyTheme() {
-  const dark =
-    preference === 'dark' || (preference === 'system' && media.matches);
-  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  document.documentElement.dataset.theme = preference;
   const select = document.getElementById('appearance');
   if (select) select.value = preference;
 }
@@ -15,13 +12,12 @@ async function loadTheme() {
     if (stored.theme === 'light' || stored.theme === 'dark')
       preference = stored.theme;
   } catch {
-    /* Use device appearance if storage is unavailable. */
+    /* Keep the original dark appearance if storage is unavailable. */
   }
   applyTheme();
 }
 
 applyTheme();
-media.addEventListener('change', applyTheme);
 void loadTheme();
 document.addEventListener('DOMContentLoaded', () => {
   applyTheme();
@@ -40,6 +36,6 @@ document.addEventListener('DOMContentLoaded', () => {
 chrome.storage.onChanged?.addListener((changes, area) => {
   if (area !== 'local' || !changes.theme) return;
   const value = changes.theme.newValue;
-  preference = value === 'light' || value === 'dark' ? value : 'system';
+  preference = value === 'light' || value === 'dark' ? value : 'dark';
   applyTheme();
 });

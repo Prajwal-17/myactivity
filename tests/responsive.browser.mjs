@@ -45,7 +45,7 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
       }),
       task('project-task', 'Ship the profile screen', 4096, {
         projectId: 'project',
-        date: '2026-09-28',
+        date: '2026-09-25',
       }),
       task('project-child', 'Check keyboard navigation', 0, {
         projectId: 'project',
@@ -84,6 +84,19 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
             ],
           },
         });
+      if (path.startsWith('/api/weeks/')) {
+        const weekStart = path.split('/').at(-1);
+        return route.fulfill({
+          json: {
+            weeklyNote: {
+              weekStart,
+              plan: '',
+              review: '',
+              updatedAt: null,
+            },
+          },
+        });
+      }
       if (method === 'GET')
         return route.fulfill({
           json: path.endsWith('/attachments') ? { attachments: [] } : { tasks },
@@ -362,6 +375,28 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
           .getByRole('button', { name: 'Week 39', exact: true })
           .click();
       await screenshot(width > 760 ? 'desktop-week' : 'mobile-week');
+      if (width > 760)
+        await page
+          .getByRole('button', {
+            name: 'Group tasks by project',
+            exact: true,
+          })
+          .click();
+      else {
+        await page
+          .getByRole('button', { name: 'More page options', exact: true })
+          .click();
+        await page
+          .getByRole('menuitem', { name: 'Group by project', exact: true })
+          .click();
+      }
+      await page
+        .locator('section[aria-label="Personal workspace tasks"]')
+        .waitFor();
+      await page.locator('section[aria-label="Someday tasks"]').waitFor();
+      await screenshot(
+        width > 760 ? 'desktop-week-grouped' : 'mobile-week-grouped',
+      );
       assert.deepEqual(errors, []);
       console.log(`Responsive workflows passed at ${width}px`);
     } finally {

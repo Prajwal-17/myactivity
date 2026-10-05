@@ -1,4 +1,4 @@
-import type { TaskResource } from '@/src/types';
+import type { TaskResource, WeeklyNote } from '@/src/types';
 import { ApiError } from './http';
 
 export type ProjectResource = {
@@ -414,4 +414,39 @@ export async function deleteProject(
 
 export function nowIso() {
   return new Date().toISOString();
+}
+
+export async function findWeeklyNote(
+  db: D1Database,
+  userId: string,
+  weekStart: string,
+): Promise<WeeklyNote> {
+  const note = await db
+    .prepare(
+      'SELECT week_start AS weekStart, plan, review, updated_at AS updatedAt FROM weekly_notes WHERE user_id = ? AND week_start = ?',
+    )
+    .bind(userId, weekStart)
+    .first<WeeklyNote>();
+  return note ?? { weekStart, plan: '', review: '', updatedAt: null };
+}
+
+export async function updateWeeklyNote(
+  db: D1Database,
+  userId: string,
+  weekStart: string,
+  patch: { plan?: string; review?: string },
+) {
+  const now = nowIso();
+  const plan = patch.plan ?? '';
+  const review = patch.review ?? '';
+  const update = patch.plan !== undefined ? 'plan' : 'review';
+  await db
+    .prepare(
+      `INSERT INTO weekly_notes (user_id, week_start, plan, review, created_at, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?)
+       ON CONFLICT(user_id, week_start) DO UPDATE SET ${update} = excluded.${update}, updated_at = excluded.updated_at`,
+    )
+    .bind(userId, weekStart, plan, review, now, now)
+    .run();
+  return findWeeklyNote(db, userId, weekStart);
 }

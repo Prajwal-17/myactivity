@@ -61,6 +61,7 @@ async function fixture(width, height, options = {}) {
     ],
     attachments: [],
     writes: [],
+    weeklyNotes: {},
     failNext: false,
   };
   await page.route('**/api/**', async (route) => {
@@ -77,6 +78,20 @@ async function fixture(width, height, options = {}) {
       });
     if (path === '/api/projects')
       return route.fulfill({ json: { projects: [] } });
+    if (path.startsWith('/api/weeks/')) {
+      const weekStart = path.split('/').at(-1);
+      const note = state.weeklyNotes[weekStart] || {
+        weekStart,
+        plan: '',
+        review: '',
+        updatedAt: null,
+      };
+      if (method === 'PATCH') {
+        Object.assign(note, request.postDataJSON(), { updatedAt: stamp });
+        state.weeklyNotes[weekStart] = note;
+      }
+      return route.fulfill({ json: { weeklyNote: note } });
+    }
     if (path.endsWith('/download'))
       return route.fulfill({
         contentType: 'image/png',
