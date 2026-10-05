@@ -1,20 +1,28 @@
+@font-face {
+  font-family: 'Geist Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/geist-latin-wght-normal.woff2') format('woff2');
+}
+
 :root {
   color-scheme: dark;
-  --bg: #1b1a19;
-  --surface: #242220;
-  --surface-raised: #2b2927;
-  --surface-quiet: #211f1e;
-  --line: #393633;
-  --line-strong: #514c48;
-  --text: #f2eee9;
-  --muted: #a49d96;
-  --subtle: #746e68;
-  --ember: #e3773b;
-  --ember-text: #f0a16f;
-  --ember-soft: #452b20;
-  --danger: #ed8b78;
+  --bg: oklch(0.16 0.004 285);
+  --surface: oklch(0.215 0.006 285);
+  --surface-raised: oklch(0.24 0.007 285);
+  --surface-quiet: oklch(0.185 0.006 285);
+  --line: oklch(0.29 0.008 285);
+  --line-strong: oklch(0.56 0.012 285);
+  --text: oklch(0.96 0.003 285);
+  --muted: oklch(0.75 0.008 285);
+  --subtle: oklch(0.72 0.008 285);
+  --primary: oklch(0.94 0.004 285);
+  --primary-text: oklch(0.8 0.095 285);
+  --primary-soft: oklch(0.285 0.025 285);
+  --danger: #f3a598;
   font-family:
-    Inter,
+    'Geist Variable',
     ui-sans-serif,
     system-ui,
     -apple-system,
@@ -63,7 +71,7 @@ select {
 button:focus-visible,
 input:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--ember-text);
+  outline: 2px solid var(--primary-text);
   outline-offset: 2px;
 }
 
@@ -74,9 +82,7 @@ select:focus-visible {
 .shell {
   min-height: 560px;
   padding: 18px 18px 15px;
-  background:
-    linear-gradient(180deg, rgba(227, 119, 59, 0.045), transparent 150px),
-    var(--bg);
+  background: var(--bg);
 }
 
 .topbar {
@@ -111,7 +117,7 @@ select:focus-visible {
   height: 29px;
   padding-left: 7px;
   border-radius: 8px;
-  background: var(--ember);
+  background: var(--primary);
   transform: rotate(-3deg);
 }
 
@@ -120,7 +126,7 @@ select:focus-visible {
   width: 15px;
   height: 2px;
   border-radius: 3px;
-  background: #fff8f2;
+  background: oklch(0.19 0.006 285);
 }
 
 .brand-mark i:nth-child(2) {
@@ -139,7 +145,7 @@ select:focus-visible {
 }
 
 .brand-dot {
-  color: var(--ember-text);
+  color: var(--primary-text);
 }
 
 .brand-caption,
@@ -174,8 +180,8 @@ select:focus-visible {
 }
 
 .connection.is-syncing .connection-dot {
-  background: var(--ember);
-  box-shadow: 0 0 0 3px rgba(227, 119, 59, 0.12);
+  background: var(--primary);
+  box-shadow: 0 0 0 3px oklch(0.8 0.095 285 / 0.12);
 }
 
 .connection.is-error .connection-dot {
@@ -269,15 +275,15 @@ select:focus-visible {
   width: 31px;
   height: 31px;
   border-radius: 7px;
-  background: var(--ember);
-  color: #fff8f2;
+  background: var(--primary);
+  color: oklch(0.19 0.006 285);
   transition:
     background 140ms ease,
     transform 140ms ease;
 }
 
 .add-button:hover {
-  background: #ec8647;
+  background: oklch(0.99 0.001 285);
 }
 
 .add-button:active {
@@ -340,8 +346,8 @@ select {
 }
 
 select option {
-  color: #f2eee9;
-  background: #242220;
+  color: oklch(0.96 0.003 285);
+  background: oklch(0.215 0.006 285);
 }
 
 .view-bar {
@@ -370,8 +376,8 @@ select option {
 }
 
 .view-tab.is-active {
-  background: var(--ember-soft);
-  color: var(--ember-text);
+  background: var(--primary-soft);
+  color: var(--primary-text);
 }
 
 .view-tab span {
@@ -395,11 +401,6 @@ select option {
   justify-content: space-between;
   padding-bottom: 8px;
   border-bottom: 1px solid var(--line);
-}
-
-.section-kicker {
-  margin-bottom: 1px;
-  line-height: 1.1;
 }
 
 h2 {
@@ -427,7 +428,7 @@ h2 {
   grid-template-columns: 20px minmax(0, 1fr);
   gap: 10px;
   padding: 12px 2px 11px;
-  border-bottom: 1px solid rgba(57, 54, 51, 0.7);
+  border-bottom: 1px solid var(--line);
 }
 
 .task-item:last-child {
@@ -444,7 +445,7 @@ h2 {
   border: 1px solid var(--line-strong);
   border-radius: 50%;
   background: transparent;
-  color: #fff8f2;
+  color: oklch(0.19 0.006 285);
   transition:
     background 140ms ease,
     border-color 140ms ease,
@@ -452,8 +453,8 @@ h2 {
 }
 
 .task-check:hover {
-  border-color: var(--ember-text);
-  background: var(--ember-soft);
+  border-color: var(--primary-text);
+  background: var(--primary-soft);
 }
 
 .task-check:active {
@@ -489,7 +490,7 @@ h2 {
 }
 
 .task-title:hover {
-  color: var(--ember-text);
+  color: var(--primary-text);
 }
 
 .task-meta {
@@ -519,7 +520,7 @@ h2 {
 }
 
 .task-due.is-today {
-  color: var(--ember-text);
+  color: var(--primary-text);
 }
 
 .project-dot {
@@ -599,12 +600,12 @@ h2 {
   gap: 7px;
   padding: 0;
   background: transparent;
-  color: var(--ember-text);
+  color: var(--primary-text);
   font-size: 11px;
 }
 
 .open-planner:hover {
-  color: #f4b184;
+  color: oklch(0.99 0.001 285);
 }
 
 .open-planner svg {
@@ -675,15 +676,19 @@ kbd {
   border: 1px solid var(--line-strong);
   border-radius: 11px;
   background: var(--surface);
-  color: var(--ember-text);
-  font-size: 17px;
+  color: var(--primary-text);
+}
+
+.state-glyph svg {
+  width: 20px;
+  height: 20px;
 }
 
 .spinner {
   width: 22px;
   height: 22px;
   border: 2px solid var(--line-strong);
-  border-top-color: var(--ember);
+  border-top-color: var(--primary);
   border-radius: 50%;
   animation: spin 800ms linear infinite;
 }
@@ -703,12 +708,12 @@ kbd {
 }
 
 .primary-button {
-  background: var(--ember);
-  color: #fff8f2;
+  background: var(--primary);
+  color: oklch(0.19 0.006 285);
 }
 
 .primary-button:hover {
-  background: #ec8647;
+  background: oklch(0.99 0.001 285);
 }
 
 .quiet-button {
@@ -742,4 +747,9 @@ kbd {
     animation-duration: 0.01ms !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+.empty-mark svg {
+  width: 18px;
+  height: 18px;
 }

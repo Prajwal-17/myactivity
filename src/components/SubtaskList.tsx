@@ -142,7 +142,7 @@ function Row({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-8 shrink-0 text-muted-foreground/60 opacity-0 hover:text-destructive group-hover/subtask:opacity-100 focus-visible:opacity-100 max-[760px]:size-9 max-[760px]:opacity-100"
+          className="size-8 shrink-0 text-muted-foreground/60 opacity-0 hover:text-destructive-foreground group-hover/subtask:opacity-100 focus-visible:opacity-100 max-[760px]:size-9 max-[760px]:opacity-100"
           aria-label={`Delete subtask: ${item.title}`}
           disabled={disabled}
           onClick={onDelete}

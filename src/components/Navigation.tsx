@@ -56,7 +56,7 @@ export function Navigation({
     tasks,
     view,
     setView,
-    busy,
+    pendingCount,
     user,
     logout,
   } = useStore();
@@ -74,7 +74,7 @@ export function Navigation({
   const compact = collapsed && !mobile;
   const currentWeek = weekNumber(dayKey());
   const navItemClass =
-    'nav-item relative flex h-9 min-h-9 w-full items-center justify-start gap-2.5 rounded-md px-2.5 text-left text-[14px] font-[450] text-[color:var(--sidebar-foreground)] hover:bg-[var(--accent)] hover:text-foreground [&.active]:bg-[var(--accent)] [&.active]:font-[550] [&.active]:text-foreground [&.active]:before:absolute [&.active]:before:left-0 [&.active]:before:top-1/2 [&.active]:before:h-4 [&.active]:before:w-0.5 [&.active]:before:-translate-y-1/2 [&.active]:before:rounded-full [&.active]:before:bg-[var(--primary-text)] [&_>_span:first-of-type]:min-w-0 [&_>_span:first-of-type]:flex-1 [&_>_span:first-of-type]:truncate';
+    'nav-item relative flex h-9 min-h-9 w-full items-center justify-start gap-2.5 rounded-md px-2.5 text-left text-[14px] font-[450] text-[color:var(--sidebar-foreground)] hover:bg-[var(--accent)] hover:text-foreground [&.active]:bg-[var(--accent)] [&.active]:font-[550] [&.active]:text-foreground [&_>_span:first-of-type]:min-w-0 [&_>_span:first-of-type]:flex-1 [&_>_span:first-of-type]:truncate';
   useEffect(() => {
     const element = projectRegion.current;
     if (!element) return;
@@ -243,7 +243,7 @@ export function Navigation({
                 key={project.id}
                 id={project.id}
                 projectId={project.id}
-                className={`project-nav-row relative rounded-md [&.active_.nav-item]:bg-[var(--accent)] [&.active_.nav-item]:font-[550] [&.active_.nav-item]:text-foreground [&.active_.nav-item]:before:absolute [&.active_.nav-item]:before:left-0 [&.active_.nav-item]:before:top-1/2 [&.active_.nav-item]:before:h-4 [&.active_.nav-item]:before:w-0.5 [&.active_.nav-item]:before:-translate-y-1/2 [&.active_.nav-item]:before:rounded-full [&.active_.nav-item]:before:bg-[var(--primary-text)] [&.active_.project-edit]:bg-[var(--accent)] [&:focus-within_.nav-count]:text-foreground [&:hover_.nav-count]:text-foreground ${view === `project:${project.id}` ? 'active [&_.nav-count]:text-muted-foreground' : ''}`}
+                className={`project-nav-row relative rounded-md [&.active_.nav-item]:bg-[var(--accent)] [&.active_.nav-item]:font-[550] [&.active_.nav-item]:text-foreground [&.active_.project-edit]:bg-[var(--accent)] [&:focus-within_.nav-count]:text-foreground [&:hover_.nav-count]:text-foreground ${view === `project:${project.id}` ? 'active [&_.nav-count]:text-muted-foreground' : ''}`}
               >
                 <Button
                   variant="ghost"
@@ -376,7 +376,7 @@ export function Navigation({
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              disabled={busy}
+              disabled={pendingCount > 0}
               onSelect={() => void logout()}
               className="text-[14px]"
             >

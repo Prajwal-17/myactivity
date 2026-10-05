@@ -8,6 +8,13 @@ import {
   request,
 } from './lib/query';
 import { reorderVisibleTasks } from './lib/task-order';
+import { persistWorkspaceChange } from './lib/workspace-persistence';
+import {
+  applyWorkspaceChange,
+  normalizeOrder,
+  workspaceChange,
+  WorkspaceSync,
+} from './lib/workspace-sync';
 import type {
   Project,
   Task,
@@ -21,18 +28,12 @@ import type {
 const empty: Workspace = { tasks: [], projects: [] };
 export const api = request;
 
-type TaskWrite = Omit<TaskResource, 'createdAt' | 'updatedAt'>;
-type ProjectWrite = Required<Pick<Project, 'id' | 'name' | 'color'>> & {
-  archived: boolean;
-  position: number;
-};
-
 type Store = Workspace & {
   user: User | null;
   mode: 'loading' | 'auth' | 'account' | 'error';
   bootError: string | null;
   view: View;
-  busy: boolean;
+  pendingCount: number;
   setView: (view: View) => void;
   boot: () => Promise<void>;
   logout: () => Promise<void>;
@@ -102,123 +103,40 @@ function nestTasks(records: TaskResource[]): Task[] {
   return roots;
 }
 
-function taskWrite(
-  task: Task | TaskSubtask,
-  parentId: string | null,
-  projectId: string | null,
-  position: number,
-): TaskWrite {
-  const done = task.done;
-  const completedAt = done
-    ? task.completedAt
-      ? new Date(task.completedAt).toISOString()
-      : new Date().toISOString()
-    : null;
-  return {
-    id: task.id,
-    title: task.title.trim(),
-    notes: task.notes ?? '',
-    projectId,
-    parentId,
-    date: task.date ?? null,
-    time: task.date ? (task.time ?? null) : null,
-    completedAt,
-    position,
-  };
-}
-
-function flattenedTasks(tasks: Task[]): TaskWrite[] {
-  return tasks.flatMap((task, position) => [
-    taskWrite(task, null, task.projectId, position),
-    ...task.subtasks.map((subtask, childPosition) =>
-      taskWrite(subtask, task.id, task.projectId, childPosition),
-    ),
-  ]);
-}
-
-function projectWrite(project: Project, position: number): ProjectWrite {
-  return {
-    id: project.id,
-    name: project.name.trim(),
-    color: project.color,
-    archived: project.archived ?? false,
-    position,
-  };
-}
-
-function sameValue(left: unknown, right: unknown) {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-
-async function persistChanges(previous: Workspace, next: Workspace) {
-  const previousProjects = new Map(
-    previous.projects.map((project, position) => [
-      project.id,
-      projectWrite(project, position),
-    ]),
+let sync: WorkspaceSync;
+function createSync(workspace: Workspace) {
+  return new WorkspaceSync(
+    workspace,
+    persistWorkspaceChange,
+    (next, count) => {
+      useStore.setState({ ...next, pendingCount: count });
+    },
+    (error, remaining) => {
+      toast.error(
+        error instanceof Error ? error.message : 'Unable to save your change.',
+        {
+          description: 'Your other changes were kept.',
+          duration: 10000,
+          action: {
+            label: 'Retry',
+            onClick: () => {
+              const current = useStore.getState();
+              void current.commit(applyWorkspaceChange(current, remaining));
+            },
+          },
+        },
+      );
+    },
   );
-  const nextProjects = next.projects.map(projectWrite);
-
-  for (const [position, project] of next.projects.entries()) {
-    const nextValue = nextProjects[position];
-    const previousValue = previousProjects.get(project.id);
-    if (!previousValue) {
-      await request('/projects', {
-        method: 'POST',
-        body: JSON.stringify(nextValue),
-      });
-    } else if (!sameValue(previousValue, nextValue)) {
-      const { id, ...patch } = nextValue;
-      await request('/projects/' + encodeURIComponent(id), {
-        method: 'PATCH',
-        body: JSON.stringify(patch),
-      });
-    }
-  }
-
-  const previousTasks = new Map(
-    flattenedTasks(previous.tasks).map((task) => [task.id, task]),
-  );
-  const nextTasks = flattenedTasks(next.tasks);
-  const nextById = new Map(nextTasks.map((task) => [task.id, task]));
-
-  for (const task of nextTasks) {
-    const previousValue = previousTasks.get(task.id);
-    if (!previousValue) {
-      await request('/tasks', {
-        method: 'POST',
-        body: JSON.stringify(task),
-      });
-    } else if (!sameValue(previousValue, task)) {
-      const { id, ...patch } = task;
-      await request('/tasks/' + encodeURIComponent(id), {
-        method: 'PATCH',
-        body: JSON.stringify(patch),
-      });
-    }
-  }
-
-  for (const [id, previousTask] of previousTasks) {
-    if (nextById.has(id)) continue;
-    if (previousTask.parentId && !nextById.has(previousTask.parentId)) continue;
-    await request('/tasks/' + encodeURIComponent(id), { method: 'DELETE' });
-  }
-
-  const nextProjectIds = new Set(next.projects.map((project) => project.id));
-  for (const project of previous.projects)
-    if (!nextProjectIds.has(project.id))
-      await request('/projects/' + encodeURIComponent(project.id), {
-        method: 'DELETE',
-      });
 }
 
 export const useStore = create<Store>((set, get) => ({
   ...empty,
   user: null,
-  mode: 'auth',
+  mode: 'loading',
   bootError: null,
   view: 'inbox',
-  busy: false,
+  pendingCount: 0,
   setView: (view) => set({ view }),
   boot: async () => {
     set({ bootError: null });
@@ -226,9 +144,13 @@ export const useStore = create<Store>((set, get) => ({
       const session = await fetchSession();
       set({ user: session.user, mode: 'loading' });
       const resources = await fetchResources();
-      set({
+      const workspace = {
         projects: resources.projects,
         tasks: nestTasks(resources.tasks),
+      };
+      sync = createSync(workspace);
+      set({
+        ...workspace,
         user: session.user,
         mode: 'account',
         bootError: null,
@@ -252,7 +174,7 @@ export const useStore = create<Store>((set, get) => ({
     }
   },
   logout: async () => {
-    if (get().busy) return;
+    if (get().pendingCount > 0) return;
     if (get().mode === 'account') await authClient.signOut();
     queryClient.clear();
     set({
@@ -263,23 +185,11 @@ export const useStore = create<Store>((set, get) => ({
     });
   },
   commit: async (next) => {
-    if (get().busy) {
-      toast.info('One moment—your last change is still saving.');
-      return false;
-    }
     const previous = { projects: get().projects, tasks: get().tasks };
-    set({ ...next, busy: true });
-    try {
-      await persistChanges(previous, next);
-      set({ busy: false });
-      return true;
-    } catch (error) {
-      set({ ...previous, busy: false });
-      toast.error(
-        error instanceof Error ? error.message : 'Unable to save your change.',
-      );
-      return false;
-    }
+    sync ??= createSync(previous);
+    return sync.enqueue(
+      workspaceChange(previous, normalizeOrder(previous, next)),
+    );
   },
   addTask: async (data) => {
     const newTask: Task = {
@@ -293,7 +203,9 @@ export const useStore = create<Store>((set, get) => ({
       time: data.date ? (data.time ?? null) : null,
       createdAt: data.createdAt ?? Date.now(),
       completedAt: data.done ? (data.completedAt ?? Date.now()) : null,
-      position: data.position ?? get().tasks.length,
+      position:
+        data.position ??
+        Math.max(-1024, ...get().tasks.map((task) => task.position)) + 1024,
       subtasks: data.subtasks ?? [],
     };
     return get().commit({

@@ -31,7 +31,6 @@ export function TaskSchedule({
   children: ReactNode;
 }) {
   const updateTask = useStore((state) => state.updateTask);
-  const busy = useStore((state) => state.busy);
   const [open, setOpen] = useState(false);
   const [date, setDate] = useState(task.date ?? '');
   const [time, setTime] = useState(task.time ?? '');
@@ -118,15 +117,14 @@ export function TaskSchedule({
           <Button
             type="button"
             size="sm"
-            disabled={busy}
             onClick={async () => {
+              setOpen(false);
               if (
                 await updateTask(task.id, {
                   date: date || null,
                   time: date ? time || null : null,
                 })
               ) {
-                setOpen(false);
                 toast.success(date ? 'Task rescheduled' : 'Task date removed');
               }
             }}

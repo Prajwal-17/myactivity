@@ -3,8 +3,8 @@ import { cn } from '@/src/lib/utils';
 import { useStore } from '@/src/store';
 import { Check, Hash, Inbox } from '@/src/components/ui/icons';
 import { useState } from 'react';
-import { AppDialog } from './AppDialog';
 import { Button } from './ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import {
   Command,
   CommandEmpty,
@@ -25,18 +25,24 @@ export function ProjectPicker({
   const allProjects = useStore((s) => s.projects);
   const projects = allProjects.filter((p) => !p.archived);
   return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        className={cn(className)}
-        onClick={() => setOpen(true)}
-        aria-label="Move to project"
+    <Popover open={open} onOpenChange={setOpen} modal>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          className={cn(className)}
+          aria-label="Move to project"
+        >
+          <Hash size={14} />
+          {allProjects.find((p) => p.id === value)?.name || 'Someday'}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        collisionPadding={12}
+        className="w-[min(300px,calc(100vw-24px))] p-0"
+        aria-label="Choose project"
       >
-        <Hash size={14} />
-        {allProjects.find((p) => p.id === value)?.name || 'Someday'}
-      </Button>
-      <AppDialog open={open} onOpenChange={setOpen} title="Move to project">
         <Command>
           <CommandInput placeholder="Search projects…" />
           <CommandList>
@@ -44,7 +50,8 @@ export function ProjectPicker({
             {[{ id: '', name: 'Someday', color: '' }, ...projects].map((p) => (
               <CommandItem
                 key={p.id}
-                value={p.name}
+                value={p.id || 'inbox'}
+                keywords={[p.name]}
                 onSelect={() => {
                   onChange(p.id || null);
                   setOpen(false);
@@ -58,13 +65,13 @@ export function ProjectPicker({
                 ) : (
                   <Inbox size={16} />
                 )}
-                <span>{p.name}</span>
+                <span className="min-w-0 flex-1 truncate">{p.name}</span>
                 {(value || '') === p.id && <Check size={14} />}
               </CommandItem>
             ))}
           </CommandList>
         </Command>
-      </AppDialog>
-    </>
+      </PopoverContent>
+    </Popover>
   );
 }

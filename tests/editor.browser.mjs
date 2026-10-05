@@ -1,3 +1,5 @@
+import { checkResponsiveWorkflows } from './responsive.browser.mjs';
+import { checkExtensionWorkflows } from './extension.browser.mjs';
 import { checkTaskWorkflows } from './task-workflows.browser.mjs';
 // Run against a local dev server: pnpm dev, then pnpm test:browser.
 // All API calls are intercepted. These checks never mutate a real workspace.
@@ -8,7 +10,9 @@ import { chromium } from 'playwright';
 const baseURL = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
 const output = 'outputs/editor-browser';
 await mkdir(output, { recursive: true });
-const browser = await chromium.launch();
+const browser = await chromium.launch({
+  executablePath: process.env.BROWSER_EXECUTABLE_PATH,
+});
 const stamp = '2026-09-25T10:00:00Z';
 const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=',
@@ -39,6 +43,7 @@ async function fixture(width, height, options = {}) {
   const page = await context.newPage();
   await page.clock.setFixedTime(new Date(stamp));
   page.setDefaultTimeout(10000);
+  page.setDefaultNavigationTimeout(60000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
@@ -184,7 +189,10 @@ async function geometry(page, width, height) {
     result.footerBottom <= height + 1 && result.footerTop >= 0,
     'Footer outside viewport',
   );
-  assert(result.scrollWidth <= result.clientWidth + 1, 'Horizontal overflow');
+  assert(
+    result.scrollWidth <= result.clientWidth + 1,
+    `Horizontal overflow at ${width}px: ${JSON.stringify(result)}`,
+  );
   if (width > 760)
     assert(
       Math.abs(result.width - Math.min(900, width - 32)) < 2,
@@ -319,13 +327,14 @@ try {
         'Reopened drawer unexpectedly fullscreen',
       );
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    if (width < 760)
-      await page.locator('.mobile-fab').click();
+    if (width < 760) await page.locator('.mobile-fab').click();
     else await page.keyboard.press('Alt+n');
     const newTaskTitle = page.getByLabel('Task name', { exact: true });
     await newTaskTitle.waitFor();
     assert(
-      await newTaskTitle.evaluate((element) => element === document.activeElement),
+      await newTaskTitle.evaluate(
+        (element) => element === document.activeElement,
+      ),
       'New task title should receive focus when the editor opens',
     );
     await newTaskTitle.fill('A fresh task');
@@ -346,6 +355,8 @@ try {
     await context.close();
   }
   await checkTaskWorkflows({ fixture, openEditor, geometry, output, png });
+  await checkResponsiveWorkflows(browser, baseURL);
+  await checkExtensionWorkflows(browser);
 } finally {
   await browser.close();
 }

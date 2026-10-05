@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/geist/wght.css';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -18,7 +18,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport = {
-  themeColor: '#1b1a19',
+  themeColor: '#101014',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',

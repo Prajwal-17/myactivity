@@ -184,28 +184,38 @@ export async function updateTask(
   userId: string,
   id: string,
   task: Omit<TaskResource, 'id' | 'createdAt' | 'updatedAt'>,
+  options: { current?: TaskResource; fields?: string[] } = {},
 ) {
-  const current = await findTask(db, userId, id);
+  const current = options.current ?? (await findTask(db, userId, id));
   if (!current) return null;
-  await validateTaskRelations(db, userId, { id, ...task });
+  if (
+    current.parentId !== task.parentId ||
+    current.projectId !== task.projectId
+  )
+    await validateTaskRelations(db, userId, { id, ...task });
   const now = nowIso();
+  const columns = [
+    ['projectId', 'project_id', task.projectId],
+    ['parentId', 'parent_id', task.parentId],
+    ['title', 'title', task.title],
+    ['notes', 'notes', task.notes],
+    ['date', 'due_date', task.date],
+    ['time', 'due_time', task.time],
+    ['completedAt', 'completed_at', task.completedAt],
+    ['position', 'position', task.position],
+  ] as const;
+  const fields = columns.filter(
+    ([name]) => !options.fields || options.fields.includes(name),
+  );
   const update = db
     .prepare(
-      'UPDATE tasks SET project_id = ?, parent_id = ?, title = ?, notes = ?, due_date = ?, due_time = ?, completed_at = ?, position = ?, updated_at = ? WHERE user_id = ? AND id = ?',
+      'UPDATE tasks SET ' +
+        [...fields.map(([, column]) => column + ' = ?'), 'updated_at = ?'].join(
+          ', ',
+        ) +
+        ' WHERE user_id = ? AND id = ?',
     )
-    .bind(
-      task.projectId,
-      task.parentId,
-      task.title,
-      task.notes,
-      task.date,
-      task.time,
-      task.completedAt,
-      task.position,
-      now,
-      userId,
-      id,
-    );
+    .bind(...fields.map(([, , value]) => value), now, userId, id);
   if (current.parentId === null && task.parentId !== null) {
     const moveChildren = db
       .prepare(

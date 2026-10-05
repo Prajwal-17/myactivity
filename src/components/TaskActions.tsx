@@ -58,8 +58,8 @@ export function TaskActions({
   }
 
   async function remove() {
-    if (!(await store.removeTask(task.id))) return;
     setConfirmDelete(false);
+    if (!(await store.removeTask(task.id))) return;
     toast('Task deleted', {
       action: {
         label: 'Undo',
@@ -88,7 +88,7 @@ export function TaskActions({
     <>
       <div
         data-no-drag
-        className="task-actions relative self-start min-[761px]:absolute min-[761px]:right-0 min-[761px]:top-1.5 min-[761px]:z-10"
+        className="task-actions relative flex items-center gap-1 self-start min-[761px]:absolute min-[761px]:right-0 min-[761px]:top-1.5 min-[761px]:z-10"
       >
         <div className="task-actions-desktop pointer-events-none hidden items-center gap-0.5 rounded-md border border-border bg-popover/95 p-0.5 opacity-0 shadow-sm transition-opacity min-[761px]:flex motion-reduce:transition-none">
           <Tooltip>
@@ -145,7 +145,7 @@ export function TaskActions({
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-7 text-muted-foreground hover:text-destructive"
+                className="size-7 text-muted-foreground hover:text-destructive-foreground"
                 aria-label={`Delete ${task.title}`}
                 onClick={() => setConfirmDelete(true)}
               >
@@ -158,7 +158,7 @@ export function TaskActions({
           </Tooltip>
         </div>
 
-        <div className="min-[761px]:hidden">
+        <div>
           <Menu.DropdownMenu>
             <Menu.DropdownMenuTrigger asChild>
               <Button
@@ -183,15 +183,12 @@ export function TaskActions({
                 <FolderInput size={14} />
                 Move to project
               </Menu.DropdownMenuItem>
-              <Menu.DropdownMenuItem
-                disabled={store.busy}
-                onSelect={() => void duplicate()}
-              >
+              <Menu.DropdownMenuItem onSelect={() => void duplicate()}>
                 <Copy size={14} />
                 Duplicate
               </Menu.DropdownMenuItem>
               <Menu.DropdownMenuItem
-                className="text-destructive focus:text-destructive"
+                className="text-destructive-foreground focus:text-destructive-foreground"
                 onSelect={() => setConfirmDelete(true)}
               >
                 <Trash2 size={14} />
@@ -213,15 +210,15 @@ export function TaskActions({
             ].map((project) => (
               <CommandItem
                 key={project.id}
-                value={project.name}
-                disabled={store.busy}
+                value={project.id || 'inbox'}
+                keywords={[project.name]}
                 onSelect={async () => {
+                  setMoving(false);
                   if (
                     await store.updateTask(task.id, {
                       projectId: project.id || null,
                     })
                   ) {
-                    setMoving(false);
                     toast.success(`Moved to ${project.name}`);
                   }
                 }}
@@ -240,7 +237,7 @@ export function TaskActions({
         description="This task and its subtasks will be removed. You can undo this immediately afterward."
         cancelLabel="Keep task"
         confirmLabel="Delete task"
-        busy={store.busy}
+        busy={false}
         onConfirm={() => void remove()}
       />
     </>

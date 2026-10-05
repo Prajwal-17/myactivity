@@ -49,7 +49,7 @@ export function TaskRow({
   className?: string;
   subtasksExpanded?: boolean;
 }) {
-  const { projects, updateTask, busy } = useStore();
+  const { projects, updateTask } = useStore();
   const project = projects.find((p) => p.id === task.projectId);
   const [completing, setCompleting] = useState(false);
   const [expanded, setExpanded] = useState(subtasksExpanded ?? true);
@@ -85,20 +85,19 @@ export function TaskRow({
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } =
     useSortable({
       id: task.id,
-      disabled: !draggable || busy || completing,
+      disabled: !draggable || completing,
       data: { kind: 'task', title: task.title },
     });
   // Let parent-row surfaces start a drag while controls and scrollable children
   // retain their own click, selection, and touch-scrolling behavior.
   const canDragFrom = (event: SyntheticEvent) =>
     draggable &&
-    !busy &&
     !completing &&
     event.target instanceof Element &&
     !event.target.closest('[data-no-drag]');
   async function addQuickSubtask() {
     const title = quickSubtask.trim();
-    if (!title || busy) return;
+    if (!title) return;
     setQuickSubtask('');
     setExpanded(true);
     if (
@@ -113,7 +112,7 @@ export function TaskRow({
     quickSubtaskInput.current?.focus();
   }
   async function handleComplete() {
-    if (busy || completing) return;
+    if (completing) return;
     setCompleting(true);
     await onComplete();
     setCompleting(false);
@@ -159,7 +158,7 @@ export function TaskRow({
             checked={task.done || completing}
             aria-label={`${task.done ? 'Reopen' : 'Complete'} task: ${task.title}`}
             onCheckedChange={() => void handleComplete()}
-            disabled={busy || completing}
+            disabled={completing}
             aria-busy={completing}
           />
           <div className="task-body flex-1 min-w-0">
@@ -257,7 +256,7 @@ export function TaskRow({
                     variant="ghost"
                     size="sm"
                     className="text-primary-text hover:text-primary-text"
-                    disabled={busy}
+                    disabled={false}
                     onClick={() => void addQuickSubtask()}
                   >
                     Add
@@ -317,7 +316,7 @@ export function TaskRow({
                     items={task.subtasks}
                     parentId={task.id}
                     dropHint={childHint && !parentLine ? childHint : null}
-                    disabled={busy}
+                    disabled={false}
                     onChange={(subtasks) =>
                       void updateTask(task.id, { subtasks })
                     }

@@ -477,7 +477,7 @@ export function TaskAttachments({
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(true);
   const [uploading, setUploading] = useState(false);
-  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Set<string>>(() => new Set());
   const [viewer, setViewer] = useState<Attachment | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Attachment | null>(null);
   const imageAttachments = attachments.filter((attachment) =>
@@ -553,23 +553,35 @@ export function TaskAttachments({
   }
 
   async function remove(attachment: Attachment) {
-    setDeleting(attachment.id);
+    if (deleting.has(attachment.id)) return;
+    setDeleting((current) => new Set(current).add(attachment.id));
+    const index = attachments.findIndex((item) => item.id === attachment.id);
+    setAttachments((current) =>
+      current.filter((item) => item.id !== attachment.id),
+    );
+    if (viewer?.id === attachment.id) setViewer(null);
+    setPendingDelete(null);
     try {
       await request('/attachments/' + encodeURIComponent(attachment.id), {
         method: 'DELETE',
       });
-      setAttachments((current) =>
-        current.filter((item) => item.id !== attachment.id),
-      );
-      if (viewer?.id === attachment.id) setViewer(null);
-      setPendingDelete(null);
       toast.success('Attachment deleted');
     } catch (error) {
+      setAttachments((current) => {
+        if (current.some((item) => item.id === attachment.id)) return current;
+        const next = [...current];
+        next.splice(Math.min(index, next.length), 0, attachment);
+        return next;
+      });
       toast.error(
         error instanceof Error ? error.message : 'Could not delete attachment.',
       );
     } finally {
-      setDeleting(null);
+      setDeleting((current) => {
+        const next = new Set(current);
+        next.delete(attachment.id);
+        return next;
+      });
     }
   }
 
@@ -671,13 +683,13 @@ export function TaskAttachments({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-8 shrink-0 text-muted-foreground hover:text-destructive"
-                    disabled={disabled || deleting === attachment.id}
+                    className="size-8 shrink-0 text-muted-foreground hover:text-destructive-foreground"
+                    disabled={disabled || deleting.has(attachment.id)}
                     aria-label={'Delete ' + attachment.fileName}
                     title="Delete image"
                     onClick={() => setPendingDelete(attachment)}
                   >
-                    {deleting === attachment.id ? (
+                    {deleting.has(attachment.id) ? (
                       <LoaderCircle className="size-4 animate-spin" />
                     ) : (
                       <Trash2 size={15} />
@@ -723,13 +735,13 @@ export function TaskAttachments({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-8 shrink-0 text-muted-foreground hover:text-destructive"
-                  disabled={disabled || deleting === attachment.id}
+                  className="size-8 shrink-0 text-muted-foreground hover:text-destructive-foreground"
+                  disabled={disabled || deleting.has(attachment.id)}
                   aria-label={'Delete ' + attachment.fileName}
                   title="Delete file"
                   onClick={() => setPendingDelete(attachment)}
                 >
-                  {deleting === attachment.id ? (
+                  {deleting.has(attachment.id) ? (
                     <LoaderCircle className="size-4 animate-spin" />
                   ) : (
                     <Trash2 size={15} />
@@ -821,7 +833,7 @@ export function TaskAttachments({
       <ConfirmDialog
         open={pendingDelete !== null}
         onOpenChange={(open) => {
-          if (!open && !deleting) setPendingDelete(null);
+          if (!open) setPendingDelete(null);
         }}
         title="Delete this attachment?"
         description={
@@ -831,7 +843,7 @@ export function TaskAttachments({
         }
         cancelLabel="Keep file"
         confirmLabel="Delete attachment"
-        busy={deleting !== null}
+        busy={false}
         onConfirm={() => {
           if (pendingDelete) void remove(pendingDelete);
         }}

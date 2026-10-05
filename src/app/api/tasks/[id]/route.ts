@@ -42,7 +42,10 @@ export const PATCH = (request: Request, { params }: TaskParams) =>
     });
     if (!merged.success) throw new ApiError(400, 'Invalid task update.');
     const task = merged.data;
-    const saved = await updateTask(env.DB, user.id, id, task);
+    const saved = await updateTask(env.DB, user.id, id, task, {
+      current,
+      fields: Object.keys(parsed.data),
+    });
     if (!saved) throw new ApiError(500, 'Task could not be saved.');
     return Response.json({ task: saved });
   });

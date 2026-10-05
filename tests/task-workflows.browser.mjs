@@ -56,10 +56,15 @@ export async function checkTaskWorkflows({
     await page
       .getByText('Test save failed. Try again.', { exact: true })
       .waitFor();
-    assert(await popup.isVisible(), 'Failed save must retain popup and draft');
-    assert.equal(state.tasks.find((t) => t.id === 'review').date, '2026-09-25');
-    await save.click();
     await popup.waitFor({ state: 'hidden' });
+    assert.equal(state.tasks.find((t) => t.id === 'review').date, '2026-09-25');
+    const retried = page.waitForResponse(
+      (response) =>
+        response.url().endsWith('/api/tasks/review') &&
+        response.request().method() === 'PATCH',
+    );
+    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await retried;
     assert.equal(state.tasks.find((t) => t.id === 'review').date, '2026-09-26');
     assert.equal(state.tasks.find((t) => t.id === 'review').time, '07:30');
     await page.reload();
@@ -144,7 +149,11 @@ export async function checkTaskWorkflows({
     await page.getByRole('option', { name: '12', exact: true }).click();
     await page.getByRole('combobox', { name: 'AM or PM', exact: true }).click();
     await page.getByRole('option', { name: 'AM', exact: true }).click();
+    await page.getByRole('listbox').waitFor({ state: 'hidden' });
     await page.keyboard.press('Escape');
+    await page
+      .getByRole('dialog', { name: 'Choose a 12-hour task time', exact: true })
+      .waitFor({ state: 'hidden' });
     await geometry(page, width, height);
     state.failNext = true;
     await page

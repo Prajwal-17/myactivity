@@ -73,6 +73,7 @@ import { MobileNavigation } from './components/MobileNavigation';
 import { MobileSearchScreen } from './components/MobileSearchScreen';
 import { Navigation } from './components/Navigation';
 import { ProjectEditor } from './components/ProjectEditor';
+import { SyncStatus } from './components/SyncStatus';
 import { TaskEditor } from './components/TaskEditor';
 import { TaskComposer } from './components/TaskComposer';
 import { TaskRow } from './components/TaskRow';
@@ -495,7 +496,7 @@ export default function App() {
     setDropHint(null);
     setDropFeedback(null);
     const { active, over } = event;
-    if (!over || store.busy) return;
+    if (!over) return;
     const source: HierarchySource | null =
       active.data.current?.kind === 'subtask'
         ? {
@@ -684,6 +685,7 @@ export default function App() {
         },
       }}
     >
+      <SyncStatus />
       <div className="app-shell flex min-h-[100dvh] [--sidebar-width:248px] max-[1050px]:[--sidebar-width:232px] min-[1500px]:[--sidebar-width:260px]">
         {!mobile && (
           <aside
@@ -1167,7 +1169,7 @@ export default function App() {
           <Button
             variant="outline"
             className="w-full justify-start gap-2"
-            disabled={store.busy}
+            disabled={store.pendingCount > 0}
             onClick={() => {
               setAccountOpen(false);
               void store.logout();
@@ -1278,16 +1280,14 @@ export default function App() {
           description={`Tasks in ${deleteProject?.name || 'this project'} will move to Someday. Your tasks will be kept.`}
           cancelLabel="Keep project"
           confirmLabel="Delete project"
-          busy={store.busy}
+          busy={false}
           onConfirm={async () => {
-            if (
-              deleteProject &&
-              (await store.removeProject(deleteProject.id))
-            ) {
-              setDeleteProject(null);
-              store.setView('inbox');
+            if (!deleteProject) return;
+            const id = deleteProject.id;
+            setDeleteProject(null);
+            store.setView('inbox');
+            if (await store.removeProject(id))
               toast.success('Project deleted. Tasks moved to Someday.');
-            }
           }}
         />
         <Dialog

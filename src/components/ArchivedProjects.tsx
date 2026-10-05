@@ -21,7 +21,7 @@ export function ArchivedProjects({
   onOpenChange: (open: boolean) => void;
   mobile?: boolean;
 }) {
-  const { projects, tasks, saveProject, busy } = useStore();
+  const { projects, tasks, saveProject } = useStore();
   const [query, setQuery] = useState('');
   const archived = projects.filter(
     (project) =>
@@ -74,7 +74,7 @@ export function ArchivedProjects({
                   variant="ghost"
                   size="sm"
                   className="h-8 gap-1.5 text-[12px] text-muted-foreground hover:text-foreground"
-                  disabled={busy}
+
                   onClick={async () => {
                     if (await saveProject({ ...project, archived: false })) {
                       toast.success(`${project.name} restored`);

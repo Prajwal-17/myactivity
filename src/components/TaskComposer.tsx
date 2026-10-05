@@ -21,7 +21,6 @@ export function TaskComposer({
   continueAfterAdd?: boolean;
 }) {
   const addTask = useStore((state) => state.addTask);
-  const busy = useStore((state) => state.busy);
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [date, setDate] = useState(defaultDate);
@@ -36,7 +35,7 @@ export function TaskComposer({
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim() || busy) return;
+    if (!title.trim()) return;
     const submittedTitle = title.trim();
     const pending = addTask({
       title: submittedTitle,
@@ -55,10 +54,6 @@ export function TaskComposer({
       onClose();
     }
     if (await pending) toast.success('Task added');
-    else if (continueAfterAdd) {
-      setTitle(submittedTitle);
-      requestAnimationFrame(() => titleInput.current?.focus());
-    }
   }
 
   return (
@@ -139,9 +134,9 @@ export function TaskComposer({
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" disabled={!title.trim() || busy}>
+          <Button type="submit" size="sm" disabled={!title.trim()}>
             <Plus className="size-4" />
-            {busy ? 'Adding…' : 'Add task'}
+            Add task
           </Button>
         </div>
       </div>

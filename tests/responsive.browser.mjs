@@ -1,0 +1,376 @@
+import assert from 'node:assert/strict';
+import { mkdir } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { checkPalette } from './visual-checks.browser.mjs';
+
+const stamp = '2026-09-25T10:00:00Z';
+const task = (id, title, position, extra = {}) => ({
+  id,
+  title,
+  position,
+  notes: '',
+  projectId: null,
+  parentId: null,
+  date: null,
+  time: null,
+  completedAt: null,
+  createdAt: stamp,
+  updatedAt: stamp,
+  ...extra,
+});
+
+export async function checkResponsiveWorkflows(browser, baseURL) {
+  await mkdir('.impeccable/review', { recursive: true });
+  for (const width of [1440, 390]) {
+    const context = await browser.newContext({
+      viewport: { width, height: width > 760 ? 900 : 844 },
+      isMobile: width <= 760,
+      hasTouch: width <= 760,
+    });
+    const page = await context.newPage();
+    page.setDefaultNavigationTimeout(60000);
+    page.setDefaultTimeout(10000);
+    await page.clock.setFixedTime(new Date(stamp));
+    const tasks = [
+      task('first', 'Review the release plan', 0, {
+        date: '2026-09-25',
+        time: '09:30',
+      }),
+      task('second', 'Clean up the API responses', 1024),
+      task('third', 'Write the migration notes', 2048),
+      task('fourth', 'Polish the onboarding flow', 3072, {
+        date: '2026-09-25',
+        time: '17:00',
+      }),
+      task('project-task', 'Ship the profile screen', 4096, {
+        projectId: 'project',
+        date: '2026-09-28',
+      }),
+      task('project-child', 'Check keyboard navigation', 0, {
+        projectId: 'project',
+        parentId: 'project-task',
+      }),
+    ];
+    const writes = [],
+      gates = new Map(),
+      errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    page.on('response', (response) => {
+      if (
+        response.status() >= 400 &&
+        !new URL(response.url()).pathname.startsWith('/api/')
+      )
+        errors.push(`${response.status()} ${response.url()}`);
+    });
+    await page.route('**/api/**', async (route) => {
+      const request = route.request(),
+        path = new URL(request.url()).pathname,
+        method = request.method();
+      if (path === '/api/me')
+        return route.fulfill({
+          json: { user: { id: 'tester', email: 'developer@example.test' } },
+        });
+      if (path === '/api/projects')
+        return route.fulfill({
+          json: {
+            projects: [
+              {
+                id: 'project',
+                name: 'Personal workspace',
+                color: 'green',
+                position: 0,
+              },
+            ],
+          },
+        });
+      if (method === 'GET')
+        return route.fulfill({
+          json: path.endsWith('/attachments') ? { attachments: [] } : { tasks },
+        });
+      const id = path.split('/').at(-1),
+        body = request.postDataJSON();
+      writes.push({ id, method, body });
+      const result = await new Promise((resolve) =>
+        gates.set(method + ':' + id, resolve),
+      );
+      if (!result)
+        return route.fulfill({
+          status: 500,
+          json: { error: 'Simulated save failure' },
+        });
+      if (method === 'DELETE')
+        tasks.splice(
+          tasks.findIndex((task) => task.id === id),
+          1,
+        );
+      if (method === 'PATCH')
+        Object.assign(
+          tasks.find((task) => task.id === id),
+          body,
+        );
+      return route.fulfill({ json: { ok: true } });
+    });
+    const waitForGate = (key) =>
+      page
+        .waitForFunction(() => true)
+        .then(async () => {
+          for (let i = 0; i < 100 && !gates.has(key); i++)
+            await new Promise((resolve) => setTimeout(resolve, 20));
+          assert(gates.has(key), `Missing request ${key}`);
+        });
+    const screenshot = async (name) => {
+      await page.waitForTimeout(250);
+      return page.screenshot({ path: `.impeccable/review/${name}.png` });
+    };
+    async function actions(title, action) {
+      if (width > 760 && action === 'delete') {
+        await page
+          .getByRole('button', { name: 'Task: ' + title, exact: true })
+          .hover();
+        await page
+          .getByRole('button', { name: 'Delete ' + title, exact: true })
+          .click();
+      } else {
+        await page
+          .getByRole('button', { name: 'Task actions: ' + title, exact: true })
+          .click();
+        await page
+          .getByRole('menuitem', {
+            name: action === 'delete' ? 'Delete' : 'Edit task',
+            exact: true,
+          })
+          .click();
+      }
+    }
+    try {
+      await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
+      await page.locator('.app-shell').waitFor();
+      if (width <= 760)
+        await page
+          .getByRole('navigation', { name: 'Mobile navigation' })
+          .getByRole('button', { name: 'Someday', exact: true })
+          .click();
+      else await page.keyboard.press('Alt+1');
+      await page
+        .getByRole('button', { name: 'Task: ' + tasks[0].title, exact: true })
+        .waitFor();
+      await page.evaluate(() => document.fonts.ready);
+      await checkPalette(page);
+      await screenshot(width > 760 ? 'desktop' : 'mobile');
+      await page
+        .getByRole('button', {
+          name: 'Task actions: ' + tasks[0].title,
+          exact: true,
+        })
+        .click();
+      await screenshot(width > 760 ? 'desktop-menu' : 'mobile-menu');
+      await page.keyboard.press('Escape');
+      if (width > 760) {
+        await page
+          .getByRole('button', { name: 'Add project', exact: true })
+          .click();
+        await page
+          .getByRole('textbox', { name: 'Project name', exact: true })
+          .fill('Developer tools');
+        await screenshot('desktop-project-editor');
+        await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      }
+      await actions(tasks[0].title, 'delete');
+      await screenshot(width > 760 ? 'desktop-delete' : 'mobile-delete');
+      await page
+        .getByRole('button', { name: 'Delete task', exact: true })
+        .click();
+      await waitForGate('DELETE:first');
+      await actions(tasks[1].title, 'delete');
+      assert(
+        await page
+          .getByRole('button', { name: 'Delete task', exact: true })
+          .isEnabled(),
+        'The second deletion inherited unrelated loading state',
+      );
+      assert(
+        await page
+          .getByRole('button', { name: 'Keep task', exact: true })
+          .isEnabled(),
+      );
+      await page
+        .getByRole('button', { name: 'Delete task', exact: true })
+        .click();
+      await waitForGate('DELETE:second');
+      await page
+        .getByRole('checkbox', {
+          name: 'Complete task: ' + tasks[2].title,
+          exact: true,
+        })
+        .click();
+      await waitForGate('PATCH:third');
+      await page
+        .getByRole('button', { name: 'Task: ' + tasks[3].title, exact: true })
+        .click();
+      assert(
+        await page
+          .getByRole('button', {
+            name: width > 760 ? 'Save changes' : 'Save',
+            exact: true,
+          })
+          .isEnabled(),
+        'Unrelated saves blocked the task editor',
+      );
+      await screenshot(width > 760 ? 'desktop-editor' : 'mobile-editor');
+      await page
+        .getByRole('button', { name: 'Move to project', exact: true })
+        .click();
+      await screenshot(
+        width > 760 ? 'desktop-project-picker' : 'mobile-project-picker',
+      );
+      await page.getByRole('option', { name: 'Someday', exact: true }).click();
+      await page
+        .getByLabel('Notes', { exact: true })
+        .fill('Keep this edit when an unrelated deletion fails.');
+      await page
+        .getByRole('button', { name: 'Save changes', exact: true })
+        .click();
+      await waitForGate('PATCH:fourth');
+      // Cancel an in-flight editor and immediately open another one. Its save state must be fresh.
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      gates.get('DELETE:first')(false);
+      await page.getByText('Simulated save failure', { exact: true }).waitFor();
+      await page
+        .getByRole('button', {
+          name: 'Task: Review the release plan',
+          exact: true,
+        })
+        .waitFor();
+      await page
+        .getByRole('button', {
+          name: 'Task: Review the release plan',
+          exact: true,
+        })
+        .click();
+      assert(
+        await page
+          .getByRole('button', { name: 'Save changes', exact: true })
+          .isEnabled(),
+      );
+      const fourthSaved = page.waitForResponse((response) =>
+        response.url().endsWith('/api/tasks/fourth'),
+      );
+      gates.get('PATCH:fourth')(true);
+      await fourthSaved;
+      assert(
+        await page.locator('.task-editor-form').isVisible(),
+        'An old editor callback closed the newly opened task',
+      );
+      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      if (width > 760) {
+        const source = await page
+          .getByRole('button', {
+            name: 'Task: Review the release plan',
+            exact: true,
+          })
+          .boundingBox();
+        const destination = await page
+          .getByRole('navigation', { name: 'Projects', exact: true })
+          .getByRole('button', { name: /Personal workspace/ })
+          .boundingBox();
+        await page.mouse.move(source.x + 30, source.y + 14);
+        await page.mouse.down();
+        await page.mouse.move(source.x + 50, source.y + 20, { steps: 4 });
+        await page.mouse.move(destination.x + 60, destination.y + 18, {
+          steps: 12,
+        });
+        await page.mouse.up();
+        await waitForGate('PATCH:first');
+        assert.deepEqual(writes.at(-1).body, { projectId: 'project' });
+        await page
+          .getByRole('button', {
+            name: 'Task: Polish the onboarding flow',
+            exact: true,
+          })
+          .click();
+        assert(
+          await page
+            .getByRole('button', { name: 'Save changes', exact: true })
+            .isEnabled(),
+          'Dragging another task blocked the editor',
+        );
+        await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+        gates.get('PATCH:first')(true);
+      }
+      gates.get('DELETE:second')(true);
+      gates.get('PATCH:third')(true);
+      await page
+        .getByRole('status')
+        .filter({ hasText: 'Saving' })
+        .waitFor({ state: 'hidden' });
+      assert.equal(
+        writes.length,
+        width > 760 ? 5 : 4,
+        'Ordinary edits generated unrelated position writes',
+      );
+      assert.deepEqual(writes.find((write) => write.id === 'fourth').body, {
+        notes: 'Keep this edit when an unrelated deletion fails.',
+      });
+      assert.equal(
+        tasks.find((task) => task.id === 'fourth').notes,
+        'Keep this edit when an unrelated deletion fails.',
+      );
+      assert(!tasks.some((task) => task.id === 'second'));
+      assert(tasks.find((task) => task.id === 'third').completedAt);
+      if (width > 760)
+        await page
+          .getByRole('navigation', { name: 'Projects', exact: true })
+          .getByRole('button', { name: /Personal workspace/ })
+          .click();
+      else {
+        await page
+          .getByRole('navigation', { name: 'Mobile navigation' })
+          .getByRole('button', { name: 'Projects', exact: true })
+          .click();
+        await page.getByRole('button', { name: /Personal workspace/ }).click();
+      }
+      await screenshot(
+        width > 760 ? 'desktop-project-list' : 'mobile-project-list',
+      );
+      if (width > 760)
+        await page
+          .getByRole('button', { name: 'Switch to board', exact: true })
+          .click();
+      else {
+        await page
+          .getByRole('button', { name: 'More page options', exact: true })
+          .click();
+        await page
+          .getByRole('menuitem', { name: 'Board view', exact: true })
+          .click();
+      }
+      await screenshot(width > 760 ? 'desktop-board' : 'mobile-board');
+      if (width > 760) await page.keyboard.press('Alt+3');
+      else
+        await page
+          .getByRole('navigation', { name: 'Mobile navigation' })
+          .getByRole('button', { name: 'Week 39', exact: true })
+          .click();
+      await screenshot(width > 760 ? 'desktop-week' : 'mobile-week');
+      assert.deepEqual(errors, []);
+      console.log(`Responsive workflows passed at ${width}px`);
+    } finally {
+      await context.close();
+    }
+  }
+}
+
+if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  const browser = await chromium.launch({
+    executablePath: process.env.BROWSER_EXECUTABLE_PATH,
+  });
+  try {
+    await checkResponsiveWorkflows(
+      browser,
+      process.env.BROWSER_BASE_URL || 'http://localhost:3000',
+    );
+  } finally {
+    await browser.close();
+  }
+}

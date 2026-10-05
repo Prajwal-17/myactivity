@@ -37,6 +37,14 @@ export function TaskEditor({
   mobile?: boolean;
 }) {
   const store = useStore();
+  const [saving, setSaving] = useState(false);
+  const mounted = useRef(true);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const form = useRef<HTMLFormElement>(null);
   const titleInput = useRef<HTMLTextAreaElement>(null);
   const [title, setTitle] = useState(task?.title || '');
@@ -66,7 +74,8 @@ export function TaskEditor({
 
   async function save(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim() || store.busy) return;
+    if (!title.trim() || saving) return;
+    setSaving(true);
     const cleanedSubtasks = subtasks
       .map((subtask) => ({ ...subtask, title: subtask.title.trim() }))
       .filter((subtask) => subtask.title);
@@ -87,8 +96,10 @@ export function TaskEditor({
     const pending = task
       ? store.updateTask(task.id, data)
       : store.addTask(data);
-    if (await pending) {
-      onClose();
+    const saved = await pending;
+    if (mounted.current) setSaving(false);
+    if (saved) {
+      if (mounted.current) onClose();
       toast.success(task ? 'Task updated' : 'Task added');
     }
   }
@@ -119,8 +130,10 @@ export function TaskEditor({
   }, [open, confirmDelete]);
 
   async function remove() {
-    if (!task || !(await store.removeTask(task.id))) return;
+    if (!task) return;
+    setConfirmDelete(false);
     onClose();
+    if (!(await store.removeTask(task.id))) return;
     toast('Task deleted', {
       action: {
         label: 'Undo',
@@ -163,7 +176,7 @@ export function TaskEditor({
       })
     ) {
       toast.success('Task duplicated');
-      onClose();
+      if (mounted.current) onClose();
     }
   }
 
@@ -172,7 +185,7 @@ export function TaskEditor({
       open={open}
       onOpenChange={(next) => !next && onClose()}
       title={task ? 'Task details' : 'New task'}
-      className="task-dialog max-h-[min(85dvh,760px)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[900px] [&_>_[data-slot=dialog-header]]:shrink-0 [&_>_[data-slot=dialog-header]]:border-b [&_>_[data-slot=dialog-header]]:border-border/80 [&_>_[data-slot=dialog-header]]:px-7 [&_>_[data-slot=dialog-header]]:py-4 [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-[13px] [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:font-medium [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-muted-foreground"
+      className="task-dialog max-h-[min(85dvh,760px)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden p-0 sm:max-w-[900px] [&_>_[data-slot=dialog-header]]:shrink-0 [&_>_[data-slot=dialog-header]]:border-b [&_>_[data-slot=dialog-header]]:border-border/80 [&_>_[data-slot=dialog-header]]:px-7 [&_>_[data-slot=dialog-header]]:py-4 [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-[16px] [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:font-medium [&_>_[data-slot=dialog-header]_[data-slot=dialog-title]]:text-foreground"
       mobileDrawer={mobile}
       mobileDrawerExpandable={mobile}
       mobileBodyClassName="flex min-h-0 flex-col overflow-hidden p-0"
@@ -182,10 +195,10 @@ export function TaskEditor({
             type="button"
             size="sm"
             className="h-8 px-3"
-            disabled={store.busy || !title.trim()}
+            disabled={saving || !title.trim()}
             onClick={() => form.current?.requestSubmit()}
           >
-            {store.busy ? 'Saving…' : task ? 'Save' : 'Create'}
+            {saving ? 'Saving…' : task ? 'Save' : 'Create'}
           </Button>
         ) : undefined
       }
@@ -201,7 +214,11 @@ export function TaskEditor({
         autoComplete="off"
         className="task-editor-form flex min-h-0 flex-1 flex-col overflow-hidden"
       >
-        <div className="task-editor-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] min-[761px]:grid min-[761px]:grid-cols-[minmax(0,1fr)_238px]">
+        <div
+          inert={saving}
+          aria-busy={saving}
+          className="task-editor-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] min-[761px]:grid min-[761px]:grid-cols-[minmax(0,1fr)_238px]"
+        >
           <main className="min-w-0 px-7 py-6 max-[760px]:px-5 max-[760px]:py-5">
             <Label htmlFor="task-title" className="sr-only">
               Task name
@@ -345,7 +362,7 @@ export function TaskEditor({
 
             {task && (
               <div className="mt-5 border-t border-border/70 pt-5">
-                <TaskAttachments taskId={task.id} disabled={store.busy} />
+                <TaskAttachments taskId={task.id} />
               </div>
             )}
           </main>
@@ -402,7 +419,7 @@ export function TaskEditor({
               variant="ghost"
               type="button"
               size="sm"
-              className="text-destructive hover:text-destructive max-[480px]:size-10 max-[480px]:px-0"
+              className="text-destructive-foreground hover:text-destructive-foreground max-[480px]:size-10 max-[480px]:px-0"
               aria-label="Delete task"
               title="Delete task"
               onClick={() => setConfirmDelete(true)}
@@ -419,7 +436,7 @@ export function TaskEditor({
               className="text-muted-foreground max-[480px]:size-10 max-[480px]:px-0"
               aria-label="Duplicate task"
               title="Duplicate task"
-              disabled={store.busy}
+              disabled={saving}
               onClick={() => void duplicate()}
             >
               <Copy className="size-4" />
@@ -438,12 +455,8 @@ export function TaskEditor({
           >
             Cancel
           </Button>
-          <Button
-            disabled={store.busy || !title.trim()}
-            type="submit"
-            size="sm"
-          >
-            {store.busy ? 'Saving…' : task ? 'Save changes' : 'Create task'}
+          <Button disabled={saving || !title.trim()} type="submit" size="sm">
+            {saving ? 'Saving…' : task ? 'Save changes' : 'Create task'}
           </Button>
         </div>
 
@@ -454,7 +467,7 @@ export function TaskEditor({
           description="This task and its subtasks will be removed. You can undo this immediately afterward."
           cancelLabel="Keep task"
           confirmLabel="Delete task"
-          busy={store.busy}
+          busy={false}
           onConfirm={() => void remove()}
         />
       </form>

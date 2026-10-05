@@ -190,6 +190,31 @@ test('allowlist accepts only verified configured Google accounts', async () => {
   assert.equal(isAllowedUser({ email: 'first@example.com' }, undefined), false);
 });
 
+test('a sparse task update preserves another client’s intervening edit', async () => {
+  const resources = await loadSourceModule('src/app/api/_lib/resources.ts');
+  const { database, d1 } = await createDatabase();
+  try {
+    addUser(database, 'alice', 'alice@example.com');
+    addUser(database, 'bob', 'bob@example.com');
+    const current = await resources.createTask(d1, 'alice', taskData('task'));
+    database
+      .prepare('UPDATE tasks SET notes = ? WHERE id = ?')
+      .run('Newer note from another client', 'task');
+    const saved = await resources.updateTask(
+      d1,
+      'alice',
+      'task',
+      { ...current, title: 'Updated title' },
+      { current, fields: ['title'] },
+    );
+    assert.equal(saved.title, 'Updated title');
+    assert.equal(saved.notes, 'Newer note from another client');
+    assert.equal(await resources.findTask(d1, 'bob', 'task'), null);
+  } finally {
+    database.close();
+  }
+});
+
 test('project, task, and attachment CRUD stays isolated by owner', async () => {
   const resources = await loadSourceModule('src/app/api/_lib/resources.ts');
   const { database, d1 } = await createDatabase();
