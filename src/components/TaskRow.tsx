@@ -178,13 +178,18 @@ export function TaskRow({
                 aria-label={`Task: ${task.title}`}
                 variant="ghost"
                 style={{ cursor: isDragging ? 'grabbing' : undefined }}
-                className={`task-main h-auto min-h-7 min-w-0 flex-1 justify-start gap-1.5 whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent hover:text-[var(--primary-text)] [touch-action:pan-y] ${draggable ? 'active:cursor-grabbing' : ''}`}
+                className={`task-main h-auto min-h-7 min-w-0 flex-1 items-start justify-start gap-1.5 whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent hover:text-[var(--primary-text)] [touch-action:pan-y] ${draggable ? 'active:cursor-grabbing' : ''}`}
                 onClick={() => {
                   if (!isDragging) onEdit();
                 }}
               >
-                <span className="task-name max-w-full text-[16px] font-[475] leading-[1.5] text-foreground [overflow-wrap:anywhere] [transition:color_0.15s] max-[760px]:whitespace-normal max-[760px]:text-[16px]">
-                  {task.title}
+                <span className="task-title-line min-w-0 max-w-full text-[16px] leading-[1.5] [overflow-wrap:anywhere] max-[760px]:whitespace-normal max-[760px]:text-[16px]">
+                  <span className="task-name font-[475] text-foreground [transition:color_0.15s]">
+                    {task.title}
+                  </span>
+                  {task.done && task.completedAt !== null && (
+                    <TaskCompletionTime completedAt={task.completedAt} />
+                  )}
                 </span>
                 {task.notes.trim() && (
                   <FileText
@@ -285,12 +290,6 @@ export function TaskRow({
                   <X className="size-3.5" />
                 </Button>
               </div>
-            )}
-            {task.done && task.completedAt !== null && (
-              <TaskCompletionTime
-                completedAt={task.completedAt}
-                title={task.title}
-              />
             )}
             {!board && visibleSubtasks.length > 0 && (
               <CollapsibleContent

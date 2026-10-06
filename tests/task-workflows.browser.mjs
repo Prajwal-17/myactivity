@@ -15,7 +15,7 @@ export async function checkTaskWorkflows({
       exact: true,
     });
     await complete.click();
-    await row.locator('.task-completion').waitFor();
+    await row.locator('.task-completion-time').waitFor();
     assert.equal(await page.locator('.completed-toggle').count(), 0);
     const time = row.locator('time');
     const savedTime = '2026-09-25T10:00:00.000Z';
@@ -24,11 +24,8 @@ export async function checkTaskWorkflows({
       savedTime,
     );
     assert.equal(await time.getAttribute('datetime'), savedTime);
-    assert.match(await time.textContent(), /25 Sept 2026, 3:30 pm IST/);
-    const reveal = row.getByRole('button', {
-      name: 'Completion time for Review task details',
-      exact: true,
-    });
+    assert.equal(await time.textContent(), '25/9 3:30 pm');
+    assert.equal(await time.isVisible(), true);
     for (const theme of ['Light', 'Dark']) {
       const switchLabel =
         theme === 'Light' ? 'Switch to light theme' : 'Switch to dark theme';
@@ -37,55 +34,7 @@ export async function checkTaskWorkflows({
         exact: true,
       });
       if (await switcher.count()) await switcher.click();
-      if (width > 760) {
-        await page.mouse.move(0, 0);
-        await page.locator('.theme-control').focus();
-        await page.waitForTimeout(180);
-        assert.equal(
-          await row
-            .locator('.task-completion')
-            .evaluate((el) => getComputedStyle(el).opacity),
-          '0',
-        );
-        const before = await row.boundingBox();
-        await row.hover();
-        await page.waitForTimeout(180);
-        assert.equal(
-          await row
-            .locator('.task-completion')
-            .evaluate((el) => getComputedStyle(el).opacity),
-          '1',
-        );
-        assert.equal(
-          (await row.boundingBox()).height,
-          before.height,
-          'Hover should not shift the task list',
-        );
-        await page.screenshot({
-          path: `${output}/${width}-completion-hover-${theme.toLowerCase()}.png`,
-        });
-        await page.mouse.move(0, 0);
-        await row.locator('.task-main').focus();
-        await page.waitForTimeout(180);
-        assert.equal(
-          await row
-            .locator('.task-completion')
-            .evaluate((el) => getComputedStyle(el).opacity),
-          '1',
-          'Keyboard focus should reveal completion time',
-        );
-      } else {
-        assert.equal(await time.isVisible(), false);
-        await reveal.tap();
-        assert.equal(await reveal.getAttribute('aria-expanded'), 'true');
-        assert.equal(await time.isVisible(), true);
-        assert.equal(await page.locator('.task-editor-form').count(), 0);
-        await page.screenshot({
-          path: `${output}/${width}-completion-expanded-${theme.toLowerCase()}.png`,
-        });
-        await reveal.tap();
-        assert.equal(await time.isVisible(), false);
-      }
+      assert.equal(await time.isVisible(), true);
       await page.screenshot({
         path: `${output}/${width}-completion-${theme.toLowerCase()}.png`,
       });
@@ -116,7 +65,7 @@ export async function checkTaskWorkflows({
       state.tasks.find((task) => task.id === 'review').completedAt,
       null,
     );
-    assert.equal(await row.locator('.task-completion').count(), 0);
+    assert.equal(await row.locator('.task-completion-time').count(), 0);
     await page.clock.setFixedTime(new Date('2026-09-26T00:30:00Z'));
     await complete.click();
     assert.equal(
@@ -190,8 +139,40 @@ export async function checkTaskWorkflows({
       [],
     );
     console.log(
-      `PASS completion ${width}px: hover/focus or touch reveal in both themes, reload, failed reopen, fresh timestamp`,
+      `PASS completion ${width}px: compact inline time in both themes, reload, failed reopen, fresh timestamp`,
     );
+    await context.close();
+  }
+  const longTitle =
+    'Prepare the release notes, verify every keyboard and touch interaction, and confirm the unusuallylongunbrokenworkspacenamecannotpushthemetadataoractionsoutsidetherow';
+  for (const width of [1280, 390]) {
+    const { page, errors, context } = await fixture(width, 800, {
+      taskTitle: longTitle,
+    });
+    const row = page.locator('[data-task-id="review"]');
+    const metrics = await row.evaluate((element) => {
+      const name = element.querySelector('.task-name');
+      const rowBox = element.getBoundingClientRect();
+      const nameBox = name.getBoundingClientRect();
+      return {
+        rowRight: rowBox.right,
+        viewportWidth: document.documentElement.clientWidth,
+        rowScrollWidth: element.scrollWidth,
+        rowClientWidth: element.clientWidth,
+        nameHeight: nameBox.height,
+      };
+    });
+    assert(
+      metrics.rowRight <= metrics.viewportWidth + 1,
+      `Long task row exceeds the ${width}px viewport`,
+    );
+    assert(
+      metrics.rowScrollWidth <= metrics.rowClientWidth + 1,
+      `Long task content overflows its row at ${width}px`,
+    );
+    assert(metrics.nameHeight > 24, 'Long task title should wrap');
+    await page.screenshot({ path: `${output}/${width}-long-task-title.png` });
+    assert.deepEqual(errors, []);
     await context.close();
   }
   // 1536 × 718 approximates the CSS viewport in the reported 125%-zoom screenshot.

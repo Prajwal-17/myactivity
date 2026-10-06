@@ -577,6 +577,33 @@ test('dates follow India time and task labels use 12-hour time', async () => {
   assert.equal(taskDateLabel('2026-10-02', '2026-09-25'), '2 Oct Fri');
 });
 
+test('namespaced demo IDs remain valid for later task and project updates', async () => {
+  const { projectWriteSchema, taskWriteSchema } =
+    await loadSourceModule('src/types.ts');
+  assert.equal(
+    projectWriteSchema.safeParse({
+      id: 'user-1:demo:launch',
+      name: 'Demo launch',
+      color: 'green',
+    }).success,
+    true,
+  );
+  assert.equal(
+    taskWriteSchema.safeParse({
+      id: 'user-1:demo:week',
+      title: 'Publish the weekly progress update',
+      notes: '',
+      projectId: 'user-1:demo:launch',
+      parentId: null,
+      date: '2026-10-06',
+      time: '11:00',
+      completedAt: '2026-10-06T08:54:00.000Z',
+      position: 0,
+    }).success,
+    true,
+  );
+});
+
 test('attachment types, filenames, and stream size cap are enforced', async () => {
   const uploads = await loadSourceModule('src/app/api/_lib/uploads.ts');
   const { isPreviewableImageType, MAX_ATTACHMENT_SIZE } =

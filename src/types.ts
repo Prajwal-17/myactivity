@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 export const colors = ['violet', 'blue', 'green', 'orange', 'rose'] as const;
-const idSchema = z.string().regex(/^[a-zA-Z0-9_.~-]{1,100}$/);
+// Demo rows are namespaced with colons; keep IDs URL-safe while accepting them.
+const idSchema = z.string().regex(/^[a-zA-Z0-9_.~:-]{1,100}$/);
 
 export const projectWriteSchema = z
   .object({

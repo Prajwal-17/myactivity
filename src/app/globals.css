@@ -520,39 +520,12 @@ textarea {
   border-radius: 6px;
   transition: background-color var(--duration-feedback) var(--ease-out);
 }
-.task-completion-label {
-  display: none;
-}
-.task-completion-time {
-  display: none;
-}
-.task-completion[data-expanded='true'] .task-completion-time {
-  display: inline;
-}
 @media (hover: hover) and (pointer: fine) {
   .task-row:hover {
     background: var(--task-hover);
   }
   .subtask-drag-title:hover {
     background: var(--task-hover);
-  }
-}
-@media (min-width: 761px) and (hover: hover) and (pointer: fine) {
-  .task-completion {
-    opacity: 0;
-    transition: opacity var(--duration-feedback) var(--ease-out);
-  }
-  .task-completion-label {
-    display: inline-flex;
-  }
-  .task-completion-toggle {
-    display: none;
-  }
-  .task-completion-time {
-    display: inline;
-  }
-  .task-row:is(:hover, :focus-within) .task-completion {
-    opacity: 1;
   }
 }
 .task-name {

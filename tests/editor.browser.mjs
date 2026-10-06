@@ -55,7 +55,7 @@ async function fixture(width, height, options = {}) {
       ...Array.from({ length: options.leadingTasks || 0 }, (_, i) =>
         task('filler-' + i, 'Earlier task ' + i, { position: i }),
       ),
-      task('review', 'Review task details', {
+      task('review', options.taskTitle || 'Review task details', {
         position: options.leadingTasks || 0,
       }),
     ],

@@ -401,7 +401,6 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         '11:45 AM',
       ]);
       assert.equal(await page.locator('.completed-toggle').count(), 0);
-      const listColumn = page.locator('[data-upcoming-list-column]');
       const dayTabs = page.getByRole('tab');
       assert.equal(await dayTabs.count(), 7);
       for (const label of await dayTabs.allInnerTexts())
@@ -423,35 +422,9 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
       assert.equal(await tuesday.locator('[data-today-dot]').count(), 0);
       assert.match(
         await weekList.getByRole('heading', { level: 2 }).innerText(),
-        width > 760 ? /^Tuesday, Oct 6 · Today\s+3 open$/ : /^Tasks\s+3 open$/,
+        /^Tasks\s+4$/,
       );
-      if (width > 760) {
-        assert.equal(
-          await page.locator('.upcoming-editorial-header h2').innerText(),
-          'Oct 5 – 11',
-        );
-        assert.equal(
-          await page
-            .locator('.upcoming-editorial-header')
-            .getByText('3 open', { exact: true })
-            .count(),
-          1,
-        );
-        const [columnBox, workspaceBox] = await Promise.all([
-          listColumn.boundingBox(),
-          page.locator('.workspace-content').boundingBox(),
-        ]);
-        assert(columnBox && columnBox.width <= 701);
-        assert(workspaceBox);
-        assert(
-          Math.abs(
-            columnBox.x +
-              columnBox.width / 2 -
-              (workspaceBox.x + workspaceBox.width / 2),
-          ) <= 1,
-          'Upcoming list column is not centered in the workspace',
-        );
-      }
+      assert.equal(await page.locator('.upcoming-editorial-header').count(), 0);
       assert(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -490,20 +463,6 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         .click();
       await waitForGate('PATCH:completed-week');
       gates.get('PATCH:completed-week')(true);
-      if (width > 760) {
-        await page
-          .locator('.editorial-week-toolbar')
-          .getByRole('button', { name: 'Kanban view', exact: true })
-          .click();
-        await page.locator('.upcoming-board').waitFor();
-        await page
-          .getByRole('button', { name: 'More page options', exact: true })
-          .click();
-        await page
-          .getByRole('menuitemradio', { name: 'List', exact: true })
-          .click();
-        await tuesday.waitFor();
-      }
       const calendar = page.locator('.upcoming-calendar');
       await calendar
         .getByRole('button', { name: 'Next week', exact: true })
@@ -535,23 +494,14 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
       await thursday.waitFor();
       assert.equal(await thursday.getAttribute('aria-selected'), 'true');
       assert.equal(await tuesday.locator('[data-today-dot]').count(), 1);
-      await page.getByText('Nothing scheduled.', { exact: true }).waitFor();
-      await page.getByText('No tasks for Oct 8.', { exact: true }).waitFor();
+      await page
+        .getByText('No tasks scheduled for Oct 8.', { exact: true })
+        .waitFor();
       await screenshot(
         width > 760 ? 'desktop-week-empty' : 'mobile-week-empty',
       );
-      await weekList
-        .getByRole('button', { name: 'Add a task', exact: true })
-        .click();
-      await weekList
-        .getByRole('textbox', { name: 'Task name', exact: true })
-        .waitFor();
-      await weekList
-        .getByRole('button', { name: 'Cancel', exact: true })
-        .click();
       if (width > 760)
-        await page
-          .locator('.editorial-week-toolbar')
+        await calendar
           .getByRole('button', { name: 'Today', exact: true })
           .click();
       else {

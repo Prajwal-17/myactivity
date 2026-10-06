@@ -1,63 +1,44 @@
 import { APP_TIME_ZONE } from '@/src/lib/dates';
-import { Check, ChevronDown } from '@/src/components/ui/icons';
-import { useId, useState } from 'react';
-import { Button } from './ui/button';
 
 const formatter = new Intl.DateTimeFormat('en-IN', {
   timeZone: APP_TIME_ZONE,
-  year: 'numeric',
-  month: 'short',
+  month: 'numeric',
   day: 'numeric',
   hour: 'numeric',
   minute: '2-digit',
   hour12: true,
-  timeZoneName: 'short',
 });
 
-export function TaskCompletionTime({
-  completedAt,
-  title,
-}: {
-  completedAt: number;
-  title: string;
-}) {
-  const [expanded, setExpanded] = useState(false);
-  const id = useId();
+const accessibleFormatter = new Intl.DateTimeFormat('en-IN', {
+  timeZone: APP_TIME_ZONE,
+  year: 'numeric',
+  month: 'long',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: '2-digit',
+  hour12: true,
+});
+
+function compactCompletionTime(date: Date) {
+  const parts = Object.fromEntries(
+    formatter
+      .formatToParts(date)
+      .filter((part) => part.type !== 'literal')
+      .map((part) => [part.type, part.value]),
+  );
+  return `${Number(parts.day)}/${Number(parts.month)} ${Number(parts.hour)}:${parts.minute} ${parts.dayPeriod.toLowerCase()}`;
+}
+
+export function TaskCompletionTime({ completedAt }: { completedAt: number }) {
   const date = new Date(completedAt);
 
   return (
-    <div
-      data-no-drag
-      data-expanded={expanded}
-      className="task-completion flex flex-wrap items-center gap-x-1.5 text-[12px] leading-5 text-muted-foreground"
+    <time
+      dateTime={date.toISOString()}
+      aria-label={`Completed ${accessibleFormatter.format(date)}`}
+      className="task-completion-time ml-1 whitespace-nowrap text-[11px] font-normal tabular-nums text-muted-foreground [text-decoration:none]"
     >
-      <span className="task-completion-label items-center gap-1.5">
-        <Check className="size-3 text-[var(--success)]" aria-hidden="true" />
-        Completed
-      </span>
-      <Button
-        type="button"
-        variant="ghost"
-        className="task-completion-toggle relative h-8 gap-1.5 rounded-sm p-0 text-[12px] font-normal text-muted-foreground hover:bg-transparent dark:hover:bg-transparent hover:text-foreground"
-        aria-label={`Completion time for ${title}`}
-        aria-expanded={expanded}
-        aria-controls={id}
-        onClick={() => setExpanded((value) => !value)}
-      >
-        <Check className="size-3 text-[var(--success)]" aria-hidden="true" />
-        Completed
-        <ChevronDown
-          className={`size-2.5 ${expanded ? 'rotate-180' : ''}`}
-          aria-hidden="true"
-        />
-      </Button>
-      <time
-        id={id}
-        dateTime={date.toISOString()}
-        className="task-completion-time"
-      >
-        {formatter.format(date)}
-      </time>
-    </div>
+      {compactCompletionTime(date)}
+    </time>
   );
 }
