@@ -50,3 +50,9 @@ wrangler.cloudflare.jsonc
 .playwright-mcp/
 .docs/
 /docs/
+
+# local-only scratch (mockups, cli state)
+/local/
+
+# agent skills lockfile
+skills-lock.json
