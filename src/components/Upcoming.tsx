@@ -14,20 +14,13 @@ import {
   SortableContext,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Columns3,
-  List,
-  Plus,
-} from '@/src/components/ui/icons';
+import { ChevronLeft, ChevronRight, Plus } from '@/src/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { CompletedTasks } from './CompletedTasks';
 import { ProjectTaskList } from './ProjectTaskList';
 import { TaskComposer } from './TaskComposer';
 import { TaskRow } from './TaskRow';
 import { Button } from './ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 function DateColumn({
   date,
@@ -221,7 +214,6 @@ export function Upcoming({
   selected,
   onSelect,
   layout,
-  onLayoutChange,
   tasks,
   completedTasks,
   onEdit,
@@ -231,11 +223,11 @@ export function Upcoming({
   subtasksExpanded,
   projects,
   groupByProject,
+  hideCompleted,
 }: {
   selected: string;
   onSelect: (date: string) => void;
   layout: 'list' | 'board';
-  onLayoutChange: (layout: 'list' | 'board') => void;
   tasks: Task[];
   completedTasks: Task[];
   onEdit: (task: Task) => void;
@@ -245,6 +237,7 @@ export function Upcoming({
   subtasksExpanded?: boolean;
   projects: Project[];
   groupByProject: boolean;
+  hideCompleted: boolean;
 }) {
   const boardRef = useRef<HTMLDivElement>(null);
   const dayButtons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -317,41 +310,6 @@ export function Upcoming({
           >
             <ChevronRight className="size-4" />
           </Button>
-          <span className="mx-1 h-4 w-px bg-border" aria-hidden="true" />
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className={`size-7 ${layout === 'list' ? 'bg-secondary text-foreground' : 'text-muted-foreground'}`}
-                aria-label="List view"
-                aria-pressed={layout === 'list'}
-                onClick={() => onLayoutChange('list')}
-              >
-                <List className="size-3.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={6}>
-              List view
-            </TooltipContent>
-          </Tooltip>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className={`size-7 ${layout === 'board' ? 'bg-secondary text-foreground' : 'text-muted-foreground'}`}
-                aria-label="Board view"
-                aria-pressed={layout === 'board'}
-                onClick={() => onLayoutChange('board')}
-              >
-                <Columns3 className="size-3.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={6}>
-              Board view
-            </TooltipContent>
-          </Tooltip>
         </div>
         <div className="hidden shrink-0 items-center gap-0.5 max-[760px]:flex">
           <Button
@@ -447,7 +405,9 @@ export function Upcoming({
             <DateColumn
               key={date}
               date={date}
-              tasks={tasks.filter((task) => !task.done && task.date === date)}
+              tasks={tasks.filter(
+                (task) => task.date === date && (!hideCompleted || !task.done),
+              )}
               onEdit={onEdit}
               onComplete={onComplete}
               draggable={draggable}
@@ -469,7 +429,7 @@ export function Upcoming({
           groupByProject={groupByProject}
         />
       )}
-      {layout === 'list' && (
+      {layout === 'list' && !hideCompleted && (
         <CompletedTasks
           key={`completed:${selected}`}
           tasks={completedTasks}

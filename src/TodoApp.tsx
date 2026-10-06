@@ -32,10 +32,10 @@ import {
   ArrowsOutLineVertical,
   CalendarCheck,
   CalendarDays,
-  Check,
   ChevronRight,
   SquareCheck,
   Columns3,
+  EyeSlash,
   Folders,
   Hash,
   Inbox,
@@ -75,11 +75,6 @@ import { TaskComposer } from './components/TaskComposer';
 import { ThemeControl } from './components/ThemeControl';
 import { WeeklyNotes } from './components/WeeklyNotes';
 import { Button } from './components/ui/button';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from './components/ui/tooltip';
 import { Upcoming } from './components/Upcoming';
 import { completionTimestamp } from './lib/completion';
 import { dateLabel, dayKey, weekNumber, weekStart } from './lib/dates';
@@ -155,6 +150,7 @@ export default function App() {
   );
   const [deleteProject, setDeleteProject] = useState<Project | null>(null);
   const [groupByProject, setGroupByProject] = useState(false);
+  const [hideCompleted, setHideCompleted] = useState(false);
   const [subtasksExpanded, setSubtasksExpanded] = useState(true);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [draggingTitle, setDraggingTitle] = useState<string | null>(null);
@@ -428,8 +424,8 @@ export default function App() {
     mobile,
     setInlineAdd,
   ]);
-  const canUseBoard = view.startsWith('project:');
-  const showBoard = canUseBoard && layout === 'board';
+  const pageLayout = view === 'upcoming' ? upcomingLayout : layout;
+  const showBoard = view !== 'upcoming' && layout === 'board';
   const currentProject = projects.find((p) => view === `project:${p.id}`);
   const title =
     currentProject?.name ||
@@ -452,12 +448,13 @@ export default function App() {
     .filter((task) => task.done && inView(task))
     .sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
   const showSubtaskToggle =
-    !showBoard &&
-    (view !== 'upcoming' || upcomingLayout === 'list') &&
-    [...filtered, ...completed].some((task) => task.subtasks.length > 0);
-  const canGroupByProject =
-    view === 'today' || (view === 'upcoming' && upcomingLayout === 'list');
-  const groupingActive = canGroupByProject && groupByProject;
+    pageLayout === 'list' &&
+    [...filtered, ...(hideCompleted ? [] : completed)].some(
+      (task) => task.subtasks.length > 0,
+    );
+  const supportsProjectGrouping = view === 'today' || view === 'upcoming';
+  const groupingActive =
+    supportsProjectGrouping && pageLayout === 'list' && groupByProject;
   const results = tasks
     .filter((t) =>
       `${t.title} ${t.notes} ${projects.find((p) => p.id === t.projectId)?.name || ''}`
@@ -803,258 +800,141 @@ export default function App() {
                   </div>
                   <div className="page-controls flex items-center gap-[8px] shrink-[0]">
                     <ThemeControl />
-                    {mobile && (
-                      <Dropdown.DropdownMenu>
-                        <Dropdown.DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-9 rounded-full border border-border bg-card text-muted-foreground"
-                            aria-label="More page options"
-                          >
-                            <MoreHorizontal size={19} />
-                          </Button>
-                        </Dropdown.DropdownMenuTrigger>
-                        <Dropdown.DropdownMenuContent
-                          align="end"
-                          sideOffset={7}
+                    <Dropdown.DropdownMenu>
+                      <Dropdown.DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 shrink-0 rounded-md text-muted-foreground max-[760px]:size-9 max-[760px]:rounded-full max-[760px]:border max-[760px]:border-border max-[760px]:bg-card"
+                          aria-label="More page options"
                         >
-                          <Dropdown.DropdownMenuLabel className="text-[11px] text-muted-foreground">
-                            View
-                          </Dropdown.DropdownMenuLabel>
-                          {canGroupByProject && (
-                            <MenuItem
-                              onSelect={() =>
-                                setGroupByProject((grouped) => !grouped)
-                              }
-                            >
-                              <Folders size={15} />
-                              Group by project
-                              {groupByProject && (
-                                <Check size={14} className="ml-auto" />
-                              )}
-                            </MenuItem>
-                          )}
-                          {view === 'upcoming' && (
-                            <>
-                              <Dropdown.DropdownMenuSeparator />
-                              <MenuItem
-                                onSelect={() => setSelectedDate(dayKey())}
-                              >
-                                <CalendarCheck size={15} />
-                                Jump to today
-                              </MenuItem>
-                              <MenuItem
-                                onSelect={() => setUpcomingLayout('list')}
-                              >
-                                <List size={15} />
-                                List view
-                                {upcomingLayout === 'list' && (
-                                  <Check size={14} className="ml-auto" />
-                                )}
-                              </MenuItem>
-                              <MenuItem
-                                onSelect={() => setUpcomingLayout('board')}
-                              >
-                                <Columns3 size={15} />
-                                Board view
-                                {upcomingLayout === 'board' && (
-                                  <Check size={14} className="ml-auto" />
-                                )}
-                              </MenuItem>
-                            </>
-                          )}
-                          {showSubtaskToggle && (
-                            <MenuItem
-                              onSelect={() =>
-                                setSubtasksExpanded((expanded) => !expanded)
-                              }
-                            >
-                              {subtasksExpanded ? (
-                                <ArrowsInLineVertical size={15} />
-                              ) : (
-                                <ArrowsOutLineVertical size={15} />
-                              )}
-                              {subtasksExpanded
-                                ? 'Collapse subtasks'
-                                : 'Expand subtasks'}
-                            </MenuItem>
-                          )}
-                          {canUseBoard && view !== 'upcoming' && (
-                            <MenuItem
-                              onSelect={() =>
-                                setLayout(layout === 'list' ? 'board' : 'list')
-                              }
-                            >
-                              {layout === 'list' ? (
-                                <Columns3 size={15} />
-                              ) : (
-                                <List size={15} />
-                              )}
-                              {layout === 'list' ? 'Board view' : 'List view'}
-                            </MenuItem>
-                          )}
-                          {currentProject && (
-                            <>
-                              <Dropdown.DropdownMenuSeparator />
-                              <MenuItem
-                                onSelect={() => openProject(currentProject)}
-                              >
-                                <Pencil size={15} />
-                                Edit project
-                              </MenuItem>
-                              <MenuItem
-                                onSelect={() => {
-                                  void (async () => {
-                                    if (
-                                      await store.saveProject({
-                                        ...currentProject,
-                                        archived: !currentProject.archived,
-                                      })
-                                    ) {
-                                      toast.success('Project archived');
-                                      store.setView('inbox');
-                                    }
-                                  })();
-                                }}
-                              >
-                                <Archive size={15} />
-                                Archive project
-                              </MenuItem>
-                              <MenuItem
-                                danger
-                                onSelect={() =>
-                                  setDeleteProject(currentProject)
-                                }
-                              >
-                                <Trash2 size={15} />
-                                Delete project
-                              </MenuItem>
-                            </>
-                          )}
-                          <Dropdown.DropdownMenuSeparator />
-                          <MenuItem onSelect={() => setAccountOpen(true)}>
-                            <UserRound size={15} />
-                            Account
-                          </MenuItem>
-                        </Dropdown.DropdownMenuContent>
-                      </Dropdown.DropdownMenu>
-                    )}
-                    {!mobile && showSubtaskToggle && (
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-8 text-muted-foreground"
-                            aria-label={
-                              subtasksExpanded
-                                ? 'Collapse all subtasks'
-                                : 'Expand all subtasks'
+                          <MoreHorizontal size={19} />
+                        </Button>
+                      </Dropdown.DropdownMenuTrigger>
+                      <Dropdown.DropdownMenuContent
+                        className="min-w-[210px]"
+                        align="end"
+                        sideOffset={7}
+                      >
+                        <Dropdown.DropdownMenuLabel className="text-[11px] text-muted-foreground">
+                          View
+                        </Dropdown.DropdownMenuLabel>
+                        <Dropdown.DropdownMenuRadioGroup
+                          value={pageLayout}
+                          onValueChange={(nextLayout) => {
+                            const next = nextLayout as 'list' | 'board';
+                            if (view === 'upcoming') setUpcomingLayout(next);
+                            else setLayout(next);
+                          }}
+                        >
+                          <Dropdown.DropdownMenuRadioItem value="list">
+                            <List size={15} />
+                            List
+                          </Dropdown.DropdownMenuRadioItem>
+                          <Dropdown.DropdownMenuRadioItem value="board">
+                            <Columns3 size={15} />
+                            Kanban
+                          </Dropdown.DropdownMenuRadioItem>
+                        </Dropdown.DropdownMenuRadioGroup>
+                        <Dropdown.DropdownMenuSeparator />
+                        {supportsProjectGrouping && pageLayout === 'list' && (
+                          <Dropdown.DropdownMenuCheckboxItem
+                            checked={groupByProject}
+                            onCheckedChange={(checked) =>
+                              setGroupByProject(checked === true)
                             }
-                            onClick={() =>
+                          >
+                            <Folders size={15} />
+                            Group by project
+                          </Dropdown.DropdownMenuCheckboxItem>
+                        )}
+                        <Dropdown.DropdownMenuCheckboxItem
+                          checked={hideCompleted}
+                          onCheckedChange={(checked) =>
+                            setHideCompleted(checked === true)
+                          }
+                        >
+                          <EyeSlash size={15} />
+                          Hide completed
+                        </Dropdown.DropdownMenuCheckboxItem>
+                        {showSubtaskToggle && (
+                          <MenuItem
+                            onSelect={() =>
                               setSubtasksExpanded((expanded) => !expanded)
                             }
                           >
                             {subtasksExpanded ? (
-                              <ArrowsInLineVertical className="size-4" />
+                              <ArrowsInLineVertical size={15} />
                             ) : (
-                              <ArrowsOutLineVertical className="size-4" />
+                              <ArrowsOutLineVertical size={15} />
                             )}
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent side="bottom" sideOffset={6}>
-                          {subtasksExpanded
-                            ? 'Collapse all subtasks'
-                            : 'Expand all subtasks'}
-                        </TooltipContent>
-                      </Tooltip>
-                    )}
-                    {!mobile && canUseBoard && view !== 'upcoming' && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={
-                          layout === 'list'
-                            ? 'Switch to board'
-                            : 'Switch to list'
-                        }
-                        onClick={() =>
-                          setLayout(layout === 'list' ? 'board' : 'list')
-                        }
-                      >
-                        {layout === 'list' ? (
-                          <Columns3 size={18} />
-                        ) : (
-                          <List size={18} />
+                            {subtasksExpanded
+                              ? 'Collapse subtasks'
+                              : 'Expand subtasks'}
+                          </MenuItem>
                         )}
-                      </Button>
-                    )}
-                    {!mobile && canGroupByProject && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        className={`h-8 gap-1.5 rounded-[7px] px-2.5 text-[12px] shadow-none ${groupByProject ? 'border-[var(--primary-text)] bg-[var(--primary-soft)] text-[var(--primary-text)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary-text)]' : 'border-border bg-card text-muted-foreground'}`}
-                        aria-label="Group tasks by project"
-                        aria-pressed={groupByProject}
-                        onClick={() => setGroupByProject((grouped) => !grouped)}
-                      >
-                        <Folders size={15} />
-                        <span>Group by project</span>
-                      </Button>
-                    )}
-                    {!mobile && currentProject && (
-                      <Dropdown.DropdownMenu modal={false}>
-                        <Dropdown.DropdownMenuTrigger
-                          className="icon-button w-[30px] h-[30px] p-[0] shrink-[0] text-muted-foreground button-ghost"
-                          aria-label="Project options"
-                        >
-                          <MoreHorizontal size={19} />
-                        </Dropdown.DropdownMenuTrigger>
-
-                        <Dropdown.DropdownMenuContent
-                          className="dropdown-menu"
-                          align="end"
-                        >
-                          <MenuItem
-                            onSelect={() => openProject(currentProject)}
-                          >
-                            <Pencil size={15} />
-                            Edit project
-                          </MenuItem>
-                          <MenuItem
-                            onSelect={async () => {
-                              if (
-                                await store.saveProject({
-                                  ...currentProject,
-                                  archived: !currentProject.archived,
-                                })
-                              ) {
-                                toast.success(
-                                  currentProject.archived
-                                    ? 'Project restored'
-                                    : 'Project archived',
-                                );
-                                store.setView('inbox');
-                              }
-                            }}
-                          >
-                            <Archive size={15} />
-                            {currentProject.archived
-                              ? 'Restore project'
-                              : 'Archive project'}
-                          </MenuItem>
-                          <MenuItem
-                            danger
-                            onSelect={() => setDeleteProject(currentProject)}
-                          >
-                            <Trash2 size={15} />
-                            Delete project
-                          </MenuItem>
-                        </Dropdown.DropdownMenuContent>
-                      </Dropdown.DropdownMenu>
-                    )}
+                        {view === 'upcoming' && (
+                          <>
+                            <Dropdown.DropdownMenuSeparator />
+                            <MenuItem
+                              onSelect={() => setSelectedDate(dayKey())}
+                            >
+                              <CalendarCheck size={15} />
+                              Jump to today
+                            </MenuItem>
+                          </>
+                        )}
+                        {currentProject && (
+                          <>
+                            <Dropdown.DropdownMenuSeparator />
+                            <MenuItem
+                              onSelect={() => openProject(currentProject)}
+                            >
+                              <Pencil size={15} />
+                              Edit project
+                            </MenuItem>
+                            <MenuItem
+                              onSelect={async () => {
+                                if (
+                                  await store.saveProject({
+                                    ...currentProject,
+                                    archived: !currentProject.archived,
+                                  })
+                                ) {
+                                  toast.success(
+                                    currentProject.archived
+                                      ? 'Project restored'
+                                      : 'Project archived',
+                                  );
+                                  store.setView('inbox');
+                                }
+                              }}
+                            >
+                              <Archive size={15} />
+                              {currentProject.archived
+                                ? 'Restore project'
+                                : 'Archive project'}
+                            </MenuItem>
+                            <MenuItem
+                              danger
+                              onSelect={() => setDeleteProject(currentProject)}
+                            >
+                              <Trash2 size={15} />
+                              Delete project
+                            </MenuItem>
+                          </>
+                        )}
+                        {mobile && (
+                          <>
+                            <Dropdown.DropdownMenuSeparator />
+                            <MenuItem onSelect={() => setAccountOpen(true)}>
+                              <UserRound size={15} />
+                              Account
+                            </MenuItem>
+                          </>
+                        )}
+                      </Dropdown.DropdownMenuContent>
+                    </Dropdown.DropdownMenu>
                   </div>
                 </div>
                 {view === 'upcoming' && (
@@ -1062,7 +942,6 @@ export default function App() {
                     selected={selectedDate}
                     onSelect={setSelectedDate}
                     layout={upcomingLayout}
-                    onLayoutChange={setUpcomingLayout}
                     tasks={tasks.filter(
                       (task) =>
                         !projects.find(
@@ -1072,6 +951,7 @@ export default function App() {
                     completedTasks={completed}
                     projects={projects}
                     groupByProject={groupByProject}
+                    hideCompleted={hideCompleted}
                     onEdit={(task) => setEditor({ task })}
                     onComplete={complete}
                     draggable
@@ -1081,7 +961,9 @@ export default function App() {
                 )}
                 {view === 'upcoming' ? null : showBoard ? (
                   <KanbanBoard
-                    tasks={tasks.filter(inView)}
+                    tasks={tasks.filter(
+                      (task) => inView(task) && (!hideCompleted || !task.done),
+                    )}
                     onEdit={(task) => setEditor({ task })}
                     onComplete={complete}
                     dropHint={dropHint}
@@ -1148,13 +1030,15 @@ export default function App() {
                         />
                       </div>
                     )}
-                    <CompletedTasks
-                      key={`${view}:${selectedDate}`}
-                      tasks={completed}
-                      onEdit={(task) => setEditor({ task })}
-                      onComplete={complete}
-                      subtasksExpanded={subtasksExpanded}
-                    />
+                    {!hideCompleted && (
+                      <CompletedTasks
+                        key={`${view}:${selectedDate}`}
+                        tasks={completed}
+                        onEdit={(task) => setEditor({ task })}
+                        onComplete={complete}
+                        subtasksExpanded={subtasksExpanded}
+                      />
+                    )}
                   </section>
                 )}
               </>

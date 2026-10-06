@@ -51,6 +51,11 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         projectId: 'project',
         parentId: 'project-task',
       }),
+      task('completed-week', 'Send the weekly progress update', 5120, {
+        projectId: 'project',
+        date: '2026-09-25',
+        completedAt: '2026-09-25T08:15:00Z',
+      }),
     ];
     const writes = [],
       gates = new Map(),
@@ -355,18 +360,12 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
       await screenshot(
         width > 760 ? 'desktop-project-list' : 'mobile-project-list',
       );
-      if (width > 760)
-        await page
-          .getByRole('button', { name: 'Switch to board', exact: true })
-          .click();
-      else {
-        await page
-          .getByRole('button', { name: 'More page options', exact: true })
-          .click();
-        await page
-          .getByRole('menuitem', { name: 'Board view', exact: true })
-          .click();
-      }
+      await page
+        .getByRole('button', { name: 'More page options', exact: true })
+        .click();
+      await page
+        .getByRole('menuitemradio', { name: 'Kanban', exact: true })
+        .click();
       await screenshot(width > 760 ? 'desktop-board' : 'mobile-board');
       if (width > 760) await page.keyboard.press('Alt+3');
       else
@@ -375,27 +374,43 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
           .getByRole('button', { name: 'Week 39', exact: true })
           .click();
       await screenshot(width > 760 ? 'desktop-week' : 'mobile-week');
-      if (width > 760)
-        await page
-          .getByRole('button', {
-            name: 'Group tasks by project',
-            exact: true,
-          })
-          .click();
-      else {
-        await page
-          .getByRole('button', { name: 'More page options', exact: true })
-          .click();
-        await page
-          .getByRole('menuitem', { name: 'Group by project', exact: true })
-          .click();
-      }
+      await page.getByRole('button', { name: 'Completed 1' }).waitFor();
+      await page
+        .getByRole('button', { name: 'More page options', exact: true })
+        .click();
+      await screenshot(
+        width > 760 ? 'desktop-view-options' : 'mobile-view-options',
+      );
+      await page
+        .getByRole('menuitemcheckbox', {
+          name: 'Group by project',
+          exact: true,
+        })
+        .click();
       await page
         .locator('section[aria-label="Personal workspace tasks"]')
         .waitFor();
       await page.locator('section[aria-label="Someday tasks"]').waitFor();
       await screenshot(
         width > 760 ? 'desktop-week-grouped' : 'mobile-week-grouped',
+      );
+      await page
+        .getByRole('button', { name: 'More page options', exact: true })
+        .click();
+      await page
+        .getByRole('menuitemcheckbox', {
+          name: 'Hide completed',
+          exact: true,
+        })
+        .click();
+      assert.equal(
+        await page.getByRole('button', { name: 'Completed 1' }).count(),
+        0,
+      );
+      await screenshot(
+        width > 760
+          ? 'desktop-week-completed-hidden'
+          : 'mobile-week-completed-hidden',
       );
       assert.deepEqual(errors, []);
       console.log(`Responsive workflows passed at ${width}px`);

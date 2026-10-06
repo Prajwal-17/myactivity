@@ -16,6 +16,7 @@
     "test:extension": "node --test tests/extension.test.mjs",
     "test:browser": "node tests/editor.browser.mjs",
     "db:local": "wrangler d1 migrations apply DB --local",
+    "db:seed-demo": "wrangler d1 execute DB --local --file scripts/seed-demo-workspace.sql",
     "db:studio": "drizzle-kit studio --config=drizzle.studio.config.ts",
     "db:generate": "drizzle-kit generate"
   },
