@@ -429,7 +429,10 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
       );
       assert.equal(await page.locator('.upcoming-editorial-header').count(), 0);
       const weekNavigator = page.locator('.page-heading [data-week-navigator]');
-      await weekNavigator.waitFor();
+      const weekSwipe = page.locator('[data-week-swipe]');
+      await weekSwipe.waitFor();
+      if (width > 760) await weekNavigator.waitFor();
+      else assert.equal(await weekNavigator.isHidden(), true);
       assert.equal(
         await page
           .locator('.upcoming-calendar')
@@ -485,18 +488,44 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         .click();
       await waitForGate('PATCH:completed-week');
       gates.get('PATCH:completed-week')(true);
-      await weekNavigator
-        .getByRole('button', { name: 'Next week', exact: true })
-        .click();
+      if (width > 760)
+        await weekNavigator
+          .getByRole('button', { name: 'Next week', exact: true })
+          .click();
+      else {
+        const box = await weekSwipe.boundingBox();
+        assert(box, 'Mobile week strip is not measurable');
+        await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, {
+          steps: 8,
+        });
+        await page.mouse.up();
+      }
       await page
         .getByRole('tab', {
           name: 'Tuesday, October 13, 0 tasks',
           exact: true,
         })
         .waitFor();
-      await weekNavigator
-        .getByRole('button', { name: 'Previous week', exact: true })
-        .click();
+      if (width > 760)
+        await weekNavigator
+          .getByRole('button', { name: 'Previous week', exact: true })
+          .click();
+      else {
+        const box = await page.locator('[data-week-swipe]').boundingBox();
+        assert(box, 'Mobile week strip is not measurable');
+        await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2);
+        await page.mouse.down();
+        await page.mouse.move(
+          box.x + box.width * 0.75,
+          box.y + box.height / 2,
+          {
+            steps: 8,
+          },
+        );
+        await page.mouse.up();
+      }
       await tuesday.waitFor();
       await tuesday.focus();
       await page.keyboard.press('ArrowRight');

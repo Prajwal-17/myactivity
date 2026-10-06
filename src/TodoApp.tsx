@@ -830,7 +830,7 @@ export default function App() {
                       <>
                         <div
                           data-week-navigator
-                          className="flex h-8 shrink-0 items-center gap-0.5 rounded-lg border border-border bg-card p-0.5 shadow-[0_1px_0_color-mix(in_oklch,var(--foreground)_5%,transparent)] max-[760px]:gap-0"
+                          className="flex h-8 shrink-0 items-center gap-0.5 rounded-lg border border-border bg-card p-0.5 shadow-[0_1px_0_color-mix(in_oklch,var(--foreground)_5%,transparent)] max-[760px]:hidden"
                           aria-label={`${title}, ${selectedWeekRange}`}
                         >
                           <Tooltip>
@@ -1023,6 +1023,7 @@ export default function App() {
                     )}
                     projects={projects}
                     hideCompleted={hideCompleted}
+                    mobile={mobile}
                     onEdit={(task) => setEditor({ task })}
                     onComplete={complete}
                     draggable
