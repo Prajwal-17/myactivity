@@ -437,6 +437,18 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         .locator('section[aria-label="Personal workspace tasks"]')
         .waitFor();
       await page.locator('section[aria-label="Someday tasks"]').waitFor();
+      assert.equal(
+        await page
+          .locator('section[aria-label="Personal workspace tasks"] > header')
+          .innerText(),
+        'Personal workspace',
+      );
+      assert.equal(
+        await page
+          .locator('section[aria-label="Someday tasks"] > header')
+          .innerText(),
+        'Someday',
+      );
       await page
         .getByRole('button', {
           name: 'Reorder subtask: Verify the saved filters',

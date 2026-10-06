@@ -101,9 +101,6 @@ export function ProjectTaskList(props: TaskListProps) {
                 <span className="min-w-0 truncate font-medium text-foreground">
                   {label}
                 </span>
-                <span className="tabular-nums text-[11px] text-muted-foreground">
-                  {tasks.length}
-                </span>
               </header>
               <div className="pl-5 max-[760px]:pl-3">
                 <Rows {...props} tasks={tasks} hideProject />
