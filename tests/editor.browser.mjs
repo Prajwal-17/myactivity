@@ -1,3 +1,4 @@
+import { checkSchedule } from './schedule.browser.mjs';
 import { checkResponsiveWorkflows } from './responsive.browser.mjs';
 import { checkExtensionWorkflows } from './extension.browser.mjs';
 import { checkTaskWorkflows } from './task-workflows.browser.mjs';
@@ -250,6 +251,7 @@ async function touchDrag(page, delta) {
 }
 
 try {
+  if (process.env.SCHEDULE_ONLY) await checkSchedule({ fixture, output });
   for (const [width, height] of [
     [1920, 1080],
     [1440, 900],
@@ -262,8 +264,9 @@ try {
     [320, 568],
   ].filter(
     ([width]) =>
-      !process.env.EDITOR_WIDTHS ||
-      process.env.EDITOR_WIDTHS.split(',').includes(String(width)),
+      !process.env.SCHEDULE_ONLY &&
+      (!process.env.EDITOR_WIDTHS ||
+        process.env.EDITOR_WIDTHS.split(',').includes(String(width))),
   )) {
     const { page, state, errors, context } = await fixture(width, height);
     await openEditor(page);
@@ -403,7 +406,7 @@ try {
     );
     await context.close();
   }
-  if (!process.env.EDITOR_ONLY) {
+  if (!process.env.EDITOR_ONLY && !process.env.SCHEDULE_ONLY) {
     await checkTaskWorkflows({ fixture, openEditor, geometry, output, png });
     await checkResponsiveWorkflows(browser, baseURL);
     await checkExtensionWorkflows(browser);

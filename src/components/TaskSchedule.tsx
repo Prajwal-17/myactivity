@@ -10,18 +10,60 @@ import {
   calendarDayKey,
   dateLabel,
   dayKey,
-  formatTime,
   shiftDay,
   weekStart,
 } from '@/src/lib/dates';
 import { useStore } from '@/src/store';
 import type { Task } from '@/src/types';
-import { useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useContext,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from 'react';
+import { Slot } from 'radix-ui';
 import { toast } from 'sonner';
 import { Button } from './ui/button';
 import { Calendar } from './ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Popover, PopoverAnchor, PopoverContent } from './ui/popover';
+import { Sheet, SheetContent, SheetTitle, SheetDescription } from './ui/sheet';
 import { TimePicker } from './TimePicker';
+
+const mobileQuery = '(max-width: 760px)';
+function subscribeMobile(listener: () => void) {
+  const query = window.matchMedia(mobileQuery);
+  query.addEventListener('change', listener);
+  return () => query.removeEventListener('change', listener);
+}
+const getMobile = () => window.matchMedia(mobileQuery).matches;
+const serverMobile = () => false;
+
+type ScheduleRequest = {
+  task: Task;
+  anchor: HTMLElement;
+  rect: DOMRect;
+  key: number;
+};
+const ScheduleContext = createContext<
+  ((request: ScheduleRequest) => void) | null
+>(null);
+
+export function TaskScheduleProvider({ children }: { children: ReactNode }) {
+  const [request, setRequest] = useState<ScheduleRequest | null>(null);
+  return (
+    <ScheduleContext.Provider value={setRequest}>
+      {children}
+      {request && (
+        <SchedulePanel
+          key={request.key}
+          request={request}
+          onClose={() => setRequest(null)}
+        />
+      )}
+    </ScheduleContext.Provider>
+  );
+}
 
 export function TaskSchedule({
   task,
@@ -30,108 +72,253 @@ export function TaskSchedule({
   task: Task;
   children: ReactNode;
 }) {
-  const updateTask = useStore((state) => state.updateTask);
-  const [open, setOpen] = useState(false);
-  const [date, setDate] = useState(task.date ?? '');
-  const [time, setTime] = useState(task.time ?? '');
-
-  const shortcuts = [
-    { label: 'Today', value: dayKey(), icon: CalendarCheck },
-    { label: 'Tmrw', value: shiftDay(dayKey(), 1), icon: CalendarDays },
-    {
-      label: 'Week',
-      value: shiftDay(weekStart(dayKey()), 6),
-      icon: CalendarBlank,
-    },
-    { label: 'None', value: '', icon: X },
-  ];
-
+  const openSchedule = useContext(ScheduleContext);
   return (
-    <Popover
-      open={open}
-      onOpenChange={(next) => {
-        if (next) {
-          setDate(task.date ?? '');
-          setTime(task.time ?? '');
-        }
-        setOpen(next);
+    <Slot.Root
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        const anchor = event.currentTarget as HTMLElement;
+        openSchedule?.({
+          task,
+          anchor,
+          rect: anchor.getBoundingClientRect(),
+          key: Date.now(),
+        });
       }}
     >
-      <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent
-        side="bottom"
-        align="end"
-        sideOffset={8}
-        collisionPadding={12}
-        sticky="always"
-        className="flex max-h-[min(600px,var(--radix-popover-content-available-height))] w-[min(310px,calc(100vw-24px))] flex-col overflow-hidden p-0"
-        aria-label={`Schedule ${task.title}`}
-      >
-        <div className="shrink-0 border-b border-border px-3 py-2.5">
-          <p className="text-[13px] font-medium text-foreground">Schedule</p>
-          <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
-            {date ? dateLabel(date) : 'No date selected'}
-            {date && time ? ` at ${formatTime(time)}` : ''}
-          </p>
+      {children}
+    </Slot.Root>
+  );
+}
+
+function SchedulePanel({
+  request,
+  onClose,
+}: {
+  request: ScheduleRequest;
+  onClose: () => void;
+}) {
+  const { task } = request;
+  const [virtualAnchor] = useState(() => ({
+    current: { getBoundingClientRect: () => request.rect },
+  }));
+  const mobile = useSyncExternalStore(subscribeMobile, getMobile, serverMobile);
+  const updateTask = useStore((state) => state.updateTask);
+  const [open, setOpen] = useState(true);
+  const [date, setDate] = useState(task.date ?? '');
+  const [time, setTime] = useState(task.time ?? '');
+  const [month, setMonth] = useState(() => calendarDate(task.date || dayKey()));
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(false);
+  const today = dayKey();
+  const shortcuts = [
+    { label: 'Today', value: today, icon: CalendarCheck },
+    { label: 'Tomorrow', value: shiftDay(today, 1), icon: CalendarDays },
+    {
+      label: 'This Sunday',
+      value: shiftDay(weekStart(today), 6),
+      icon: CalendarBlank,
+    },
+  ];
+  function changeOpen(next: boolean) {
+    if (saving) return;
+    if (next) {
+      setDate(task.date ?? '');
+      setTime(task.time ?? '');
+      setMonth(calendarDate(task.date || today));
+      setError(false);
+    }
+    setOpen(next);
+    if (!next) onClose();
+  }
+  function chooseDate(next: string) {
+    setDate(next);
+    if (next) setMonth(calendarDate(next));
+    else setTime('');
+    setError(false);
+  }
+  async function save() {
+    if (saving) return;
+    setSaving(true);
+    setError(false);
+    const saved = await updateTask(task.id, {
+      date: date || null,
+      time: date ? time || null : null,
+    });
+    setSaving(false);
+    if (saved) {
+      setOpen(false);
+      onClose();
+      toast.success(date ? 'Task rescheduled' : 'Task date removed');
+    } else setError(true);
+  }
+  function restoreFocus(event: Event) {
+    event.preventDefault();
+    const target = request.anchor.isConnected
+      ? request.anchor
+      : document.querySelector<HTMLElement>('[aria-label="More page options"]');
+    target?.focus({ preventScroll: true });
+  }
+  const content = (
+    <>
+      <header className="flex shrink-0 items-center gap-3 px-4 py-3 max-[760px]:px-5 max-[760px]:pt-4">
+        <div className="min-w-0 flex-1">
+          {mobile ? (
+            <SheetTitle className="text-sm font-semibold">
+              Schedule task
+            </SheetTitle>
+          ) : (
+            <h2 className="text-sm font-semibold">Schedule task</h2>
+          )}
+          {mobile ? (
+            <SheetDescription
+              role={error ? 'alert' : undefined}
+              className={`mt-0.5 truncate text-xs ${error ? 'text-destructive-foreground' : 'text-muted-foreground'}`}
+            >
+              {error
+                ? 'Save failed. Your selection is kept—try again.'
+                : task.title}
+            </SheetDescription>
+          ) : (
+            <p
+              role={error ? 'alert' : undefined}
+              className={`mt-0.5 truncate text-xs ${error ? 'text-destructive-foreground' : 'text-muted-foreground'}`}
+            >
+              {error
+                ? 'Save failed. Your selection is kept—try again.'
+                : task.title}
+            </p>
+          )}
         </div>
-        <div className="min-h-0 overflow-y-auto overscroll-contain">
-          <div className="grid grid-cols-4 gap-1 border-b border-border p-2">
-            {shortcuts.map((shortcut) => (
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          className="size-8 text-muted-foreground"
+          aria-label="Close schedule"
+          disabled={saving}
+          onClick={() => changeOpen(false)}
+        >
+          <X className="size-4" />
+        </Button>
+      </header>
+      <div
+        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        inert={saving}
+      >
+        <div className="grid grid-cols-[136px_minmax(0,1fr)] border-y border-border max-[760px]:grid-cols-1">
+          <fieldset
+            aria-label="Quick dates"
+            className="flex flex-col gap-1 bg-secondary/30 p-2 max-[760px]:flex-row max-[760px]:gap-2 max-[760px]:bg-transparent max-[760px]:px-5 max-[760px]:pt-3 max-[760px]:pb-0"
+          >
+            {shortcuts.map(({ label, value, icon: Icon }) => (
               <Button
-                key={shortcut.label}
+                key={label}
                 type="button"
                 variant="ghost"
-                size="sm"
-                className="h-9 min-w-0 flex-col justify-center gap-0.5 px-1 text-[10px] font-normal text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  setDate(shortcut.value);
-                  if (!shortcut.value) setTime('');
-                }}
+                aria-pressed={date === value}
+                onClick={() => chooseDate(value)}
+                className={`h-10 justify-start gap-2 rounded-md px-2 text-xs font-normal max-[760px]:h-9 max-[760px]:flex-1 max-[760px]:justify-center max-[760px]:px-1 ${date === value ? 'bg-primary-soft text-primary-text hover:bg-primary-soft' : 'text-muted-foreground hover:text-foreground'}`}
               >
-                <shortcut.icon className="size-3.5" />
-                {shortcut.label}
+                <Icon className="size-4 max-[380px]:hidden" />
+                {label}
               </Button>
             ))}
-          </div>
-          <Calendar
-            mode="single"
-            selected={date ? calendarDate(date) : undefined}
-            defaultMonth={date ? calendarDate(date) : undefined}
-            onSelect={(next) => next && setDate(calendarDayKey(next))}
-            className="mx-auto max-[340px]:[--cell-size:--spacing(7)]"
-          />
-          <div className="flex min-w-0 items-center gap-2 border-t border-border px-3 py-2.5">
-            <Clock className="size-4 text-muted-foreground" />
-            <TimePicker value={time} onChange={setTime} disabled={!date} />
+            <div className="mt-auto px-2 pb-2 pt-6 max-[760px]:hidden">
+              <span className="text-[11px] text-muted-foreground">
+                Selected date
+              </span>
+              <p className="mt-1 text-xs font-medium">
+                {date ? dateLabel(date) : 'Not scheduled'}
+              </p>
+            </div>
+          </fieldset>
+          <div className="min-w-0 border-l border-border max-[760px]:border-l-0">
+            <Calendar
+              mode="single"
+              weekStartsOn={1}
+              fixedWeeks
+              selected={date ? calendarDate(date) : undefined}
+              month={month}
+              onMonthChange={setMonth}
+              onSelect={(next) => next && chooseDate(calendarDayKey(next))}
+              today={calendarDate(today)}
+              className="mx-auto bg-transparent p-3 [--cell-size:32px] max-[760px]:[--cell-size:36px] max-[350px]:[--cell-size:32px]"
+              classNames={{
+                month: 'flex w-full flex-col gap-2',
+                week: 'mt-0.5 flex w-full',
+                weekday:
+                  'flex-1 py-1 text-[11px] font-medium text-muted-foreground',
+              }}
+            />
           </div>
         </div>
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card/50 px-3 py-2.5">
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            onClick={() => setOpen(false)}
-          >
-            Cancel
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={async () => {
-              setOpen(false);
-              if (
-                await updateTask(task.id, {
-                  date: date || null,
-                  time: date ? time || null : null,
-                })
-              ) {
-                toast.success(date ? 'Task rescheduled' : 'Task date removed');
-              }
-            }}
-          >
-            Save
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 max-[760px]:px-5">
+          <span className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Clock className="size-4" />
+            Time
+          </span>
+          <TimePicker value={time} onChange={setTime} disabled={!date} />
         </div>
+      </div>
+      <footer className="flex shrink-0 items-center gap-2 border-t border-border bg-secondary/30 px-4 py-3 max-[760px]:px-5 max-[760px]:pb-[max(12px,env(safe-area-inset-bottom))]">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="mr-auto px-2 text-xs text-muted-foreground"
+          disabled={saving || !date}
+          onClick={() => chooseDate('')}
+        >
+          Remove date
+        </Button>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          disabled={saving}
+          onClick={() => changeOpen(false)}
+        >
+          Cancel
+        </Button>
+        <Button
+          type="button"
+          size="sm"
+          disabled={saving}
+          onClick={() => void save()}
+        >
+          {saving ? 'Saving…' : 'Save'}
+        </Button>
+      </footer>
+    </>
+  );
+  if (mobile)
+    return (
+      <Sheet open={open} onOpenChange={changeOpen}>
+        <SheetContent
+          side="bottom"
+          showCloseButton={false}
+          onCloseAutoFocus={restoreFocus}
+          aria-label={`Schedule ${task.title}`}
+          className="max-h-[92dvh] gap-0 overflow-hidden rounded-t-2xl border-x-0 border-b-0 p-0"
+        >
+          {content}
+        </SheetContent>
+      </Sheet>
+    );
+  return (
+    <Popover open={open} onOpenChange={changeOpen}>
+      <PopoverAnchor virtualRef={virtualAnchor} />
+      <PopoverContent
+        side="left"
+        onCloseAutoFocus={restoreFocus}
+        align="center"
+        sideOffset={10}
+        collisionPadding={12}
+        className="flex max-h-[min(600px,var(--radix-popover-content-available-height))] w-[432px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl p-0"
+        aria-label={`Schedule ${task.title}`}
+      >
+        {content}
       </PopoverContent>
     </Popover>
   );

@@ -224,14 +224,14 @@ export async function checkTaskWorkflows({
     await page
       .getByText('Test save failed. Try again.', { exact: true })
       .waitFor();
-    await popup.waitFor({ state: 'hidden' });
+    await popup.getByRole('alert').waitFor();
     assert.equal(state.tasks.find((t) => t.id === 'review').date, '2026-09-25');
     const retried = page.waitForResponse(
       (response) =>
         response.url().endsWith('/api/tasks/review') &&
         response.request().method() === 'PATCH',
     );
-    await page.getByRole('button', { name: 'Retry', exact: true }).click();
+    await popup.getByRole('button', { name: 'Save', exact: true }).click();
     await retried;
     assert.equal(state.tasks.find((t) => t.id === 'review').date, '2026-09-26');
     assert.equal(state.tasks.find((t) => t.id === 'review').time, '07:30');

@@ -2,10 +2,10 @@
 name: 'ToDo'
 description: 'A focused task workspace with a lime brand accent and chromatic project hues on graphite surfaces.'
 colors:
-  background: 'oklch(0.9911 0 0)'
+  background: '#f6f6f4'
   foreground: 'oklch(0.2739 0 0)'
-  card: 'oklch(1 0 0)'
-  popover: 'oklch(1 0 0)'
+  card: '#fafaf8'
+  popover: '#fafaf8'
   primary: '#94ad00'
   primary-foreground: '#172000'
   primary-hover: '#859c00'
@@ -406,3 +406,9 @@ Server rendering and hydration show the same neutral Week loading shell until au
 Checkboxes use a rich green outline when open and an opaque green fill with a contrasting check when completed, including subtasks and weekly Markdown checklists. Completion uses dedicated tokens independent of the main app accent.
 
 Lime is tuned by theme: light-mode fills use #94AD00 for more weight, while dark-mode fills use #A6BE18 to avoid glare. Completion uses natural green #168443 with a white check in both themes.
+
+Light-mode canvas uses soft off-white #F6F6F4, with #FAFAF8 cards and popovers to reduce glare while retaining subtle surface separation.
+
+### Task scheduling picker
+
+Scheduling uses a 432px desktop popover with quick dates beside a Monday-first calendar, plus an explicit time row and fixed save footer. On mobile it becomes a full-width bottom sheet with horizontal date shortcuts and safe-area padding. Today, Tomorrow, and This Sunday describe exact dates; Remove date clears time too. The panel is hosted independently of its task row, preserving the draft when an optimistic move removes that row or a save fails. Date badges also open scheduling.

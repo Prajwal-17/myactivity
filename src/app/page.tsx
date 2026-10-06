@@ -1,5 +1,7 @@
 'use client';
 
+import { TaskScheduleProvider } from '@/src/components/TaskSchedule';
+
 import { QueryClientProvider } from '@tanstack/react-query';
 import TodoApp from '../TodoApp';
 import { AppLoading } from '@/src/components/AppLoading';
@@ -60,7 +62,9 @@ export default function Page() {
     <ThemeProvider>
       <TooltipProvider>
         <QueryClientProvider client={queryClient}>
-          <TodoApp />
+          <TaskScheduleProvider>
+            <TodoApp />
+          </TaskScheduleProvider>
         </QueryClientProvider>
       </TooltipProvider>
       <Toaster

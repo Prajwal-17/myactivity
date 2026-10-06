@@ -1,3 +1,4 @@
+import { TaskSchedule } from './TaskSchedule';
 import { Button } from '@/src/components/ui/button';
 import { Input } from '@/src/components/ui/input';
 import { Checkbox } from '@/src/components/ui/checkbox';
@@ -210,11 +211,19 @@ export function TaskRow({
                   </span>
                 )}
                 {task.date && (!hideDate || task.time) && (
-                  <span className="whitespace-nowrap rounded-md bg-primary-soft px-1.5 text-[12px] leading-6 text-primary-text tabular-nums max-[760px]:text-[12px] max-[760px]:leading-5">
-                    {hideDate
-                      ? formatTime(task.time!)
-                      : `${taskDateLabel(task.date)}${task.time ? ` · ${formatTime(task.time)}` : ''}`}
-                  </span>
+                  <TaskSchedule task={task}>
+                    <Button
+                      type="button"
+                      data-no-drag
+                      variant="ghost"
+                      aria-label={`Change scheduled date for ${task.title}`}
+                      className="h-6 whitespace-nowrap rounded-md bg-primary-soft px-1.5 text-[12px] leading-6 text-primary-text tabular-nums max-[760px]:text-[12px] max-[760px]:leading-5 hover:bg-primary-soft dark:hover:bg-primary-soft"
+                    >
+                      {hideDate
+                        ? formatTime(task.time!)
+                        : `${taskDateLabel(task.date)}${task.time ? ` · ${formatTime(task.time)}` : ''}`}
+                    </Button>
+                  </TaskSchedule>
                 )}
                 {!hideProject &&
                   (project ? (

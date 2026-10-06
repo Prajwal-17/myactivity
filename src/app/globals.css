@@ -5,10 +5,10 @@
 /* Electric lime brand signal with independent green completion on graphite surfaces; chromatic project hues. */
 :root {
   color-scheme: light;
-  --background: oklch(0.9911 0 0);
+  --background: #f6f6f4;
   --foreground: oklch(0.2739 0 0);
-  --card: oklch(1 0 0);
-  --popover: oklch(1 0 0);
+  --card: #fafaf8;
+  --popover: #fafaf8;
   --primary: #94ad00;
   --primary-foreground: #172000;
   --primary-hover: #859c00;
