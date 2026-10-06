@@ -29,6 +29,7 @@ function DateColumn({
   draggable,
   dropHint,
   subtasksExpanded,
+  hideCompletedSubtasks,
 }: {
   date: string;
   tasks: Task[];
@@ -37,6 +38,7 @@ function DateColumn({
   draggable: boolean;
   dropHint?: HierarchyTarget | null;
   subtasksExpanded?: boolean;
+  hideCompletedSubtasks: boolean;
 }) {
   const [adding, setAdding] = useState(false);
   const { setNodeRef, isOver } = useDroppable({
@@ -95,6 +97,7 @@ function DateColumn({
               subtasksExpanded={subtasksExpanded}
               board
               hideDate
+              hideCompletedSubtasks={hideCompletedSubtasks}
               className="rounded-xl border border-border bg-card px-3 shadow-sm [&_.task-row]:min-h-0 [&_.task-row]:gap-2 [&_.task-row]:border-0 [&_.task-row]:py-2 [&_.task-heading]:flex-wrap [&_.task-heading]:gap-x-2 [&_.task-heading]:min-h-0 [&_.task-main]:min-h-6 [&_.task-main]:flex-none [&_.task-main]:max-w-[calc(100%-36px)] [&_.task-meta]:ml-0 [&_.task-meta]:min-h-5 [&_.task-meta]:w-full [&_.task-meta]:max-w-none [&_.task-meta]:flex-row [&_.task-meta]:items-center [&_.task-meta]:justify-start [&_.task-meta]:gap-3 [&_.task-meta]:pl-0 [&_.task-meta]:leading-5 [&_.project-tag]:leading-5 [&_.task-name]:whitespace-normal [&_.task-name]:text-[16px]"
             />
           ))}
@@ -203,6 +206,7 @@ function SelectedDateList({
         dropHint={dropHint}
         subtasksExpanded={subtasksExpanded}
         hideTaskDate
+        hideCompletedSubtasks={hideCompleted}
       />
       {!dayTasks.length && !adding && (
         <p className="py-8 text-center text-[13px] text-muted-foreground">
@@ -415,6 +419,7 @@ export function Upcoming({
               onComplete={onComplete}
               draggable={draggable}
               dropHint={dropHint}
+              hideCompletedSubtasks={hideCompleted}
             />
           ))}
         </div>

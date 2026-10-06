@@ -320,9 +320,6 @@ a {
   border-radius: 5px;
   cursor: pointer;
 }
-[data-slot='dropdown-menu-item'].danger {
-  color: var(--destructive-foreground);
-}
 .todo-toast {
   font-family: var(--font-sans) !important;
   font-size: 13px !important;

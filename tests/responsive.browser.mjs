@@ -51,6 +51,11 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         projectId: 'project',
         parentId: 'project-task',
       }),
+      task('project-child-completed', 'Verify the saved filters', 1024, {
+        projectId: 'project',
+        parentId: 'project-task',
+        completedAt: '2026-09-25T07:45:00Z',
+      }),
       task('completed-week', 'Send the weekly progress update', 5120, {
         projectId: 'project',
         date: '2026-09-25',
@@ -402,6 +407,26 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
       await screenshot(
         width > 760 ? 'desktop-view-options' : 'mobile-view-options',
       );
+      const menuLabelXs = await page
+        .locator(
+          '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]',
+        )
+        .evaluateAll((items) =>
+          items.map((item) => {
+            const text = [...item.childNodes].find(
+              (node) =>
+                node.nodeType === Node.TEXT_NODE &&
+                Boolean(node.textContent?.trim()),
+            );
+            const range = document.createRange();
+            range.selectNodeContents(text ?? item);
+            return Math.round(range.getBoundingClientRect().x);
+          }),
+        );
+      assert(
+        Math.max(...menuLabelXs) - Math.min(...menuLabelXs) <= 1,
+        `Page option labels are not aligned: ${menuLabelXs.join(', ')}`,
+      );
       await page
         .getByRole('menuitemcheckbox', {
           name: 'Group by project',
@@ -412,6 +437,12 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         .locator('section[aria-label="Personal workspace tasks"]')
         .waitFor();
       await page.locator('section[aria-label="Someday tasks"]').waitFor();
+      await page
+        .getByRole('button', {
+          name: 'Reorder subtask: Verify the saved filters',
+          exact: true,
+        })
+        .waitFor();
       await screenshot(
         width > 760 ? 'desktop-week-grouped' : 'mobile-week-grouped',
       );
@@ -424,6 +455,29 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
           exact: true,
         })
         .click();
+      await page
+        .getByRole('button', {
+          name: 'Task: Send the weekly progress update',
+          exact: true,
+        })
+        .waitFor({ state: 'hidden' });
+      await page
+        .getByRole('button', {
+          name: 'Reorder subtask: Verify the saved filters',
+          exact: true,
+        })
+        .waitFor({ state: 'hidden' });
+      await page
+        .getByRole('button', {
+          name: 'Reorder subtask: Check keyboard navigation',
+          exact: true,
+        })
+        .waitFor();
+      await screenshot(
+        width > 760
+          ? 'desktop-week-completed-hidden'
+          : 'mobile-week-completed-hidden',
+      );
       assert.equal(
         await page
           .getByRole('button', {
@@ -433,11 +487,39 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
           .count(),
         0,
       );
-      await screenshot(
-        width > 760
-          ? 'desktop-week-completed-hidden'
-          : 'mobile-week-completed-hidden',
+      assert.equal(
+        await page
+          .getByRole('button', {
+            name: 'Reorder subtask: Verify the saved filters',
+            exact: true,
+          })
+          .count(),
+        0,
       );
+      assert.equal(
+        await page
+          .getByRole('button', {
+            name: 'Reorder subtask: Check keyboard navigation',
+            exact: true,
+          })
+          .count(),
+        1,
+      );
+      await page
+        .getByRole('button', { name: 'More page options', exact: true })
+        .click();
+      await page
+        .getByRole('menuitemcheckbox', {
+          name: 'Hide completed',
+          exact: true,
+        })
+        .click();
+      await page
+        .getByRole('button', {
+          name: 'Reorder subtask: Verify the saved filters',
+          exact: true,
+        })
+        .waitFor();
       assert.deepEqual(errors, []);
       console.log(`Responsive workflows passed at ${width}px`);
     } finally {

@@ -41,6 +41,7 @@ export function TaskRow({
   subtasksExpanded,
   hideProject = false,
   hideDate = false,
+  hideCompletedSubtasks = false,
 }: {
   task: Task;
   onEdit: () => void;
@@ -53,6 +54,7 @@ export function TaskRow({
   subtasksExpanded?: boolean;
   hideProject?: boolean;
   hideDate?: boolean;
+  hideCompletedSubtasks?: boolean;
 }) {
   const { projects, updateTask } = useStore();
   const project = projects.find((p) => p.id === task.projectId);
@@ -67,6 +69,9 @@ export function TaskRow({
   const completedSubtasks = task.subtasks.filter(
     (subtask) => subtask.done,
   ).length;
+  const visibleSubtasks = hideCompletedSubtasks
+    ? task.subtasks.filter((subtask) => !subtask.done)
+    : task.subtasks;
   const taskHint =
     dropHint?.kind === 'task' && dropHint.taskId === task.id
       ? dropHint.placement
@@ -138,9 +143,9 @@ export function TaskRow({
         <div
           className={`task-row relative grid min-h-[44px] items-start gap-2 border-b border-border py-2 min-[761px]:[&:hover_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:hover_.task-actions-desktop]:opacity-100 min-[761px]:[&:hover_.task-meta]:pointer-events-none min-[761px]:[&:hover_.task-meta]:opacity-0 min-[761px]:[&:focus-within_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:focus-within_.task-actions-desktop]:opacity-100 min-[761px]:[&:focus-within_.task-meta]:pointer-events-none min-[761px]:[&:focus-within_.task-meta]:opacity-0 max-[760px]:min-h-[44px] max-[760px]:gap-[5px] max-[760px]:py-2 [&_>_.task-check]:mt-[5px] ${board ? 'grid-cols-[18px_minmax(0,_1fr)_24px]' : compact ? (task.subtasks.length ? 'grid-cols-[20px_18px_minmax(0,_1fr)_24px]' : 'grid-cols-[18px_minmax(0,_1fr)_24px]') : 'grid-cols-[20px_18px_minmax(0,_1fr)_0px] max-[760px]:grid-cols-[18px_18px_minmax(0,_1fr)_28px]'} ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
         >
-          {!board && (!compact || task.subtasks.length > 0) && (
+          {!board && (!compact || visibleSubtasks.length > 0) && (
             <div className="task-toggle-slot w-[20px] h-[26px] grid [place-items:center] [&_.parent-collapse]:w-[24px] [&_.parent-collapse]:h-[26px] max-[760px]:w-[18px]">
-              {task.subtasks.length > 0 && (
+              {visibleSubtasks.length > 0 && (
                 <CollapsibleTrigger asChild>
                   <Button
                     data-no-drag
@@ -210,15 +215,16 @@ export function TaskRow({
                       Someday
                     </span>
                   ))}
-                {board && task.subtasks.length > 0 && (
+                {board && visibleSubtasks.length > 0 && (
                   <span
                     className="inline-flex shrink-0 items-center gap-1 text-[12px] leading-7 text-muted-foreground [&_svg]:size-3"
-                    aria-label={`${completedSubtasks} of ${task.subtasks.length} subtasks completed`}
-                    title={`${completedSubtasks} of ${task.subtasks.length} subtasks completed`}
+                    aria-label={`${hideCompletedSubtasks ? 0 : completedSubtasks} of ${visibleSubtasks.length} subtasks completed`}
+                    title={`${hideCompletedSubtasks ? 0 : completedSubtasks} of ${visibleSubtasks.length} subtasks completed`}
                   >
                     <ListChecks aria-hidden="true" />
                     <span className="tabular-nums">
-                      {completedSubtasks}/{task.subtasks.length}
+                      {hideCompletedSubtasks ? 0 : completedSubtasks}/
+                      {visibleSubtasks.length}
                     </span>
                   </span>
                 )}
@@ -286,7 +292,7 @@ export function TaskRow({
                 title={task.title}
               />
             )}
-            {!board && task.subtasks.length > 0 && (
+            {!board && visibleSubtasks.length > 0 && (
               <CollapsibleContent
                 data-no-drag
                 className="inline-subtasks mt-[3px]"
@@ -300,6 +306,7 @@ export function TaskRow({
                     parentId={task.id}
                     dropHint={childHint && !parentLine ? childHint : null}
                     disabled={false}
+                    hideCompleted={hideCompletedSubtasks}
                     onChange={(subtasks) =>
                       void updateTask(task.id, { subtasks })
                     }

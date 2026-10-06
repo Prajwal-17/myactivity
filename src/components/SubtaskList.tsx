@@ -160,12 +160,14 @@ export function SubtaskList({
   disabled = false,
   parentId,
   dropHint,
+  hideCompleted = false,
 }: {
   items: Sub[];
   onChange: (items: Sub[]) => void;
   editable?: boolean;
   disabled?: boolean;
   parentId?: string;
+  hideCompleted?: boolean;
   dropHint?: {
     subtaskId: string;
     placement: 'before' | 'after' | 'before-parent' | 'after-parent';
@@ -180,14 +182,17 @@ export function SubtaskList({
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
+  const visibleItems = hideCompleted
+    ? items.filter((item) => !item.done)
+    : items;
   const rows = (
     <SortableContext
-      items={items.map((item) =>
+      items={visibleItems.map((item) =>
         parentId ? subtaskDragId(parentId, item.id) : item.id,
       )}
       strategy={verticalListSortingStrategy}
     >
-      {items.map((item) => (
+      {visibleItems.map((item) => (
         <Row
           key={item.id}
           item={item}

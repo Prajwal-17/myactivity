@@ -1,4 +1,3 @@
-import { Badge } from '@/src/components/ui/badge';
 import { Hash, Inbox } from '@/src/components/ui/icons';
 import { projectText } from '@/src/lib/project-colors';
 import type { HierarchyTarget } from '@/src/lib/task-hierarchy';
@@ -20,6 +19,7 @@ type TaskListProps = {
   dropHint?: HierarchyTarget | null;
   subtasksExpanded?: boolean;
   hideTaskDate?: boolean;
+  hideCompletedSubtasks?: boolean;
 };
 
 function Rows({
@@ -31,6 +31,7 @@ function Rows({
   dropHint,
   subtasksExpanded,
   hideTaskDate,
+  hideCompletedSubtasks,
 }: Omit<TaskListProps, 'projects' | 'grouped'> & { hideProject: boolean }) {
   return (
     <SortableContext
@@ -49,6 +50,7 @@ function Rows({
             subtasksExpanded={subtasksExpanded}
             hideProject={hideProject}
             hideDate={hideTaskDate}
+            hideCompletedSubtasks={hideCompletedSubtasks}
           />
         ))}
       </div>
@@ -78,7 +80,7 @@ export function ProjectTaskList(props: TaskListProps) {
   });
 
   return (
-    <div className="project-task-groups space-y-6">
+    <div className="project-task-groups space-y-5">
       {groups.map(([projectId, tasks]) => {
         const project = props.projects.find((item) => item.id === projectId);
         const label = project?.name ?? 'Someday';
@@ -94,19 +96,18 @@ export function ProjectTaskList(props: TaskListProps) {
             className="project-task-group"
           >
             <section aria-label={`${label} tasks`}>
-              <header className="flex min-h-8 items-center gap-2 border-b border-border px-1 pb-1.5 text-[12px] font-medium text-muted-foreground">
-                <Icon className={`size-3.5 ${color}`} aria-hidden="true" />
-                <span className="min-w-0 flex-1 truncate text-foreground">
+              <header className="mb-0.5 flex min-h-7 items-center gap-1.5 px-1 text-[12px] text-muted-foreground">
+                <Icon className={`size-3 ${color}`} aria-hidden="true" />
+                <span className="min-w-0 truncate font-medium text-foreground">
                   {label}
                 </span>
-                <Badge
-                  variant="secondary"
-                  className="h-[19px] min-w-[19px] rounded-[5px] bg-secondary px-1.5 text-[10px] tabular-nums text-muted-foreground"
-                >
+                <span className="tabular-nums text-[11px] text-muted-foreground">
                   {tasks.length}
-                </Badge>
+                </span>
               </header>
-              <Rows {...props} tasks={tasks} hideProject />
+              <div className="pl-5 max-[760px]:pl-3">
+                <Rows {...props} tasks={tasks} hideProject />
+              </div>
             </section>
           </TaskDestination>
         );

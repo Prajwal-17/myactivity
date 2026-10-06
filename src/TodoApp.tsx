@@ -27,27 +27,18 @@ import {
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import {
-  Archive,
-  ArrowsInLineVertical,
-  ArrowsOutLineVertical,
   CalendarCheck,
   CalendarDays,
   ChevronRight,
   SquareCheck,
-  Columns3,
-  EyeSlash,
-  Folders,
   Hash,
   Inbox,
   Keyboard,
   Layers,
-  List,
   LogOut,
   MoreHorizontal,
   PanelLeftOpen,
-  Pencil,
   Plus,
-  Trash2,
   UserRound,
 } from '@/src/components/ui/icons';
 import {
@@ -101,7 +92,9 @@ function MenuItem({
 }) {
   return (
     <Dropdown.DropdownMenuItem
-      className={`menu-item ${danger ? 'danger' : ''}`}
+      className="menu-item"
+      inset
+      variant={danger ? 'destructive' : 'default'}
       onSelect={onSelect}
     >
       {children}
@@ -446,7 +439,10 @@ export default function App() {
     (task) => inView(task) && (!hideCompleted || !task.done),
   );
   const showSubtaskToggle =
-    pageLayout === 'list' && filtered.some((task) => task.subtasks.length > 0);
+    pageLayout === 'list' &&
+    filtered.some((task) =>
+      task.subtasks.some((subtask) => !hideCompleted || !subtask.done),
+    );
   const supportsProjectGrouping = view === 'today' || view === 'upcoming';
   const groupingActive =
     supportsProjectGrouping && pageLayout === 'list' && groupByProject;
@@ -823,11 +819,9 @@ export default function App() {
                           }}
                         >
                           <Dropdown.DropdownMenuRadioItem value="list">
-                            <List size={15} />
                             List
                           </Dropdown.DropdownMenuRadioItem>
                           <Dropdown.DropdownMenuRadioItem value="board">
-                            <Columns3 size={15} />
                             Kanban
                           </Dropdown.DropdownMenuRadioItem>
                         </Dropdown.DropdownMenuRadioGroup>
@@ -839,7 +833,6 @@ export default function App() {
                               setGroupByProject(checked === true)
                             }
                           >
-                            <Folders size={15} />
                             Group by project
                           </Dropdown.DropdownMenuCheckboxItem>
                         )}
@@ -849,7 +842,6 @@ export default function App() {
                             setHideCompleted(checked === true)
                           }
                         >
-                          <EyeSlash size={15} />
                           Hide completed
                         </Dropdown.DropdownMenuCheckboxItem>
                         {showSubtaskToggle && (
@@ -858,11 +850,6 @@ export default function App() {
                               setSubtasksExpanded((expanded) => !expanded)
                             }
                           >
-                            {subtasksExpanded ? (
-                              <ArrowsInLineVertical size={15} />
-                            ) : (
-                              <ArrowsOutLineVertical size={15} />
-                            )}
                             {subtasksExpanded
                               ? 'Collapse subtasks'
                               : 'Expand subtasks'}
@@ -874,7 +861,6 @@ export default function App() {
                             <MenuItem
                               onSelect={() => setSelectedDate(dayKey())}
                             >
-                              <CalendarCheck size={15} />
                               Jump to today
                             </MenuItem>
                           </>
@@ -885,7 +871,6 @@ export default function App() {
                             <MenuItem
                               onSelect={() => openProject(currentProject)}
                             >
-                              <Pencil size={15} />
                               Edit project
                             </MenuItem>
                             <MenuItem
@@ -905,7 +890,6 @@ export default function App() {
                                 }
                               }}
                             >
-                              <Archive size={15} />
                               {currentProject.archived
                                 ? 'Restore project'
                                 : 'Archive project'}
@@ -914,7 +898,6 @@ export default function App() {
                               danger
                               onSelect={() => setDeleteProject(currentProject)}
                             >
-                              <Trash2 size={15} />
                               Delete project
                             </MenuItem>
                           </>
@@ -923,7 +906,6 @@ export default function App() {
                           <>
                             <Dropdown.DropdownMenuSeparator />
                             <MenuItem onSelect={() => setAccountOpen(true)}>
-                              <UserRound size={15} />
                               Account
                             </MenuItem>
                           </>
@@ -961,6 +943,7 @@ export default function App() {
                     onEdit={(task) => setEditor({ task })}
                     onComplete={complete}
                     dropHint={dropHint}
+                    hideCompletedSubtasks={hideCompleted}
                   />
                 ) : (
                   <section>
@@ -984,6 +967,7 @@ export default function App() {
                       draggable
                       dropHint={dropHint}
                       subtasksExpanded={subtasksExpanded}
+                      hideCompletedSubtasks={hideCompleted}
                     />
                     {!filtered.length && !inlineAdd && (
                       <div className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]">
