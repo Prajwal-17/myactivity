@@ -132,23 +132,48 @@ export async function checkTaskWorkflows({
     await page
       .getByRole('button', { name: 'Weekly plan', exact: true })
       .click();
+    await page
+      .getByRole('heading', {
+        name: 'Week 39 · Sep 21 – 27',
+        exact: true,
+      })
+      .waitFor();
+    assert.equal(
+      await page
+        .getByText('Set the outcome and guardrails for this week.', {
+          exact: true,
+        })
+        .count(),
+      0,
+    );
     const plan = page.getByRole('textbox', {
-      name: 'Weekly plan markdown',
+      name: 'Weekly plan text',
       exact: true,
     });
     await plan.fill('# Ship the release\n\n- Keep scope tight');
     await page
+      .getByRole('button', { name: 'Preview weekly plan', exact: true })
+      .click();
+    await plan.waitFor({ state: 'hidden' });
+    await page
       .getByRole('heading', { name: 'Ship the release', exact: true })
       .waitFor();
+    await page.screenshot({
+      path: `${output}/${width}-weekly-note-preview.png`,
+    });
     await page.getByRole('button', { name: 'Save plan', exact: true }).click();
     await page
       .getByRole('button', { name: 'Weekly review', exact: true })
       .click();
     const review = page.getByRole('textbox', {
-      name: 'Weekly review markdown',
+      name: 'Weekly review text',
       exact: true,
     });
     await review.fill('## Review\n\n- The scope stayed focused');
+    await page
+      .getByRole('button', { name: 'Preview weekly review', exact: true })
+      .click();
+    await review.waitFor({ state: 'hidden' });
     await page.getByRole('heading', { name: 'Review', exact: true }).waitFor();
     await page
       .getByRole('button', { name: 'Save review', exact: true })

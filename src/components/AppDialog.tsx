@@ -31,6 +31,7 @@ export function AppDialog({
   mobileDrawerExpanded = false,
   onMobileDrawerExpandedChange,
   mobileHeaderAction,
+  dialogHeaderAction,
   onOpenAutoFocus,
 }: {
   open: boolean;
@@ -46,6 +47,7 @@ export function AppDialog({
   mobileDrawerExpanded?: boolean;
   onMobileDrawerExpandedChange?: (expanded: boolean) => void;
   mobileHeaderAction?: ReactNode;
+  dialogHeaderAction?: ReactNode;
   onOpenAutoFocus?: (event: Event) => void;
 }) {
   const [internalExpanded, setInternalExpanded] = useState(false);
@@ -215,9 +217,16 @@ export function AppDialog({
         onOpenAutoFocus={onOpenAutoFocus}
       >
         <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+          <DialogTitle className={dialogHeaderAction ? 'mr-20' : undefined}>
+            {title}
+          </DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
+        {dialogHeaderAction && (
+          <div className="absolute right-14 top-3 z-10">
+            {dialogHeaderAction}
+          </div>
+        )}
         {children}
       </DialogContent>
     </Dialog>

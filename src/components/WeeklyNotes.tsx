@@ -1,6 +1,7 @@
 import { api } from '@/src/store';
 import type { WeeklyNote } from '@/src/types';
-import { FlagBanner, Notebook } from '@/src/components/ui/icons';
+import { Eye, FlagBanner, Notebook, Pencil } from '@/src/components/ui/icons';
+import { APP_TIME_ZONE, dateObject, shiftDay } from '@/src/lib/dates';
 import { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import { AppDialog } from './AppDialog';
@@ -19,18 +20,31 @@ const emptyNote = (weekStart: string): WeeklyNote => ({
 const copy = {
   plan: {
     label: 'Weekly plan',
-    description: 'Set the outcome and guardrails for this week.',
     placeholder:
       '# Weekly outcome\n\n- Ship the most important work\n- Protect two focused blocks',
     icon: FlagBanner,
   },
   review: {
     label: 'Weekly review',
-    description: 'Record what moved, what stalled, and what to carry forward.',
     placeholder: '## What moved\n\n- ...\n\n## Carry forward\n\n- ...',
     icon: Notebook,
   },
 } as const;
+
+function weekRangeLabel(weekStart: string) {
+  const weekEnd = shiftDay(weekStart, 6);
+  const start = dateObject(weekStart).toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    timeZone: APP_TIME_ZONE,
+  });
+  const end = dateObject(weekEnd).toLocaleDateString(undefined, {
+    month: weekStart.slice(0, 7) === weekEnd.slice(0, 7) ? undefined : 'short',
+    day: 'numeric',
+    timeZone: APP_TIME_ZONE,
+  });
+  return `${start} – ${end}`;
+}
 
 export function WeeklyNotes({
   weekStart,
@@ -43,6 +57,7 @@ export function WeeklyNotes({
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [open, setOpen] = useState<NoteKind | null>(null);
+  const [view, setView] = useState<'edit' | 'preview'>('edit');
   const [draft, setDraft] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
@@ -70,6 +85,7 @@ export function WeeklyNotes({
 
   function edit(kind: NoteKind) {
     setOpen(kind);
+    setView('edit');
     setDraft(note[kind]);
     setSaveError('');
   }
@@ -143,10 +159,43 @@ export function WeeklyNotes({
         onOpenChange={(next) => {
           if (!next && !saving) setOpen(null);
         }}
-        title={open ? `${copy[open].label} · ${weekLabel}` : weekLabel}
-        description={open ? copy[open].description : undefined}
-        className="weekly-note-dialog max-w-[820px]"
+        title={`${weekLabel} · ${weekRangeLabel(weekStart)}`}
+        className="weekly-note-dialog max-w-[680px]"
         mobileFullscreen
+        dialogHeaderAction={
+          open ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className="size-9 rounded-lg text-muted-foreground"
+                  aria-label={
+                    view === 'edit'
+                      ? `Preview ${copy[open].label.toLowerCase()}`
+                      : `Edit ${copy[open].label.toLowerCase()}`
+                  }
+                  aria-pressed={view === 'preview'}
+                  onClick={() =>
+                    setView((current) =>
+                      current === 'edit' ? 'preview' : 'edit',
+                    )
+                  }
+                >
+                  {view === 'edit' ? (
+                    <Eye className="size-[17px]" />
+                  ) : (
+                    <Pencil className="size-[17px]" />
+                  )}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom" sideOffset={6}>
+                {view === 'edit' ? 'Preview' : 'Edit'}
+              </TooltipContent>
+            </Tooltip>
+          ) : null
+        }
       >
         {open && (
           <div className="flex min-h-0 flex-1 flex-col gap-4">
@@ -158,21 +207,15 @@ export function WeeklyNotes({
                 {loadError} You can still write here and retry by saving.
               </p>
             )}
-            <div className="grid min-h-0 flex-1 gap-4 min-[761px]:grid-cols-2">
-              <div className="flex min-h-0 flex-col gap-2">
-                <label
-                  htmlFor={`weekly-${open}-${weekStart}`}
-                  className="text-[12px] font-medium text-muted-foreground"
-                >
-                  Markdown
-                </label>
+            <div className="min-h-0 flex-1">
+              {view === 'edit' ? (
                 <Textarea
                   id={`weekly-${open}-${weekStart}`}
-                  aria-label={`${copy[open].label} markdown`}
+                  aria-label={`${copy[open].label} text`}
                   value={draft}
                   maxLength={10000}
                   placeholder={copy[open].placeholder}
-                  className="min-h-[260px] flex-1 resize-none rounded-lg bg-background px-3.5 py-3 text-[14px] leading-6 shadow-none max-[760px]:min-h-[220px] max-[760px]:text-[16px]"
+                  className="h-full min-h-[360px] w-full resize-none rounded-lg bg-background px-4 py-3.5 text-[14px] leading-6 shadow-none max-[760px]:min-h-0 max-[760px]:text-[16px]"
                   onChange={(event) => setDraft(event.target.value)}
                   onKeyDown={(event) => {
                     if (
@@ -184,35 +227,33 @@ export function WeeklyNotes({
                     }
                   }}
                 />
-              </div>
-              <section
-                className="flex min-h-0 flex-col gap-2"
-                aria-label="Markdown preview"
-              >
-                <span className="text-[12px] font-medium text-muted-foreground">
-                  Preview
-                </span>
-                <div className="weekly-markdown min-h-[260px] flex-1 overflow-y-auto rounded-lg border border-border bg-card px-4 py-3 text-[14px] leading-6 max-[760px]:min-h-[180px]">
-                  {draft.trim() ? (
-                    <ReactMarkdown
-                      skipHtml
-                      components={{
-                        a: ({ children, ...props }) => (
-                          <a {...props} target="_blank" rel="noreferrer">
-                            {children}
-                          </a>
-                        ),
-                      }}
-                    >
-                      {draft}
-                    </ReactMarkdown>
-                  ) : (
-                    <p className="text-muted-foreground">
-                      Your formatted note will appear here.
-                    </p>
-                  )}
-                </div>
-              </section>
+              ) : (
+                <section
+                  className="h-full"
+                  aria-label={`${copy[open].label} preview`}
+                >
+                  <div className="weekly-markdown h-full min-h-[360px] overflow-y-auto rounded-lg border border-border bg-card px-5 py-4 text-[14px] leading-6 max-[760px]:min-h-0">
+                    {draft.trim() ? (
+                      <ReactMarkdown
+                        skipHtml
+                        components={{
+                          a: ({ children, ...props }) => (
+                            <a {...props} target="_blank" rel="noreferrer">
+                              {children}
+                            </a>
+                          ),
+                        }}
+                      >
+                        {draft}
+                      </ReactMarkdown>
+                    ) : (
+                      <p className="text-muted-foreground">
+                        Nothing written yet.
+                      </p>
+                    )}
+                  </div>
+                </section>
+              )}
             </div>
             {saveError && (
               <p
