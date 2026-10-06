@@ -19,6 +19,7 @@ type TaskListProps = {
   draggable: boolean;
   dropHint?: HierarchyTarget | null;
   subtasksExpanded?: boolean;
+  hideTaskDate?: boolean;
 };
 
 function Rows({
@@ -29,6 +30,7 @@ function Rows({
   draggable,
   dropHint,
   subtasksExpanded,
+  hideTaskDate,
 }: Omit<TaskListProps, 'projects' | 'grouped'> & { hideProject: boolean }) {
   return (
     <SortableContext
@@ -46,6 +48,7 @@ function Rows({
             dropHint={dropHint}
             subtasksExpanded={subtasksExpanded}
             hideProject={hideProject}
+            hideDate={hideTaskDate}
           />
         ))}
       </div>

@@ -40,6 +40,7 @@ export function TaskRow({
   className = '',
   subtasksExpanded,
   hideProject = false,
+  hideDate = false,
 }: {
   task: Task;
   onEdit: () => void;
@@ -51,6 +52,7 @@ export function TaskRow({
   className?: string;
   subtasksExpanded?: boolean;
   hideProject?: boolean;
+  hideDate?: boolean;
 }) {
   const { projects, updateTask } = useStore();
   const project = projects.find((p) => p.id === task.projectId);
@@ -187,10 +189,11 @@ export function TaskRow({
                 )}
               </Button>
               <div className="task-meta ml-auto flex min-h-7 shrink-0 items-center gap-3 pl-3 text-[12px] transition-opacity duration-100 motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:min-h-5 max-[760px]:max-w-full max-[760px]:flex-row max-[760px]:flex-wrap max-[760px]:items-center max-[760px]:gap-x-2 max-[760px]:gap-y-0 max-[760px]:pl-0">
-                {task.date && (
+                {task.date && (!hideDate || task.time) && (
                   <span className="task-date whitespace-nowrap text-[12px] leading-7 text-[var(--primary-text)] max-[760px]:text-[12px] max-[760px]:leading-5">
-                    {taskDateLabel(task.date)}
-                    {task.time ? ` · ${formatTime(task.time)}` : ''}
+                    {hideDate
+                      ? formatTime(task.time!)
+                      : `${taskDateLabel(task.date)}${task.time ? ` · ${formatTime(task.time)}` : ''}`}
                   </span>
                 )}
                 {!hideProject &&

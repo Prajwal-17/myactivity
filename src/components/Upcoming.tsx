@@ -16,7 +16,6 @@ import {
 } from '@dnd-kit/sortable';
 import { ChevronLeft, ChevronRight, Plus } from '@/src/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
-import { CompletedTasks } from './CompletedTasks';
 import { ProjectTaskList } from './ProjectTaskList';
 import { TaskComposer } from './TaskComposer';
 import { TaskRow } from './TaskRow';
@@ -95,7 +94,8 @@ function DateColumn({
               dropHint={dropHint}
               subtasksExpanded={subtasksExpanded}
               board
-              className="rounded-xl border border-border bg-card px-3 shadow-sm [&_.task-row]:min-h-0 [&_.task-row]:gap-2 [&_.task-row]:border-0 [&_.task-row]:py-2 [&_.task-heading]:flex-wrap [&_.task-heading]:gap-x-2 [&_.task-heading]:min-h-0 [&_.task-main]:min-h-6 [&_.task-main]:flex-none [&_.task-main]:max-w-[calc(100%-36px)] [&_.task-meta]:ml-0 [&_.task-meta]:min-h-5 [&_.task-meta]:w-full [&_.task-meta]:max-w-none [&_.task-meta]:flex-row [&_.task-meta]:items-center [&_.task-meta]:justify-start [&_.task-meta]:gap-3 [&_.task-meta]:pl-0 [&_.task-meta]:leading-5 [&_.project-tag]:leading-5 [&_.task-name]:whitespace-normal [&_.task-name]:text-[16px] [&_.task-date]:hidden"
+              hideDate
+              className="rounded-xl border border-border bg-card px-3 shadow-sm [&_.task-row]:min-h-0 [&_.task-row]:gap-2 [&_.task-row]:border-0 [&_.task-row]:py-2 [&_.task-heading]:flex-wrap [&_.task-heading]:gap-x-2 [&_.task-heading]:min-h-0 [&_.task-main]:min-h-6 [&_.task-main]:flex-none [&_.task-main]:max-w-[calc(100%-36px)] [&_.task-meta]:ml-0 [&_.task-meta]:min-h-5 [&_.task-meta]:w-full [&_.task-meta]:max-w-none [&_.task-meta]:flex-row [&_.task-meta]:items-center [&_.task-meta]:justify-start [&_.task-meta]:gap-3 [&_.task-meta]:pl-0 [&_.task-meta]:leading-5 [&_.project-tag]:leading-5 [&_.task-name]:whitespace-normal [&_.task-name]:text-[16px]"
             />
           ))}
         </div>
@@ -133,6 +133,7 @@ function SelectedDateList({
   subtasksExpanded,
   projects,
   groupByProject,
+  hideCompleted,
 }: {
   date: string;
   tasks: Task[];
@@ -143,9 +144,12 @@ function SelectedDateList({
   subtasksExpanded?: boolean;
   projects: Project[];
   groupByProject: boolean;
+  hideCompleted: boolean;
 }) {
   const [adding, setAdding] = useState(false);
-  const dayTasks = tasks.filter((task) => !task.done && task.date === date);
+  const dayTasks = tasks.filter(
+    (task) => task.date === date && (!hideCompleted || !task.done),
+  );
   const { setNodeRef, isOver, active } = useDroppable({
     id: `date:${date}`,
     data: { kind: 'date', date },
@@ -198,6 +202,7 @@ function SelectedDateList({
         draggable={draggable}
         dropHint={dropHint}
         subtasksExpanded={subtasksExpanded}
+        hideTaskDate
       />
       {!dayTasks.length && !adding && (
         <p className="py-8 text-center text-[13px] text-muted-foreground">
@@ -215,7 +220,6 @@ export function Upcoming({
   onSelect,
   layout,
   tasks,
-  completedTasks,
   onEdit,
   onComplete,
   draggable,
@@ -229,7 +233,6 @@ export function Upcoming({
   onSelect: (date: string) => void;
   layout: 'list' | 'board';
   tasks: Task[];
-  completedTasks: Task[];
   onEdit: (task: Task) => void;
   onComplete: (task: Task) => Promise<void>;
   draggable: boolean;
@@ -427,15 +430,7 @@ export function Upcoming({
           subtasksExpanded={subtasksExpanded}
           projects={projects}
           groupByProject={groupByProject}
-        />
-      )}
-      {layout === 'list' && !hideCompleted && (
-        <CompletedTasks
-          key={`completed:${selected}`}
-          tasks={completedTasks}
-          onEdit={onEdit}
-          onComplete={onComplete}
-          subtasksExpanded={subtasksExpanded}
+          hideCompleted={hideCompleted}
         />
       )}
     </section>

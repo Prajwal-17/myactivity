@@ -61,7 +61,6 @@ import { toast } from 'sonner';
 import { AppDialog as Dialog } from './components/AppDialog';
 import { Auth } from './components/Auth';
 import { AppLoading } from './components/AppLoading';
-import { CompletedTasks } from './components/CompletedTasks';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { KanbanBoard } from './components/KanbanBoard';
 import { MobileNavigation } from './components/MobileNavigation';
@@ -443,15 +442,11 @@ export default function App() {
         ? !!task.date && task.date <= dayKey()
         : task.date === selectedDate;
   }
-  const filtered = tasks.filter((task) => !task.done && inView(task));
-  const completed = tasks
-    .filter((task) => task.done && inView(task))
-    .sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+  const filtered = tasks.filter(
+    (task) => inView(task) && (!hideCompleted || !task.done),
+  );
   const showSubtaskToggle =
-    pageLayout === 'list' &&
-    [...filtered, ...(hideCompleted ? [] : completed)].some(
-      (task) => task.subtasks.length > 0,
-    );
+    pageLayout === 'list' && filtered.some((task) => task.subtasks.length > 0);
   const supportsProjectGrouping = view === 'today' || view === 'upcoming';
   const groupingActive =
     supportsProjectGrouping && pageLayout === 'list' && groupByProject;
@@ -584,7 +579,7 @@ export default function App() {
             tasks
               .filter(
                 (task) =>
-                  !task.done &&
+                  (!hideCompleted || !task.done) &&
                   task.date === date &&
                   (!groupingActive || task.projectId === dragged.projectId),
               )
@@ -948,7 +943,6 @@ export default function App() {
                           (project) => project.id === task.projectId,
                         )?.archived,
                     )}
-                    completedTasks={completed}
                     projects={projects}
                     groupByProject={groupByProject}
                     hideCompleted={hideCompleted}
@@ -1029,15 +1023,6 @@ export default function App() {
                           continueAfterAdd
                         />
                       </div>
-                    )}
-                    {!hideCompleted && (
-                      <CompletedTasks
-                        key={`${view}:${selectedDate}`}
-                        tasks={completed}
-                        onEdit={(task) => setEditor({ task })}
-                        onComplete={complete}
-                        subtasksExpanded={subtasksExpanded}
-                      />
                     )}
                   </section>
                 )}

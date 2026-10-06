@@ -15,9 +15,8 @@ export async function checkTaskWorkflows({
       exact: true,
     });
     await complete.click();
-    const toggle = page.locator('.completed-toggle');
-    await toggle.click();
     await row.locator('.task-completion').waitFor();
+    assert.equal(await page.locator('.completed-toggle').count(), 0);
     const time = row.locator('time');
     const savedTime = '2026-09-25T10:00:00.000Z';
     assert.equal(
@@ -92,7 +91,6 @@ export async function checkTaskWorkflows({
       });
     }
     await page.reload();
-    await toggle.click();
     assert.equal(
       await time.getAttribute('datetime'),
       savedTime,
@@ -107,7 +105,6 @@ export async function checkTaskWorkflows({
     await page
       .getByText('Test save failed. Try again.', { exact: true })
       .waitFor();
-    await toggle.click();
     assert.equal(
       await time.getAttribute('datetime'),
       savedTime,
@@ -122,7 +119,6 @@ export async function checkTaskWorkflows({
     assert.equal(await row.locator('.task-completion').count(), 0);
     await page.clock.setFixedTime(new Date('2026-09-26T00:30:00Z'));
     await complete.click();
-    await toggle.click();
     assert.equal(
       await time.getAttribute('datetime'),
       '2026-09-26T00:30:00.000Z',

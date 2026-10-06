@@ -54,6 +54,7 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
       task('completed-week', 'Send the weekly progress update', 5120, {
         projectId: 'project',
         date: '2026-09-25',
+        time: '11:45',
         completedAt: '2026-09-25T08:15:00Z',
       }),
     ];
@@ -374,7 +375,27 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
           .getByRole('button', { name: 'Week 39', exact: true })
           .click();
       await screenshot(width > 760 ? 'desktop-week' : 'mobile-week');
-      await page.getByRole('button', { name: 'Completed 1' }).waitFor();
+      const weekList = page.locator('.upcoming-day-list');
+      await weekList
+        .getByRole('button', {
+          name: 'Task: Send the weekly progress update',
+          exact: true,
+        })
+        .waitFor();
+      assert.deepEqual(
+        await weekList
+          .locator('.sortable-task')
+          .evaluateAll((rows) =>
+            rows.map((row) => row.getAttribute('data-task-id')),
+          ),
+        ['first', 'fourth', 'project-task', 'completed-week'],
+      );
+      assert.deepEqual(await weekList.locator('.task-date').allInnerTexts(), [
+        '9:30 AM',
+        '5:00 PM',
+        '11:45 AM',
+      ]);
+      assert.equal(await page.locator('.completed-toggle').count(), 0);
       await page
         .getByRole('button', { name: 'More page options', exact: true })
         .click();
@@ -404,7 +425,12 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         })
         .click();
       assert.equal(
-        await page.getByRole('button', { name: 'Completed 1' }).count(),
+        await page
+          .getByRole('button', {
+            name: 'Task: Send the weekly progress update',
+            exact: true,
+          })
+          .count(),
         0,
       );
       await screenshot(

@@ -278,7 +278,7 @@ SELECT
   id || ':demo:launch',
   NULL,
   'Publish the weekly progress update',
-  'Completed history and the Hide completed option.',
+  'Inline completion and the Hide completed option.',
   date('now'),
   '11:00',
   strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-2 hours'),
