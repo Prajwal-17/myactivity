@@ -88,7 +88,7 @@ export function TaskActions({
     <>
       <div
         data-no-drag
-        className="task-actions relative flex items-center gap-1 self-start min-[761px]:absolute min-[761px]:right-0 min-[761px]:top-1.5 min-[761px]:z-10"
+        className="task-actions relative flex items-center gap-1 self-start max-[760px]:hidden min-[761px]:absolute min-[761px]:right-0 min-[761px]:top-1.5 min-[761px]:z-10"
       >
         <div className="task-actions-desktop pointer-events-none hidden items-center gap-0.5 rounded-md border border-border bg-popover/95 p-0.5 opacity-0 shadow-sm transition-opacity min-[761px]:flex motion-reduce:transition-none">
           <Tooltip>

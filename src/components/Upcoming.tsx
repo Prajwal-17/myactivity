@@ -166,7 +166,7 @@ function SelectedDateList({
       className={`upcoming-day-list mt-3 min-h-[180px] min-w-0 rounded-lg transition-colors motion-reduce:transition-none ${isOver ? 'bg-accent/35' : ''}`}
       aria-label={`${fullDate} tasks`}
     >
-      <div className="mb-2 flex min-h-9 items-center justify-between gap-3">
+      <div className="mb-2 hidden min-h-9 items-center justify-between gap-3">
         <h2 className="flex items-center gap-2 text-[14px] font-medium text-muted-foreground">
           Tasks
           <span className="rounded-[5px] bg-[var(--secondary)] px-1.5 py-0.5 text-[10px] tabular-nums">

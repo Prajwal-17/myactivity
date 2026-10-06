@@ -27,6 +27,8 @@ import {
 } from '@dnd-kit/core';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import {
+  ArrowsInLineVertical,
+  ArrowsOutLineVertical,
   CalendarCheck,
   CalendarDays,
   ChevronLeft,
@@ -63,7 +65,6 @@ import { ProjectTaskList } from './components/ProjectTaskList';
 import { SyncStatus } from './components/SyncStatus';
 import { TaskEditor } from './components/TaskEditor';
 import { TaskComposer } from './components/TaskComposer';
-import { ThemeControl } from './components/ThemeControl';
 import { WeeklyNotes } from './components/WeeklyNotes';
 import { Button } from './components/ui/button';
 import {
@@ -896,7 +897,37 @@ export default function App() {
                     )}
                   </div>
                   <div className="page-controls flex shrink-0 items-center gap-2 max-[760px]:gap-1">
-                    <ThemeControl />
+                    {showSubtaskToggle && (
+                      <Tooltip>
+                        <TooltipTrigger asChild>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 shrink-0 rounded-md text-muted-foreground max-[760px]:size-9 max-[760px]:rounded-full max-[760px]:border max-[760px]:border-border max-[760px]:bg-card max-[350px]:size-8"
+                            aria-label={
+                              subtasksExpanded
+                                ? 'Collapse subtasks'
+                                : 'Expand subtasks'
+                            }
+                            aria-pressed={subtasksExpanded}
+                            onClick={() =>
+                              setSubtasksExpanded((expanded) => !expanded)
+                            }
+                          >
+                            {subtasksExpanded ? (
+                              <ArrowsInLineVertical size={19} />
+                            ) : (
+                              <ArrowsOutLineVertical size={19} />
+                            )}
+                          </Button>
+                        </TooltipTrigger>
+                        <TooltipContent side="bottom" sideOffset={6}>
+                          {subtasksExpanded
+                            ? 'Collapse subtasks'
+                            : 'Expand subtasks'}
+                        </TooltipContent>
+                      </Tooltip>
+                    )}
                     <Dropdown.DropdownMenu>
                       <Dropdown.DropdownMenuTrigger asChild>
                         <Button
@@ -940,27 +971,6 @@ export default function App() {
                         >
                           Hide completed
                         </Dropdown.DropdownMenuCheckboxItem>
-                        {showSubtaskToggle && (
-                          <MenuItem
-                            onSelect={() =>
-                              setSubtasksExpanded((expanded) => !expanded)
-                            }
-                          >
-                            {subtasksExpanded
-                              ? 'Collapse subtasks'
-                              : 'Expand subtasks'}
-                          </MenuItem>
-                        )}
-                        {view === 'upcoming' && (
-                          <>
-                            <Dropdown.DropdownMenuSeparator />
-                            <MenuItem
-                              onSelect={() => setSelectedDate(dayKey())}
-                            >
-                              Jump to today
-                            </MenuItem>
-                          </>
-                        )}
                         {currentProject && (
                           <>
                             <Dropdown.DropdownMenuSeparator />
@@ -1064,6 +1074,7 @@ export default function App() {
                       dropHint={dropHint}
                       subtasksExpanded={subtasksExpanded}
                       hideCompletedSubtasks={hideCompleted}
+                      hideProject={currentProject !== null}
                     />
                     {!filtered.length && !inlineAdd && (
                       <div className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]">

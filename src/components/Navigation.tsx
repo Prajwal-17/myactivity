@@ -23,6 +23,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Logo } from './Auth';
 import { ArchivedProjects } from './ArchivedProjects';
 import { TaskDestination } from './TaskDestination';
+import { ThemeControl } from './ThemeControl';
 import { Button } from './ui/button';
 import {
   DropdownMenu,
@@ -111,23 +112,26 @@ export function Navigation({
     >
       <div className="sidebar-top mb-2 flex min-h-10 items-center justify-between px-1">
         {!compact && <Logo small />}
-        {!mobile && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="sidebar-collapse w-[28px] h-[28px] text-muted-foreground"
-            aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-expanded={!compact}
-            onClick={onCollapse}
-            title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {compact ? (
-              <PanelLeftOpen size={18} />
-            ) : (
-              <PanelLeftClose size={18} />
-            )}
-          </Button>
-        )}
+        <div className="flex items-center gap-1">
+          <ThemeControl />
+          {!mobile && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="sidebar-collapse w-[28px] h-[28px] text-muted-foreground"
+              aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!compact}
+              onClick={onCollapse}
+              title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {compact ? (
+                <PanelLeftOpen size={18} />
+              ) : (
+                <PanelLeftClose size={18} />
+              )}
+            </Button>
+          )}
+        </div>
       </div>
       <Button
         className="sidebar-add h-9 w-full justify-start gap-2.5 rounded-md bg-[var(--secondary)] px-2.5 text-[14px] font-[550] text-[color:var(--secondary-foreground)] shadow-[inset_0_0_0_1px_oklch(1_0_0_/_0.035)] hover:bg-[var(--accent)] [&_svg]:text-[color:var(--primary-text)] [&_span]:flex-1 [&_span]:text-left [&_[data-slot=kbd]]:border-0 [&_[data-slot=kbd]]:bg-transparent [&_[data-slot=kbd]]:text-[10px] [&_[data-slot=kbd]]:text-muted-foreground"

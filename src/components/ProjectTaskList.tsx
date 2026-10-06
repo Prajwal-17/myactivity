@@ -20,6 +20,7 @@ type TaskListProps = {
   subtasksExpanded?: boolean;
   hideTaskDate?: boolean;
   hideCompletedSubtasks?: boolean;
+  hideProject?: boolean;
 };
 
 function Rows({
@@ -59,7 +60,8 @@ function Rows({
 }
 
 export function ProjectTaskList(props: TaskListProps) {
-  if (!props.grouped) return <Rows {...props} hideProject={false} />;
+  if (!props.grouped)
+    return <Rows {...props} hideProject={props.hideProject ?? false} />;
 
   const projectOrder = new Map(
     props.projects.map((project, index) => [project.id, index]),
