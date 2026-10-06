@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
 import { checkPalette, checkAppearance } from './visual-checks.browser.mjs';
 
-const stamp = '2026-09-25T10:00:00Z';
+const stamp = '2026-10-06T10:00:00Z';
 const task = (id, title, position, extra = {}) => ({
   id,
   title,
@@ -22,7 +22,7 @@ const task = (id, title, position, extra = {}) => ({
 
 export async function checkResponsiveWorkflows(browser, baseURL) {
   await mkdir('.impeccable/review', { recursive: true });
-  for (const width of [1440, 390]) {
+  for (const width of [1280, 390]) {
     const context = await browser.newContext({
       viewport: { width, height: width > 760 ? 900 : 844 },
       isMobile: width <= 760,
@@ -34,18 +34,18 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
     await page.clock.setFixedTime(new Date(stamp));
     const tasks = [
       task('first', 'Review the release plan', 0, {
-        date: '2026-09-25',
+        date: '2026-10-06',
         time: '09:30',
       }),
       task('second', 'Clean up the API responses', 1024),
       task('third', 'Write the migration notes', 2048),
       task('fourth', 'Polish the onboarding flow', 3072, {
-        date: '2026-09-25',
+        date: '2026-10-06',
         time: '17:00',
       }),
       task('project-task', 'Ship the profile screen', 4096, {
         projectId: 'project',
-        date: '2026-09-25',
+        date: '2026-10-06',
       }),
       task('project-child', 'Check keyboard navigation', 0, {
         projectId: 'project',
@@ -54,13 +54,13 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
       task('project-child-completed', 'Verify the saved filters', 1024, {
         projectId: 'project',
         parentId: 'project-task',
-        completedAt: '2026-09-25T07:45:00Z',
+        completedAt: '2026-10-06T07:45:00Z',
       }),
       task('completed-week', 'Send the weekly progress update', 5120, {
         projectId: 'project',
-        date: '2026-09-25',
+        date: '2026-10-06',
         time: '11:45',
-        completedAt: '2026-09-25T08:15:00Z',
+        completedAt: '2026-10-06T08:15:00Z',
       }),
     ];
     const writes = [],
@@ -377,7 +377,7 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
       else
         await page
           .getByRole('navigation', { name: 'Mobile navigation' })
-          .getByRole('button', { name: 'Week 39', exact: true })
+          .getByRole('button', { name: 'Week 41', exact: true })
           .click();
       await screenshot(width > 760 ? 'desktop-week' : 'mobile-week');
       const weekList = page.locator('.upcoming-day-list');
@@ -401,6 +401,169 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         '11:45 AM',
       ]);
       assert.equal(await page.locator('.completed-toggle').count(), 0);
+      const listColumn = page.locator('[data-upcoming-list-column]');
+      const dayTabs = page.getByRole('tab');
+      assert.equal(await dayTabs.count(), 7);
+      for (const label of await dayTabs.allInnerTexts())
+        assert.equal(
+          label.trim().split(/\s+/).length,
+          2,
+          `Day tab contains more than day and date: ${label}`,
+        );
+      const tuesday = page.getByRole('tab', {
+        name: 'Tuesday, October 6, 4 tasks',
+        exact: true,
+      });
+      assert.equal(await tuesday.getAttribute('aria-selected'), 'true');
+      assert.equal(await tuesday.getAttribute('aria-current'), 'date');
+      assert.equal(
+        await tuesday.locator('[data-selected-underline]').count(),
+        1,
+      );
+      assert.equal(await tuesday.locator('[data-today-dot]').count(), 0);
+      assert.match(
+        await weekList.getByRole('heading', { level: 2 }).innerText(),
+        width > 760 ? /^Tuesday, Oct 6 · Today\s+3 open$/ : /^Tasks\s+3 open$/,
+      );
+      if (width > 760) {
+        assert.equal(
+          await page.locator('.upcoming-editorial-header h2').innerText(),
+          'Oct 5 – 11',
+        );
+        assert.equal(
+          await page
+            .locator('.upcoming-editorial-header')
+            .getByText('3 open', { exact: true })
+            .count(),
+          1,
+        );
+        const [columnBox, workspaceBox] = await Promise.all([
+          listColumn.boundingBox(),
+          page.locator('.workspace-content').boundingBox(),
+        ]);
+        assert(columnBox && columnBox.width <= 701);
+        assert(workspaceBox);
+        assert(
+          Math.abs(
+            columnBox.x +
+              columnBox.width / 2 -
+              (workspaceBox.x + workspaceBox.width / 2),
+          ) <= 1,
+          'Upcoming list column is not centered in the workspace',
+        );
+      }
+      assert(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= window.innerWidth,
+        ),
+        `Upcoming list overflows horizontally at ${width}px`,
+      );
+      await page
+        .getByRole('button', { name: 'Switch to light theme', exact: true })
+        .click();
+      await screenshot(
+        width > 760
+          ? 'desktop-week-editorial-light'
+          : 'mobile-week-editorial-light',
+      );
+      await page
+        .getByRole('button', { name: 'Switch to dark theme', exact: true })
+        .click();
+      await screenshot(
+        width > 760
+          ? 'desktop-week-editorial-dark'
+          : 'mobile-week-editorial-dark',
+      );
+      const completedWeek = weekList.getByRole('checkbox', {
+        name: 'Reopen task: Send the weekly progress update',
+        exact: true,
+      });
+      await completedWeek.click();
+      await waitForGate('PATCH:completed-week');
+      gates.get('PATCH:completed-week')(true);
+      gates.delete('PATCH:completed-week');
+      await weekList
+        .getByRole('checkbox', {
+          name: 'Complete task: Send the weekly progress update',
+          exact: true,
+        })
+        .click();
+      await waitForGate('PATCH:completed-week');
+      gates.get('PATCH:completed-week')(true);
+      if (width > 760) {
+        await page
+          .locator('.editorial-week-toolbar')
+          .getByRole('button', { name: 'Kanban view', exact: true })
+          .click();
+        await page.locator('.upcoming-board').waitFor();
+        await page
+          .getByRole('button', { name: 'More page options', exact: true })
+          .click();
+        await page
+          .getByRole('menuitemradio', { name: 'List', exact: true })
+          .click();
+        await tuesday.waitFor();
+      }
+      const calendar = page.locator('.upcoming-calendar');
+      await calendar
+        .getByRole('button', { name: 'Next week', exact: true })
+        .click();
+      await page
+        .getByRole('tab', {
+          name: 'Tuesday, October 13, 0 tasks',
+          exact: true,
+        })
+        .waitFor();
+      await calendar
+        .getByRole('button', { name: 'Previous week', exact: true })
+        .click();
+      await tuesday.waitFor();
+      await tuesday.focus();
+      await page.keyboard.press('ArrowRight');
+      const wednesday = page.getByRole('tab', {
+        name: 'Wednesday, October 7, 0 tasks',
+        exact: true,
+      });
+      await wednesday.waitFor();
+      assert.equal(await wednesday.getAttribute('aria-selected'), 'true');
+      await wednesday.focus();
+      await page.keyboard.press('ArrowRight');
+      const thursday = page.getByRole('tab', {
+        name: 'Thursday, October 8, 0 tasks',
+        exact: true,
+      });
+      await thursday.waitFor();
+      assert.equal(await thursday.getAttribute('aria-selected'), 'true');
+      assert.equal(await tuesday.locator('[data-today-dot]').count(), 1);
+      await page.getByText('Nothing scheduled.', { exact: true }).waitFor();
+      await page.getByText('No tasks for Oct 8.', { exact: true }).waitFor();
+      await screenshot(
+        width > 760 ? 'desktop-week-empty' : 'mobile-week-empty',
+      );
+      await weekList
+        .getByRole('button', { name: 'Add a task', exact: true })
+        .click();
+      await weekList
+        .getByRole('textbox', { name: 'Task name', exact: true })
+        .waitFor();
+      await weekList
+        .getByRole('button', { name: 'Cancel', exact: true })
+        .click();
+      if (width > 760)
+        await page
+          .locator('.editorial-week-toolbar')
+          .getByRole('button', { name: 'Today', exact: true })
+          .click();
+      else {
+        await page
+          .getByRole('button', { name: 'More page options', exact: true })
+          .click();
+        await page
+          .getByRole('menuitem', { name: 'Jump to today', exact: true })
+          .click();
+      }
+      await tuesday.waitFor();
+      assert.equal(await tuesday.getAttribute('aria-selected'), 'true');
       await page
         .getByRole('button', { name: 'More page options', exact: true })
         .click();

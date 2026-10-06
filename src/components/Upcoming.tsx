@@ -14,12 +14,19 @@ import {
   SortableContext,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { ChevronLeft, ChevronRight, Plus } from '@/src/components/ui/icons';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Columns3,
+  List,
+  Plus,
+} from '@/src/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { ProjectTaskList } from './ProjectTaskList';
 import { TaskComposer } from './TaskComposer';
 import { TaskRow } from './TaskRow';
 import { Button } from './ui/button';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 function DateColumn({
   date,
@@ -161,18 +168,32 @@ function SelectedDateList({
     dateStyle: 'full',
     timeZone: APP_TIME_ZONE,
   });
+  const selectedDayLabel = dateObject(date).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'short',
+    day: 'numeric',
+    timeZone: APP_TIME_ZONE,
+  });
+  const openCount = dayTasks.filter((task) => !task.done).length;
+  const selectedIsToday = date === dayKey();
 
   return (
     <section
+      id={`upcoming-day-panel-${date}`}
+      role="tabpanel"
       ref={setNodeRef}
       className={`upcoming-day-list mt-3 min-h-[180px] min-w-0 rounded-lg transition-colors motion-reduce:transition-none ${isOver ? 'bg-accent/35' : ''}`}
       aria-label={`${fullDate} tasks`}
     >
       <div className="mb-2 flex min-h-9 items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-[14px] font-medium text-muted-foreground">
-          Tasks
-          <span className="rounded-[5px] bg-[var(--secondary)] px-1.5 py-0.5 text-[10px] tabular-nums">
-            {dayTasks.length}
+        <h2 className="flex min-w-0 items-baseline gap-2 text-[14px] font-medium text-foreground">
+          <span className="min-w-0 truncate max-[760px]:hidden">
+            {selectedDayLabel}
+            {selectedIsToday ? ' · Today' : ''}
+          </span>
+          <span className="min-[761px]:hidden">Tasks</span>
+          <span className="shrink-0 text-[11px] font-normal text-muted-foreground">
+            {openCount} open
           </span>
         </h2>
         {!adding && (
@@ -209,11 +230,26 @@ function SelectedDateList({
         hideCompletedSubtasks={hideCompleted}
       />
       {!dayTasks.length && !adding && (
-        <p className="py-8 text-center text-[13px] text-muted-foreground">
-          {active
-            ? 'Drop a task here'
-            : `No tasks scheduled for ${dateLabel(date)}.`}
-        </p>
+        <div className="py-10 text-center">
+          <p className="text-[14px] font-medium text-foreground">
+            {active ? 'Drop a task here' : 'Nothing scheduled.'}
+          </p>
+          {!active && (
+            <>
+              <p className="mt-1 text-[13px] text-muted-foreground">
+                No tasks for {dateLabel(date)}.
+              </p>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="mt-2 text-[13px] font-medium text-[var(--primary-text)] hover:bg-[var(--task-hover)] hover:text-[var(--primary-text)]"
+                onClick={() => setAdding(true)}
+              >
+                Add a task
+              </Button>
+            </>
+          )}
+        </div>
       )}
     </section>
   );
@@ -223,6 +259,7 @@ export function Upcoming({
   selected,
   onSelect,
   layout,
+  onLayoutChange,
   tasks,
   onEdit,
   onComplete,
@@ -236,6 +273,7 @@ export function Upcoming({
   selected: string;
   onSelect: (date: string) => void;
   layout: 'list' | 'board';
+  onLayoutChange: (layout: 'list' | 'board') => void;
   tasks: Task[];
   onEdit: (task: Task) => void;
   onComplete: (task: Task) => Promise<void>;
@@ -262,6 +300,25 @@ export function Upcoming({
     day: 'numeric',
     timeZone: APP_TIME_ZONE,
   })}`;
+  const firstMonth = dateObject(dates[0]).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: APP_TIME_ZONE,
+  });
+  const lastMonth = dateObject(dates[6]).toLocaleDateString('en-US', {
+    month: 'long',
+    year: 'numeric',
+    timeZone: APP_TIME_ZONE,
+  });
+  const monthLabel =
+    firstMonth === lastMonth ? firstMonth : `${firstMonth} – ${lastMonth}`;
+  const weekOpenCount = tasks.filter(
+    (task) =>
+      !task.done &&
+      task.date !== null &&
+      task.date >= dates[0] &&
+      task.date <= dates[6],
+  ).length;
   useEffect(() => {
     if (layout !== 'board') return;
     const board = boardRef.current;
@@ -283,125 +340,291 @@ export function Upcoming({
       className="upcoming-calendar mt-3 min-w-0"
       aria-label="Weekly schedule"
     >
-      <div className="flex min-h-8 items-center justify-between gap-2 border-b border-border pb-2">
-        <p className="min-w-0 truncate text-[12px] text-muted-foreground">
-          <span className="font-medium text-foreground">
-            Week {weekNumber(firstDay)}
-          </span>{' '}
-          <span className="max-[420px]:hidden">· {rangeLabel}</span>
-        </p>
-        <div className="hidden shrink-0 items-center gap-0.5 min-[761px]:flex">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-[11px] text-muted-foreground"
-            onClick={() => onSelect(dayKey())}
-          >
-            Today
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-7"
-            aria-label="Previous week"
-            onClick={() => onSelect(shiftDay(selected, -7))}
-          >
-            <ChevronLeft className="size-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-7"
-            aria-label="Next week"
-            onClick={() => onSelect(shiftDay(selected, 7))}
-          >
-            <ChevronRight className="size-4" />
-          </Button>
+      {layout === 'board' ? (
+        <div className="flex min-h-8 items-center justify-between gap-2 border-b border-border pb-2">
+          <p className="min-w-0 truncate text-[12px] text-muted-foreground">
+            <span className="font-medium text-foreground">
+              Week {weekNumber(firstDay)}
+            </span>{' '}
+            <span className="max-[420px]:hidden">· {rangeLabel}</span>
+          </p>
+          <div className="hidden shrink-0 items-center gap-0.5 min-[761px]:flex">
+            <Button
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-[11px] text-muted-foreground"
+              onClick={() => onSelect(dayKey())}
+            >
+              Today
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              aria-label="Previous week"
+              onClick={() => onSelect(shiftDay(selected, -7))}
+            >
+              <ChevronLeft className="size-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-7"
+              aria-label="Next week"
+              onClick={() => onSelect(shiftDay(selected, 7))}
+            >
+              <ChevronRight className="size-4" />
+            </Button>
+          </div>
+          <div className="hidden shrink-0 items-center gap-0.5 max-[760px]:flex">
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8"
+              aria-label="Previous week"
+              onClick={() => onSelect(shiftDay(selected, -7))}
+            >
+              <ChevronLeft className="size-4" />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8"
+              aria-label="Next week"
+              onClick={() => onSelect(shiftDay(selected, 7))}
+            >
+              <ChevronRight className="size-4" />
+            </Button>
+          </div>
         </div>
-        <div className="hidden shrink-0 items-center gap-0.5 max-[760px]:flex">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            aria-label="Previous week"
-            onClick={() => onSelect(shiftDay(selected, -7))}
-          >
-            <ChevronLeft className="size-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            aria-label="Next week"
-            onClick={() => onSelect(shiftDay(selected, 7))}
-          >
-            <ChevronRight className="size-4" />
-          </Button>
-        </div>
-      </div>
-      {layout === 'list' && (
-        <fieldset className="m-0 mt-1 grid min-w-0 grid-cols-7 gap-1 border-0 p-0 max-[760px]:gap-0.5 max-[390px]:-mx-2 max-[390px]:gap-0">
-          <legend className="sr-only">
-            Week of{' '}
-            {dateObject(dates[0]).toLocaleDateString(undefined, {
-              dateStyle: 'long',
-              timeZone: APP_TIME_ZONE,
-            })}
-          </legend>
-          {dates.map((date, index) => {
-            const weekday = dateObject(date).toLocaleDateString(undefined, {
-              weekday: 'short',
-              timeZone: APP_TIME_ZONE,
-            });
-            const taskCount = tasks.filter(
-              (task) => !task.done && task.date === date,
-            ).length;
-            const currentDate = date === today;
-            const activeDate = date === selected;
-            return (
+      ) : (
+        <div
+          data-upcoming-list-column
+          className="mx-auto min-w-0 w-full min-[761px]:max-w-[700px]"
+        >
+          <header className="upcoming-editorial-header hidden min-[761px]:block">
+            <div className="flex items-center gap-3 text-[11px] font-[650] uppercase tracking-[0.09em] text-muted-foreground">
+              <span>Week {weekNumber(firstDay)}</span>
+              <span className="h-px flex-1 bg-border" aria-hidden="true" />
+              <span>{weekOpenCount} open</span>
+            </div>
+            <h2 className="mt-3 text-[26px] font-[650] leading-[1.3] tracking-[-0.7px] text-foreground">
+              {rangeLabel}
+            </h2>
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              {monthLabel}
+            </p>
+            <div className="editorial-week-toolbar mt-4 flex min-h-8 items-center gap-1 pb-3">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-muted-foreground hover:bg-[var(--task-hover)] hover:text-foreground"
+                    aria-label="Previous week"
+                    onClick={() => onSelect(shiftDay(selected, -7))}
+                  >
+                    <ChevronLeft className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" sideOffset={6}>
+                  Previous week
+                </TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-muted-foreground hover:bg-[var(--task-hover)] hover:text-foreground"
+                    aria-label="Next week"
+                    onClick={() => onSelect(shiftDay(selected, 7))}
+                  >
+                    <ChevronRight className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent side="bottom" sideOffset={6}>
+                  Next week
+                </TooltipContent>
+              </Tooltip>
               <Button
-                key={date}
-                ref={(element) => {
-                  dayButtons.current[index] = element;
-                }}
-                data-week-date={date}
                 variant="ghost"
-                className={`relative h-11 min-h-10 w-full min-w-0 flex-col gap-0 rounded-md px-1 text-muted-foreground ${activeDate ? 'bg-[var(--primary-soft)] text-[var(--primary-text)] hover:bg-[var(--primary-soft)] hover:text-[var(--primary-text)]' : 'hover:bg-accent hover:text-foreground'} ${currentDate && !activeDate ? 'text-foreground' : ''}`}
-                aria-label={`${weekday}, ${dateObject(date).toLocaleDateString(undefined, { dateStyle: 'long', timeZone: APP_TIME_ZONE })}, ${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`}
-                aria-pressed={activeDate}
-                aria-current={currentDate ? 'date' : undefined}
-                onClick={() => onSelect(date)}
-                onKeyDown={(event) => {
-                  const offset =
-                    event.key === 'ArrowRight'
-                      ? 1
-                      : event.key === 'ArrowLeft'
-                        ? -1
-                        : 0;
-                  if (!offset) return;
-                  event.preventDefault();
-                  const next = shiftDay(date, offset);
-                  onSelect(next);
-                  const nextIndex = (dateObject(next).getDay() + 6) % 7;
-                  requestAnimationFrame(() =>
-                    dayButtons.current[nextIndex]?.focus(),
-                  );
-                }}
+                size="sm"
+                className="h-8 px-2 text-[12px] font-medium text-muted-foreground hover:bg-[var(--task-hover)] hover:text-foreground"
+                onClick={() => onSelect(dayKey())}
               >
-                <span className="text-[10px] font-medium leading-4">
-                  {weekday}
-                </span>
-                <span className="text-[13px] font-semibold leading-4 tabular-nums">
-                  {Number(date.slice(-2))}
-                </span>
-                <span
-                  aria-hidden="true"
-                  className={`absolute bottom-0.5 size-1 rounded-full ${taskCount ? 'bg-[var(--primary-text)]' : 'bg-transparent'}`}
-                />
+                Today
               </Button>
-            );
-          })}
-        </fieldset>
+              <div
+                className="ml-auto flex items-center gap-1"
+                aria-label="Week view"
+              >
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-[var(--primary-text)] hover:bg-[var(--task-hover)] hover:text-[var(--primary-text)]"
+                      aria-label="List view"
+                      aria-pressed="true"
+                      onClick={() => onLayoutChange('list')}
+                    >
+                      <List className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" sideOffset={6}>
+                    List view
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="text-muted-foreground hover:bg-[var(--task-hover)] hover:text-foreground"
+                      aria-label="Kanban view"
+                      aria-pressed="false"
+                      onClick={() => onLayoutChange('board')}
+                    >
+                      <Columns3 className="size-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom" sideOffset={6}>
+                    Kanban view
+                  </TooltipContent>
+                </Tooltip>
+              </div>
+            </div>
+          </header>
+          <div className="hidden min-h-8 items-center justify-between gap-2 border-b border-border pb-2 max-[760px]:flex">
+            <p className="min-w-0 truncate text-[12px] text-muted-foreground">
+              <span className="font-medium text-foreground">
+                Week {weekNumber(firstDay)}
+              </span>{' '}
+              <span className="max-[420px]:hidden">· {rangeLabel}</span>
+            </p>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                aria-label="Previous week"
+                onClick={() => onSelect(shiftDay(selected, -7))}
+              >
+                <ChevronLeft className="size-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8"
+                aria-label="Next week"
+                onClick={() => onSelect(shiftDay(selected, 7))}
+              >
+                <ChevronRight className="size-4" />
+              </Button>
+            </div>
+          </div>
+          <div
+            role="tablist"
+            aria-label={`Week of ${dateObject(dates[0]).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: APP_TIME_ZONE })}`}
+            className="m-0 grid min-w-0 grid-cols-7 gap-1.5 border-x-0 border-y border-solid border-border px-0 py-3 max-[760px]:gap-0.5 max-[390px]:-mx-2 max-[390px]:gap-0"
+          >
+            {dates.map((date, index) => {
+              const weekday = dateObject(date).toLocaleDateString('en-US', {
+                weekday: 'short',
+                timeZone: APP_TIME_ZONE,
+              });
+              const taskCount = tasks.filter(
+                (task) => task.date === date,
+              ).length;
+              const currentDate = date === today;
+              const activeDate = date === selected;
+              const accessibleDate = dateObject(date).toLocaleDateString(
+                'en-US',
+                {
+                  weekday: 'long',
+                  month: 'long',
+                  day: 'numeric',
+                  timeZone: APP_TIME_ZONE,
+                },
+              );
+              return (
+                <Button
+                  key={date}
+                  ref={(element) => {
+                    dayButtons.current[index] = element;
+                  }}
+                  data-week-date={date}
+                  variant="ghost"
+                  role="tab"
+                  className={`relative h-[58px] min-h-11 w-full min-w-0 flex-col gap-0.5 rounded-lg px-1 py-1 hover:bg-[var(--task-hover)] focus-visible:ring-[color:var(--ring)] ${activeDate || currentDate ? 'text-[var(--primary-text)] hover:text-[var(--primary-text)]' : 'text-muted-foreground hover:text-muted-foreground'}`}
+                  aria-label={`${accessibleDate}, ${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`}
+                  aria-selected={activeDate}
+                  aria-current={currentDate ? 'date' : undefined}
+                  aria-controls={
+                    activeDate ? `upcoming-day-panel-${date}` : undefined
+                  }
+                  tabIndex={activeDate ? 0 : -1}
+                  onClick={() => onSelect(date)}
+                  onKeyDown={(event) => {
+                    const offset =
+                      event.key === 'ArrowRight'
+                        ? 1
+                        : event.key === 'ArrowLeft'
+                          ? -1
+                          : 0;
+                    if (!offset) return;
+                    event.preventDefault();
+                    const next = shiftDay(date, offset);
+                    onSelect(next);
+                    const nextIndex = (dateObject(next).getDay() + 6) % 7;
+                    requestAnimationFrame(() =>
+                      dayButtons.current[nextIndex]?.focus(),
+                    );
+                  }}
+                >
+                  <span className="text-[10px] font-[650] uppercase leading-4 tracking-[0.09em]">
+                    {weekday}
+                  </span>
+                  <span className="relative leading-none">
+                    {currentDate && !activeDate && (
+                      <span
+                        data-today-dot
+                        className="absolute -top-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-[var(--primary-text)]"
+                        aria-hidden="true"
+                      />
+                    )}
+                    <span
+                      className={`block pt-1.5 text-[20px] leading-6 tabular-nums ${activeDate ? 'font-[700]' : 'font-[550]'}`}
+                    >
+                      {Number(date.slice(-2))}
+                    </span>
+                  </span>
+                  {activeDate && (
+                    <span
+                      data-selected-underline
+                      className="absolute -bottom-[13px] left-[30%] right-[30%] h-0.5 bg-[var(--primary-text)]"
+                      aria-hidden="true"
+                    />
+                  )}
+                </Button>
+              );
+            })}
+          </div>
+          <SelectedDateList
+            key={selected}
+            date={selected}
+            tasks={tasks}
+            onEdit={onEdit}
+            onComplete={onComplete}
+            draggable={draggable}
+            dropHint={dropHint}
+            subtasksExpanded={subtasksExpanded}
+            projects={projects}
+            groupByProject={groupByProject}
+            hideCompleted={hideCompleted}
+          />
+        </div>
       )}
       {layout === 'board' ? (
         <div
@@ -423,21 +646,7 @@ export function Upcoming({
             />
           ))}
         </div>
-      ) : (
-        <SelectedDateList
-          key={selected}
-          date={selected}
-          tasks={tasks}
-          onEdit={onEdit}
-          onComplete={onComplete}
-          draggable={draggable}
-          dropHint={dropHint}
-          subtasksExpanded={subtasksExpanded}
-          projects={projects}
-          groupByProject={groupByProject}
-          hideCompleted={hideCompleted}
-        />
-      )}
+      ) : null}
     </section>
   );
 }

@@ -919,6 +919,7 @@ export default function App() {
                     selected={selectedDate}
                     onSelect={setSelectedDate}
                     layout={upcomingLayout}
+                    onLayoutChange={setUpcomingLayout}
                     tasks={tasks.filter(
                       (task) =>
                         !projects.find(
