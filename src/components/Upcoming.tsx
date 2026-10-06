@@ -288,7 +288,7 @@ export function Upcoming({
   return (
     <section className="upcoming-calendar min-w-0" aria-label="Weekly schedule">
       {layout === 'list' && (
-        <div className="relative overflow-hidden border-x-0 border-y border-solid border-border max-[390px]:-mx-2">
+        <div className="relative overflow-hidden border-x-0 border-y border-solid border-border max-[760px]:mx-1">
           <span id="week-swipe-hint" className="sr-only">
             Swipe left or right to change one week.
           </span>
@@ -301,7 +301,7 @@ export function Upcoming({
             role="tablist"
             aria-label={`Week of ${dateObject(dates[0]).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: APP_TIME_ZONE })}`}
             aria-describedby={mobile ? 'week-swipe-hint' : undefined}
-            className="m-0 grid min-w-0 grid-cols-7 gap-1.5 px-0 py-3 max-[760px]:gap-0.5 max-[390px]:gap-0"
+            className="m-0 grid min-w-0 grid-cols-7 gap-1.5 px-0 py-3 max-[760px]:gap-0.5 max-[760px]:py-2 max-[390px]:gap-0"
             initial={
               mobile && weekDirection && !reduceMotion
                 ? {
@@ -356,7 +356,7 @@ export function Upcoming({
                   data-week-date={date}
                   variant="ghost"
                   role="tab"
-                  className={`relative h-[58px] min-h-11 w-full min-w-0 flex-col gap-0.5 rounded-lg px-1 py-1 hover:bg-[var(--task-hover)] focus-visible:ring-[color:var(--ring)] ${activeDate || currentDate ? 'text-[var(--primary-text)] hover:text-[var(--primary-text)]' : 'text-muted-foreground hover:text-muted-foreground'}`}
+                  className={`relative h-[58px] min-h-11 w-full min-w-0 flex-col gap-0.5 rounded-lg px-1 py-1 hover:bg-[var(--task-hover)] focus-visible:ring-[color:var(--ring)] max-[760px]:h-12 ${activeDate || currentDate ? 'text-[var(--primary-text)] hover:text-[var(--primary-text)]' : 'text-muted-foreground hover:text-muted-foreground'}`}
                   aria-label={`${accessibleDate}, ${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`}
                   aria-selected={activeDate}
                   aria-current={currentDate ? 'date' : undefined}
@@ -392,7 +392,7 @@ export function Upcoming({
                       />
                     )}
                     <span
-                      className={`block pt-1.5 text-[20px] leading-6 tabular-nums ${activeDate ? 'font-[700]' : 'font-[550]'}`}
+                      className={`block pt-1.5 text-[20px] leading-6 tabular-nums max-[760px]:pt-1 max-[760px]:text-[18px] max-[760px]:leading-5 ${activeDate ? 'font-[700]' : 'font-[550]'}`}
                     >
                       {Number(date.slice(-2))}
                     </span>
@@ -400,7 +400,7 @@ export function Upcoming({
                   {activeDate && (
                     <span
                       data-selected-underline
-                      className="absolute -bottom-[13px] left-[30%] right-[30%] h-0.5 bg-[var(--primary-text)]"
+                      className="absolute -bottom-[13px] left-[30%] right-[30%] h-0.5 bg-[var(--primary-text)] max-[760px]:-bottom-[9px]"
                       aria-hidden="true"
                     />
                   )}

@@ -432,7 +432,25 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
       const weekSwipe = page.locator('[data-week-swipe]');
       await weekSwipe.waitFor();
       if (width > 760) await weekNavigator.waitFor();
-      else assert.equal(await weekNavigator.isHidden(), true);
+      else {
+        assert.equal(await weekNavigator.isHidden(), true);
+        const stripBox = await weekSwipe.boundingBox();
+        assert(stripBox, 'Mobile week strip is not measurable');
+        assert(
+          stripBox.width <= width - 40,
+          `Mobile week strip is too wide: ${stripBox.width}px`,
+        );
+        assert(
+          stripBox.height <= 66,
+          `Mobile week strip is too tall: ${stripBox.height}px`,
+        );
+        const dayBox = await tuesday.boundingBox();
+        assert(dayBox, 'Mobile day tab is not measurable');
+        assert(
+          dayBox.height >= 44,
+          `Mobile day tab is shorter than 44px: ${dayBox.height}px`,
+        );
+      }
       assert.equal(
         await page
           .locator('.upcoming-calendar')
