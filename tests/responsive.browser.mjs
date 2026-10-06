@@ -393,13 +393,16 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
           .evaluateAll((rows) =>
             rows.map((row) => row.getAttribute('data-task-id')),
           ),
-        ['first', 'fourth', 'project-task', 'completed-week'],
+        width > 760
+          ? ['fourth', 'first', 'project-task', 'completed-week']
+          : ['first', 'fourth', 'project-task', 'completed-week'],
       );
-      assert.deepEqual(await weekList.locator('.task-date').allInnerTexts(), [
-        '9:30 AM',
-        '5:00 PM',
-        '11:45 AM',
-      ]);
+      assert.deepEqual(
+        await weekList.locator('.task-date').allInnerTexts(),
+        width > 760
+          ? ['5:00 PM', '9:30 AM', '11:45 AM']
+          : ['9:30 AM', '5:00 PM', '11:45 AM'],
+      );
       assert.equal(await page.locator('.completed-toggle').count(), 0);
       const dayTabs = page.getByRole('tab');
       assert.equal(await dayTabs.count(), 7);
@@ -425,6 +428,25 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         /^Tasks\s+4$/,
       );
       assert.equal(await page.locator('.upcoming-editorial-header').count(), 0);
+      const weekNavigator = page.locator('.page-heading [data-week-navigator]');
+      await weekNavigator.waitFor();
+      assert.equal(
+        await page
+          .locator('.upcoming-calendar')
+          .getByRole('button', { name: 'Next week', exact: true })
+          .count(),
+        0,
+        'Week navigation should not consume a second row',
+      );
+      if (width > 760) {
+        const workspaceWidth = await page
+          .locator('.workspace-content')
+          .evaluate((element) => element.getBoundingClientRect().width);
+        assert(
+          workspaceWidth <= 840,
+          `List workspace is wider than 840px: ${workspaceWidth}px`,
+        );
+      }
       assert(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= window.innerWidth,
@@ -463,8 +485,7 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         .click();
       await waitForGate('PATCH:completed-week');
       gates.get('PATCH:completed-week')(true);
-      const calendar = page.locator('.upcoming-calendar');
-      await calendar
+      await weekNavigator
         .getByRole('button', { name: 'Next week', exact: true })
         .click();
       await page
@@ -473,7 +494,7 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
           exact: true,
         })
         .waitFor();
-      await calendar
+      await weekNavigator
         .getByRole('button', { name: 'Previous week', exact: true })
         .click();
       await tuesday.waitFor();
@@ -501,8 +522,8 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         width > 760 ? 'desktop-week-empty' : 'mobile-week-empty',
       );
       if (width > 760)
-        await calendar
-          .getByRole('button', { name: 'Today', exact: true })
+        await weekNavigator
+          .getByRole('button', { name: /Jump to today, Oct 5 – 11/ })
           .click();
       else {
         await page
@@ -540,12 +561,16 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         Math.max(...menuLabelXs) - Math.min(...menuLabelXs) <= 1,
         `Page option labels are not aligned: ${menuLabelXs.join(', ')}`,
       );
-      await page
-        .getByRole('menuitemcheckbox', {
-          name: 'Group by project',
-          exact: true,
-        })
-        .click();
+      assert.equal(
+        await page
+          .getByRole('menuitemcheckbox', {
+            name: 'Group by project',
+            exact: true,
+          })
+          .count(),
+        0,
+      );
+      await page.keyboard.press('Escape');
       await page
         .locator('section[aria-label="Personal workspace tasks"]')
         .waitFor();

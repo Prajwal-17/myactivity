@@ -29,6 +29,7 @@ import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import {
   CalendarCheck,
   CalendarDays,
+  ChevronLeft,
   ChevronRight,
   SquareCheck,
   Hash,
@@ -65,9 +66,22 @@ import { TaskComposer } from './components/TaskComposer';
 import { ThemeControl } from './components/ThemeControl';
 import { WeeklyNotes } from './components/WeeklyNotes';
 import { Button } from './components/ui/button';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from './components/ui/tooltip';
 import { Upcoming } from './components/Upcoming';
 import { completionTimestamp } from './lib/completion';
-import { dateLabel, dayKey, weekNumber, weekStart } from './lib/dates';
+import {
+  APP_TIME_ZONE,
+  dateLabel,
+  dateObject,
+  dayKey,
+  shiftDay,
+  weekNumber,
+  weekStart,
+} from './lib/dates';
 import {
   moveTaskHierarchy,
   type HierarchySource,
@@ -141,7 +155,6 @@ export default function App() {
     null,
   );
   const [deleteProject, setDeleteProject] = useState<Project | null>(null);
-  const [groupByProject, setGroupByProject] = useState(false);
   const [hideCompleted, setHideCompleted] = useState(false);
   const [subtasksExpanded, setSubtasksExpanded] = useState(true);
   const [draggingId, setDraggingId] = useState<string | null>(null);
@@ -424,6 +437,31 @@ export default function App() {
     (view === 'upcoming'
       ? `Week ${weekNumber(selectedDate)}`
       : viewNames[view as keyof typeof viewNames] || 'Someday');
+  const selectedWeekStart = weekStart(selectedDate);
+  const selectedWeekEnd = shiftDay(selectedWeekStart, 6);
+  const selectedWeekRange = `${dateObject(selectedWeekStart).toLocaleDateString(
+    'en-US',
+    {
+      month: 'short',
+      day: 'numeric',
+      timeZone: APP_TIME_ZONE,
+    },
+  )} – ${dateObject(selectedWeekEnd).toLocaleDateString('en-US', {
+    month:
+      selectedWeekStart.slice(0, 7) === selectedWeekEnd.slice(0, 7)
+        ? undefined
+        : 'short',
+    day: 'numeric',
+    timeZone: APP_TIME_ZONE,
+  })}`;
+  const selectedWeekCompactRange =
+    selectedWeekStart.slice(0, 7) === selectedWeekEnd.slice(0, 7)
+      ? `${dateObject(selectedWeekStart).toLocaleDateString('en-US', {
+          month: 'short',
+          timeZone: APP_TIME_ZONE,
+        })} ${Number(selectedWeekStart.slice(-2))}–${Number(selectedWeekEnd.slice(-2))}`
+      : selectedWeekRange.replace(' – ', '–');
+  const currentWeek = selectedWeekStart === weekStart(dayKey());
   const active = tasks.filter((task) => !task.done);
   function inView(task: Task) {
     if (view.startsWith('project:'))
@@ -443,9 +481,8 @@ export default function App() {
     filtered.some((task) =>
       task.subtasks.some((subtask) => !hideCompleted || !subtask.done),
     );
-  const supportsProjectGrouping = view === 'today' || view === 'upcoming';
   const groupingActive =
-    supportsProjectGrouping && pageLayout === 'list' && groupByProject;
+    (view === 'today' || view === 'upcoming') && pageLayout === 'list';
   const results = tasks
     .filter((t) =>
       `${t.title} ${t.notes} ${projects.find((p) => p.id === t.projectId)?.name || ''}`
@@ -744,7 +781,7 @@ export default function App() {
         <div
           className={`main-shell min-w-0 transition-[margin-left,width] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:w-full ${sidebarCollapsed ? 'ml-0 w-full' : 'ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))]'}`}
         >
-          <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[960px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px] [&:has(.upcoming-board)]:max-w-[1400px]">
+          <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[840px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px] [&:has(.upcoming-board)]:max-w-[1400px]">
             {mobile && search ? (
               <MobileSearchScreen
                 query={query}
@@ -760,7 +797,7 @@ export default function App() {
             ) : (
               <>
                 <div className="page-heading flex items-center justify-between gap-[16px] max-[760px]:gap-[8px] max-[760px]:mb-0">
-                  <div className="page-title flex items-center gap-[13px] min-w-0 [&_h1]:text-[26px] [&_h1]:font-[650] [&_h1]:tracking-[-0.7px] [&_h1]:leading-[1.3] [&_h1]:[overflow-wrap:anywhere] max-[760px]:[&_h1]:text-[25px] max-[390px]:gap-[10px] max-[760px]:gap-[8px] max-[760px]:[&_>_button]:w-[28px] max-[760px]:[&_>_button]:h-[30px] max-[760px]:[&_>_button]:ml-[-5px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden">
+                  <div className="page-title flex min-w-0 items-center gap-[13px] [&_h1]:text-[26px] [&_h1]:font-[650] [&_h1]:leading-[1.3] [&_h1]:tracking-[-0.7px] [&_h1]:[overflow-wrap:anywhere] max-[760px]:gap-1.5 max-[760px]:[&_h1]:text-[25px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden max-[760px]:[&_>_button]:ml-[-5px] max-[760px]:[&_>_button]:h-[30px] max-[760px]:[&_>_button]:w-[28px] max-[350px]:[&_h1]:text-[23px]">
                     {sidebarCollapsed && !mobile && (
                       <Button
                         variant="ghost"
@@ -780,23 +817,92 @@ export default function App() {
                     >
                       <ViewIcon size={26} strokeWidth={1.6} />
                     </span>
-                    <h1>{title}</h1>
+                    <h1
+                      className={
+                        view === 'upcoming'
+                          ? 'shrink-0 whitespace-nowrap'
+                          : undefined
+                      }
+                    >
+                      {title}
+                    </h1>
                     {view === 'upcoming' && (
-                      <WeeklyNotes
-                        key={weekStart(selectedDate)}
-                        weekStart={weekStart(selectedDate)}
-                        weekLabel={`Week ${weekNumber(selectedDate)}`}
-                      />
+                      <>
+                        <div
+                          data-week-navigator
+                          className="flex h-8 shrink-0 items-center gap-0.5 rounded-lg border border-border bg-card p-0.5 shadow-[0_1px_0_color-mix(in_oklch,var(--foreground)_5%,transparent)] max-[760px]:gap-0"
+                          aria-label={`${title}, ${selectedWeekRange}`}
+                        >
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                className="size-6 rounded-[6px] text-muted-foreground max-[760px]:size-5"
+                                aria-label="Previous week"
+                                onClick={() =>
+                                  setSelectedDate(shiftDay(selectedDate, -7))
+                                }
+                              >
+                                <ChevronLeft className="size-3.5" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom" sideOffset={6}>
+                              Previous week
+                            </TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                className={`h-6 rounded-[6px] px-2 text-[11px] font-medium tabular-nums max-[760px]:px-1 max-[760px]:text-[10px] max-[350px]:hidden ${currentWeek ? 'text-[var(--primary-text)]' : 'text-muted-foreground'}`}
+                                aria-label={`Jump to today, ${selectedWeekRange}`}
+                                aria-current={currentWeek ? 'date' : undefined}
+                                onClick={() => setSelectedDate(dayKey())}
+                              >
+                                {selectedWeekCompactRange}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom" sideOffset={6}>
+                              Jump to this week
+                            </TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                className="size-6 rounded-[6px] text-muted-foreground max-[760px]:size-5"
+                                aria-label="Next week"
+                                onClick={() =>
+                                  setSelectedDate(shiftDay(selectedDate, 7))
+                                }
+                              >
+                                <ChevronRight className="size-3.5" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom" sideOffset={6}>
+                              Next week
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+                        <WeeklyNotes
+                          key={selectedWeekStart}
+                          weekStart={selectedWeekStart}
+                          weekLabel={`Week ${weekNumber(selectedDate)}`}
+                        />
+                      </>
                     )}
                   </div>
-                  <div className="page-controls flex items-center gap-[8px] shrink-[0]">
+                  <div className="page-controls flex shrink-0 items-center gap-2 max-[760px]:gap-1">
                     <ThemeControl />
                     <Dropdown.DropdownMenu>
                       <Dropdown.DropdownMenuTrigger asChild>
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="size-8 shrink-0 rounded-md text-muted-foreground max-[760px]:size-9 max-[760px]:rounded-full max-[760px]:border max-[760px]:border-border max-[760px]:bg-card"
+                          className="size-8 shrink-0 rounded-md text-muted-foreground max-[760px]:size-9 max-[760px]:rounded-full max-[760px]:border max-[760px]:border-border max-[760px]:bg-card max-[350px]:size-8"
                           aria-label="More page options"
                         >
                           <MoreHorizontal size={19} />
@@ -826,16 +932,6 @@ export default function App() {
                           </Dropdown.DropdownMenuRadioItem>
                         </Dropdown.DropdownMenuRadioGroup>
                         <Dropdown.DropdownMenuSeparator />
-                        {supportsProjectGrouping && pageLayout === 'list' && (
-                          <Dropdown.DropdownMenuCheckboxItem
-                            checked={groupByProject}
-                            onCheckedChange={(checked) =>
-                              setGroupByProject(checked === true)
-                            }
-                          >
-                            Group by project
-                          </Dropdown.DropdownMenuCheckboxItem>
-                        )}
                         <Dropdown.DropdownMenuCheckboxItem
                           checked={hideCompleted}
                           onCheckedChange={(checked) =>
@@ -926,7 +1022,6 @@ export default function App() {
                         )?.archived,
                     )}
                     projects={projects}
-                    groupByProject={groupByProject}
                     hideCompleted={hideCompleted}
                     onEdit={(task) => setEditor({ task })}
                     onComplete={complete}

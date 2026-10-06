@@ -4,7 +4,6 @@ import {
   dateObject,
   dayKey,
   shiftDay,
-  weekNumber,
   weekStart,
 } from '@/src/lib/dates';
 import type { Project, Task } from '@/src/types';
@@ -14,7 +13,7 @@ import {
   SortableContext,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { ChevronLeft, ChevronRight, Plus } from '@/src/components/ui/icons';
+import { Plus } from '@/src/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { ProjectTaskList } from './ProjectTaskList';
 import { TaskComposer } from './TaskComposer';
@@ -135,7 +134,6 @@ function SelectedDateList({
   dropHint,
   subtasksExpanded,
   projects,
-  groupByProject,
   hideCompleted,
 }: {
   date: string;
@@ -146,7 +144,6 @@ function SelectedDateList({
   dropHint?: HierarchyTarget | null;
   subtasksExpanded?: boolean;
   projects: Project[];
-  groupByProject: boolean;
   hideCompleted: boolean;
 }) {
   const [adding, setAdding] = useState(false);
@@ -198,7 +195,7 @@ function SelectedDateList({
       <ProjectTaskList
         tasks={dayTasks}
         projects={projects}
-        grouped={groupByProject}
+        grouped
         onEdit={onEdit}
         onComplete={onComplete}
         draggable={draggable}
@@ -229,7 +226,6 @@ export function Upcoming({
   dropHint,
   subtasksExpanded,
   projects,
-  groupByProject,
   hideCompleted,
 }: {
   selected: string;
@@ -242,7 +238,6 @@ export function Upcoming({
   dropHint?: HierarchyTarget | null;
   subtasksExpanded?: boolean;
   projects: Project[];
-  groupByProject: boolean;
   hideCompleted: boolean;
 }) {
   const boardRef = useRef<HTMLDivElement>(null);
@@ -252,15 +247,6 @@ export function Upcoming({
     shiftDay(firstDay, index),
   );
   const today = dayKey();
-  const rangeLabel = `${dateObject(dates[0]).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    timeZone: APP_TIME_ZONE,
-  })} – ${dateObject(dates[6]).toLocaleDateString(undefined, {
-    month: dates[0].slice(0, 7) === dates[6].slice(0, 7) ? undefined : 'short',
-    day: 'numeric',
-    timeZone: APP_TIME_ZONE,
-  })}`;
   useEffect(() => {
     if (layout !== 'board') return;
     const board = boardRef.current;
@@ -278,68 +264,7 @@ export function Upcoming({
     board.scrollLeft = Math.max(0, offset);
   }, [selected, layout]);
   return (
-    <section
-      className="upcoming-calendar mt-3 min-w-0"
-      aria-label="Weekly schedule"
-    >
-      <div
-        className={`flex min-h-8 items-center justify-between gap-2 pb-2 ${layout === 'board' ? 'border-b border-border' : ''}`}
-      >
-        <p className="min-w-0 truncate text-[12px] text-muted-foreground">
-          <span className="font-medium text-foreground">
-            Week {weekNumber(firstDay)}
-          </span>{' '}
-          <span className="max-[420px]:hidden">· {rangeLabel}</span>
-        </p>
-        <div className="hidden shrink-0 items-center gap-0.5 min-[761px]:flex">
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-7 px-2 text-[11px] text-muted-foreground"
-            onClick={() => onSelect(dayKey())}
-          >
-            Today
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-7"
-            aria-label="Previous week"
-            onClick={() => onSelect(shiftDay(selected, -7))}
-          >
-            <ChevronLeft className="size-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-7"
-            aria-label="Next week"
-            onClick={() => onSelect(shiftDay(selected, 7))}
-          >
-            <ChevronRight className="size-4" />
-          </Button>
-        </div>
-        <div className="hidden shrink-0 items-center gap-0.5 max-[760px]:flex">
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            aria-label="Previous week"
-            onClick={() => onSelect(shiftDay(selected, -7))}
-          >
-            <ChevronLeft className="size-4" />
-          </Button>
-          <Button
-            variant="ghost"
-            size="icon"
-            className="size-8"
-            aria-label="Next week"
-            onClick={() => onSelect(shiftDay(selected, 7))}
-          >
-            <ChevronRight className="size-4" />
-          </Button>
-        </div>
-      </div>
+    <section className="upcoming-calendar min-w-0" aria-label="Weekly schedule">
       {layout === 'list' && (
         <div
           role="tablist"
@@ -455,7 +380,6 @@ export function Upcoming({
           dropHint={dropHint}
           subtasksExpanded={subtasksExpanded}
           projects={projects}
-          groupByProject={groupByProject}
           hideCompleted={hideCompleted}
         />
       )}

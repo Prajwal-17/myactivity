@@ -116,7 +116,7 @@ export function WeeklyNotes({
   return (
     <>
       <div
-        className="weekly-note-controls ml-0.5 flex shrink-0 items-center gap-0.5"
+        className="weekly-note-controls ml-0.5 flex shrink-0 items-center gap-0.5 max-[760px]:[&_[data-slot=button]]:size-7 max-[350px]:[&_[data-slot=button]]:size-[26px]"
         aria-label={`${weekLabel} notes`}
       >
         {(['plan', 'review'] as const).map((kind) => {

@@ -62,7 +62,7 @@ export function AppLoading() {
         </aside>
 
         <div className="ml-[var(--sidebar-width)] min-w-0 w-[calc(100%_-_var(--sidebar-width))] max-[760px]:ml-0 max-[760px]:w-full">
-          <main className="mx-auto flex min-h-dvh w-full max-w-[960px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pb-32 max-[760px]:pt-5">
+          <main className="mx-auto flex min-h-dvh w-full max-w-[840px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pb-32 max-[760px]:pt-5">
             <div className="flex items-center justify-between gap-4">
               <div className="flex items-center gap-3">
                 <Inbox className="size-6 text-[color:var(--primary-text)] max-[760px]:hidden" />
