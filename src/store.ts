@@ -37,7 +37,7 @@ type Store = Workspace & {
   setView: (view: View) => void;
   boot: () => Promise<void>;
   logout: () => Promise<void>;
-  commit: (next: Workspace) => Promise<boolean>;
+  commit: (next: Workspace, movedId?: string) => Promise<boolean>;
   addTask: (data: Partial<Task> & { title: string }) => Promise<boolean>;
   updateTask: (id: string, patch: Partial<Task>) => Promise<boolean>;
   removeTask: (id: string) => Promise<boolean>;
@@ -135,11 +135,11 @@ export const useStore = create<Store>((set, get) => ({
   user: null,
   mode: 'loading',
   bootError: null,
-  view: 'inbox',
+  view: 'upcoming',
   pendingCount: 0,
   setView: (view) => set({ view }),
   boot: async () => {
-    set({ bootError: null });
+    set({ mode: 'loading', bootError: null });
     try {
       const session = await fetchSession();
       set({ user: session.user, mode: 'loading' });
@@ -184,11 +184,11 @@ export const useStore = create<Store>((set, get) => ({
       bootError: null,
     });
   },
-  commit: async (next) => {
+  commit: async (next, movedId) => {
     const previous = { projects: get().projects, tasks: get().tasks };
     sync ??= createSync(previous);
     return sync.enqueue(
-      workspaceChange(previous, normalizeOrder(previous, next)),
+      workspaceChange(previous, normalizeOrder(previous, next, movedId)),
     );
   },
   addTask: async (data) => {
@@ -233,10 +233,13 @@ export const useStore = create<Store>((set, get) => ({
     return get().commit({ projects: get().projects, tasks });
   },
   reorderTasks: async (visibleIds, activeId, overId) =>
-    get().commit({
-      projects: get().projects,
-      tasks: reorderVisibleTasks(get().tasks, visibleIds, activeId, overId),
-    }),
+    get().commit(
+      {
+        projects: get().projects,
+        tasks: reorderVisibleTasks(get().tasks, visibleIds, activeId, overId),
+      },
+      activeId,
+    ),
   removeTask: async (id) =>
     get().commit({
       projects: get().projects,

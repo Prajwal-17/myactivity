@@ -14,6 +14,7 @@
     "format": "oxfmt",
     "test": "vitest run",
     "test:extension": "vitest run tests/extension.test.ts",
+    "test:week": "node tests/week.browser.mjs",
     "test:browser": "node tests/editor.browser.mjs",
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:studio": "drizzle-kit studio --config=drizzle.studio.config.ts",

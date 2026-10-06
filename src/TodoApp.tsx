@@ -29,8 +29,13 @@ import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import {
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
-  CalendarCheck,
   CalendarDays,
+  Check,
+  Columns3,
+  List,
+  Pencil,
+  Archive,
+  Trash2,
   ChevronLeft,
   ChevronRight,
   SquareCheck,
@@ -62,6 +67,7 @@ import { MobileSearchScreen } from './components/MobileSearchScreen';
 import { Navigation } from './components/Navigation';
 import { ProjectEditor } from './components/ProjectEditor';
 import { ProjectTaskList } from './components/ProjectTaskList';
+import { ThemeControl } from './components/ThemeControl';
 import { SyncStatus } from './components/SyncStatus';
 import { TaskEditor } from './components/TaskEditor';
 import { TaskComposer } from './components/TaskComposer';
@@ -90,10 +96,9 @@ import {
 } from './lib/task-hierarchy';
 import { useStore } from './store';
 import { type Project, type Task } from './types';
-const icons = { inbox: Inbox, today: CalendarCheck, upcoming: CalendarDays };
+const icons = { inbox: Inbox, upcoming: CalendarDays };
 const viewNames = {
   inbox: 'Someday',
-  today: 'Today',
   upcoming: 'Week',
 };
 function MenuItem({
@@ -108,7 +113,6 @@ function MenuItem({
   return (
     <Dropdown.DropdownMenuItem
       className="menu-item"
-      inset
       variant={danger ? 'destructive' : 'default'}
       onSelect={onSelect}
     >
@@ -125,12 +129,15 @@ export default function App() {
   });
   const sidebar = sidebarState.view === view && sidebarState.open;
   const setSidebar = (open: boolean) => setSidebarState({ view, open });
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [layout, setLayout] = useState<'list' | 'board'>('list');
   const [selectedDate, setSelectedDate] = useState(dayKey());
   const [upcomingLayout, setUpcomingLayout] = useState<'list' | 'board'>(
     'list',
   );
+  const weekScrollPositions = useRef<
+    Partial<Record<'list' | 'board', { top: number; left: number }>>
+  >({});
   function toggleSidebar() {
     setSidebarCollapsed((collapsed) => !collapsed);
   }
@@ -211,6 +218,8 @@ export default function App() {
         );
         if (preferred) return [preferred];
       }
+      // A pointer released outside a target is a cancelled placement.
+      return [];
     }
     return closestCenter({
       ...args,
@@ -224,6 +233,10 @@ export default function App() {
     });
   };
   function dragPoint(event: DragMoveEvent | DragEndEvent) {
+    if (event.activatorEvent instanceof KeyboardEvent) {
+      const rect = event.active.rect.current.translated;
+      return rect ? { x: rect.left, y: rect.top + rect.height / 2 } : null;
+    }
     if (dragPointer.current) return dragPointer.current;
     const start = event.activatorEvent;
     if (start instanceof MouseEvent || start instanceof PointerEvent)
@@ -272,7 +285,9 @@ export default function App() {
     const rect = row?.getBoundingClientRect() ?? over!.rect;
     const y = point?.y ?? rect.top + rect.height / 2;
     const indented =
-      !!point && point.x > rect.left + Math.min(140, rect.width * 0.42);
+      !!point &&
+      event.delta.x > 32 &&
+      point.x > rect.left + Math.min(140, rect.width * 0.42);
     const placement =
       y < rect.top + 12
         ? 'before'
@@ -341,10 +356,6 @@ export default function App() {
     void useStore.getState().boot();
   }, []);
   useEffect(() => {
-    if (window.matchMedia('(max-width:760px)').matches)
-      useStore.getState().setView('upcoming');
-  }, []);
-  useEffect(() => {
     const media = window.matchMedia('(max-width:760px)');
     const change = () => setMobile(media.matches);
     media.addEventListener('change', change);
@@ -395,10 +406,8 @@ export default function App() {
         event.code === 'Digit1'
           ? 'inbox'
           : event.code === 'Digit2'
-            ? 'today'
-            : event.code === 'Digit3'
-              ? 'upcoming'
-              : null;
+            ? 'upcoming'
+            : null;
       if (destination) {
         event.preventDefault();
         setSearch(false);
@@ -468,22 +477,25 @@ export default function App() {
     if (view.startsWith('project:'))
       return `project:${task.projectId}` === view;
     if (projects.find((p) => p.id === task.projectId)?.archived) return false;
-    return view === 'inbox'
-      ? !task.projectId
-      : view === 'today'
-        ? !!task.date && task.date <= dayKey()
-        : task.date === selectedDate;
+    return view === 'inbox' ? !task.projectId : task.date === selectedDate;
   }
   const filtered = tasks.filter(
     (task) => inView(task) && (!hideCompleted || !task.done),
   );
   const showSubtaskToggle =
-    pageLayout === 'list' &&
-    filtered.some((task) =>
+    pageLayout !== 'board' &&
+    (view === 'upcoming'
+      ? tasks.filter(
+          (task) =>
+            task.date &&
+            task.date >= selectedWeekStart &&
+            task.date <= selectedWeekEnd,
+        )
+      : filtered
+    ).some((task) =>
       task.subtasks.some((subtask) => !hideCompleted || !subtask.done),
     );
-  const groupingActive =
-    (view === 'today' || view === 'upcoming') && pageLayout === 'list';
+  const groupingActive = view === 'upcoming' && pageLayout !== 'board';
   const results = tasks
     .filter((t) =>
       `${t.title} ${t.notes} ${projects.find((p) => p.id === t.projectId)?.name || ''}`
@@ -551,7 +563,12 @@ export default function App() {
         return;
       const next = moveTaskHierarchy(tasks, source, placement);
       if (next) {
-        if (await store.commit({ projects, tasks: next }))
+        if (
+          await store.commit(
+            { projects, tasks: next },
+            source.kind === 'subtask' ? source.subtaskId : source.taskId,
+          )
+        )
           toast.success(
             source.kind === 'subtask' && placement.placement.includes('parent')
               ? 'Moved to tasks'
@@ -576,6 +593,34 @@ export default function App() {
             ? 'done'
             : 'todo'
           : null;
+    if (dragged && target && placement?.kind === 'task') {
+      const scheduled = tasks.map((task) =>
+        task.id === dragged.id
+          ? {
+              ...task,
+              date: view === 'upcoming' ? target.date : task.date,
+              projectId: groupingActive ? target.projectId : task.projectId,
+              ...(showBoard
+                ? {
+                    done: target.done,
+                    completedAt: completionTimestamp(
+                      target.done,
+                      task.done,
+                      task.completedAt,
+                    ),
+                  }
+                : {}),
+            }
+          : task,
+      );
+      const next = moveTaskHierarchy(
+        scheduled,
+        { kind: 'task', taskId: dragged.id },
+        placement,
+      );
+      if (next) await store.commit({ projects, tasks: next }, dragged.id);
+      return;
+    }
     if (groupingActive && dragged) {
       const overProject = over.data.current?.kind === 'project';
       const hasProjectTarget = overProject || Boolean(target);
@@ -589,9 +634,7 @@ export default function App() {
       ) {
         const date =
           view === 'upcoming'
-            ? over.data.current?.kind === 'date'
-              ? String(over.data.current.date)
-              : target?.date
+            ? over.data.current?.date || target?.date
             : undefined;
         await store.updateTask(dragged.id, {
           projectId,
@@ -602,9 +645,7 @@ export default function App() {
     }
     if (view === 'upcoming' && dragged) {
       const date =
-        over.data.current?.kind === 'date'
-          ? (over.data.current.date as string)
-          : target?.date;
+        (over.data.current?.date as string | undefined) || target?.date;
       if (date) {
         if (date !== dragged.date) {
           await store.updateTask(dragged.id, { date });
@@ -752,7 +793,7 @@ export default function App() {
             id="desktop-sidebar"
             aria-hidden={sidebarCollapsed}
             inert={sidebarCollapsed}
-            className={`sidebar fixed inset-[0_auto_0_0] z-[20] w-[var(--sidebar-width)] overflow-hidden bg-[var(--sidebar)] [border-right:1px_solid_var(--sidebar-border)] transition-[transform,opacity] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none -translate-x-full opacity-0' : 'translate-x-0 opacity-100'}`}
+            className={`sidebar fixed inset-[0_auto_0_0] z-[20] w-[var(--sidebar-width)] overflow-hidden bg-sidebar [border-right:1px_solid_var(--sidebar-border)] transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none -translate-x-full opacity-0' : 'translate-x-0 opacity-100'}`}
           >
             {navigation}
           </aside>
@@ -780,7 +821,7 @@ export default function App() {
         )}
 
         <div
-          className={`main-shell min-w-0 transition-[margin-left,width] duration-200 ease-[var(--ease-out)] motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:w-full ${sidebarCollapsed ? 'ml-0 w-full' : 'ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))]'}`}
+          className={`main-shell min-w-0 transition-[margin-left,width] duration-200 ease-out motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:w-full ${sidebarCollapsed ? 'ml-0 w-full' : 'ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))]'}`}
         >
           <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[840px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px] [&:has(.upcoming-board)]:max-w-[1400px]">
             {mobile && search ? (
@@ -797,24 +838,32 @@ export default function App() {
               />
             ) : (
               <>
-                <div className="page-heading flex items-center justify-between gap-[16px] max-[760px]:gap-[8px] max-[760px]:mb-0">
+                <div className="flex items-center justify-between gap-[16px] pb-6 max-[760px]:gap-[8px] max-[760px]:mb-0 max-[760px]:pb-4">
                   <div className="page-title flex min-w-0 items-center gap-[13px] [&_h1]:text-[26px] [&_h1]:font-[650] [&_h1]:leading-[1.3] [&_h1]:tracking-[-0.7px] [&_h1]:[overflow-wrap:anywhere] max-[760px]:gap-1.5 max-[760px]:[&_h1]:text-[25px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden max-[760px]:[&_>_button]:ml-[-5px] max-[760px]:[&_>_button]:h-[30px] max-[760px]:[&_>_button]:w-[28px] max-[350px]:[&_h1]:text-[23px]">
-                    {sidebarCollapsed && !mobile && (
+                    {!mobile && (
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="-ml-1 size-8 shrink-0 rounded-md bg-[var(--secondary)] text-muted-foreground hover:bg-[var(--accent)] hover:text-foreground"
-                        aria-label="Expand sidebar"
+                        className="-ml-1 size-8 shrink-0 rounded-md bg-secondary text-muted-foreground hover:bg-accent hover:text-foreground"
+                        aria-label={
+                          sidebarCollapsed
+                            ? 'Expand sidebar'
+                            : 'Collapse sidebar'
+                        }
                         aria-controls="desktop-sidebar"
-                        aria-expanded="false"
+                        aria-expanded={!sidebarCollapsed}
                         onClick={toggleSidebar}
-                        title="Expand sidebar"
+                        title={
+                          sidebarCollapsed
+                            ? 'Expand sidebar'
+                            : 'Collapse sidebar'
+                        }
                       >
                         <PanelLeftOpen size={18} />
                       </Button>
                     )}
                     <span
-                      className={`view-icon flex text-[color:var(--primary-text)] ${currentProject ? `${projectText[currentProject.color as keyof typeof projectText] || ''}` : ''}`}
+                      className={`view-icon flex text-primary-text ${currentProject ? `${projectText[currentProject.color as keyof typeof projectText] || ''}` : ''}`}
                     >
                       <ViewIcon size={26} strokeWidth={1.6} />
                     </span>
@@ -857,7 +906,7 @@ export default function App() {
                               <Button
                                 variant="ghost"
                                 size="xs"
-                                className={`h-6 rounded-[6px] px-2 text-[11px] font-medium tabular-nums max-[760px]:px-1 max-[760px]:text-[10px] max-[350px]:hidden ${currentWeek ? 'text-[var(--primary-text)]' : 'text-muted-foreground'}`}
+                                className={`h-6 rounded-[6px] px-2 text-[11px] font-medium tabular-nums max-[760px]:px-1 max-[760px]:text-[10px] max-[350px]:hidden ${currentWeek ? 'text-primary-text' : 'text-muted-foreground'}`}
                                 aria-label={`Jump to today, ${selectedWeekRange}`}
                                 aria-current={currentWeek ? 'date' : undefined}
                                 onClick={() => setSelectedDate(dayKey())}
@@ -897,13 +946,25 @@ export default function App() {
                     )}
                   </div>
                   <div className="page-controls flex shrink-0 items-center gap-2 max-[760px]:gap-1">
+                    {mobile && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-9 text-muted-foreground"
+                        aria-label="Account"
+                        onClick={() => setAccountOpen(true)}
+                      >
+                        <UserRound className="size-4" />
+                      </Button>
+                    )}
+
                     {showSubtaskToggle && (
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="size-8 shrink-0 rounded-md text-muted-foreground max-[760px]:size-9 max-[760px]:rounded-full max-[760px]:border max-[760px]:border-border max-[760px]:bg-card max-[350px]:size-8"
+                            className="size-8 shrink-0 rounded-lg border border-border/60 bg-secondary/50 text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground max-[760px]:size-9 max-[350px]:size-8"
                             aria-label={
                               subtasksExpanded
                                 ? 'Collapse subtasks'
@@ -933,42 +994,68 @@ export default function App() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          className="size-8 shrink-0 rounded-md text-muted-foreground max-[760px]:size-9 max-[760px]:rounded-full max-[760px]:border max-[760px]:border-border max-[760px]:bg-card max-[350px]:size-8"
+                          className="size-8 shrink-0 rounded-lg border border-border/60 bg-secondary/50 text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground max-[760px]:size-9 max-[350px]:size-8"
                           aria-label="More page options"
                         >
                           <MoreHorizontal size={19} />
                         </Button>
                       </Dropdown.DropdownMenuTrigger>
                       <Dropdown.DropdownMenuContent
-                        className="min-w-[210px]"
+                        className="w-60 rounded-xl border-border p-1.5 [&_[role^=menuitem]]:min-h-9 [&_[role^=menuitem]]:rounded-md [&_[role^=menuitem]]:text-[13px] max-[760px]:[&_[role^=menuitem]]:min-h-11"
+                        aria-label="Page options"
                         align="end"
                         sideOffset={7}
                       >
-                        <Dropdown.DropdownMenuLabel className="text-[11px] text-muted-foreground">
-                          View
+                        <Dropdown.DropdownMenuLabel className="px-2.5 pb-1.5 pt-2 text-[11px] font-medium text-muted-foreground">
+                          Layout
                         </Dropdown.DropdownMenuLabel>
                         <Dropdown.DropdownMenuRadioGroup
                           value={pageLayout}
                           onValueChange={(nextLayout) => {
                             const next = nextLayout as 'list' | 'board';
-                            if (view === 'upcoming') setUpcomingLayout(next);
+                            if (view === 'upcoming')
+                              setUpcomingLayout(nextLayout as 'list' | 'board');
                             else setLayout(next);
                           }}
                         >
-                          <Dropdown.DropdownMenuRadioItem value="list">
-                            List
-                          </Dropdown.DropdownMenuRadioItem>
-                          <Dropdown.DropdownMenuRadioItem value="board">
-                            Kanban
-                          </Dropdown.DropdownMenuRadioItem>
+                          {(['list', 'board'] as const).map((value) => {
+                            const LayoutIcon =
+                              value === 'list' ? List : Columns3;
+                            const label =
+                              value === 'list'
+                                ? view === 'upcoming'
+                                  ? 'Day'
+                                  : 'List'
+                                : view === 'upcoming'
+                                  ? 'Board'
+                                  : 'Kanban';
+                            return (
+                              <Dropdown.DropdownMenuRadioItem
+                                key={value}
+                                value={value}
+                                className="gap-2.5 pl-2.5 pr-2.5 data-[state=checked]:bg-secondary [&>span:first-child]:hidden"
+                              >
+                                <LayoutIcon className="size-4 text-muted-foreground" />
+                                <span className="flex-1">{label}</span>
+                                {pageLayout === value && (
+                                  <Check
+                                    className="size-4 text-foreground"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </Dropdown.DropdownMenuRadioItem>
+                            );
+                          })}
                         </Dropdown.DropdownMenuRadioGroup>
                         <Dropdown.DropdownMenuSeparator />
                         <Dropdown.DropdownMenuCheckboxItem
+                          className="gap-2.5 pl-2.5 pr-8 [&>span:first-child]:left-auto [&>span:first-child]:right-2.5"
                           checked={hideCompleted}
                           onCheckedChange={(checked) =>
                             setHideCompleted(checked === true)
                           }
                         >
+                          <SquareCheck className="size-4 text-muted-foreground" />
                           Hide completed
                         </Dropdown.DropdownMenuCheckboxItem>
                         {currentProject && (
@@ -977,6 +1064,7 @@ export default function App() {
                             <MenuItem
                               onSelect={() => openProject(currentProject)}
                             >
+                              <Pencil className="size-4" />
                               Edit project
                             </MenuItem>
                             <MenuItem
@@ -996,6 +1084,7 @@ export default function App() {
                                 }
                               }}
                             >
+                              <Archive className="size-4" />
                               {currentProject.archived
                                 ? 'Restore project'
                                 : 'Archive project'}
@@ -1004,6 +1093,7 @@ export default function App() {
                               danger
                               onSelect={() => setDeleteProject(currentProject)}
                             >
+                              <Trash2 className="size-4" />
                               Delete project
                             </MenuItem>
                           </>
@@ -1012,6 +1102,7 @@ export default function App() {
                           <>
                             <Dropdown.DropdownMenuSeparator />
                             <MenuItem onSelect={() => setAccountOpen(true)}>
+                              <UserRound className="size-4" />
                               Account
                             </MenuItem>
                           </>
@@ -1020,11 +1111,45 @@ export default function App() {
                     </Dropdown.DropdownMenu>
                   </div>
                 </div>
+                {view === 'upcoming' && mobile && (
+                  <div
+                    className="mb-3 flex items-center justify-between gap-2"
+                    aria-label="Week navigation"
+                  >
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Previous week"
+                      onClick={() =>
+                        setSelectedDate(shiftDay(selectedDate, -7))
+                      }
+                    >
+                      <ChevronLeft className="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="text-xs tabular-nums text-muted-foreground"
+                      aria-label={`Jump to today, ${selectedWeekRange}`}
+                      onClick={() => setSelectedDate(dayKey())}
+                    >
+                      {selectedWeekRange}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Next week"
+                      onClick={() => setSelectedDate(shiftDay(selectedDate, 7))}
+                    >
+                      <ChevronRight className="size-4" />
+                    </Button>
+                  </div>
+                )}
                 {view === 'upcoming' && (
                   <Upcoming
                     selected={selectedDate}
                     onSelect={setSelectedDate}
                     layout={upcomingLayout}
+                    scrollPositions={weekScrollPositions}
                     tasks={tasks.filter(
                       (task) =>
                         !projects.find(
@@ -1058,7 +1183,7 @@ export default function App() {
                         Tasks
                         <Badge
                           variant="secondary"
-                          className="count-badge text-[10px] h-[19px] min-w-[19px] p-[0_5px] rounded-[5px] bg-[var(--secondary)] text-muted-foreground"
+                          className="count-badge text-[10px] h-[19px] min-w-[19px] p-[0_5px] rounded-[5px] bg-secondary text-muted-foreground"
                         >
                           {filtered.length}
                         </Badge>
@@ -1078,7 +1203,7 @@ export default function App() {
                     />
                     {!filtered.length && !inlineAdd && (
                       <div className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]">
-                        <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-[color:var(--primary-text)] bg-[var(--primary-soft)] rounded-[17px] mb-[17px]">
+                        <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-primary-text bg-primary-soft rounded-[17px] mb-[17px]">
                           <ViewIcon size={30} strokeWidth={1.3} />
                         </div>
                         <h2>No tasks</h2>
@@ -1096,7 +1221,7 @@ export default function App() {
                     {filtered.length > 0 && !inlineAdd && (
                       <Button
                         variant="ghost"
-                        className="inline-add-trigger flex items-center [justify-content:flex-start] gap-[11px] text-muted-foreground p-[18px_0] text-[14px] w-full h-[36px] [text-align:left] font-[400] [&_svg]:text-[color:var(--primary-text)] [&:hover]:text-[color:var(--primary-text)] [&:hover]:bg-[transparent] [&_[data-slot=kbd]]:opacity-[0] [&_[data-slot=kbd]]:ml-auto [&:hover_[data-slot=kbd]]:opacity-[1] min-h-[36px] mt-[4px] pl-[28px]"
+                        className="inline-add-trigger flex items-center [justify-content:flex-start] gap-[11px] text-muted-foreground p-[18px_0] text-[14px] w-full h-[36px] [text-align:left] font-[400] [&_svg]:text-primary-text [&:hover]:text-primary-text [&:hover]:bg-[transparent] [&_[data-slot=kbd]]:opacity-[0] [&_[data-slot=kbd]]:ml-auto [&:hover_[data-slot=kbd]]:opacity-[1] min-h-[36px] mt-[4px] pl-[28px]"
                         onClick={() => setInlineAdd(true)}
                       >
                         <Plus size={19} />
@@ -1110,7 +1235,7 @@ export default function App() {
                           key={`${view}:${selectedDate}`}
                           onClose={() => setInlineAdd(false)}
                           projectId={currentProject?.id ?? null}
-                          defaultDate={view === 'today' ? dayKey() : ''}
+                          defaultDate=""
                           continueAfterAdd
                         />
                       </div>
@@ -1127,6 +1252,10 @@ export default function App() {
           title="Account"
           className="max-w-[360px]"
         >
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">Appearance</span>
+            <ThemeControl />
+          </div>
           <div className="flex min-w-0 items-center gap-3 rounded-lg bg-card p-3">
             <UserRound className="size-5 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
@@ -1156,13 +1285,7 @@ export default function App() {
           task={editor?.task}
           projectId={null}
           mobile={mobile}
-          defaultDate={
-            view === 'today'
-              ? dayKey()
-              : view === 'upcoming'
-                ? selectedDate
-                : ''
-          }
+          defaultDate={view === 'upcoming' ? selectedDate : ''}
         />
         <TaskEditor
           key={creating ? 'new-task-open' : 'new-task-closed'}
@@ -1170,13 +1293,7 @@ export default function App() {
           onClose={() => setCreating(false)}
           projectId={null}
           mobile={mobile}
-          defaultDate={
-            view === 'today'
-              ? dayKey()
-              : view === 'upcoming'
-                ? selectedDate
-                : ''
-          }
+          defaultDate={view === 'upcoming' ? selectedDate : ''}
         />
         {!mobile && (
           <Dialog
@@ -1265,7 +1382,7 @@ export default function App() {
           onOpenChange={setShortcuts}
           title="Workspace shortcuts"
         >
-          <div className="shortcut-list [&_>_div]:flex [&_>_div]:items-center [&_>_div]:justify-between [&_>_div]:gap-4 [&_>_div]:text-[13px] [&_>_div]:text-[color:var(--secondary-foreground)] [&_>_div]:p-[13px_0] [&_>_div]:[border-bottom:1px_solid_var(--border)] [&_>_div_>_span:last-child]:flex [&_>_div_>_span:last-child]:gap-[4px]">
+          <div className="shortcut-list [&_>_div]:flex [&_>_div]:items-center [&_>_div]:justify-between [&_>_div]:gap-4 [&_>_div]:text-[13px] [&_>_div]:text-secondary-foreground [&_>_div]:p-[13px_0] [&_>_div]:[border-bottom:1px_solid_var(--border)] [&_>_div_>_span:last-child]:flex [&_>_div_>_span:last-child]:gap-[4px]">
             <div>
               <span>Add a task</span>
               <span>
@@ -1279,9 +1396,9 @@ export default function App() {
               </span>
             </div>
             <div>
-              <span>Someday / Today / Week</span>
+              <span>Someday / Week</span>
               <span>
-                <Kbd>Alt</Kbd> <Kbd>1–3</Kbd>
+                <Kbd>Alt</Kbd> <Kbd>1–2</Kbd>
               </span>
             </div>
             <div>
@@ -1307,7 +1424,7 @@ export default function App() {
               <Kbd>Esc</Kbd>
             </div>
           </div>
-          <div className="shortcut-tip mt-[5px] flex gap-[12px] items-center bg-[var(--card)] p-[14px] rounded-[8px] text-[color:var(--primary-text)] [&_p]:text-[12px] [&_p]:leading-[1.7] [&_p]:text-muted-foreground">
+          <div className="shortcut-tip mt-[5px] flex gap-[12px] items-center bg-card p-[14px] rounded-[8px] text-primary-text [&_p]:text-[12px] [&_p]:leading-[1.7] [&_p]:text-muted-foreground">
             <Keyboard size={18} />
             <p>
               Drag a task to arrange your list, or hold it first on touch
@@ -1320,7 +1437,7 @@ export default function App() {
       <DragOverlay dropAnimation={null}>
         {draggingId && (
           <div
-            className="task-drag-preview flex min-w-0 flex-col gap-2 rounded-[9px] bg-[var(--popover)] p-3 text-[14px] text-foreground shadow-[var(--shadow-floating)] [&_svg]:text-[color:var(--primary-text)]"
+            className="task-drag-preview flex min-w-0 flex-col gap-2 rounded-[9px] bg-popover p-3 text-[14px] text-foreground shadow-floating [&_svg]:text-primary-text"
             style={{
               width: draggingWidth ? `${draggingWidth}px` : undefined,
               maxWidth: 'calc(100vw - 24px)',
@@ -1341,7 +1458,7 @@ export default function App() {
                 </output>
               ) : (
                 <div className="flex min-w-0 items-center gap-2 text-[11px] leading-4 text-muted-foreground">
-                  <span className="size-2 shrink-0 rounded-full bg-[var(--primary-text)]" />
+                  <span className="size-2 shrink-0 rounded-full bg-primary-text" />
                   <span className="min-w-0 flex-1 truncate" aria-live="polite">
                     {dropFeedback}
                   </span>

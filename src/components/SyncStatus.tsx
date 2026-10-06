@@ -13,9 +13,13 @@ export function SyncStatus() {
     return () => window.removeEventListener('beforeunload', warn);
   }, [count]);
   return (
-    <output className="sync-status" aria-live="polite" aria-atomic="true">
+    <output
+      className="pointer-events-none fixed bottom-5 right-5 z-40 text-xs text-muted-foreground max-[760px]:bottom-[calc(76px+env(safe-area-inset-bottom))] max-[760px]:left-4 max-[760px]:right-auto"
+      aria-live="polite"
+      aria-atomic="true"
+    >
       {count > 0 && (
-        <span>
+        <span className="flex items-center gap-2 rounded-[10px] border border-border bg-popover px-3 py-2">
           <SpinnerGap className="size-3.5 animate-spin motion-reduce:animate-none" />
           Saving {count === 1 ? 'change' : `${count} changes`}…
         </span>

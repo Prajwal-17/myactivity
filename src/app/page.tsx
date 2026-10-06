@@ -2,7 +2,7 @@
 
 import { QueryClientProvider } from '@tanstack/react-query';
 import TodoApp from '../TodoApp';
-import { Auth } from '@/src/components/Auth';
+import { AppLoading } from '@/src/components/AppLoading';
 import { Toaster } from '@/src/components/ui/sonner';
 import { TooltipProvider } from '@/src/components/ui/tooltip';
 import { queryClient } from '@/src/lib/query';
@@ -53,7 +53,7 @@ export default function Page() {
   if (!mounted)
     return (
       <ThemeProvider>
-        <Auth />
+        <AppLoading />
       </ThemeProvider>
     );
   return (
@@ -72,7 +72,7 @@ export default function Page() {
         }}
         swipeDirections={['left', 'right']}
         closeButton
-        toastOptions={{ className: 'todo-toast' }}
+        toastOptions={{ className: 'font-sans text-[13px]' }}
       />
     </ThemeProvider>
   );

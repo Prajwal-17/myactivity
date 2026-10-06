@@ -24,7 +24,7 @@ export async function checkPalette(page) {
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     };
     const destructive = luminance('oklch(0.99 0 0)');
-    for (const name of ['input', 'control-border', 'ring']) {
+    for (const name of ['input', 'control-border', 'ring', 'completion']) {
       const ratio = contrast(name, 'popover');
       if (ratio < 3)
         throw new Error(`${name} contrast ${ratio.toFixed(2)}:1 is below 3:1`);
@@ -34,6 +34,7 @@ export async function checkPalette(page) {
       secondary: contrast('muted-foreground', 'popover'),
       metadata: contrast('subtle-foreground', 'popover'),
       primary: contrast('primary-foreground', 'primary'),
+      completion: contrast('completion-foreground', 'completion'),
       selection: contrast('primary-text', 'primary-soft'),
       destructiveText: contrast('destructive-foreground', 'popover'),
       destructive:

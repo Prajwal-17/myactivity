@@ -1,84 +1,68 @@
 ---
 name: 'ToDo'
-description: 'A focused task workspace with pale platinum light and spectral graphite dark themes, neutral actions, and restrained periwinkle accents.'
+description: 'A focused task workspace with a lime brand accent and chromatic project hues on graphite surfaces.'
 colors:
-  background: 'oklch(0.98 0.003 285)'
-  foreground: 'oklch(0.23 0.01 285)'
-  card: 'oklch(0.995 0.002 285)'
+  background: 'oklch(0.9911 0 0)'
+  foreground: 'oklch(0.2739 0 0)'
+  card: 'oklch(1 0 0)'
   popover: 'oklch(1 0 0)'
-  primary: 'oklch(0.25 0.012 285)'
-  primary-foreground: 'oklch(0.98 0.003 285)'
-  primary-hover: 'oklch(0.34 0.016 285)'
-  primary-text: 'oklch(0.47 0.105 285)'
-  primary-soft: 'oklch(0.93 0.025 285)'
-  secondary: 'oklch(0.925 0.008 285)'
-  secondary-foreground: 'oklch(0.31 0.012 285)'
-  muted: 'oklch(0.95 0.005 285)'
-  muted-foreground: 'oklch(0.46 0.014 285)'
-  subtle-foreground: 'oklch(0.48 0.014 285)'
-  accent: 'oklch(0.91 0.012 285)'
-  task-hover: 'oklch(0 0 0 / 0.02)'
-  accent-foreground: 'var(--foreground)'
-  destructive: 'oklch(0.53 0.18 25)'
-  destructive-foreground: 'oklch(0.46 0.17 25)'
-  border: 'oklch(0.87 0.009 285)'
-  input: 'oklch(0.61 0.014 285)'
-  control-border: 'oklch(0.53 0.018 285)'
-  ring: 'oklch(0.5 0.105 285)'
-  sidebar: 'oklch(0.945 0.008 285)'
-  sidebar-foreground: 'oklch(0.38 0.014 285)'
-  sidebar-border: 'oklch(0.84 0.01 285)'
-  project-violet: 'oklch(0.47 0.13 295)'
-  project-blue: 'oklch(0.45 0.13 249)'
-  project-green: 'oklch(0.42 0.11 165)'
-  project-orange: 'oklch(0.44 0.12 70)'
-  project-rose: 'oklch(0.48 0.15 355)'
-  success: 'oklch(0.42 0.11 165)'
-  overlay: 'oklch(0.12 0.008 285 / 0.45)'
-  shadow-floating: '0 12px 40px oklch(0.2 0.015 285 / 0.14)'
-  shadow-capture: '0 6px 20px oklch(0.2 0.015 285 / 0.2)'
-  card-foreground: 'var(--foreground)'
-  popover-foreground: 'var(--foreground)'
-  sidebar-primary: 'var(--primary)'
-  sidebar-primary-foreground: 'var(--primary-foreground)'
-  sidebar-accent: 'var(--primary-soft)'
-  sidebar-accent-foreground: 'var(--primary-text)'
-  sidebar-ring: 'var(--ring)'
+  primary: '#94ad00'
+  primary-foreground: '#172000'
+  primary-hover: '#859c00'
+  primary-text: '#506000'
+  primary-soft: '#f0f6cb'
+  secondary: 'oklch(0.9587 0 0)'
+  secondary-foreground: 'oklch(0.3301 0 0)'
+  muted: 'oklch(0.9734 0 0)'
+  muted-foreground: 'oklch(0.4997 0 0)'
+  subtle-foreground: 'oklch(0.5208 0 0)'
+  accent: 'oklch(0.9349 0 0)'
+  border: 'oklch(0.9048 0 0)'
+  input: 'oklch(0.6196 0 0)'
+  control-border: 'oklch(0.5723 0 0)'
+  ring: '#657500'
+  sidebar: 'oklch(0.9647 0 0)'
+  sidebar-foreground: 'oklch(0.3926 0 0)'
+  sidebar-border: 'oklch(0.9079 0 0)'
+  project-violet: 'oklch(0.52 0.19 302)'
+  project-blue: 'oklch(0.55 0.13 252)'
+  project-green: 'oklch(0.52 0.12 158)'
+  project-orange: 'oklch(0.52 0.11 62)'
+  project-rose: 'oklch(0.55 0.16 18)'
+  success: 'oklch(0.52 0.12 158)'
+  destructive: 'oklch(0.5551 0.1762 21.65)'
+  destructive-foreground: 'oklch(0.4944 0.1686 22.3)'
 dark-colors:
-  background: 'oklch(0.16 0.004 285)'
-  foreground: 'oklch(0.96 0.003 285)'
-  card: 'oklch(0.215 0.006 285)'
-  popover: 'oklch(0.24 0.007 285)'
-  primary: 'oklch(0.94 0.004 285)'
-  primary-foreground: 'oklch(0.19 0.006 285)'
-  primary-hover: 'oklch(0.99 0.001 285)'
-  primary-text: 'oklch(0.8 0.095 285)'
-  primary-soft: 'oklch(0.285 0.025 285)'
-  secondary: 'oklch(0.29 0.008 285)'
-  secondary-foreground: 'oklch(0.9 0.004 285)'
-  muted: 'oklch(0.235 0.006 285)'
-  muted-foreground: 'oklch(0.75 0.008 285)'
-  subtle-foreground: 'oklch(0.72 0.008 285)'
-  accent: 'oklch(0.3 0.01 285)'
-  task-hover: 'oklch(1 0 0 / 0.025)'
-  destructive: 'oklch(0.56 0.18 25)'
-  destructive-foreground: 'oklch(0.8 0.12 25)'
-  border: 'oklch(0.29 0.008 285)'
-  input: 'oklch(0.54 0.011 285)'
-  control-border: 'oklch(0.56 0.012 285)'
-  ring: 'oklch(0.76 0.09 285)'
-  sidebar: 'oklch(0.185 0.006 285)'
-  sidebar-foreground: 'oklch(0.8 0.006 285)'
-  sidebar-border: 'oklch(0.275 0.008 285)'
-  project-violet: 'oklch(0.76 0.12 295)'
-  project-blue: 'oklch(0.75 0.12 249)'
-  project-green: 'oklch(0.76 0.12 165)'
-  project-orange: 'oklch(0.79 0.13 70)'
-  project-rose: 'oklch(0.76 0.13 355)'
-  success: 'oklch(0.76 0.12 165)'
-  overlay: 'oklch(0.08 0.003 285 / 0.8)'
-  shadow-floating: '0 16px 48px oklch(0 0 0 / 0.35)'
-  shadow-capture: '0 6px 20px oklch(0 0 0 / 0.38)'
+  background: 'oklch(0.1913 0 0)'
+  foreground: 'oklch(0.9494 0 0)'
+  card: 'oklch(0.2221 0 0)'
+  popover: 'oklch(0.2435 0 0)'
+  primary: '#a6be18'
+  primary-foreground: '#172000'
+  primary-hover: '#b3cb22'
+  primary-text: '#a6be18'
+  primary-soft: '#2c3400'
+  secondary: 'oklch(0.2858 0 0)'
+  secondary-foreground: 'oklch(0.8981 0 0)'
+  muted: 'oklch(0.2359 0 0)'
+  muted-foreground: 'oklch(0.7402 0 0)'
+  subtle-foreground: 'oklch(0.7083 0 0)'
+  accent: 'oklch(0.3103 0 0)'
+  border: 'oklch(0.3222 0 0)'
+  input: 'oklch(0.5723 0 0)'
+  control-border: 'oklch(0.62 0 0)'
+  ring: '#a6be18'
+  sidebar: 'oklch(0.173 0 0)'
+  sidebar-foreground: 'oklch(0.7942 0 0)'
+  sidebar-border: 'oklch(0.2903 0 0)'
+  project-violet: 'oklch(0.78 0.12 302)'
+  project-blue: 'oklch(0.78 0.11 252)'
+  project-green: 'oklch(0.78 0.12 158)'
+  project-orange: 'oklch(0.78 0.1 65)'
+  project-rose: 'oklch(0.78 0.12 18)'
+  success: 'oklch(0.78 0.12 158)'
+  destructive: 'oklch(0.5551 0.1762 21.65)'
+  destructive-foreground: 'oklch(0.7827 0.1275 16.2)'
 typography:
   headline:
     fontFamily: '"Geist Variable", Geist, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif'
@@ -123,9 +107,10 @@ typography:
     fontWeight: 400
     lineHeight: 1.5
   task-name:
-    fontSize: '16px'
+    fontSize: '15px'
     fontWeight: 450
-    lineHeight: 1.5
+    lineHeight: '22px'
+    letterSpacing: 'normal'
   action:
     fontSize: '14px'
     fontWeight: 500
@@ -239,14 +224,14 @@ components:
 
 **Creative North Star: "Pale Platinum & Spectral Graphite"**
 
-ToDo is a workspace for daily task capture, planning, and completion. Light mode uses pale platinum and cool white; dark mode uses spectral graphite and layered charcoal. Primary actions are neutral. A dusty periwinkle interaction color marks selection, scheduling, links, focus, and drop placement, while five restrained hues distinguish project ownership. Geist carries both themes. Flat task rows keep the work itself prominent; consistent editors, menus, and confirmation surfaces make actions predictable.
+ToDo is a workspace for daily task capture, planning, and completion. Light mode uses off-white and soft gray; dark mode uses neutral graphite and layered charcoal. A saturated lime identifies primary actions, selection, scheduling, links, focus, and drop placement. Five chromatic hues label projects. Geist carries both themes. Flat task rows keep the work itself prominent; consistent editors, menus, and confirmation surfaces make actions predictable.
 
 The reusable foundation is the owned shadcn/ui component library built on Radix. Application compositions use the same semantic tokens, Phosphor icons, and focus treatments. Desktop detail editing uses a writing area beside a planning rail; mobile uses an expandable drawer with reachable actions. This is a working interface, without physical textures or decorative imagery.
 
 **Key Characteristics:**
 
-- Pale platinum light surfaces and spectral graphite dark surfaces with readable contrasting text.
-- Neutral commit actions and small periwinkle selection and scheduling cues.
+- Pale platinum light surfaces and neutral graphite dark surfaces with readable contrasting text.
+- Lime commit actions with lime selection and scheduling cues.
 - Geist typography, flat rows, quiet borders, and consistent rounded controls.
 - Shared editor headers and actions with one central content scroll region.
 - Local save progress, independent workspace actions, and recoverable failures.
@@ -257,19 +242,19 @@ The frontmatter preserves the light and dark OKLCH source values in `src/app/glo
 
 ### Primary
 
-- **Neutral Action** (`primary`): the principal commit button and completed task checkbox.
-- **Action Ink** (`primary-foreground`): contrasting text and checks on the neutral action surface.
-- **Bright Action Hover** (`primary-hover`): a distinct neutral hover state for primary buttons in each theme.
+- **Lime Action** (`primary`): the principal commit button; completion uses independent green tokens.
+- **Action Ink** (`primary-foreground`): contrasting text and checks on the lime action surface.
+- **Deep Action Hover** (`primary-hover`): a distinct darker (light theme) or brighter (dark theme) hover state for primary buttons.
 
 ### Secondary
 
-- **Dusty Periwinkle** (`primary-text`): selected navigation, schedule labels, links, caret, and drag placement cues.
-- **Periwinkle Ground** (`primary-soft`): a restrained selection and schedule background. Capture uses a neutral control ground with a small accent icon.
-- **Periwinkle Focus** (`ring`): the visible keyboard-focus treatment for shared controls.
+- **Lime Ink** (`primary-text`): selected navigation, schedule labels, links, caret, and drag placement cues.
+- **Lime Ground** (`primary-soft`): a restrained selection and schedule background. Capture uses a neutral control ground with a small accent icon.
+- **Lime Focus** (`ring`): the visible keyboard-focus treatment for shared controls.
 
 ### Tertiary
 
-- **Project Violet, Blue, Green, Orange, and Rose** (`project-*`): project identity in hash icons, labels, section headings, and project color selection. These colors do not encode priority.
+- **Project Violet, Blue, Green, Lime, and Rose in the web app** (`project-*`): project identity in hash icons, labels, section headings, and project color selection. These colors do not encode priority.
 - **Destructive Red** (`destructive`): explicit destructive action backgrounds and error borders.
 - **Readable Destructive Text** (`destructive-foreground`): deletion labels and destructive menu actions on their matching theme surfaces.
 - **Destructive Button Text** (`on-destructive`): the near-white label on a filled destructive button.
@@ -288,9 +273,9 @@ The frontmatter preserves the light and dark OKLCH source values in `src/app/glo
 - **Field and Completion Outlines** (`input`, `control-border`): stronger outlines for editable fields and small completion controls.
 - **Modal Scrim** (`overlay`): the shared dark overlay for dialogs, sheets, and confirmations.
 
-**The Accent Restraint Rule.** Neutral fills identify primary commit actions. Dusty periwinkle identifies selection, scheduling, links, focus, and placement. Project colors identify ownership; destructive red identifies deletion or errors.
+**The Accent Restraint Rule.** A saturated lime fill identifies primary commit actions; lime tones identify selection, scheduling, links, focus, and placement. Project labels use five small chromatic hues; destructive red identifies deletion or errors.
 
-The browser extension uses the same two palettes and Geist. `extension/palette.css` holds the shared semantic colors for both extension surfaces. Its Light/Dark setting persists in Chrome local storage and applies to the popup, including settings changes in another extension window. Existing project IDs remain compatible with saved data; their displayed names and colors map to Violet, Blue, Green, Orange, and Rose.
+The browser extension retains its separate palette and shares Geist. `extension/palette.css` holds the shared semantic colors for both extension surfaces. Its Light/Dark setting persists in Chrome local storage and applies to the popup, including settings changes in another extension window. Existing project IDs remain compatible with saved data; their displayed names and colors map to Violet, Blue, Green, Lime, and Rose in the web app.
 
 ## Typography
 
@@ -317,7 +302,7 @@ The main list is capped at (840px), project boards at (1240px), and the Upcoming
 
 At (760px) and below, the sidebar gives way to five fixed bottom destinations, a capture button, and a header account control. Content uses (16px) horizontal padding, (20px) top padding, and reserves space below for navigation. The page-heading separation becomes (16px). Mobile Search is a dedicated screen; Projects opens a bottom drawer. Board columns scroll horizontally with snap alignment. Safe-area insets protect pinned controls.
 
-Task rows have a minimum height of (56px) on desktop and (60px) on mobile, with (12px) vertical padding. Disclosure and softly rounded square completion controls precede the wrapping task name. Desktop metadata sits on the right and yields to the action tray on hover or keyboard focus. Mobile metadata wraps below the task name and the action menu stays visible. Inline subtasks expand in page flow rather than inside a nested scroll region. Task hover uses a restrained neutral wash, separate from the menu accent, and only appears on devices with hover. Completed tasks show their saved India-time completion timestamp inline with the task title in compact `day/month hour:minute am/pm` form. Long titles wrap within the task column without pushing metadata or actions beyond the row.
+Task rows have a minimum height of (44px) on desktop with (8px) vertical padding, and (52px) on mobile with (10px) vertical padding. List task titles use 15px Geist at weight 450, 22px line height, and normal tracking; board titles and subtasks use 14px. Subtasks sit on 28px rows (32px on mobile), with no extra inset between their checkbox gap and title. Completion timestamps use 12px tabular text, separated from the title by 8px. Disclosure and softly rounded square completion controls precede the wrapping task name. Desktop metadata sits on the right and yields to the action tray on hover or keyboard focus. Mobile metadata wraps below the task name and the action menu stays visible. Inline subtasks expand in page flow rather than inside a nested scroll region. Task hover uses a restrained neutral wash, separate from the menu accent, and only appears on devices with hover. Completed tasks show their saved India-time completion timestamp inline with the task title in compact `day/month hour:minute am/pm` form. Long titles wrap within the task column without pushing metadata or actions beyond the row.
 
 The Upcoming week strip covers Monday through Sunday for the selected date's week. Desktop keeps a compact three-part week navigator directly beside the page title: previous week, the start–end range that returns to the current week, and next week. Mobile removes that control entirely and makes the day strip the navigation surface: one horizontal swipe advances exactly one week, then renders only that landed week's tasks. List mode uses the focused (840px) workspace; board mode keeps its wider canvas.
 
@@ -339,7 +324,7 @@ Depth comes primarily from tonal surfaces and quiet borders. Task rows remain fl
 
 ### Shadow Vocabulary
 
-- **Floating**: `0 12px 40px oklch(0.2 0.015 285 / 0.14)` in light mode and `0 16px 48px oklch(0 0 0 / 0.35)` in dark mode for shared floating surfaces.
+- **Floating**: `0 16px 48px oklch(0 0 0 / 0.12)` in light mode and `0 20px 64px oklch(0 0 0 / 0.4)` in dark mode for shared floating surfaces.
 - **Mobile Capture**: theme-aware `shadow-capture` for the floating mobile capture button.
 - **Extension Capture Card**: the shared theme-aware floating shadow for the popup capture card.
 - **Extension Settings Card**: the shared theme-aware floating shadow for options cards.
@@ -356,11 +341,11 @@ Icons come from the Phosphor product icon system through semantic aliases in `sr
 
 ### Buttons
 
-Commit actions are clear; supporting actions are quiet. The default primary button uses graphite on platinum in light mode and platinum on graphite in dark mode, with a distinct neutral hover. Secondary actions use the neutral control ground; outline controls use the input stroke and a restrained translucent ground; ghost controls acquire a tonal hover. Filled destructive buttons use red with near-white text. Standard buttons are (36px) high, with (32px) compact and (40px) large variants; icon variants follow the same size vocabulary. Preserve visible focus and disabled states.
+Commit actions are clear; supporting actions are quiet. The default primary button uses a deeper lime (#94AD00) in light mode and a restrained lime (#A6BE18) in dark mode, both with dark text, with a tonal hover. Secondary actions use the neutral control ground; outline controls use the input stroke and a restrained translucent ground; ghost controls acquire a tonal hover. Filled destructive buttons use red with near-white text. Standard buttons are (36px) high, with (32px) compact and (40px) large variants; icon variants follow the same size vocabulary. Preserve visible focus and disabled states.
 
 ### Chips and Project Tags
 
-Dates are compact periwinkle labels on a quiet periwinkle ground with tabular numerals. Project identity is an inline hash icon and colored label, without a filled pill. Counts use neutral compact badges. A selected day in the week strip uses the same accent foreground and ground as selected navigation.
+Dates are compact neutral labels on a quiet gray ground with tabular numerals. Project identity is an inline hash icon and colored label, without a filled pill. Counts use neutral compact badges. A selected day in the week strip uses the same accent foreground and ground as selected navigation.
 
 ### Cards / Containers
 
@@ -372,15 +357,15 @@ Ordinary fields use the background ground, input border, control radius, and (40
 
 ### Navigation
 
-Desktop navigation groups capture, search, smart lists, and projects. Active smart lists and projects use the shared periwinkle selection ground and foreground; inactive labels use readable sidebar text. Pagination fits projects to available height without sidebar scrolling. Mobile has Someday, Today, the numbered Week destination, Search, and Projects, with safe-area-aware fixed navigation. The extension keeps its existing Focus and Upcoming tabs; those tabs do not define web navigation.
+Desktop navigation groups capture, search, smart lists, and projects. Active smart lists and projects use the shared neutral selection ground and foreground; inactive labels use readable sidebar text. Pagination fits projects to available height without sidebar scrolling. Mobile has Someday, the numbered Week destination, Search, and Projects, with safe-area-aware fixed navigation. The extension keeps its existing Focus and Upcoming tabs; those tabs do not define web navigation.
 
 ### Dialogs, Drawers, and Menus
 
-AppDialog composes the shared Dialog and Sheet primitives; ConfirmDialog composes AlertDialog. Ordinary dialogs use a left-aligned header, quiet header divider, shared close control, and a separated action footer. The task editor reuses these visual relationships at its wider two-zone size and expandable mobile-drawer size. Menus and popovers use the same floating ground, borders, panel radius, and focus colors. Dropdown items have a minimum height of (40px), increasing to (44px) on mobile. Delete actions remain explicit and use confirmation and the existing Undo pattern.
+AppDialog composes the shared Dialog and Sheet primitives; ConfirmDialog composes AlertDialog. Ordinary dialogs use a left-aligned header, quiet header divider, shared close control, and a separated action footer. The task editor uses a 680px single-column writing surface with a quiet compact header, task actions menu, inline project/date/time controls under the title, and one fixed save footer. Notes, subtasks, and attachments share the same reading width without boxed sections. The expandable mobile drawer preserves this hierarchy with larger touch controls and a single content scroll region. Menus and popovers use the same floating ground, borders, panel radius, and focus colors. Dropdown items have a minimum height of (40px), increasing to (44px) on mobile. Delete actions remain explicit and use confirmation and the existing Undo pattern.
 
 ### Planning and Project Selection
 
-The planning rail aligns Project, Date, and optional Time labels with compact actions. ProjectPicker opens a searchable modal popover for active projects or Someday; the task menu's Move to project flow uses its focused command dialog. Calendar and time controls use shared shadcn primitives, with (12-hour) time presentation. Date removal also removes the dependent time. Dragging starts from the task's main row activator, applies the sortable transform to that row, and prefers task, subtask, project-section, board-column, or date targets before a closest-center fallback. Placement uses a full-width accent line with a small circular anchor. Grouped sections remain project drop targets.
+The task editor groups Project, Date, and optional Time into a compact wrapping control row below the title. ProjectPicker opens a searchable modal popover for active projects or Someday; the task menu's Move to project flow uses its focused command dialog. Calendar and time controls use shared shadcn primitives, with (12-hour) time presentation. Date removal also removes the dependent time. Dragging starts from the task's main row activator, applies the sortable transform to that row, and prefers task, subtask, project-section, board-column, or date targets before a closest-center fallback. Placement uses a full-width accent line with a small circular anchor. Grouped sections remain project drop targets.
 
 ### Save Feedback
 
@@ -393,7 +378,7 @@ Control feedback takes 140ms; panels and sidebar movement take 200ms. Shared eas
 ### Do:
 
 - **Do** apply the saved Light/Dark theme before first paint and use the authored OKLCH semantic tokens.
-- **Do** use neutral fills for primary commit actions and small periwinkle accents for selected, scheduled, focused, and placement states.
+- **Do** use contrasting lime fills for primary commit actions and lime treatments for selected, scheduled, focused, and placement states.
 - **Do** preserve project color meanings, readable supporting text, and wrapping task titles.
 - **Do** compose the owned shadcn primitives and the shared dialog, confirmation, menu, and planning patterns.
 - **Do** keep mobile actions reachable, editable text at body size, and long editor content in one central scroll region.
@@ -407,3 +392,17 @@ Control feedback takes 140ms; panels and sidebar movement take 200ms. Shared eas
 - **Don't** add physical texture, decorative imagery, glows, or glass panels to this working interface.
 - **Don't** turn flat task lists into a stack of elevated cards or force long task names onto one line.
 - **Don't** disable the whole workspace while an independent task or project change saves.
+
+## Week workspace · October 2026
+
+Week opens with the sidebar closed. Day and Board are the only Week presentations; the layout choices live inside the page options menu. The temporary layout comparison control and Agenda are removed. Weekly plan and review use one unframed writing surface, compact Edit/Preview icon controls in the title bar, and a quiet footer with save feedback. Both themes use neutral graphite/white surface layers; controls, selection, and focus use the lime signal while project labels use the five chromatic hues. Preserve Markdown, checkable tasks, explicit saves, failure recovery, and mobile access.
+
+Palette reference: [T3 Code default theme roles](https://github.com/pingdotgg/t3code/blob/main/packages/shared/src/themePalettes.ts). The ToDo adaptation lifts dark surfaces slightly and strengthens text and control contrast.
+
+### Workspace startup
+
+Server rendering and hydration show the same neutral Week loading shell until authentication resolves. The shell mirrors the centered header, seven-day strip, compact rows, and mobile navigation; the sidebar remains hidden. Dates resolve on the client to avoid hydration differences across time zones or midnight. Login appears only after an unauthorized response, while network failures show a retry state.
+
+Checkboxes use a rich green outline when open and an opaque green fill with a contrasting check when completed, including subtasks and weekly Markdown checklists. Completion uses dedicated tokens independent of the main app accent.
+
+Lime is tuned by theme: light-mode fills use #94AD00 for more weight, while dark-mode fills use #A6BE18 to avoid glare. Completion uses natural green #168443 with a white check in both themes.

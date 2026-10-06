@@ -14,6 +14,7 @@ const equal = (a: unknown, b: unknown) =>
 function ranked<T extends { id: string; position?: number }>(
   before: T[],
   after: T[],
+  movedId?: string,
 ): T[] {
   if (
     equal(
@@ -31,6 +32,65 @@ function ranked<T extends { id: string; position?: number }>(
       ...row,
       position: old.get(row.id)!.position,
     }));
+  // A drag removes/inserts one row. Keep every other rank, including hidden
+  // tasks and legacy duplicate ranks, instead of shifting the entire interval.
+  const firstMismatch = after.findIndex((row, i) => row.id !== before[i]?.id);
+  const candidates = [
+    ...new Set([
+      movedId,
+      ...after.filter((row) => !old.has(row.id)).map((row) => row.id),
+      before[firstMismatch]?.id,
+      after[firstMismatch]?.id,
+    ]),
+  ].filter((id): id is string => id !== undefined);
+  for (const id of candidates) {
+    if (
+      !equal(
+        before.filter((row) => row.id !== id).map((row) => row.id),
+        after.filter((row) => row.id !== id).map((row) => row.id),
+      )
+    )
+      continue;
+    const index = after.findIndex((row) => row.id === id);
+    if (index < 0) continue;
+    // Expand only the destination's tied/exhausted gap if floating-point
+    // precision cannot represent a rank between its neighbours.
+    for (let radius = 0; radius < after.length; radius++) {
+      for (const [begin, end] of [
+        [index, index + radius],
+        [index - radius, index],
+      ]) {
+        if (begin < 0 || end >= after.length) continue;
+        const left = begin > 0 ? (after[begin - 1].position ?? 0) : undefined;
+        const right =
+          end + 1 < after.length ? (after[end + 1].position ?? 0) : undefined;
+        const count = end - begin + 1;
+        const start =
+          left ?? (right === undefined ? -1024 : right - 1024 * (count + 1));
+        const finish = right ?? start + 1024 * (count + 1);
+        const step = (finish - start) / (count + 1);
+        if (!(step > 0)) continue;
+        const positions = Array.from(
+          { length: count },
+          (_, i) => start + step * (i + 1),
+        );
+        if (
+          positions.every(
+            (value, i) =>
+              Number.isFinite(value) &&
+              value > (i ? positions[i - 1] : start) &&
+              value < finish,
+          )
+        ) {
+          return after.map((row, i) =>
+            i >= begin && i <= end
+              ? { ...row, position: positions[i - begin] }
+              : row,
+          );
+        }
+      }
+    }
+  }
   const anchors = after.filter((x) => old.has(x.id));
   if (
     after.length === before.length &&
@@ -69,19 +129,25 @@ function ranked<T extends { id: string; position?: number }>(
   });
 }
 
-export function normalizeOrder(before: Workspace, next: Workspace): Workspace {
+export function normalizeOrder(
+  before: Workspace,
+  next: Workspace,
+  movedId?: string,
+): Workspace {
   const old = new Map(before.tasks.map((task) => [task.id, task]));
   return {
     projects: ranked(before.projects, next.projects),
-    tasks: ranked(before.tasks, next.tasks).map((task) => ({
+    tasks: ranked(before.tasks, next.tasks, movedId).map((task) => ({
       ...task,
       completedAt: task.done ? (task.completedAt ?? Date.now()) : null,
-      subtasks: ranked(old.get(task.id)?.subtasks ?? [], task.subtasks).map(
-        (child) => ({
-          ...child,
-          completedAt: child.done ? (child.completedAt ?? Date.now()) : null,
-        }),
-      ),
+      subtasks: ranked(
+        old.get(task.id)?.subtasks ?? [],
+        task.subtasks,
+        movedId,
+      ).map((child) => ({
+        ...child,
+        completedAt: child.done ? (child.completedAt ?? Date.now()) : null,
+      })),
     })),
   };
 }

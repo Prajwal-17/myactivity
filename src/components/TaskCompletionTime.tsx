@@ -36,7 +36,7 @@ export function TaskCompletionTime({ completedAt }: { completedAt: number }) {
     <time
       dateTime={date.toISOString()}
       aria-label={`Completed ${accessibleFormatter.format(date)}`}
-      className="task-completion-time ml-1 whitespace-nowrap text-[11px] font-normal tabular-nums text-muted-foreground [text-decoration:none]"
+      className="task-completion-time ml-2 whitespace-nowrap text-[12px] tracking-normal font-normal tabular-nums text-muted-foreground [text-decoration:none]"
     >
       {compactCompletionTime(date)}
     </time>

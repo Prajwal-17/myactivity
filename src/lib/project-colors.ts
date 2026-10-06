@@ -1,22 +1,22 @@
 export const projectText = {
-  violet: 'text-[var(--project-violet)]',
-  blue: 'text-[var(--project-blue)]',
-  green: 'text-[var(--project-green)]',
-  orange: 'text-[var(--project-orange)]',
-  rose: 'text-[var(--project-rose)]',
+  violet: 'text-project-violet',
+  blue: 'text-project-blue',
+  green: 'text-project-green',
+  orange: 'text-project-orange',
+  rose: 'text-project-rose',
 } as const;
 export const projectFill = {
-  violet: 'bg-[var(--project-violet)]',
-  blue: 'bg-[var(--project-blue)]',
-  green: 'bg-[var(--project-green)]',
-  orange: 'bg-[var(--project-orange)]',
-  rose: 'bg-[var(--project-rose)]',
+  violet: 'bg-project-violet',
+  blue: 'bg-project-blue',
+  green: 'bg-project-green',
+  orange: 'bg-project-orange',
+  rose: 'bg-project-rose',
 } as const;
 
 export const projectColorNames = {
   violet: 'Violet',
   blue: 'Blue',
   green: 'Green',
-  orange: 'Orange',
+  orange: 'Amber',
   rose: 'Rose',
 } as const;

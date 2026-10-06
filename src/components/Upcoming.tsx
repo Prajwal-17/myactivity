@@ -16,7 +16,8 @@ import {
 } from '@dnd-kit/sortable';
 import { Plus } from '@/src/components/ui/icons';
 import { motion, useReducedMotion, type PanInfo } from 'motion/react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { RefObject } from 'react';
 import { ProjectTaskList } from './ProjectTaskList';
 import { TaskComposer } from './TaskComposer';
 import { TaskRow } from './TaskRow';
@@ -115,11 +116,11 @@ function DateColumn({
       ) : (
         <Button
           variant="ghost"
-          className="mt-3 h-9 w-full justify-start gap-2 px-2 text-sm font-normal text-muted-foreground hover:text-[var(--primary-text)]"
+          className="mt-3 h-9 w-full justify-start gap-2 px-2 text-sm font-normal text-muted-foreground hover:text-primary-text"
           onClick={() => setAdding(true)}
           aria-label={`Add task for ${fullDate}`}
         >
-          <Plus className="size-4 text-[var(--primary-text)]" />
+          <Plus className="size-4 text-primary-text" />
           Add task
         </Button>
       )}
@@ -163,28 +164,10 @@ function SelectedDateList({
   return (
     <section
       ref={setNodeRef}
-      className={`upcoming-day-list mt-3 min-h-[180px] min-w-0 rounded-lg transition-colors motion-reduce:transition-none ${isOver ? 'bg-accent/35' : ''}`}
+      data-date={date}
+      className={`upcoming-day-list mt-3 min-h-[180px] min-w-0 transition-colors motion-reduce:transition-none ${isOver ? 'bg-accent/35' : ''}`}
       aria-label={`${fullDate} tasks`}
     >
-      <div className="mb-2 hidden min-h-9 items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-[14px] font-medium text-muted-foreground">
-          Tasks
-          <span className="rounded-[5px] bg-[var(--secondary)] px-1.5 py-0.5 text-[10px] tabular-nums">
-            {dayTasks.length}
-          </span>
-        </h2>
-        {!adding && (
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-9 gap-1.5 text-muted-foreground hover:text-[var(--primary-text)]"
-            onClick={() => setAdding(true)}
-          >
-            <Plus className="size-4 text-[var(--primary-text)]" />
-            Add task
-          </Button>
-        )}
-      </div>
       {adding && (
         <div className="mb-3">
           <TaskComposer
@@ -196,6 +179,7 @@ function SelectedDateList({
       )}
       <ProjectTaskList
         tasks={dayTasks}
+        date={date}
         projects={projects}
         grouped
         onEdit={onEdit}
@@ -206,6 +190,17 @@ function SelectedDateList({
         hideTaskDate
         hideCompletedSubtasks={hideCompleted}
       />
+      {!adding && (
+        <Button
+          variant="ghost"
+          className="mt-2 h-9 justify-start gap-2 px-2 text-sm font-normal text-muted-foreground hover:text-primary-text"
+          onClick={() => setAdding(true)}
+          aria-label={`Add task for ${fullDate}`}
+        >
+          <Plus className="size-4 text-primary-text" />
+          Add task
+        </Button>
+      )}
       {!dayTasks.length && !adding && (
         <p className="py-8 text-center text-[13px] text-muted-foreground">
           {active
@@ -230,6 +225,7 @@ export function Upcoming({
   projects,
   hideCompleted,
   mobile,
+  scrollPositions,
 }: {
   selected: string;
   onSelect: (date: string) => void;
@@ -243,6 +239,9 @@ export function Upcoming({
   projects: Project[];
   hideCompleted: boolean;
   mobile: boolean;
+  scrollPositions: RefObject<
+    Partial<Record<'list' | 'board', { top: number; left: number }>>
+  >;
 }) {
   const boardRef = useRef<HTMLDivElement>(null);
   const dayButtons = useRef<Array<HTMLButtonElement | null>>([]);
@@ -269,9 +268,17 @@ export function Upcoming({
     setWeekDirection(direction);
     onSelect(shiftDay(selected, direction * 7));
   }
-  useEffect(() => {
+  useLayoutEffect(() => {
+    window.scrollTo({
+      top: scrollPositions.current[layout]?.top ?? 0,
+      behavior: 'instant',
+    });
     if (layout !== 'board') return;
     const board = boardRef.current;
+    if (board && scrollPositions.current.board) {
+      board.scrollLeft = scrollPositions.current.board.left;
+      return;
+    }
     const column = board?.querySelector<HTMLElement>(
       `[data-date="${CSS.escape(selected)}"]`,
     );
@@ -284,7 +291,22 @@ export function Upcoming({
       boardRect.left -
       (board.clientWidth - column.offsetWidth) / 2;
     board.scrollLeft = Math.max(0, offset);
-  }, [selected, layout]);
+  }, [layout, scrollPositions, selected]);
+  useEffect(() => {
+    const save = () => {
+      scrollPositions.current[layout] = {
+        top: window.scrollY,
+        left: boardRef.current?.scrollLeft ?? 0,
+      };
+    };
+    window.addEventListener('scroll', save, { passive: true });
+    const board = boardRef.current;
+    board?.addEventListener('scroll', save, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', save);
+      board?.removeEventListener('scroll', save);
+    };
+  }, [layout, scrollPositions]);
   return (
     <section className="upcoming-calendar min-w-0" aria-label="Weekly schedule">
       {layout === 'list' && (
@@ -301,7 +323,7 @@ export function Upcoming({
             role="tablist"
             aria-label={`Week of ${dateObject(dates[0]).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: APP_TIME_ZONE })}`}
             aria-describedby={mobile ? 'week-swipe-hint' : undefined}
-            className="m-0 grid min-w-0 grid-cols-7 gap-1.5 px-0 py-3 max-[760px]:gap-0.5 max-[760px]:py-2 max-[390px]:gap-0"
+            className="m-0 grid min-w-0 grid-cols-7 gap-1.5 px-0 py-2 max-[760px]:gap-0.5 max-[760px]:py-1.5 max-[390px]:gap-0"
             initial={
               mobile && weekDirection && !reduceMotion
                 ? {
@@ -356,7 +378,7 @@ export function Upcoming({
                   data-week-date={date}
                   variant="ghost"
                   role="tab"
-                  className={`relative h-[58px] min-h-11 w-full min-w-0 flex-col gap-0.5 rounded-lg px-1 py-1 hover:bg-[var(--task-hover)] focus-visible:ring-[color:var(--ring)] max-[760px]:h-12 ${activeDate || currentDate ? 'text-[var(--primary-text)] hover:text-[var(--primary-text)]' : 'text-muted-foreground hover:text-muted-foreground'}`}
+                  className={`relative h-[46px] min-h-10 w-full min-w-0 flex-col gap-0 rounded-lg px-1 py-1 hover:bg-task-hover focus-visible:ring-ring max-[760px]:h-11 ${activeDate || currentDate ? 'text-primary-text hover:text-primary-text' : 'text-muted-foreground hover:text-muted-foreground'}`}
                   aria-label={`${accessibleDate}, ${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`}
                   aria-selected={activeDate}
                   aria-current={currentDate ? 'date' : undefined}
@@ -380,19 +402,19 @@ export function Upcoming({
                     );
                   }}
                 >
-                  <span className="text-[10px] font-[650] uppercase leading-4 tracking-[0.09em]">
+                  <span className="text-[9px] font-[650] uppercase leading-[14px] tracking-[0.09em]">
                     {weekday}
                   </span>
                   <span className="relative leading-none">
                     {currentDate && !activeDate && (
                       <span
                         data-today-dot
-                        className="absolute -top-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-[var(--primary-text)]"
+                        className="absolute -top-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-primary-text"
                         aria-hidden="true"
                       />
                     )}
                     <span
-                      className={`block pt-1.5 text-[20px] leading-6 tabular-nums max-[760px]:pt-1 max-[760px]:text-[18px] max-[760px]:leading-5 ${activeDate ? 'font-[700]' : 'font-[550]'}`}
+                      className={`block pt-1 text-[16px] leading-5 tabular-nums max-[760px]:pt-0.5 ${activeDate ? 'font-[700]' : 'font-[550]'}`}
                     >
                       {Number(date.slice(-2))}
                     </span>
@@ -400,7 +422,7 @@ export function Upcoming({
                   {activeDate && (
                     <span
                       data-selected-underline
-                      className="absolute -bottom-[13px] left-[30%] right-[30%] h-0.5 bg-[var(--primary-text)] max-[760px]:-bottom-[9px]"
+                      className="absolute -bottom-[9px] left-[30%] right-[30%] h-0.5 bg-primary-text max-[760px]:-bottom-[7px]"
                       aria-hidden="true"
                     />
                   )}

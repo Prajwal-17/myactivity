@@ -591,7 +591,7 @@ export function TaskAttachments({
         <div className="flex items-center justify-between gap-3">
           <h3
             id="task-attachments-title"
-            className="flex items-center gap-2 text-sm font-medium"
+            className="flex items-center gap-2 text-xs font-medium text-muted-foreground"
           >
             <Paperclip size={15} aria-hidden="true" />
             Attachments
@@ -614,7 +614,7 @@ export function TaskAttachments({
             type="button"
             size="sm"
             variant="ghost"
-            className="text-primary-text hover:text-primary-text"
+            className="h-8 text-xs text-muted-foreground hover:text-foreground"
             disabled={disabled || uploading}
             onClick={() => input.current?.click()}
           >
@@ -645,7 +645,7 @@ export function TaskAttachments({
                 <button
                   ref={viewer?.id === attachment.id ? viewerTrigger : undefined}
                   type="button"
-                  className="group/image relative block aspect-[16/10] w-full overflow-hidden rounded-lg bg-secondary ring-1 ring-border/80 hover:ring-[var(--control-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="group/image relative block aspect-[16/10] w-full overflow-hidden rounded-lg bg-secondary ring-1 ring-border/80 hover:ring-control-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   aria-label={'View ' + attachment.fileName}
                   onClick={(event) => {
                     viewerTrigger.current = event.currentTarget;

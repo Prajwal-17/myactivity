@@ -6,11 +6,14 @@ import {
   SortableContext,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
+import { Fragment } from 'react';
 import { TaskDestination } from './TaskDestination';
 import { TaskRow } from './TaskRow';
+import { Separator } from './ui/separator';
 
 type TaskListProps = {
   tasks: Task[];
+  date?: string;
   projects: Project[];
   grouped: boolean;
   onEdit: (task: Task) => void;
@@ -82,8 +85,8 @@ export function ProjectTaskList(props: TaskListProps) {
   });
 
   return (
-    <div className="project-task-groups space-y-5">
-      {groups.map(([projectId, tasks]) => {
+    <div className="[&>:first-child_.project-task-group-header]:pt-0">
+      {groups.map(([projectId, tasks], index) => {
         const project = props.projects.find((item) => item.id === projectId);
         const label = project?.name ?? 'Someday';
         const color = project
@@ -91,24 +94,27 @@ export function ProjectTaskList(props: TaskListProps) {
           : 'text-muted-foreground';
         const Icon = project ? Hash : Inbox;
         return (
-          <TaskDestination
-            key={projectId ?? 'someday'}
-            id={`list-${projectId ?? 'someday'}`}
-            projectId={projectId}
-            className="project-task-group"
-          >
-            <section aria-label={`${label} tasks`}>
-              <header className="mb-0.5 flex min-h-7 items-center gap-1.5 px-1 text-[12px] text-muted-foreground">
-                <Icon className={`size-3 ${color}`} aria-hidden="true" />
-                <span className="min-w-0 truncate font-medium text-foreground">
-                  {label}
-                </span>
-              </header>
-              <div className="pl-5 max-[760px]:pl-3">
-                <Rows {...props} tasks={tasks} hideProject />
-              </div>
-            </section>
-          </TaskDestination>
+          <Fragment key={projectId ?? 'someday'}>
+            {index > 0 && <Separator className="bg-border/60" />}
+            <TaskDestination
+              id={`list-${props.date ?? 'all'}-${projectId ?? 'someday'}`}
+              date={props.date}
+              projectId={projectId}
+              className="project-task-group [&_.task-list_>:last-child_.task-row]:border-b-transparent"
+            >
+              <section aria-label={`${label} tasks`}>
+                <header className="project-task-group-header flex items-center gap-1.5 px-1 pb-1 pt-3 text-[12px] tracking-normal text-muted-foreground">
+                  <Icon className={`size-3 ${color}`} aria-hidden="true" />
+                  <span className="min-w-0 truncate font-medium text-foreground">
+                    {label}
+                  </span>
+                </header>
+                <div className="pl-2 max-[760px]:pl-2">
+                  <Rows {...props} tasks={tasks} hideProject />
+                </div>
+              </section>
+            </TaskDestination>
+          </Fragment>
         );
       })}
     </div>

@@ -210,7 +210,7 @@ async function geometry(page, width, height) {
   );
   if (width > 760)
     assert(
-      Math.abs(result.width - Math.min(900, width - 32)) < 2,
+      Math.abs(result.width - Math.min(680, width - 32)) < 2,
       'Desktop editor width regressed: ' + result.width,
     );
   for (const field of result.fields) {
@@ -260,12 +260,43 @@ try {
     [430, 932],
     [390, 844],
     [320, 568],
-  ]) {
+  ].filter(
+    ([width]) =>
+      !process.env.EDITOR_WIDTHS ||
+      process.env.EDITOR_WIDTHS.split(',').includes(String(width)),
+  )) {
     const { page, state, errors, context } = await fixture(width, height);
     await openEditor(page);
+    await page
+      .getByRole('button', { name: 'Task actions', exact: true })
+      .click();
+    await page
+      .getByRole('menuitem', { name: 'Delete task', exact: true })
+      .click();
+    await page.getByRole('alertdialog').waitFor();
+    await page.getByRole('button', { name: 'Keep task', exact: true }).click();
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
     const initial = await geometry(page, width, height);
     if (width <= 760) assert(initial.top > 0, 'Mobile must open as a drawer');
-    await page.screenshot({ path: `${output}/${width}-short.png` });
+    await page.screenshot({
+      animations: 'disabled',
+      path: `${output}/${width}-short.png`,
+    });
+    if (width === 1440 || width === 390) {
+      await page.evaluate(() => {
+        localStorage.setItem('todo-theme', 'light');
+        window.dispatchEvent(new Event('todo-theme-change'));
+      });
+      await settled(page);
+      await page.screenshot({
+        animations: 'disabled',
+        path: `${output}/${width}-short-light.png`,
+      });
+      await page.evaluate(() => {
+        localStorage.setItem('todo-theme', 'dark');
+        window.dispatchEvent(new Event('todo-theme-change'));
+      });
+    }
     const longNotes = Array.from(
       { length: 65 },
       (_, i) => `Note ${i + 1}: a useful detail that must remain reachable.`,
@@ -316,7 +347,10 @@ try {
       'Cannot reach bottom of long editor',
     );
     await geometry(page, width, height);
-    await page.screenshot({ path: `${output}/${width}-long-bottom.png` });
+    await page.screenshot({
+      animations: 'disabled',
+      path: `${output}/${width}-long-bottom.png`,
+    });
     await page
       .getByRole('button', { name: 'Save changes', exact: true })
       .click();
@@ -357,7 +391,7 @@ try {
     await geometry(page, width, height);
     await page
       .getByRole('button', {
-        name: width <= 760 ? 'Create' : 'Create task',
+        name: 'Create task',
         exact: true,
       })
       .click();
@@ -369,9 +403,11 @@ try {
     );
     await context.close();
   }
-  await checkTaskWorkflows({ fixture, openEditor, geometry, output, png });
-  await checkResponsiveWorkflows(browser, baseURL);
-  await checkExtensionWorkflows(browser);
+  if (!process.env.EDITOR_ONLY) {
+    await checkTaskWorkflows({ fixture, openEditor, geometry, output, png });
+    await checkResponsiveWorkflows(browser, baseURL);
+    await checkExtensionWorkflows(browser);
+  }
 } finally {
   await browser.close();
 }

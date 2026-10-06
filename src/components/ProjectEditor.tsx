@@ -98,7 +98,7 @@ export function ProjectEditor({
             </div>
           </fieldset>
         </div>
-        <div className="dialog-actions">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-5">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>
