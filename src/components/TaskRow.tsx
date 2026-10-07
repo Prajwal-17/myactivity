@@ -1,6 +1,6 @@
+import { SubtaskComposer } from '@/src/features/tasks/SubtaskComposer';
 import { TaskSchedule } from './TaskSchedule';
 import { Button } from '@/src/components/ui/button';
-import { Input } from '@/src/components/ui/input';
 import { Checkbox } from '@/src/components/ui/checkbox';
 import {
   Collapsible,
@@ -22,10 +22,8 @@ import {
   Hash,
   Inbox,
   ListChecks,
-  Plus,
-  X,
 } from '@/src/components/ui/icons';
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { DropIndicator } from './DropIndicator';
 import { SubtaskList } from './SubtaskList';
 import { TaskActions } from './TaskActions';
@@ -66,11 +64,6 @@ export function TaskRow({
   const [completing, setCompleting] = useState(false);
   const [expanded, setExpanded] = useState(subtasksExpanded ?? true);
   const [addingSubtask, setAddingSubtask] = useState(false);
-  const [quickSubtask, setQuickSubtask] = useState('');
-  const quickSubtaskInput = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (addingSubtask) quickSubtaskInput.current?.focus();
-  }, [addingSubtask]);
   const completedSubtasks = task.subtasks.filter(
     (subtask) => subtask.done,
   ).length;
@@ -110,22 +103,6 @@ export function TaskRow({
     disabled: !draggable || completing,
     data: { kind: 'task', title: task.title },
   });
-  async function addQuickSubtask() {
-    const title = quickSubtask.trim();
-    if (!title) return;
-    setQuickSubtask('');
-    setExpanded(true);
-    if (
-      !(await updateTask(task.id, {
-        subtasks: [
-          ...task.subtasks,
-          { id: crypto.randomUUID(), title, done: false },
-        ],
-      }))
-    )
-      setQuickSubtask(title);
-    quickSubtaskInput.current?.focus();
-  }
   async function handleComplete() {
     if (completing) return;
     setCompleting(true);
@@ -279,62 +256,6 @@ export function TaskRow({
                 )}
               </div>
             </div>
-            {addingSubtask && (
-              <div
-                data-no-drag
-                className="mt-1 flex min-h-8 items-center gap-1.5 border-y border-border/70 text-muted-foreground"
-              >
-                <Plus className="size-3.5 shrink-0" aria-hidden="true" />
-                <Input
-                  ref={quickSubtaskInput}
-                  name={`quick-subtask-${task.id}`}
-                  value={quickSubtask}
-                  maxLength={300}
-                  autoComplete="off"
-                  placeholder="Add a subtask"
-                  aria-label={`New subtask for ${task.title}`}
-                  className="h-8 min-w-0 flex-1 rounded-none border-0 bg-transparent! px-0 text-[14px]! shadow-none focus-visible:border-0 focus-visible:ring-0"
-                  onChange={(event) => setQuickSubtask(event.target.value)}
-                  onKeyDown={(event) => {
-                    if (event.key === 'Enter') {
-                      event.preventDefault();
-                      event.stopPropagation();
-                      void addQuickSubtask();
-                    }
-                    if (event.key === 'Escape') {
-                      event.preventDefault();
-                      setQuickSubtask('');
-                      setAddingSubtask(false);
-                    }
-                  }}
-                />
-                {quickSubtask.trim() && (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    className="text-primary-text hover:text-primary-text"
-                    disabled={false}
-                    onClick={() => void addQuickSubtask()}
-                  >
-                    Add
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 shrink-0 text-muted-foreground"
-                  aria-label="Close subtask entry"
-                  onClick={() => {
-                    setQuickSubtask('');
-                    setAddingSubtask(false);
-                  }}
-                >
-                  <X className="size-3.5" />
-                </Button>
-              </div>
-            )}
             {!board && visibleSubtasks.length > 0 && (
               <CollapsibleContent
                 data-no-drag
@@ -357,15 +278,24 @@ export function TaskRow({
                 </section>
               </CollapsibleContent>
             )}
+            {addingSubtask && (
+              <SubtaskComposer
+                taskId={task.id}
+                taskTitle={task.title}
+                onClose={() => setAddingSubtask(false)}
+              />
+            )}
           </div>
-          <TaskActions
-            task={task}
-            onEdit={onEdit}
-            onAddSubtask={() => {
-              setExpanded(true);
-              setAddingSubtask(true);
-            }}
-          />
+          {!addingSubtask && (
+            <TaskActions
+              task={task}
+              onEdit={onEdit}
+              onAddSubtask={() => {
+                setExpanded(true);
+                setAddingSubtask(true);
+              }}
+            />
+          )}
           {taskHint === 'inside' && (
             <DropIndicator edge="after" indent="inside" />
           )}

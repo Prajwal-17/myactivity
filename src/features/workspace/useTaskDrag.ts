@@ -1,3 +1,4 @@
+import { taskDropPlacement } from './drop-placement';
 import type { DragStartEvent } from '@dnd-kit/core';
 import { completionTimestamp } from '@/src/lib/completion';
 import { dateLabel } from '@/src/lib/dates';
@@ -164,22 +165,20 @@ export function useTaskDrag({
     const row = document.querySelector<HTMLElement>(
       `[data-task-id="${CSS.escape(taskId)}"] > .task-row`,
     );
-    const rect = row?.getBoundingClientRect() ?? over!.rect;
-    const y = point?.y ?? rect.top + rect.height / 2;
-    const indented =
-      !!point &&
-      event.delta.x > 32 &&
-      point.x > rect.left + Math.min(140, rect.width * 0.42);
-    const placement =
-      y < rect.top + 12
-        ? 'before'
-        : y > rect.bottom - 12
-          ? 'after'
-          : indented
-            ? 'inside'
-            : y < rect.top + rect.height / 2
-              ? 'before'
-              : 'after';
+    const rowRect = row?.getBoundingClientRect() ?? over!.rect;
+    const heading = row
+      ?.querySelector<HTMLElement>('.task-heading')
+      ?.getBoundingClientRect();
+    // Expanded children are not part of the parent title's drop zone.
+    const rect = {
+      left: rowRect.left,
+      top: rowRect.top,
+      width: rowRect.width,
+      height: heading
+        ? Math.max(44, heading.bottom - rowRect.top + 8)
+        : rowRect.height,
+    };
+    const placement = taskDropPlacement(point, rect);
     return { kind: 'task', taskId, placement };
   }
   function feedbackFor(
