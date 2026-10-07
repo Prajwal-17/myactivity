@@ -1,5 +1,5 @@
-import { toast } from 'sonner';
 import { authClient } from '@/lib/auth-client';
+import { toast } from 'sonner';
 import { create } from 'zustand';
 import {
   fetchResources,
@@ -21,7 +21,6 @@ import type {
   TaskResource,
   TaskSubtask,
   User,
-  View,
   Workspace,
 } from './types';
 
@@ -29,13 +28,11 @@ const empty: Workspace = { tasks: [], projects: [] };
 export const api = request;
 
 type Store = Workspace & {
-  attachmentCounts: Record<string, number>;
+  hasAttachments: Record<string, boolean>;
   user: User | null;
   mode: 'loading' | 'auth' | 'account' | 'error';
   bootError: string | null;
-  view: View;
   pendingCount: number;
-  setView: (view: View) => void;
   boot: () => Promise<void>;
   logout: () => Promise<void>;
   commit: (next: Workspace, movedId?: string) => Promise<boolean>;
@@ -133,13 +130,11 @@ function createSync(workspace: Workspace) {
 
 export const useStore = create<Store>((set, get) => ({
   ...empty,
-  attachmentCounts: {},
+  hasAttachments: {},
   user: null,
   mode: 'loading',
   bootError: null,
-  view: 'upcoming',
   pendingCount: 0,
-  setView: (view) => set({ view }),
   boot: async () => {
     set({ mode: 'loading', bootError: null });
     try {
@@ -153,7 +148,7 @@ export const useStore = create<Store>((set, get) => ({
       sync = createSync(workspace);
       set({
         ...workspace,
-        attachmentCounts: resources.attachmentCounts,
+        hasAttachments: resources.hasAttachments,
         user: session.user,
         mode: 'account',
         bootError: null,
@@ -182,7 +177,7 @@ export const useStore = create<Store>((set, get) => ({
     queryClient.clear();
     set({
       ...empty,
-      attachmentCounts: {},
+      hasAttachments: {},
       user: null,
       mode: 'auth',
       bootError: null,

@@ -54,8 +54,6 @@ export {
   PaperclipIcon as Paperclip,
   PencilIcon as Pencil,
   PlusIcon as Plus,
-  MagnifyingGlassIcon as Search,
-  MagnifyingGlassIcon as SearchIcon,
   ShuffleIcon as Shuffle,
   SpinnerGapIcon as SpinnerGap,
   CheckSquareIcon as SquareCheck,

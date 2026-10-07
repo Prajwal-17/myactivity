@@ -4,7 +4,6 @@ import {
   FolderKanban,
   Inbox,
   PanelLeftOpen,
-  Search,
 } from '@/src/components/ui/icons';
 import { dayKey, weekNumber, weekStart, shiftDay } from '@/src/lib/dates';
 
@@ -74,11 +73,10 @@ export function AppLoading() {
             Opening your workspace…
           </p>
         </main>
-        <div className="fixed inset-x-0 bottom-0 hidden grid-cols-4 border-t border-border bg-background px-1 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 max-[760px]:grid">
+        <div className="fixed inset-x-0 bottom-0 hidden grid-cols-3 border-t border-border bg-background px-1 pb-[max(8px,env(safe-area-inset-bottom))] pt-2 max-[760px]:grid">
           {[
             { label: 'Someday', icon: Inbox },
             { label: 'Week', icon: CalendarDays },
-            { label: 'Search', icon: Search },
             { label: 'Projects', icon: FolderKanban },
           ].map(({ label, icon: Icon }) => (
             <div

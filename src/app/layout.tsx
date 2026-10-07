@@ -1,3 +1,4 @@
+import { AppProviders } from './providers';
 import type { Metadata } from 'next';
 import '@fontsource-variable/geist/wght.css';
 import './globals.css';
@@ -33,7 +34,9 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body>{children}</body>
+      <body>
+        <AppProviders>{children}</AppProviders>
+      </body>
     </html>
   );
 }

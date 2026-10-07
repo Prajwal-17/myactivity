@@ -1,7 +1,6 @@
 import { api } from '@/src/store';
 import type { WeeklyNote } from '@/src/types';
 import { Eye, FlagBanner, Notebook, Pencil } from '@/src/components/ui/icons';
-import { APP_TIME_ZONE, dateObject, shiftDay } from '@/src/lib/dates';
 import { useEffect, useRef, useState } from 'react';
 import { AppDialog } from './AppDialog';
 import { Button } from './ui/button';
@@ -29,21 +28,6 @@ const copy = {
     icon: Notebook,
   },
 } as const;
-
-function weekRangeLabel(weekStart: string) {
-  const weekEnd = shiftDay(weekStart, 6);
-  const start = dateObject(weekStart).toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    timeZone: APP_TIME_ZONE,
-  });
-  const end = dateObject(weekEnd).toLocaleDateString(undefined, {
-    month: weekStart.slice(0, 7) === weekEnd.slice(0, 7) ? undefined : 'short',
-    day: 'numeric',
-    timeZone: APP_TIME_ZONE,
-  });
-  return `${start} – ${end}`;
-}
 
 export function WeeklyNotes({
   weekStart,
@@ -165,15 +149,12 @@ export function WeeklyNotes({
         onOpenChange={(next) => {
           if (!next && !saving) setOpen(null);
         }}
-        title={open ? copy[open].label : weekLabel}
-        description={
-          open ? `${weekLabel} · ${weekRangeLabel(weekStart)}` : undefined
-        }
+        title={open ? `${copy[open].label} · ${weekLabel}` : weekLabel}
         compactHeader
         dialogHeaderAction={
           <fieldset
             aria-label="Note view"
-            className="flex items-center gap-0.5"
+            className="flex items-center gap-0.5 rounded-lg bg-secondary p-0.5"
           >
             {(['edit', 'preview'] as const).map((mode) => {
               const label = mode === 'edit' ? 'Edit' : 'Preview';
@@ -189,7 +170,7 @@ export function WeeklyNotes({
                       aria-pressed={view === mode}
                       disabled={saving}
                       onClick={() => setView(mode)}
-                      className={`size-8 rounded-md ${view === mode ? 'bg-accent text-foreground' : 'text-muted-foreground'}`}
+                      className={`size-7 rounded-md max-[760px]:size-9 ${view === mode ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}
                     >
                       <Icon className="size-4" aria-hidden="true" />
                     </Button>
@@ -200,7 +181,7 @@ export function WeeklyNotes({
             })}
           </fieldset>
         }
-        className="weekly-note-dialog flex h-[min(600px,85dvh)] max-w-[680px] flex-col gap-0 overflow-hidden border-border p-0 sm:max-w-[680px] [&>[data-slot=dialog-header]]:shrink-0 [&>[data-slot=dialog-header]]:gap-1 [&>[data-slot=dialog-header]]:px-6 [&>[data-slot=dialog-header]]:border-b [&>[data-slot=dialog-header]]:border-border [&>[data-slot=dialog-header]]:py-3 [&_[data-slot=dialog-title]]:text-base [&_[data-slot=dialog-description]]:text-xs max-[760px]:pt-[env(safe-area-inset-top)]"
+        className="weekly-note-dialog flex h-[min(600px,85dvh)] max-w-[680px] flex-col gap-0 overflow-hidden border-border p-0 sm:max-w-[680px] [&>[data-slot=dialog-header]]:shrink-0 [&>[data-slot=dialog-header]]:px-6 [&>[data-slot=dialog-header]]:border-b [&>[data-slot=dialog-header]]:border-border [&>[data-slot=dialog-header]]:py-3 [&_[data-slot=dialog-title]]:text-sm [&_[data-slot=dialog-title]]:font-medium max-[760px]:[&>[data-slot=dialog-header]]:px-4 max-[760px]:pt-[env(safe-area-inset-top)]"
         mobileFullscreen
         onOpenAutoFocus={(event) => {
           if (view === 'edit' && editorRef.current) {

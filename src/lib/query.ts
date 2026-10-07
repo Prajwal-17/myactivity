@@ -42,13 +42,13 @@ export async function fetchResources() {
     request<{ projects: Project[] }>('/projects'),
     request<{
       tasks: TaskResource[];
-      attachmentCounts?: Record<string, number>;
+      hasAttachments?: Record<string, boolean>;
     }>('/tasks'),
   ]);
   return {
     projects: projectResult.projects,
     tasks: taskResult.tasks,
-    attachmentCounts: taskResult.attachmentCounts ?? {},
+    hasAttachments: taskResult.hasAttachments ?? {},
   };
 }
 

@@ -51,7 +51,9 @@ export function TaskEditor({
   const form = useRef<HTMLFormElement>(null);
   const titleInput = useRef<HTMLTextAreaElement>(null);
   const [title, setTitle] = useState(task?.title || '');
-  const [notesPreview, setNotesPreview] = useState(false);
+  const [notesPreview, setNotesPreview] = useState(() =>
+    Boolean(task?.notes.trim()),
+  );
   const [notes, setNotes] = useState(task?.notes || '');
   const [date, setDate] = useState(task?.date || defaultDate);
   const [time, setTime] = useState(task?.time || '');

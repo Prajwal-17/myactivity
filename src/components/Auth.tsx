@@ -1,3 +1,4 @@
+import { cn } from '@/src/lib/utils';
 import { authClient } from '@/lib/auth-client';
 import { GoogleLogo, SpinnerGap } from '@/src/components/ui/icons';
 import { useState } from 'react';
@@ -7,7 +8,12 @@ import { ThemeControl } from './ThemeControl';
 export function Logo({ small = false }: { small?: boolean }) {
   return (
     <span
-      className={`brand inline-flex items-center gap-[11px] text-[29px] font-[680] tracking-[-1px] text-foreground ${small ? 'brand-small gap-2 text-[15px] font-[650] tracking-[-0.3px] [&_.brand-mark]:size-5 [&_.brand-mark]:gap-[2px] [&_.brand-mark]:rounded-[6px] [&_.brand-mark]:pl-[5px] [&_.brand-mark]:[transform:none] [&_.brand-mark_i]:h-[1.5px] [&_.brand-mark_i]:w-[10px] [&_.brand-mark_i:nth-child(2)]:w-[7px] [&_.brand-mark_i:nth-child(3)]:w-[5px]' : ''}`}
+      className={cn(
+        'brand inline-flex items-center gap-[11px] text-[29px] font-[680] tracking-[-1px] text-foreground',
+        small
+          ? 'brand-small gap-2 text-[15px] font-[650] tracking-[-0.3px] [&_.brand-mark]:size-5 [&_.brand-mark]:gap-[2px] [&_.brand-mark]:rounded-[6px] [&_.brand-mark]:pl-[5px] [&_.brand-mark]:[transform:none] [&_.brand-mark_i]:h-[1.5px] [&_.brand-mark_i]:w-[10px] [&_.brand-mark_i:nth-child(2)]:w-[7px] [&_.brand-mark_i:nth-child(3)]:w-[5px]'
+          : '',
+      )}
     >
       <span className="brand-mark flex h-[31px] w-[31px] rotate-[-3deg] flex-col justify-center gap-1 rounded-[9px] bg-primary pl-2 [&_i]:block [&_i]:h-[2.5px] [&_i]:w-4 [&_i]:rounded-[3px] [&_i]:bg-primary-foreground [&_i:nth-child(2)]:w-3 [&_i:nth-child(3)]:w-2">
         <i />

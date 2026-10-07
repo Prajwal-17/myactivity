@@ -1,3 +1,4 @@
+import { Dialog as DialogPrimitive } from 'radix-ui';
 import {
   Dialog,
   DialogContent,
@@ -221,6 +222,7 @@ export function AppDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
+        showCloseButton={!dialogHeaderAction}
         className={`w-[calc(100%-2rem)] max-w-[450px] gap-[20px] ${mobileFullscreen ? 'max-[760px]:inset-0 max-[760px]:h-dvh max-[760px]:w-screen max-[760px]:max-h-none max-[760px]:max-w-none max-[760px]:translate-x-0 max-[760px]:translate-y-0 max-[760px]:flex max-[760px]:min-h-0 max-[760px]:flex-col max-[760px]:overflow-hidden max-[760px]:rounded-none max-[760px]:border-0 max-[760px]:shadow-none' : 'max-[760px]:max-h-[85dvh] max-[760px]:overflow-y-auto'} ${className}`}
         {...(!description ? { 'aria-describedby': undefined } : {})}
         onOpenAutoFocus={onOpenAutoFocus}
@@ -230,16 +232,34 @@ export function AppDialog({
             compactHeader ? '' : '-mx-6 -mt-6 border-b border-border px-6 py-5'
           }
         >
-          <DialogTitle className={dialogHeaderAction ? 'mr-20' : undefined}>
-            {title}
-          </DialogTitle>
+          {dialogHeaderAction ? (
+            <div className="flex min-w-0 items-center justify-between gap-3">
+              <DialogTitle className="min-w-0 flex-1 truncate pr-0">
+                {title}
+              </DialogTitle>
+              <div className="flex shrink-0 items-center gap-2">
+                {dialogHeaderAction}
+                <span
+                  aria-hidden="true"
+                  className="mx-0.5 h-4 w-px bg-border"
+                />
+                <DialogPrimitive.Close asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    aria-label="Close"
+                    className="text-muted-foreground max-[760px]:size-10"
+                  >
+                    <X className="size-4" />
+                  </Button>
+                </DialogPrimitive.Close>
+              </div>
+            </div>
+          ) : (
+            <DialogTitle>{title}</DialogTitle>
+          )}
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
-        {dialogHeaderAction && (
-          <div className="absolute right-14 top-3 z-10">
-            {dialogHeaderAction}
-          </div>
-        )}
         {children}
       </DialogContent>
     </Dialog>

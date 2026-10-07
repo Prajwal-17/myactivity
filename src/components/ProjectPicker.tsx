@@ -5,13 +5,6 @@ import { Check, ChevronDown, Hash, Inbox } from '@/src/components/ui/icons';
 import { useState } from 'react';
 import { Button } from './ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
-import {
-  Command,
-  CommandEmpty,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from './ui/command';
 export function ProjectPicker({
   value,
   onChange,
@@ -56,58 +49,46 @@ export function ProjectPicker({
         className="w-[min(280px,calc(100vw-24px))] overflow-hidden rounded-xl p-0"
         aria-label="Choose project"
       >
-        <Command
-          defaultValue={value ? `project:${value}` : 'someday'}
-          className="rounded-none"
-        >
-          <CommandInput
-            aria-label="Search projects"
-            placeholder="Search projects…"
-            className="h-10 text-[13px] max-[760px]:text-base"
-          />
-          <CommandList className="max-h-[min(280px,calc(var(--radix-popover-content-available-height)-48px))] scroll-py-1.5 overscroll-contain p-1.5">
-            <CommandEmpty className="px-3 py-6 text-center text-xs text-muted-foreground">
-              No matching projects
-            </CommandEmpty>
-            {[
-              { id: '', name: 'Someday', color: '', archived: false },
-              ...projects,
-            ].map((p) => (
-              <CommandItem
-                key={p.id}
-                value={p.id ? `project:${p.id}` : 'someday'}
-                className="min-h-9 cursor-pointer gap-2.5 rounded-md px-2.5 py-2 text-[13px] max-[760px]:min-h-11"
-                keywords={[p.name]}
-                onSelect={() => {
-                  onChange(p.id || null);
-                  setOpen(false);
-                }}
-              >
-                {p.id ? (
-                  <Hash
-                    className={`${projectText[p.color as keyof typeof projectText] || ''}`}
-                    size={16}
-                  />
-                ) : (
-                  <Inbox size={16} />
-                )}
-                <span className="min-w-0 flex-1 break-words leading-5">
-                  {p.name}
+        <div className="max-h-[min(280px,calc(var(--radix-popover-content-available-height)-8px))] overflow-y-auto overscroll-contain p-1.5">
+          {[
+            { id: '', name: 'Someday', color: '', archived: false },
+            ...projects,
+          ].map((p) => (
+            <Button
+              key={p.id}
+              type="button"
+              variant="ghost"
+              aria-pressed={(value || '') === p.id}
+              className="flex min-h-9 w-full cursor-pointer justify-start gap-2.5 rounded-md px-2.5 py-2 text-left text-xs max-[760px]:min-h-11"
+              onClick={() => {
+                onChange(p.id || null);
+                setOpen(false);
+              }}
+            >
+              {p.id ? (
+                <Hash
+                  className={`${projectText[p.color as keyof typeof projectText] || ''}`}
+                  size={16}
+                />
+              ) : (
+                <Inbox size={16} />
+              )}
+              <span className="min-w-0 flex-1 break-words leading-5">
+                {p.name}
+              </span>
+              {p.archived && (
+                <span className="text-[11px] text-muted-foreground">
+                  Archived
                 </span>
-                {p.archived && (
-                  <span className="text-[11px] text-muted-foreground">
-                    Archived
-                  </span>
+              )}
+              <span className="flex size-4 shrink-0 items-center justify-center">
+                {(value || '') === p.id && (
+                  <Check className="size-3.5 text-foreground" />
                 )}
-                <span className="flex size-4 shrink-0 items-center justify-center">
-                  {(value || '') === p.id && (
-                    <Check className="size-3.5 text-foreground" />
-                  )}
-                </span>
-              </CommandItem>
-            ))}
-          </CommandList>
-        </Command>
+              </span>
+            </Button>
+          ))}
+        </div>
       </PopoverContent>
     </Popover>
   );

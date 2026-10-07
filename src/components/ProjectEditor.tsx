@@ -1,7 +1,8 @@
-import { projectFill, projectColorNames } from '@/src/lib/project-colors';
+import { Check, Shuffle } from '@/src/components/ui/icons';
+import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
+import { projectColorNames, projectFill } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { colors, type Project } from '@/src/types';
-import { Check, Shuffle } from '@/src/components/ui/icons';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { toast } from 'sonner';
 import { AppDialog } from './AppDialog';
@@ -16,6 +17,7 @@ export function ProjectEditor({
   onClose: () => void;
 }) {
   const store = useStore();
+  const { navigate } = useWorkspaceNavigation();
   const [saving, setSaving] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -43,7 +45,7 @@ export function ProjectEditor({
     if (saved) {
       if (mounted.current) {
         onClose();
-        store.setView(`project:${id}`);
+        navigate(`project:${id}`);
       }
       toast.success(project?.id ? 'Project updated' : 'Project created');
     }

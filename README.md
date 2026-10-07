@@ -2,11 +2,24 @@
 
 ToDo is a personal task manager built with the Next.js App Router conventions supported by Vinext and deployed on Cloudflare Workers. Projects, tasks, and private attachment metadata live in D1; attachment bytes live in the private R2 bucket. Google OAuth uses Better Auth.
 
-Routes and layouts live in `src/app`; the interactive client interface is `src/TodoApp.tsx`. Shared UI components and browser-side helpers live in `src/components` and `src/lib`.
+Routes and layouts live in `src/app`, using the Next.js App Router APIs through the existing Vinext/Cloudflare runtime. `/` redirects to `/week`; `/someday` and `/projects/[projectId]` are separate page routes. Navigation uses `next/navigation`, including browser back/forward and direct links.
+
+Frontend structure:
+
+- `src/app/layout.tsx` owns the document; `providers.tsx` owns client providers, authentication boot, and service-worker registration.
+- `src/app/(workspace)` contains thin route entry points.
+- `src/features/workspace` composes the workspace, header, shortcut dialog, drag-and-drop hook, route helpers, and session state. Routes own the active destination; the task store does not duplicate it.
+- `src/features/projects` and `src/features/account` provide the full-page mobile project directory and account settings at `/projects` and `/account`.
+- `src/features/week` contains the selected-day list and board date column.
+- `src/features/attachments` contains file metadata helpers and the interactive image preview.
+- `src/components` contains reusable task/project editors and UI compositions; `src/components/ui` contains shared primitives.
+- `src/lib` contains browser-side utilities and task algorithms; `src/store.ts` owns workspace data and mutations.
+
+Keep route files thin, feature behavior beside its UI, and shared primitives free of feature state. Session preferences stay in `WorkspaceSession`, so route navigation preserves the selected week, layouts, completion setting, and sidebar state. They reset on a fresh load.
 
 ## Features
 
-Someday, Today, Upcoming, projects, search, list and board layouts, task notes, dates and times, sortable tasks and subtasks, inline completed tasks, archive and restore, private file attachments, keyboard shortcuts, and responsive mobile navigation are available. Google sign-in is restricted to the verified accounts in `OWNER_EMAILS`. Each account sees only its own projects, tasks, and attachments.
+Someday, Today, Upcoming, projects, list and board layouts, task notes, dates and times, sortable tasks and subtasks, inline completed tasks, archive and restore, private file attachments, keyboard shortcuts, and responsive mobile navigation are available. Google sign-in is restricted to the verified accounts in `OWNER_EMAILS`. Each account sees only its own projects, tasks, and attachments.
 
 ## Local development
 
