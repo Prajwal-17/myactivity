@@ -29,6 +29,7 @@ const empty: Workspace = { tasks: [], projects: [] };
 export const api = request;
 
 type Store = Workspace & {
+  attachmentCounts: Record<string, number>;
   user: User | null;
   mode: 'loading' | 'auth' | 'account' | 'error';
   bootError: string | null;
@@ -132,6 +133,7 @@ function createSync(workspace: Workspace) {
 
 export const useStore = create<Store>((set, get) => ({
   ...empty,
+  attachmentCounts: {},
   user: null,
   mode: 'loading',
   bootError: null,
@@ -151,6 +153,7 @@ export const useStore = create<Store>((set, get) => ({
       sync = createSync(workspace);
       set({
         ...workspace,
+        attachmentCounts: resources.attachmentCounts,
         user: session.user,
         mode: 'account',
         bootError: null,
@@ -179,6 +182,7 @@ export const useStore = create<Store>((set, get) => ({
     queryClient.clear();
     set({
       ...empty,
+      attachmentCounts: {},
       user: null,
       mode: 'auth',
       bootError: null,

@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { getDb } from '@/db';
 import { identity, route } from '@/src/app/api/_lib/api';
 import { ApiError, readJson } from '@/src/app/api/_lib/http';
 import { findWeeklyNote, updateWeeklyNote } from '@/src/app/api/_lib/resources';
@@ -13,17 +14,19 @@ function validWeekStart(value: string) {
 export const GET = (request: Request, { params }: WeekParams) =>
   route(request, async () => {
     const user = await identity(request);
+    const db = getDb(env.DB);
     const { weekStart } = await params;
     if (!validWeekStart(weekStart))
       throw new ApiError(400, 'Choose a valid Monday for this week.');
     return Response.json({
-      weeklyNote: await findWeeklyNote(env.DB, user.id, weekStart),
+      weeklyNote: await findWeeklyNote(db, user.id, weekStart),
     });
   });
 
 export const PATCH = (request: Request, { params }: WeekParams) =>
   route(request, async () => {
     const user = await identity(request);
+    const db = getDb(env.DB);
     const { weekStart } = await params;
     if (!validWeekStart(weekStart))
       throw new ApiError(400, 'Choose a valid Monday for this week.');
@@ -31,11 +34,6 @@ export const PATCH = (request: Request, { params }: WeekParams) =>
     if (!parsed.success || Object.keys(parsed.data).length !== 1)
       throw new ApiError(400, 'Update either the weekly plan or review.');
     return Response.json({
-      weeklyNote: await updateWeeklyNote(
-        env.DB,
-        user.id,
-        weekStart,
-        parsed.data,
-      ),
+      weeklyNote: await updateWeeklyNote(db, user.id, weekStart, parsed.data),
     });
   });

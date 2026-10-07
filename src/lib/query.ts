@@ -40,9 +40,16 @@ export async function request<T = unknown>(
 export async function fetchResources() {
   const [projectResult, taskResult] = await Promise.all([
     request<{ projects: Project[] }>('/projects'),
-    request<{ tasks: TaskResource[] }>('/tasks'),
+    request<{
+      tasks: TaskResource[];
+      attachmentCounts?: Record<string, number>;
+    }>('/tasks'),
   ]);
-  return { projects: projectResult.projects, tasks: taskResult.tasks };
+  return {
+    projects: projectResult.projects,
+    tasks: taskResult.tasks,
+    attachmentCounts: taskResult.attachmentCounts ?? {},
+  };
 }
 
 export function fetchSession() {

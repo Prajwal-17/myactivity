@@ -1,13 +1,11 @@
-import { authOrigins } from '@/lib/auth-origins';
+import { authOrigins, resolveTrustedOrigins } from '@/lib/auth-origins';
 import { isAllowedUser, ownerEmails } from '@/lib/owner';
+import { getDb } from '@/db';
 import { betterAuth } from 'better-auth';
-import { ApiError } from './http';
 import { eq } from 'drizzle-orm';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
-import { drizzle } from 'drizzle-orm/d1';
 import * as schema from '@/db/schema';
 export type Bindings = Cloudflare.Env;
-export { authOrigins } from '@/lib/auth-origins';
 export function getAuth(env: Bindings, request: Request) {
   if (
     !env.BETTER_AUTH_SECRET ||
@@ -16,19 +14,21 @@ export function getAuth(env: Bindings, request: Request) {
   )
     throw new Error('Authentication environment is missing.');
   const origins = authOrigins(env.BETTER_AUTH_URL);
+  // Serve from whatever hostname reached this Worker (production, preview,
+  // tunnel, or local port) instead of 403ing unknown addresses. The hostname
+  // is selected by edge routing, while per-mutation Origin checks stay in
+  // verifyRequest and Better Auth.
   const origin = new URL(request.url).origin;
-  if (!origins.includes(origin))
-    throw new ApiError(
-      403,
-      'This app address is not configured. Add its origin to BETTER_AUTH_URL.',
-    );
+  const trustedOrigins = resolveTrustedOrigins(origins, origin);
+  const baseURL = trustedOrigins.includes(origin) ? origin : origins[0];
+  const db = getDb(env.DB);
   return betterAuth({
     appName: 'ToDo',
     secret: env.BETTER_AUTH_SECRET,
     // This auth instance belongs to this request, including server-side getSession calls.
-    baseURL: origin,
-    trustedOrigins: origins,
-    database: drizzleAdapter(drizzle(env.DB, { schema }), {
+    baseURL,
+    trustedOrigins,
+    database: drizzleAdapter(db, {
       provider: 'sqlite',
       schema,
       transaction: false,
@@ -57,7 +57,7 @@ export function getAuth(env: Bindings, request: Request) {
       session: {
         create: {
           before: async (session) => {
-            const user = await drizzle(env.DB)
+            const user = await db
               .select({
                 email: schema.user.email,
                 emailVerified: schema.user.emailVerified,

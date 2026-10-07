@@ -1001,7 +1001,7 @@ export default function App() {
                         </Button>
                       </Dropdown.DropdownMenuTrigger>
                       <Dropdown.DropdownMenuContent
-                        className="w-60 rounded-xl border-border p-1.5 [&_[role^=menuitem]]:min-h-9 [&_[role^=menuitem]]:rounded-md [&_[role^=menuitem]]:text-[13px] max-[760px]:[&_[role^=menuitem]]:min-h-11"
+                        className="w-52 rounded-xl border-border p-1.5 [&_[role^=menuitem]]:min-h-9 [&_[role^=menuitem]]:rounded-md [&_[role^=menuitem]]:text-[13px] max-[760px]:[&_[role^=menuitem]]:min-h-11"
                         aria-label="Page options"
                         align="end"
                         sideOffset={7}
@@ -1033,7 +1033,7 @@ export default function App() {
                               <Dropdown.DropdownMenuRadioItem
                                 key={value}
                                 value={value}
-                                className="gap-2.5 pl-2.5 pr-2.5 data-[state=checked]:bg-secondary [&>span:first-child]:hidden"
+                                className="gap-2.5 pl-2.5 pr-2.5 [&>span:first-child]:hidden"
                               >
                                 <LayoutIcon className="size-4 text-muted-foreground" />
                                 <span className="flex-1">{label}</span>
@@ -1047,7 +1047,7 @@ export default function App() {
                             );
                           })}
                         </Dropdown.DropdownMenuRadioGroup>
-                        <Dropdown.DropdownMenuSeparator />
+                        <Dropdown.DropdownMenuSeparator className="mx-1 my-1.5" />
                         <Dropdown.DropdownMenuCheckboxItem
                           className="gap-2.5 pl-2.5 pr-8 [&>span:first-child]:left-auto [&>span:first-child]:right-2.5"
                           checked={hideCompleted}
@@ -1056,7 +1056,7 @@ export default function App() {
                           }
                         >
                           <SquareCheck className="size-4 text-muted-foreground" />
-                          Hide completed
+                          <span className="flex-1">Hide completed</span>
                         </Dropdown.DropdownMenuCheckboxItem>
                         {currentProject && (
                           <>

@@ -351,23 +351,25 @@ export async function checkTaskWorkflows({
           exact: true,
         })
         .click();
+      const quick = page.getByRole('textbox', {
+        name: 'New subtask for Review task details',
+        exact: true,
+      });
+      await quick.fill('A quick step');
+      await quick.press('Enter');
     } else {
+      await openEditor(page);
       await page
-        .getByRole('button', {
-          name: 'Task actions: Review task details',
-          exact: true,
-        })
-        .click();
+        .getByRole('textbox', { name: 'New subtask', exact: true })
+        .fill('A quick step');
       await page
-        .getByRole('menuitem', { name: 'Add subtask', exact: true })
+        .getByRole('textbox', { name: 'New subtask', exact: true })
+        .press('Enter');
+      await page
+        .getByRole('button', { name: 'Save changes', exact: true })
         .click();
+      await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
     }
-    const quick = page.getByRole('textbox', {
-      name: 'New subtask for Review task details',
-      exact: true,
-    });
-    await quick.fill('A quick step');
-    await quick.press('Enter');
     const child = page.getByRole('button', {
       name: 'Reorder subtask: A quick step',
       exact: true,

@@ -1,11 +1,12 @@
 import {
-  AlignLeft,
+  Eye,
+  Pencil,
   Copy,
   ListChecks,
-  MoreHorizontal,
   Plus,
   Trash2,
 } from '@/src/components/ui/icons';
+import { MarkdownPreview, toggleMarkdownTask } from './MarkdownPreview';
 import { Input } from '@/src/components/ui/input';
 import { Label } from '@/src/components/ui/label';
 import { Textarea } from '@/src/components/ui/textarea';
@@ -21,7 +22,7 @@ import { SubtaskList } from './SubtaskList';
 import { TaskAttachments } from './TaskAttachments';
 import { TimePicker } from './TimePicker';
 import { Button } from './ui/button';
-import * as Dropdown from './ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 export function TaskEditor({
   open,
@@ -50,6 +51,7 @@ export function TaskEditor({
   const form = useRef<HTMLFormElement>(null);
   const titleInput = useRef<HTMLTextAreaElement>(null);
   const [title, setTitle] = useState(task?.title || '');
+  const [notesPreview, setNotesPreview] = useState(false);
   const [notes, setNotes] = useState(task?.notes || '');
   const [date, setDate] = useState(task?.date || defaultDate);
   const [time, setTime] = useState(task?.time || '');
@@ -182,33 +184,43 @@ export function TaskEditor({
     }
   }
 
-  const taskMenu = task ? (
-    <Dropdown.DropdownMenu>
-      <Dropdown.DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-8 text-muted-foreground"
-          aria-label="Task actions"
-          disabled={saving}
-        >
-          <MoreHorizontal className="size-4" />
-        </Button>
-      </Dropdown.DropdownMenuTrigger>
-      <Dropdown.DropdownMenuContent align="end" className="min-w-48">
-        <Dropdown.DropdownMenuItem onSelect={() => void duplicate()}>
-          <Copy className="size-4" /> Duplicate task
-        </Dropdown.DropdownMenuItem>
-        <Dropdown.DropdownMenuSeparator />
-        <Dropdown.DropdownMenuItem
-          variant="destructive"
-          onSelect={() => setConfirmDelete(true)}
-        >
-          <Trash2 className="size-4" /> Delete task
-        </Dropdown.DropdownMenuItem>
-      </Dropdown.DropdownMenuContent>
-    </Dropdown.DropdownMenu>
+  const taskActions = task ? (
+    <div className="flex items-center gap-0.5">
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8 text-muted-foreground max-[760px]:size-10"
+            aria-label="Duplicate task"
+            disabled={saving}
+            onClick={() => void duplicate()}
+          >
+            <Copy className="size-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Duplicate task</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-8 text-muted-foreground hover:text-destructive-foreground max-[760px]:size-10"
+            aria-label="Delete task"
+            disabled={saving}
+            onClick={(event) =>
+              event.shiftKey ? void remove() : setConfirmDelete(true)
+            }
+          >
+            <Trash2 className="size-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Delete task</TooltipContent>
+      </Tooltip>
+    </div>
   ) : undefined;
 
   return (
@@ -221,8 +233,8 @@ export function TaskEditor({
       mobileDrawer={mobile}
       mobileDrawerExpandable={mobile}
       mobileBodyClassName="flex min-h-0 flex-col overflow-hidden p-0"
-      mobileHeaderAction={taskMenu}
-      dialogHeaderAction={taskMenu}
+      mobileHeaderAction={taskActions}
+      dialogHeaderAction={taskActions}
       onOpenAutoFocus={(event) => {
         if (task) return;
         event.preventDefault();
@@ -281,27 +293,74 @@ export function TaskEditor({
               {date && <TimePicker value={time} onChange={setTime} compact />}
             </fieldset>
             <section className="mt-6">
-              <div className="sr-only">
-                <AlignLeft className="size-4" aria-hidden="true" />
-                <Label htmlFor="task-notes" className="text-[12px]">
-                  Notes
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <Label
+                  htmlFor="task-notes"
+                  className="text-xs font-medium text-muted-foreground"
+                >
+                  Description
                 </Label>
+                <fieldset
+                  className="flex items-center gap-0.5"
+                  aria-label="Description mode"
+                >
+                  {[
+                    { preview: false, label: 'Edit description', icon: Pencil },
+                    { preview: true, label: 'Preview description', icon: Eye },
+                  ].map(({ preview, label, icon: Icon }) => (
+                    <Button
+                      key={label}
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className={`size-7 rounded-md max-[760px]:size-9 ${notesPreview === preview ? 'bg-secondary text-foreground' : 'text-muted-foreground'}`}
+                      aria-label={label}
+                      title={label}
+                      aria-pressed={notesPreview === preview}
+                      onClick={() => setNotesPreview(preview)}
+                    >
+                      <Icon className="size-3.5" />
+                    </Button>
+                  ))}
+                </fieldset>
               </div>
-              <Textarea
-                id="task-notes"
-                name="todo-task-description"
-                autoComplete="off"
-                autoCapitalize="sentences"
-                spellCheck
-                data-1p-ignore
-                data-lpignore="true"
-                className="task-notes min-h-24 resize-none overflow-hidden rounded-none border-0 bg-transparent px-0 py-1.5 text-[14px]! leading-6 shadow-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[16px]! max-[760px]:leading-6"
-                value={notes}
-                onChange={(event) => setNotes(event.target.value)}
-                placeholder="Add notes…"
-                maxLength={10000}
-                rows={1}
-              />
+              {notesPreview ? (
+                <div
+                  aria-label="Description preview"
+                  className="min-h-24 text-sm leading-6 [overflow-wrap:anywhere] [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&_table]:block [&_table]:overflow-x-auto"
+                >
+                  {notes.trim() ? (
+                    <MarkdownPreview
+                      text={notes}
+                      onToggleTask={(line) =>
+                        setNotes((current) => toggleMarkdownTask(current, line))
+                      }
+                      disabled={saving}
+                    />
+                  ) : (
+                    <p className="py-1.5 text-muted-foreground">
+                      No description yet.
+                    </p>
+                  )}
+                </div>
+              ) : (
+                <Textarea
+                  id="task-notes"
+                  aria-label="Notes"
+                  name="todo-task-description"
+                  autoComplete="off"
+                  autoCapitalize="sentences"
+                  spellCheck
+                  data-1p-ignore
+                  data-lpignore="true"
+                  className="task-notes min-h-24 resize-none overflow-hidden rounded-none border-0 bg-transparent px-0 py-1.5 text-[14px]! leading-6 shadow-none [field-sizing:content] placeholder:text-muted-foreground focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[16px]! max-[760px]:leading-6"
+                  value={notes}
+                  onChange={(event) => setNotes(event.target.value)}
+                  placeholder="Add notes…"
+                  maxLength={10000}
+                  rows={1}
+                />
+              )}
             </section>
 
             <section className="mt-6" aria-labelledby="task-subtasks-title">
@@ -407,9 +466,6 @@ export function TaskEditor({
         </div>
 
         <div className="task-editor-actions z-10 flex shrink-0 items-center gap-1.5 border-t border-border/80 bg-secondary/30 px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))] min-[761px]:px-6">
-          <span className="hidden text-[11px] text-muted-foreground min-[761px]:inline">
-            ⌘ / Ctrl + Enter to save
-          </span>
           <Button
             type="button"
             variant="ghost"

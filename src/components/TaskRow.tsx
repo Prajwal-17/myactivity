@@ -18,6 +18,7 @@ import { motion } from 'motion/react';
 import {
   ChevronDown,
   FileText,
+  Paperclip,
   Hash,
   Inbox,
   ListChecks,
@@ -58,6 +59,9 @@ export function TaskRow({
   hideCompletedSubtasks?: boolean;
 }) {
   const { projects, updateTask } = useStore();
+  const attachmentCount = useStore(
+    (state) => state.attachmentCounts[task.id] ?? 0,
+  );
   const project = projects.find((p) => p.id === task.projectId);
   const [completing, setCompleting] = useState(false);
   const [expanded, setExpanded] = useState(subtasksExpanded ?? true);
@@ -202,6 +206,23 @@ export function TaskRow({
                   />
                 )}
               </Button>
+              {attachmentCount > 0 && (
+                <Button
+                  type="button"
+                  data-no-drag
+                  variant="ghost"
+                  size="sm"
+                  className="h-6 shrink-0 gap-1 rounded px-1 text-[11px] text-muted-foreground hover:text-foreground"
+                  aria-label={`${attachmentCount} attachment${attachmentCount === 1 ? '' : 's'} on ${task.title}`}
+                  title={`${attachmentCount} attachment${attachmentCount === 1 ? '' : 's'}`}
+                  onClick={onEdit}
+                >
+                  <Paperclip className="size-3.5" />
+                  {attachmentCount > 1 && (
+                    <span className="tabular-nums">{attachmentCount}</span>
+                  )}
+                </Button>
+              )}
               <div
                 className={`task-meta ml-auto flex min-h-6 shrink-0 items-center gap-2 pl-2 text-[12px] transition-opacity duration-100 motion-reduce:transition-none ${board ? 'max-[760px]:ml-0 max-[760px]:min-h-5 max-[760px]:max-w-full max-[760px]:flex-row max-[760px]:flex-wrap max-[760px]:items-center max-[760px]:gap-x-2 max-[760px]:gap-y-0 max-[760px]:pl-0' : 'max-[760px]:min-h-5 max-[760px]:flex-nowrap max-[760px]:items-center max-[760px]:gap-x-2 max-[760px]:gap-y-0 max-[760px]:pt-[2px]'}`}
               >

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://unpkg.com/knip@6/schema.json",
+  "entry": [
+    "src/app/**/{page,layout,route}.tsx",
+    "src/app/**/route.ts",
+    "extension/{popup,options}.js",
+    "extension/{popup,options,palette}.css",
+    "public/sw.js",
+    "tests/**/*.{test.ts,test.tsx,browser.mjs}",
+    "*.config.ts",
+    "extension/theme.js"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx,css}",
+    "lib/**/*.ts",
+    "db/**/*.ts",
+    "extension/**/*.{js,css}",
+    "public/sw.js",
+    "tests/**/*.{ts,tsx,mjs}",
+    "*.config.ts"
+  ],
+  "ignoreDependencies": [
+    "@cloudflare/workers-types",
+    "react-server-dom-webpack",
+    "next",
+    "cloudflare"
+  ]
+}

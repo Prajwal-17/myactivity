@@ -29,6 +29,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from './ConfirmDialog';
+import { useStore } from '@/src/store';
 
 const extensionTypes: Record<string, string> = {
   avif: 'image/avif',
@@ -476,6 +477,7 @@ export function TaskAttachments({
   const viewerTrigger = useRef<HTMLButtonElement>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState<Set<string>>(() => new Set());
   const [viewer, setViewer] = useState<Attachment | null>(null);
@@ -493,7 +495,10 @@ export function TaskAttachments({
       '/tasks/' + encodeURIComponent(taskId) + '/attachments',
     )
       .then((data) => {
-        if (active) setAttachments(data.attachments);
+        if (active) {
+          setAttachments(data.attachments);
+          setLoaded(true);
+        }
       })
       .catch((error: unknown) => {
         if (active)
@@ -510,6 +515,16 @@ export function TaskAttachments({
       active = false;
     };
   }, [taskId]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    useStore.setState((state) => ({
+      attachmentCounts: {
+        ...state.attachmentCounts,
+        [taskId]: attachments.length,
+      },
+    }));
+  }, [attachments.length, loaded, taskId]);
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
@@ -634,9 +649,7 @@ export function TaskAttachments({
         {imageAttachments.length > 0 && (
           <ul
             className={
-              imageAttachments.length === 1
-                ? 'grid grid-cols-1 gap-4'
-                : 'grid grid-cols-2 gap-x-4 gap-y-5 max-[380px]:grid-cols-1'
+              'grid grid-cols-[repeat(auto-fill,minmax(140px,180px))] gap-3'
             }
             aria-label="Attached images"
           >

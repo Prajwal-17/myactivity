@@ -3,12 +3,9 @@ import type { WeeklyNote } from '@/src/types';
 import { Eye, FlagBanner, Notebook, Pencil } from '@/src/components/ui/icons';
 import { APP_TIME_ZONE, dateObject, shiftDay } from '@/src/lib/dates';
 import { useEffect, useRef, useState } from 'react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
-import { cn } from '@/src/lib/utils';
 import { AppDialog } from './AppDialog';
 import { Button } from './ui/button';
-import { Checkbox } from './ui/checkbox';
+import { MarkdownPreview, toggleMarkdownTask } from './MarkdownPreview';
 import { Textarea } from './ui/textarea';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
@@ -32,194 +29,6 @@ const copy = {
     icon: Notebook,
   },
 } as const;
-
-const TASK_ITEM_RE =
-  /^((?:\s*>)*\s*(?:[-*+]|\d{1,9}[.)])\s+)\[([ xX])\](?=\s|$)([\s\S]*)$/;
-
-function NotePreview({
-  text,
-  onToggleTask,
-  disabled = false,
-}: {
-  text: string;
-  disabled?: boolean;
-  onToggleTask: (index: number) => void;
-}) {
-  let box = 0;
-  return (
-    <ReactMarkdown
-      skipHtml
-      remarkPlugins={[remarkGfm]}
-      components={{
-        a: ({ children, ...props }) => (
-          <a
-            {...props}
-            className="font-[550] text-primary-text underline-offset-[3px] decoration-primary-text/45 hover:decoration-primary-text"
-            target="_blank"
-            rel="noreferrer"
-          >
-            {children}
-          </a>
-        ),
-        h1: ({ children, className, ...props }) => (
-          <h1
-            className={cn(
-              'mt-[1.5em] mb-[0.45em] text-[22px] leading-tight font-bold tracking-[-0.02em] text-foreground [text-wrap:balance]',
-              className,
-            )}
-            {...props}
-          >
-            {children}
-          </h1>
-        ),
-        h2: ({ children, className, ...props }) => (
-          <h2
-            className={cn(
-              'mt-[1.5em] mb-[0.45em] text-[18px] leading-tight font-semibold tracking-[-0.02em] text-foreground [text-wrap:balance]',
-              className,
-            )}
-            {...props}
-          >
-            {children}
-          </h2>
-        ),
-        h3: ({ children, className, ...props }) => (
-          <h3
-            className={cn(
-              'mt-[1.35em] mb-[0.4em] text-base font-semibold tracking-[-0.02em] text-foreground [text-wrap:balance]',
-              className,
-            )}
-            {...props}
-          >
-            {children}
-          </h3>
-        ),
-        h4: ({ children, className, ...props }) => (
-          <h4
-            className={cn(
-              'mt-[1.35em] mb-[0.4em] text-base font-semibold tracking-[-0.02em] text-foreground [text-wrap:balance]',
-              className,
-            )}
-            {...props}
-          >
-            {children}
-          </h4>
-        ),
-        p: ({ className, ...props }) => (
-          <p className={cn('my-[0.65em]', className)} {...props} />
-        ),
-        ul: ({ className, ...props }) => (
-          <ul
-            className={cn(
-              'my-[0.65em] list-disc pl-[1.35rem] [&.contains-task-list]:list-none [&.contains-task-list]:pl-1',
-              className,
-            )}
-            {...props}
-          />
-        ),
-        ol: ({ className, ...props }) => (
-          <ol
-            className={cn(
-              'my-[0.65em] list-decimal pl-[1.35rem] [&.contains-task-list]:list-none [&.contains-task-list]:pl-1',
-              className,
-            )}
-            {...props}
-          />
-        ),
-        li: ({ className, ...props }) => (
-          <li
-            className={cn(
-              '[&.task-list-item]:my-[0.42em] [&.task-list-item]:list-none [&:has(>[data-state=checked])]:text-muted-foreground [&:has(>[data-state=checked])]:line-through [&:has(>[data-state=checked])]:decoration-muted-foreground/60',
-              className,
-            )}
-            {...props}
-          />
-        ),
-        blockquote: ({ className, ...props }) => (
-          <blockquote
-            className={cn(
-              'my-[0.65em] border-l border-primary-text pl-[0.9rem] text-muted-foreground',
-              className,
-            )}
-            {...props}
-          />
-        ),
-        code: ({ className, ...props }) => (
-          <code
-            className={cn(
-              'rounded bg-secondary px-[0.35em] py-[0.12em] text-[0.92em] [pre_&]:rounded-none [pre_&]:bg-transparent [pre_&]:p-0',
-              className,
-            )}
-            {...props}
-          />
-        ),
-        pre: ({ className, ...props }) => (
-          <pre
-            className={cn(
-              'my-[0.65em] overflow-x-auto rounded-lg bg-secondary p-3',
-              className,
-            )}
-            {...props}
-          />
-        ),
-        hr: ({ className, ...props }) => (
-          <hr
-            className={cn('my-7 border-0 border-t border-border', className)}
-            {...props}
-          />
-        ),
-        table: ({ className, ...props }) => (
-          <table
-            className={cn(
-              'my-[0.9em] w-full border-collapse text-[0.86em] leading-[1.6]',
-              className,
-            )}
-            {...props}
-          />
-        ),
-        th: ({ className, ...props }) => (
-          <th
-            className={cn(
-              'border border-border bg-secondary px-[0.8em] py-[0.5em] text-left align-top font-semibold',
-              className,
-            )}
-            {...props}
-          />
-        ),
-        td: ({ className, ...props }) => (
-          <td
-            className={cn(
-              'border border-border px-[0.8em] py-[0.5em] text-left align-top',
-              className,
-            )}
-            {...props}
-          />
-        ),
-        tr: ({ className, ...props }) => (
-          <tr
-            className={cn('[&:nth-child(even)_td]:bg-secondary/45', className)}
-            {...props}
-          />
-        ),
-        input: ({ type, checked, ...props }) => {
-          if (type !== 'checkbox') return <input type={type} {...props} />;
-          const index = box++;
-          return (
-            <Checkbox
-              checked={checked ?? false}
-              disabled={disabled}
-              onCheckedChange={() => onToggleTask(index)}
-              className="mr-2 inline-flex size-[18px] align-[-4px]"
-              aria-label={checked ? 'Mark todo open' : 'Mark todo done'}
-            />
-          );
-        },
-      }}
-    >
-      {text}
-    </ReactMarkdown>
-  );
-}
 
 function weekRangeLabel(weekStart: string) {
   const weekEnd = shiftDay(weekStart, 6);
@@ -281,20 +90,8 @@ export function WeeklyNotes({
     setSaveError('');
   }
 
-  function toggleTaskAt(index: number) {
-    let seen = -1;
-    setDraft((current) =>
-      current
-        .split('\n')
-        .map((line) => {
-          const match = TASK_ITEM_RE.exec(line);
-          if (!match) return line;
-          seen += 1;
-          if (seen !== index) return line;
-          return `${match[1]}[${match[2].toLowerCase() === 'x' ? ' ' : 'x'}]${match[3]}`;
-        })
-        .join('\n'),
-    );
+  function toggleTaskAt(line: number) {
+    setDraft((current) => toggleMarkdownTask(current, line));
   }
 
   async function save() {
@@ -450,7 +247,7 @@ export function WeeklyNotes({
                   className="min-h-full text-sm leading-7 text-foreground [overflow-wrap:anywhere] [&>*:first-child]:mt-0 [&>*:last-child]:mb-0"
                 >
                   {draft.trim() ? (
-                    <NotePreview
+                    <MarkdownPreview
                       text={draft}
                       onToggleTask={toggleTaskAt}
                       disabled={saving}

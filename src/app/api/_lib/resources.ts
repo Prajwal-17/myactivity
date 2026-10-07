@@ -1,3 +1,6 @@
+import type { Database } from '@/db';
+import { and, asc, eq, max, or } from 'drizzle-orm';
+import { attachments, projects, tasks, weeklyNotes } from '@/db/schema';
 import type { TaskResource, WeeklyNote } from '@/src/types';
 import { ApiError } from './http';
 
@@ -11,7 +14,7 @@ export type ProjectResource = {
   updatedAt: string;
 };
 
-export type AttachmentResource = {
+type AttachmentResource = {
   id: string;
   fileName: string;
   contentType: string;
@@ -21,166 +24,161 @@ export type AttachmentResource = {
 
 export type AttachmentRecord = AttachmentResource & { objectKey: string };
 
-export type TaskDbRow = Omit<TaskResource, 'position'> & {
-  position: number | string;
+const taskSelection = {
+  id: tasks.id,
+  title: tasks.title,
+  notes: tasks.notes,
+  projectId: tasks.projectId,
+  parentId: tasks.parentId,
+  date: tasks.dueDate,
+  time: tasks.dueTime,
+  completedAt: tasks.completedAt,
+  position: tasks.position,
+  createdAt: tasks.createdAt,
+  updatedAt: tasks.updatedAt,
 };
 
-export const TASK_COLUMNS =
-  'id, title, notes, project_id AS projectId, parent_id AS parentId, ' +
-  'due_date AS date, due_time AS time, completed_at AS completedAt, ' +
-  'position, created_at AS createdAt, updated_at AS updatedAt';
-
-export const PROJECT_COLUMNS =
-  'id, name, color, archived, position, created_at AS createdAt, updated_at AS updatedAt';
-
-export function taskResource(row: TaskDbRow): TaskResource {
-  return { ...row, position: Number(row.position) };
-}
-
-export function projectResource(
-  row: Omit<ProjectResource, 'archived' | 'position'> & {
-    archived: number | boolean;
-    position: number | string;
-  },
-): ProjectResource {
-  return {
-    ...row,
-    archived: Boolean(row.archived),
-    position: Number(row.position),
-  };
-}
+const projectSelection = {
+  id: projects.id,
+  name: projects.name,
+  color: projects.color,
+  archived: projects.archived,
+  position: projects.position,
+  createdAt: projects.createdAt,
+  updatedAt: projects.updatedAt,
+};
 
 export async function findTask(
-  db: D1Database,
+  db: Database,
   userId: string,
   taskId: string,
 ): Promise<TaskResource | null> {
-  const row = await db
-    .prepare(
-      'SELECT ' + TASK_COLUMNS + ' FROM tasks WHERE user_id = ? AND id = ?',
-    )
-    .bind(userId, taskId)
-    .first<TaskDbRow>();
-  return row ? taskResource(row) : null;
+  return (
+    (await db
+      .select(taskSelection)
+      .from(tasks)
+      .where(and(eq(tasks.userId, userId), eq(tasks.id, taskId)))
+      .get()) ?? null
+  );
 }
 
 export async function listTaskAttachments(
-  db: D1Database,
+  db: Database,
   userId: string,
   taskId: string,
 ) {
-  const result = await db
-    .prepare(
-      'SELECT id, file_name AS fileName, content_type AS contentType, size, created_at AS createdAt FROM attachments WHERE user_id = ? AND task_id = ? ORDER BY created_at, id',
-    )
-    .bind(userId, taskId)
-    .all<AttachmentResource>();
-  return result.results;
+  return db
+    .select({
+      id: attachments.id,
+      fileName: attachments.fileName,
+      contentType: attachments.contentType,
+      size: attachments.size,
+      createdAt: attachments.createdAt,
+    })
+    .from(attachments)
+    .where(and(eq(attachments.userId, userId), eq(attachments.taskId, taskId)))
+    .orderBy(asc(attachments.createdAt), asc(attachments.id));
 }
 
 export async function findAttachment(
-  db: D1Database,
+  db: Database,
   userId: string,
   id: string,
 ): Promise<AttachmentRecord | null> {
-  return db
-    .prepare(
-      'SELECT id, object_key AS objectKey, file_name AS fileName, content_type AS contentType, size, created_at AS createdAt FROM attachments WHERE user_id = ? AND id = ?',
-    )
-    .bind(userId, id)
-    .first<AttachmentRecord>();
+  return (
+    (await db
+      .select({
+        id: attachments.id,
+        objectKey: attachments.objectKey,
+        fileName: attachments.fileName,
+        contentType: attachments.contentType,
+        size: attachments.size,
+        createdAt: attachments.createdAt,
+      })
+      .from(attachments)
+      .where(and(eq(attachments.userId, userId), eq(attachments.id, id)))
+      .get()) ?? null
+  );
 }
 
 export async function createAttachment(
-  db: D1Database,
+  db: Database,
   userId: string,
   taskId: string,
   attachment: AttachmentRecord,
 ) {
-  await db
-    .prepare(
-      'INSERT INTO attachments (id, user_id, task_id, object_key, file_name, content_type, size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    )
-    .bind(
-      attachment.id,
-      userId,
-      taskId,
-      attachment.objectKey,
-      attachment.fileName,
-      attachment.contentType,
-      attachment.size,
-      attachment.createdAt,
-    )
-    .run();
+  await db.insert(attachments).values({
+    id: attachment.id,
+    userId,
+    taskId,
+    objectKey: attachment.objectKey,
+    fileName: attachment.fileName,
+    contentType: attachment.contentType,
+    size: attachment.size,
+    createdAt: attachment.createdAt,
+  });
   return attachment;
 }
 
 export async function deleteAttachment(
-  db: D1Database,
+  db: Database,
   userId: string,
   id: string,
 ) {
   const result = await db
-    .prepare('DELETE FROM attachments WHERE user_id = ? AND id = ?')
-    .bind(userId, id)
+    .delete(attachments)
+    .where(and(eq(attachments.userId, userId), eq(attachments.id, id)))
     .run();
   return result.meta.changes === 1;
 }
 
 export async function listTasks(
-  db: D1Database,
+  db: Database,
   userId: string,
   projectId: string | null,
 ) {
   if (projectId && !(await findProject(db, userId, projectId)))
     throw new ApiError(404, 'Project not found.');
-  const query = projectId
-    ? 'SELECT ' +
-      TASK_COLUMNS +
-      ' FROM tasks WHERE user_id = ? AND project_id = ? ORDER BY parent_id, position, created_at'
-    : 'SELECT ' +
-      TASK_COLUMNS +
-      ' FROM tasks WHERE user_id = ? ORDER BY parent_id, position, created_at';
-  const statement = db.prepare(query);
-  const result = await (
-    projectId ? statement.bind(userId, projectId) : statement.bind(userId)
-  ).all<TaskDbRow>();
-  return result.results.map(taskResource);
+
+  const where = projectId
+    ? and(eq(tasks.userId, userId), eq(tasks.projectId, projectId))
+    : eq(tasks.userId, userId);
+
+  return db
+    .select(taskSelection)
+    .from(tasks)
+    .where(where)
+    .orderBy(asc(tasks.parentId), asc(tasks.position), asc(tasks.createdAt));
 }
 
 export async function createTask(
-  db: D1Database,
+  db: Database,
   userId: string,
   task: Omit<TaskResource, 'createdAt' | 'updatedAt'>,
 ) {
   await validateTaskRelations(db, userId, task);
   const now = nowIso();
-  await db
-    .prepare(
-      'INSERT INTO tasks (id, user_id, project_id, parent_id, title, notes, due_date, due_time, completed_at, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
-    )
-    .bind(
-      task.id,
-      userId,
-      task.projectId,
-      task.parentId,
-      task.title,
-      task.notes,
-      task.date,
-      task.time,
-      task.completedAt,
-      task.position,
-      now,
-      now,
-    )
-    .run();
+  await db.insert(tasks).values({
+    id: task.id,
+    userId,
+    projectId: task.projectId,
+    parentId: task.parentId,
+    title: task.title,
+    notes: task.notes,
+    dueDate: task.date,
+    dueTime: task.time,
+    completedAt: task.completedAt,
+    position: task.position,
+    createdAt: now,
+    updatedAt: now,
+  });
   const saved = await findTask(db, userId, task.id);
   if (!saved) throw new ApiError(500, 'Task could not be saved.');
   return saved;
 }
 
 export async function updateTask(
-  db: D1Database,
+  db: Database,
   userId: string,
   id: string,
   task: Omit<TaskResource, 'id' | 'createdAt' | 'updatedAt'>,
@@ -193,83 +191,82 @@ export async function updateTask(
     current.projectId !== task.projectId
   )
     await validateTaskRelations(db, userId, { id, ...task });
+
   const now = nowIso();
-  const columns = [
-    ['projectId', 'project_id', task.projectId],
-    ['parentId', 'parent_id', task.parentId],
-    ['title', 'title', task.title],
-    ['notes', 'notes', task.notes],
-    ['date', 'due_date', task.date],
-    ['time', 'due_time', task.time],
-    ['completedAt', 'completed_at', task.completedAt],
-    ['position', 'position', task.position],
-  ] as const;
-  const fields = columns.filter(
-    ([name]) => !options.fields || options.fields.includes(name),
-  );
+  const shouldUpdate = (field: string) =>
+    !options.fields || options.fields.includes(field);
+  const fields: Partial<typeof tasks.$inferInsert> = { updatedAt: now };
+  if (shouldUpdate('projectId')) fields.projectId = task.projectId;
+  if (shouldUpdate('parentId')) fields.parentId = task.parentId;
+  if (shouldUpdate('title')) fields.title = task.title;
+  if (shouldUpdate('notes')) fields.notes = task.notes;
+  if (shouldUpdate('date')) fields.dueDate = task.date;
+  if (shouldUpdate('time')) fields.dueTime = task.time;
+  if (shouldUpdate('completedAt')) fields.completedAt = task.completedAt;
+  if (shouldUpdate('position')) fields.position = task.position;
+
   const update = db
-    .prepare(
-      'UPDATE tasks SET ' +
-        [...fields.map(([, column]) => column + ' = ?'), 'updated_at = ?'].join(
-          ', ',
-        ) +
-        ' WHERE user_id = ? AND id = ?',
-    )
-    .bind(...fields.map(([, , value]) => value), now, userId, id);
+    .update(tasks)
+    .set(fields)
+    .where(and(eq(tasks.userId, userId), eq(tasks.id, id)));
+
   if (current.parentId === null && task.parentId !== null) {
     const moveChildren = db
-      .prepare(
-        'UPDATE tasks SET project_id = ?, parent_id = ?, updated_at = ? WHERE user_id = ? AND parent_id = ?',
-      )
-      .bind(task.projectId, task.parentId, now, userId, id);
+      .update(tasks)
+      .set({
+        projectId: task.projectId,
+        parentId: task.parentId,
+        updatedAt: now,
+      })
+      .where(and(eq(tasks.userId, userId), eq(tasks.parentId, id)));
     await db.batch([moveChildren, update]);
   } else if (
     current.parentId === null &&
     current.projectId !== task.projectId
   ) {
     const moveChildren = db
-      .prepare(
-        'UPDATE tasks SET project_id = ?, updated_at = ? WHERE user_id = ? AND parent_id = ?',
-      )
-      .bind(task.projectId, now, userId, id);
+      .update(tasks)
+      .set({ projectId: task.projectId, updatedAt: now })
+      .where(and(eq(tasks.userId, userId), eq(tasks.parentId, id)));
     await db.batch([moveChildren, update]);
   } else {
-    await update.run();
+    await update;
   }
+
   const saved = await findTask(db, userId, id);
   if (!saved) throw new ApiError(500, 'Task could not be saved.');
   return saved;
 }
 
-export async function deleteTask(db: D1Database, userId: string, id: string) {
-  const task = await db
-    .prepare('SELECT id FROM tasks WHERE user_id = ? AND id = ?')
-    .bind(userId, id)
-    .first<{ id: string }>();
-  if (!task) return false;
-  await db
-    .prepare('DELETE FROM tasks WHERE user_id = ? AND id = ?')
-    .bind(userId, id)
+export async function deleteTask(db: Database, userId: string, id: string) {
+  const result = await db
+    .delete(tasks)
+    .where(and(eq(tasks.userId, userId), eq(tasks.id, id)))
     .run();
-  return true;
+  return result.meta.changes === 1;
 }
 
 export async function attachmentKeysForTaskTree(
-  db: D1Database,
+  db: Database,
   userId: string,
   taskId: string,
 ) {
-  const result = await db
-    .prepare(
-      'SELECT attachments.object_key AS objectKey FROM attachments INNER JOIN tasks ON tasks.id = attachments.task_id WHERE attachments.user_id = ? AND tasks.user_id = ? AND (tasks.id = ? OR tasks.parent_id = ?)',
-    )
-    .bind(userId, userId, taskId, taskId)
-    .all<{ objectKey: string }>();
-  return result.results.map((row) => row.objectKey);
+  const rows = await db
+    .select({ objectKey: attachments.objectKey })
+    .from(attachments)
+    .innerJoin(tasks, eq(tasks.id, attachments.taskId))
+    .where(
+      and(
+        eq(attachments.userId, userId),
+        eq(tasks.userId, userId),
+        or(eq(tasks.id, taskId), eq(tasks.parentId, taskId)),
+      ),
+    );
+  return rows.map((row) => row.objectKey);
 }
 
 async function validateTaskRelations(
-  db: D1Database,
+  db: Database,
   userId: string,
   task: Pick<TaskResource, 'id' | 'projectId' | 'parentId'>,
 ) {
@@ -278,16 +275,16 @@ async function validateTaskRelations(
   if (!task.parentId) return;
   if (task.parentId === task.id)
     throw new ApiError(400, 'A task cannot be its own parent.');
+
   const parent = await db
-    .prepare(
-      'SELECT id, parent_id AS parentId, project_id AS projectId FROM tasks WHERE user_id = ? AND id = ?',
-    )
-    .bind(userId, task.parentId)
-    .first<{
-      id: string;
-      parentId: string | null;
-      projectId: string | null;
-    }>();
+    .select({
+      id: tasks.id,
+      parentId: tasks.parentId,
+      projectId: tasks.projectId,
+    })
+    .from(tasks)
+    .where(and(eq(tasks.userId, userId), eq(tasks.id, task.parentId)))
+    .get();
   if (!parent || parent.parentId)
     throw new ApiError(400, 'Choose a top-level task as the parent.');
   if (parent.projectId !== task.projectId)
@@ -295,40 +292,29 @@ async function validateTaskRelations(
 }
 
 export async function findProject(
-  db: D1Database,
+  db: Database,
   userId: string,
   projectId: string,
 ): Promise<ProjectResource | null> {
-  const row = await db
-    .prepare(
-      'SELECT ' +
-        PROJECT_COLUMNS +
-        ' FROM projects WHERE user_id = ? AND id = ?',
-    )
-    .bind(userId, projectId)
-    .first<
-      Omit<ProjectResource, 'archived' | 'position'> & {
-        archived: number | boolean;
-        position: number | string;
-      }
-    >();
-  return row ? projectResource(row) : null;
+  return (
+    (await db
+      .select(projectSelection)
+      .from(projects)
+      .where(and(eq(projects.userId, userId), eq(projects.id, projectId)))
+      .get()) ?? null
+  );
 }
 
-export async function listProjects(db: D1Database, userId: string) {
-  const result = await db
-    .prepare(
-      'SELECT ' +
-        PROJECT_COLUMNS +
-        ' FROM projects WHERE user_id = ? ORDER BY position, created_at',
-    )
-    .bind(userId)
-    .all<Parameters<typeof projectResource>[0]>();
-  return result.results.map(projectResource);
+export async function listProjects(db: Database, userId: string) {
+  return db
+    .select(projectSelection)
+    .from(projects)
+    .where(eq(projects.userId, userId))
+    .orderBy(asc(projects.position), asc(projects.createdAt));
 }
 
 export async function createProject(
-  db: D1Database,
+  db: Database,
   userId: string,
   project: {
     id: string;
@@ -338,40 +324,33 @@ export async function createProject(
     position?: number;
   },
 ) {
-  const position =
-    project.position ??
-    (
-      await db
-        .prepare(
-          'SELECT COALESCE(MAX(position), -1) + 1 AS position FROM projects WHERE user_id = ?',
-        )
-        .bind(userId)
-        .first<{ position: number }>()
-    )?.position ??
-    0;
+  let position = project.position;
+  if (position === undefined) {
+    const maxPosition = await db
+      .select({ position: max(projects.position) })
+      .from(projects)
+      .where(eq(projects.userId, userId))
+      .get();
+    position = (maxPosition?.position ?? -1) + 1;
+  }
   const now = nowIso();
-  await db
-    .prepare(
-      'INSERT INTO projects (id, user_id, name, color, archived, position, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    )
-    .bind(
-      project.id,
-      userId,
-      project.name,
-      project.color,
-      Number(project.archived ?? false),
-      position,
-      now,
-      now,
-    )
-    .run();
+  await db.insert(projects).values({
+    id: project.id,
+    userId,
+    name: project.name,
+    color: project.color,
+    archived: project.archived ?? false,
+    position,
+    createdAt: now,
+    updatedAt: now,
+  });
   const saved = await findProject(db, userId, project.id);
   if (!saved) throw new ApiError(500, 'Project could not be saved.');
   return saved;
 }
 
 export async function updateProject(
-  db: D1Database,
+  db: Database,
   userId: string,
   id: string,
   project: {
@@ -384,30 +363,22 @@ export async function updateProject(
   const current = await findProject(db, userId, id);
   if (!current) return null;
   await db
-    .prepare(
-      'UPDATE projects SET name = ?, color = ?, archived = ?, position = ?, updated_at = ? WHERE user_id = ? AND id = ?',
-    )
-    .bind(
-      project.name,
-      project.color,
-      Number(project.archived ?? false),
-      project.position ?? current.position,
-      nowIso(),
-      userId,
-      id,
-    )
-    .run();
+    .update(projects)
+    .set({
+      name: project.name,
+      color: project.color,
+      archived: project.archived ?? false,
+      position: project.position ?? current.position,
+      updatedAt: nowIso(),
+    })
+    .where(and(eq(projects.userId, userId), eq(projects.id, id)));
   return findProject(db, userId, id);
 }
 
-export async function deleteProject(
-  db: D1Database,
-  userId: string,
-  id: string,
-) {
+export async function deleteProject(db: Database, userId: string, id: string) {
   const result = await db
-    .prepare('DELETE FROM projects WHERE user_id = ? AND id = ?')
-    .bind(userId, id)
+    .delete(projects)
+    .where(and(eq(projects.userId, userId), eq(projects.id, id)))
     .run();
   return result.meta.changes === 1;
 }
@@ -417,21 +388,27 @@ export function nowIso() {
 }
 
 export async function findWeeklyNote(
-  db: D1Database,
+  db: Database,
   userId: string,
   weekStart: string,
 ): Promise<WeeklyNote> {
   const note = await db
-    .prepare(
-      'SELECT week_start AS weekStart, plan, review, updated_at AS updatedAt FROM weekly_notes WHERE user_id = ? AND week_start = ?',
+    .select({
+      weekStart: weeklyNotes.weekStart,
+      plan: weeklyNotes.plan,
+      review: weeklyNotes.review,
+      updatedAt: weeklyNotes.updatedAt,
+    })
+    .from(weeklyNotes)
+    .where(
+      and(eq(weeklyNotes.userId, userId), eq(weeklyNotes.weekStart, weekStart)),
     )
-    .bind(userId, weekStart)
-    .first<WeeklyNote>();
+    .get();
   return note ?? { weekStart, plan: '', review: '', updatedAt: null };
 }
 
 export async function updateWeeklyNote(
-  db: D1Database,
+  db: Database,
   userId: string,
   weekStart: string,
   patch: { plan?: string; review?: string },
@@ -439,14 +416,17 @@ export async function updateWeeklyNote(
   const now = nowIso();
   const plan = patch.plan ?? '';
   const review = patch.review ?? '';
-  const update = patch.plan !== undefined ? 'plan' : 'review';
+  const set =
+    patch.plan !== undefined
+      ? { plan, updatedAt: now }
+      : { review, updatedAt: now };
+
   await db
-    .prepare(
-      `INSERT INTO weekly_notes (user_id, week_start, plan, review, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?)
-       ON CONFLICT(user_id, week_start) DO UPDATE SET ${update} = excluded.${update}, updated_at = excluded.updated_at`,
-    )
-    .bind(userId, weekStart, plan, review, now, now)
-    .run();
+    .insert(weeklyNotes)
+    .values({ userId, weekStart, plan, review, createdAt: now, updatedAt: now })
+    .onConflictDoUpdate({
+      target: [weeklyNotes.userId, weeklyNotes.weekStart],
+      set,
+    });
   return findWeeklyNote(db, userId, weekStart);
 }

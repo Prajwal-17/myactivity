@@ -8,7 +8,6 @@ import {
 import {
   calendarDate,
   calendarDayKey,
-  dateLabel,
   dayKey,
   shiftDay,
   weekStart,
@@ -29,6 +28,7 @@ import { Calendar } from './ui/calendar';
 import { Popover, PopoverAnchor, PopoverContent } from './ui/popover';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from './ui/sheet';
 import { TimePicker } from './TimePicker';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 const mobileQuery = '(max-width: 760px)';
 function subscribeMobile(listener: () => void) {
@@ -161,7 +161,7 @@ function SchedulePanel({
   }
   const content = (
     <>
-      <header className="flex shrink-0 items-center gap-3 px-4 py-3 max-[760px]:px-5 max-[760px]:pt-4">
+      <header className="flex shrink-0 items-center gap-3 px-3 py-2 max-[760px]:px-4 max-[760px]:pt-3">
         <div className="min-w-0 flex-1">
           {mobile ? (
             <SheetTitle className="text-sm font-semibold">
@@ -170,24 +170,10 @@ function SchedulePanel({
           ) : (
             <h2 className="text-sm font-semibold">Schedule task</h2>
           )}
-          {mobile ? (
-            <SheetDescription
-              role={error ? 'alert' : undefined}
-              className={`mt-0.5 truncate text-xs ${error ? 'text-destructive-foreground' : 'text-muted-foreground'}`}
-            >
-              {error
-                ? 'Save failed. Your selection is kept—try again.'
-                : task.title}
+          {mobile && (
+            <SheetDescription className="sr-only">
+              Choose a date and time for this task.
             </SheetDescription>
-          ) : (
-            <p
-              role={error ? 'alert' : undefined}
-              className={`mt-0.5 truncate text-xs ${error ? 'text-destructive-foreground' : 'text-muted-foreground'}`}
-            >
-              {error
-                ? 'Save failed. Your selection is kept—try again.'
-                : task.title}
-            </p>
           )}
         </div>
         <Button
@@ -206,34 +192,32 @@ function SchedulePanel({
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
         inert={saving}
       >
-        <div className="grid grid-cols-[136px_minmax(0,1fr)] border-y border-border max-[760px]:grid-cols-1">
+        <div className="border-y border-border">
           <fieldset
             aria-label="Quick dates"
-            className="flex flex-col gap-1 bg-secondary/30 p-2 max-[760px]:flex-row max-[760px]:gap-2 max-[760px]:bg-transparent max-[760px]:px-5 max-[760px]:pt-3 max-[760px]:pb-0"
+            className="flex items-center justify-center gap-2 px-3 pt-2"
           >
             {shortcuts.map(({ label, value, icon: Icon }) => (
-              <Button
-                key={label}
-                type="button"
-                variant="ghost"
-                aria-pressed={date === value}
-                onClick={() => chooseDate(value)}
-                className={`h-10 justify-start gap-2 rounded-md px-2 text-xs font-normal max-[760px]:h-9 max-[760px]:flex-1 max-[760px]:justify-center max-[760px]:px-1 ${date === value ? 'bg-primary-soft text-primary-text hover:bg-primary-soft' : 'text-muted-foreground hover:text-foreground'}`}
-              >
-                <Icon className="size-4 max-[380px]:hidden" />
-                {label}
-              </Button>
+              <Tooltip key={label}>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label={label}
+                    title={label}
+                    aria-pressed={date === value}
+                    onClick={() => chooseDate(value)}
+                    className={`size-8 rounded-md max-[760px]:size-10 ${date === value ? 'bg-primary-soft text-primary-text hover:bg-primary-soft' : 'text-muted-foreground hover:text-foreground'}`}
+                  >
+                    <Icon className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{label}</TooltipContent>
+              </Tooltip>
             ))}
-            <div className="mt-auto px-2 pb-2 pt-6 max-[760px]:hidden">
-              <span className="text-[11px] text-muted-foreground">
-                Selected date
-              </span>
-              <p className="mt-1 text-xs font-medium">
-                {date ? dateLabel(date) : 'Not scheduled'}
-              </p>
-            </div>
           </fieldset>
-          <div className="min-w-0 border-l border-border max-[760px]:border-l-0">
+          <div className="min-w-0">
             <Calendar
               mode="single"
               weekStartsOn={1}
@@ -243,7 +227,7 @@ function SchedulePanel({
               onMonthChange={setMonth}
               onSelect={(next) => next && chooseDate(calendarDayKey(next))}
               today={calendarDate(today)}
-              className="mx-auto bg-transparent p-3 [--cell-size:32px] max-[760px]:[--cell-size:36px] max-[350px]:[--cell-size:32px]"
+              className="mx-auto bg-transparent p-2 [--cell-size:32px] max-[760px]:[--cell-size:36px] max-[350px]:[--cell-size:32px]"
               classNames={{
                 month: 'flex w-full flex-col gap-2',
                 week: 'mt-0.5 flex w-full',
@@ -253,7 +237,7 @@ function SchedulePanel({
             />
           </div>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 max-[760px]:px-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 max-[760px]:px-4">
           <span className="flex items-center gap-2 text-xs text-muted-foreground">
             <Clock className="size-4" />
             Time
@@ -261,7 +245,15 @@ function SchedulePanel({
           <TimePicker value={time} onChange={setTime} disabled={!date} />
         </div>
       </div>
-      <footer className="flex shrink-0 items-center gap-2 border-t border-border bg-secondary/30 px-4 py-3 max-[760px]:px-5 max-[760px]:pb-[max(12px,env(safe-area-inset-bottom))]">
+      {error && (
+        <p
+          role="alert"
+          className="px-3 pb-2 text-xs text-destructive-foreground"
+        >
+          Save failed. Your selection is kept—try again.
+        </p>
+      )}
+      <footer className="flex shrink-0 items-center gap-2 border-t border-border bg-secondary/30 px-3 py-2 max-[760px]:px-4 max-[760px]:pb-[max(12px,env(safe-area-inset-bottom))]">
         <Button
           type="button"
           variant="ghost"
@@ -315,7 +307,7 @@ function SchedulePanel({
         align="center"
         sideOffset={10}
         collisionPadding={12}
-        className="flex max-h-[min(600px,var(--radix-popover-content-available-height))] w-[432px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl p-0"
+        className="flex max-h-[min(600px,var(--radix-popover-content-available-height))] w-[320px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl p-0"
         aria-label={`Schedule ${task.title}`}
       >
         {content}

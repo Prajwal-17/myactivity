@@ -411,4 +411,6 @@ Light-mode canvas uses soft off-white #F6F6F4, with #FAFAF8 cards and popovers t
 
 ### Task scheduling picker
 
-Scheduling uses a 432px desktop popover with quick dates beside a Monday-first calendar, plus an explicit time row and fixed save footer. On mobile it becomes a full-width bottom sheet with horizontal date shortcuts and safe-area padding. Today, Tomorrow, and This Sunday describe exact dates; Remove date clears time too. The panel is hosted independently of its task row, preserving the draft when an optimistic move removes that row or a save fails. Date badges also open scheduling.
+Scheduling uses a compact 320px desktop popover with three tooltip-labeled date icons above a Monday-first calendar, plus an explicit time row and fixed save footer. On mobile it becomes a full-width bottom sheet with horizontal date shortcuts and safe-area padding. Today, Tomorrow, and This Sunday describe exact dates; Remove date clears time too. The panel is hosted independently of its task row, preserving the draft when an optimistic move removes that row or a save fails. Date badges also open scheduling.
+
+Task descriptions share the weekly Markdown renderer, with compact Edit/Preview icons and interactive task lists that update the draft. Task rows show a small paperclip and attachment count. The editor keeps image thumbnails (capped at 180px wide) and document rows with preview, download, and delete actions. Shift-clicking a task delete action skips confirmation and retains Undo.

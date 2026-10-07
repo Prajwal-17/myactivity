@@ -271,14 +271,28 @@ try {
     const { page, state, errors, context } = await fixture(width, height);
     await openEditor(page);
     await page
-      .getByRole('button', { name: 'Task actions', exact: true })
-      .click();
-    await page
-      .getByRole('menuitem', { name: 'Delete task', exact: true })
+      .getByRole('button', { name: 'Delete task', exact: true })
       .click();
     await page.getByRole('alertdialog').waitFor();
     await page.getByRole('button', { name: 'Keep task', exact: true }).click();
     await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
+    const markdown = '- [ ] First todo\n- [x] Finished todo';
+    await page.getByLabel('Notes', { exact: true }).fill(markdown);
+    await page
+      .getByRole('button', { name: 'Preview description', exact: true })
+      .click();
+    await page
+      .getByLabel('Description preview', { exact: true })
+      .getByRole('checkbox', { name: 'Mark todo done', exact: true })
+      .click();
+    await page
+      .getByRole('button', { name: 'Edit description', exact: true })
+      .click();
+    assert.equal(
+      await page.getByLabel('Notes', { exact: true }).inputValue(),
+      markdown.replace('- [ ] First', '- [x] First'),
+    );
+    await page.getByLabel('Notes', { exact: true }).fill('');
     const initial = await geometry(page, width, height);
     if (width <= 760) assert(initial.top > 0, 'Mobile must open as a drawer');
     await page.screenshot({
