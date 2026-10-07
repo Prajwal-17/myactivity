@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
+import type { Page } from 'playwright';
 
-export async function checkPalette(page) {
+export async function checkPalette(page: Page): Promise<Record<string, number>> {
   const ratios = await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement);
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
-    const paint = canvas.getContext('2d', { willReadFrequently: true });
-    const luminance = (value) => {
+    const paint = canvas.getContext('2d', { willReadFrequently: true })!;
+    const luminance = (value: string): number => {
       paint.fillStyle = value;
       paint.fillRect(0, 0, 1, 1);
       const rgb = [...paint.getImageData(0, 0, 1, 1).data]
@@ -17,10 +18,11 @@ export async function checkPalette(page) {
         });
       return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
     };
-    const token = (name) => style.getPropertyValue('--' + name).trim();
-    const contrast = (foreground, background) => {
-      const a = luminance(token(foreground)),
-        b = luminance(token(background));
+    const token = (name: string): string =>
+      style.getPropertyValue('--' + name).trim();
+    const contrast = (foreground: string, background: string): number => {
+      const a = luminance(token(foreground));
+      const b = luminance(token(background));
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     };
     const destructive = luminance('oklch(0.99 0 0)');
@@ -45,7 +47,7 @@ export async function checkPalette(page) {
           contrast('project-' + name, 'popover'),
         ]),
       ),
-    };
+    } as Record<string, number>;
   });
   for (const [name, ratio] of Object.entries(ratios))
     assert(
@@ -55,10 +57,13 @@ export async function checkPalette(page) {
   return ratios;
 }
 
-export async function checkAppearance(page, screenshot) {
-  const isDark = () =>
+export async function checkAppearance(
+  page: Page,
+  screenshot: (name: string) => Promise<unknown>,
+): Promise<void> {
+  const isDark = (): Promise<boolean> =>
     page.evaluate(() => document.documentElement.classList.contains('dark'));
-  const choose = async (theme) => {
+  const choose = async (theme: string): Promise<void> => {
     const targetDark = theme === 'Dark';
     if ((await isDark()) === targetDark) return;
     await page
@@ -68,7 +73,7 @@ export async function checkAppearance(page, screenshot) {
       })
       .click();
   };
-  const width = page.viewportSize().width;
+  const width = page.viewportSize()?.width ?? 1280;
   for (const label of ['Light', 'Dark']) {
     await choose(label);
     await page.waitForFunction(

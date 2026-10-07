@@ -1,11 +1,32 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
-import { checkPalette, checkAppearance } from './visual-checks.browser.mjs';
+import { chromium, type Browser } from 'playwright';
+import { checkPalette, checkAppearance } from './visual-checks.browser.ts';
 
 const stamp = '2026-10-06T10:00:00Z';
-const task = (id, title, position, extra = {}) => ({
+
+interface ResponsiveTask {
+  id: string;
+  title: string;
+  position: number;
+  notes: string;
+  projectId: string | null;
+  parentId: string | null;
+  date: string | null;
+  time: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
+  [key: string]: unknown;
+}
+
+const task = (
+  id: string,
+  title: string,
+  position: number,
+  extra: Partial<ResponsiveTask> = {},
+): ResponsiveTask => ({
   id,
   title,
   position,
@@ -20,7 +41,16 @@ const task = (id, title, position, extra = {}) => ({
   ...extra,
 });
 
-export async function checkResponsiveWorkflows(browser, baseURL) {
+interface ResponsiveWrite {
+  id: string;
+  method: string;
+  body: Record<string, unknown>;
+}
+
+export async function checkResponsiveWorkflows(
+  browser: Browser,
+  baseURL: string,
+): Promise<void> {
   await mkdir('.impeccable/review', { recursive: true });
   for (const width of [1280, 390]) {
     const context = await browser.newContext({
@@ -32,7 +62,7 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
     page.setDefaultNavigationTimeout(60000);
     page.setDefaultTimeout(10000);
     await page.clock.setFixedTime(new Date(stamp));
-    const tasks = [
+    const tasks: ResponsiveTask[] = [
       task('first', 'Review the release plan', 0, {
         date: '2026-10-06',
         time: '09:30',
@@ -63,9 +93,9 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         completedAt: '2026-10-06T08:15:00Z',
       }),
     ];
-    const writes = [],
-      gates = new Map(),
-      errors = [];
+    const writes: ResponsiveWrite[] = [];
+    const gates = new Map<string, (value: boolean) => void>();
+    const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     page.on('response', (response) => {
       if (
@@ -75,9 +105,9 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         errors.push(`${response.status()} ${response.url()}`);
     });
     await page.route('**/api/**', async (route) => {
-      const request = route.request(),
-        path = new URL(request.url()).pathname,
-        method = request.method();
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      const method = request.method();
       if (path === '/api/me')
         return route.fulfill({
           json: { user: { id: 'tester', email: 'developer@example.test' } },
@@ -112,10 +142,10 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         return route.fulfill({
           json: path.endsWith('/attachments') ? { attachments: [] } : { tasks },
         });
-      const id = path.split('/').at(-1),
-        body = request.postDataJSON();
+      const id = path.split('/').at(-1) as string;
+      const body = request.postDataJSON() as Record<string, unknown>;
       writes.push({ id, method, body });
-      const result = await new Promise((resolve) =>
+      const result = await new Promise<boolean>((resolve) =>
         gates.set(method + ':' + id, resolve),
       );
       if (!result)
@@ -130,12 +160,12 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         );
       if (method === 'PATCH')
         Object.assign(
-          tasks.find((task) => task.id === id),
+          tasks.find((task) => task.id === id)!,
           body,
         );
       return route.fulfill({ json: { ok: true } });
     });
-    const waitForGate = (key) =>
+    const waitForGate = (key: string): Promise<void> =>
       page
         .waitForFunction(() => true)
         .then(async () => {
@@ -143,11 +173,11 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
             await new Promise((resolve) => setTimeout(resolve, 20));
           assert(gates.has(key), `Missing request ${key}`);
         });
-    const screenshot = async (name) => {
+    const screenshot = async (name: string): Promise<void> => {
       await page.waitForTimeout(250);
-      return page.screenshot({ path: `.impeccable/review/${name}.png` });
+      await page.screenshot({ path: `.impeccable/review/${name}.png` });
     };
-    async function actions(title, action) {
+    async function actions(title: string, action: string): Promise<void> {
       if (width > 760 && action === 'delete') {
         await page
           .getByRole('button', { name: 'Task: ' + title, exact: true })
@@ -265,7 +295,7 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
       await waitForGate('PATCH:fourth');
       // Cancel an in-flight editor and immediately open another one. Its save state must be fresh.
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-      gates.get('DELETE:first')(false);
+      gates.get('DELETE:first')?.(false);
       await page.getByText('Simulated save failure', { exact: true }).waitFor();
       await page
         .getByRole('button', {
@@ -287,7 +317,7 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
       const fourthSaved = page.waitForResponse((response) =>
         response.url().endsWith('/api/tasks/fourth'),
       );
-      gates.get('PATCH:fourth')(true);
+      gates.get('PATCH:fourth')?.(true);
       await fourthSaved;
       assert(
         await page.locator('.task-editor-form').isVisible(),
@@ -305,6 +335,8 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
           .getByRole('navigation', { name: 'Projects', exact: true })
           .getByRole('button', { name: /Personal workspace/ })
           .boundingBox();
+        assert(source, 'Drag source must be measurable');
+        assert(destination, 'Drag destination must be measurable');
         await page.mouse.move(source.x + 30, source.y + 14);
         await page.mouse.down();
         await page.mouse.move(source.x + 50, source.y + 20, { steps: 4 });
@@ -315,7 +347,7 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         await waitForGate('PATCH:first');
         // dnd-kit suppresses clicks for 50ms after a pointer drag ends.
         await page.waitForTimeout(60);
-        assert.deepEqual(writes.at(-1).body, { projectId: 'project' });
+        assert.deepEqual(writes.at(-1)?.body, { projectId: 'project' });
         await page
           .getByRole('button', {
             name: 'Task: Polish the onboarding flow',
@@ -329,10 +361,10 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
           'Dragging another task blocked the editor',
         );
         await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-        gates.get('PATCH:first')(true);
+        gates.get('PATCH:first')?.(true);
       }
-      gates.get('DELETE:second')(true);
-      gates.get('PATCH:third')(true);
+      gates.get('DELETE:second')?.(true);
+      gates.get('PATCH:third')?.(true);
       await page
         .getByRole('status')
         .filter({ hasText: 'Saving' })
@@ -342,15 +374,15 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         width > 760 ? 5 : 4,
         'Ordinary edits generated unrelated position writes',
       );
-      assert.deepEqual(writes.find((write) => write.id === 'fourth').body, {
+      assert.deepEqual(writes.find((write) => write.id === 'fourth')?.body, {
         notes: 'Keep this edit when an unrelated deletion fails.',
       });
       assert.equal(
-        tasks.find((task) => task.id === 'fourth').notes,
+        tasks.find((task) => task.id === 'fourth')?.notes,
         'Keep this edit when an unrelated deletion fails.',
       );
       assert(!tasks.some((task) => task.id === 'second'));
-      assert(tasks.find((task) => task.id === 'third').completedAt);
+      assert(tasks.find((task) => task.id === 'third')?.completedAt);
       if (width > 760)
         await page
           .getByRole('navigation', { name: 'Projects', exact: true })
@@ -424,7 +456,7 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
       );
       assert.equal(await tuesday.locator('[data-today-dot]').count(), 0);
       assert.match(
-        await weekList.getByRole('heading', { level: 2 }).innerText(),
+        (await weekList.getByRole('heading', { level: 2 }).innerText()) ?? '',
         /^Tasks\s+4$/,
       );
       assert.equal(await page.locator('.upcoming-editorial-header').count(), 0);
@@ -496,7 +528,7 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
       });
       await completedWeek.click();
       await waitForGate('PATCH:completed-week');
-      gates.get('PATCH:completed-week')(true);
+      gates.get('PATCH:completed-week')?.(true);
       gates.delete('PATCH:completed-week');
       await weekList
         .getByRole('checkbox', {
@@ -505,7 +537,7 @@ export async function checkResponsiveWorkflows(browser, baseURL) {
         })
         .click();
       await waitForGate('PATCH:completed-week');
-      gates.get('PATCH:completed-week')(true);
+      gates.get('PATCH:completed-week')?.(true);
       if (width > 760)
         await weekNavigator
           .getByRole('button', { name: 'Next week', exact: true })

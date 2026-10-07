@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
+
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE_PATH,
 });
@@ -13,7 +14,7 @@ try {
     [390, 'light', 200],
     [1280, 'light', 401],
     [390, 'dark', 503],
-  ]) {
+  ] as Array<[number, string, number]>) {
     const context = await browser.newContext({
       viewport: { width, height: 850 },
       serviceWorkers: 'block',
@@ -21,14 +22,14 @@ try {
     const page = await context.newPage();
     await page.addInitScript((theme) => {
       localStorage.setItem('todo-theme', theme);
-      window.authFlashed = false;
+      (window as unknown as Record<string, unknown>).authFlashed = false;
       new MutationObserver(() => {
-        if (document.body?.textContent.includes('Continue with Google'))
-          window.authFlashed = true;
+        if (document.body?.textContent?.includes('Continue with Google'))
+          (window as unknown as Record<string, unknown>).authFlashed = true;
       }).observe(document, { childList: true, subtree: true });
     }, theme);
-    let release;
-    const gate = new Promise((resolve) => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
       release = resolve;
     });
     await page.route('**/api/**', async (route) => {
@@ -63,7 +64,7 @@ try {
       throw new Error(`Unexpected API request ${path}`);
     });
     const response = await page.goto(base, { waitUntil: 'domcontentloaded' });
-    const html = await response.text();
+    const html = await response?.text() ?? '';
     assert(
       !html.includes('Continue with Google'),
       'SSR must not render login before checking authentication',
@@ -81,7 +82,9 @@ try {
     if (status === 200) {
       await page.getByRole('button', { name: 'More page options' }).waitFor();
       assert.equal(
-        await page.evaluate(() => window.authFlashed),
+        await page.evaluate(
+          () => (window as unknown as Record<string, unknown>).authFlashed,
+        ),
         false,
         'Authenticated startup flashed login',
       );
@@ -94,7 +97,9 @@ try {
         .getByText('Temporarily unavailable', { exact: true })
         .waitFor();
       assert.equal(
-        await page.evaluate(() => window.authFlashed),
+        await page.evaluate(
+          () => (window as unknown as Record<string, unknown>).authFlashed,
+        ),
         false,
         'Server error was shown as sign-out',
       );

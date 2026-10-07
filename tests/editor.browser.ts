@@ -1,12 +1,12 @@
-import { checkSchedule } from './schedule.browser.mjs';
-import { checkResponsiveWorkflows } from './responsive.browser.mjs';
-import { checkExtensionWorkflows } from './extension.browser.mjs';
-import { checkTaskWorkflows } from './task-workflows.browser.mjs';
+import { checkSchedule } from './schedule.browser.ts';
+import { checkResponsiveWorkflows } from './responsive.browser.ts';
+import { checkExtensionWorkflows } from './extension.browser.ts';
+import { checkTaskWorkflows } from './task-workflows.browser.ts';
 // Run against a local dev server: pnpm dev, then pnpm test:browser.
 // All API calls are intercepted. These checks never mutate a real workspace.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { chromium } from 'playwright';
+import { chromium, type BrowserContext, type Page } from 'playwright';
 
 const baseURL = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
 const output = 'outputs/editor-browser';
@@ -19,7 +19,46 @@ const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aD1sAAAAASUVORK5CYII=',
   'base64',
 );
-const task = (id, title, extra = {}) => ({
+
+interface EditorTask {
+  id: string;
+  title: string;
+  notes: string;
+  projectId: string | null;
+  parentId: string | null;
+  date: string;
+  time: string;
+  completedAt: string | null;
+  position: number;
+  createdAt: string;
+  updatedAt: string;
+  [key: string]: unknown;
+}
+
+interface EditorAttachment {
+  id: string;
+  fileName: string | null;
+  contentType: string;
+  size: number;
+  createdAt: string;
+}
+
+interface EditorState {
+  tasks: EditorTask[];
+  attachments: EditorAttachment[];
+  writes: Array<{ path: string; method: string }>;
+  weeklyNotes: Record<string, { weekStart: string; plan: string; review: string; updatedAt: string | null }>;
+  failNext: boolean;
+  [key: string]: unknown;
+}
+
+interface EditorFixtureOptions {
+  leadingTasks?: number;
+  taskTitle?: string;
+  signedOut?: boolean;
+}
+
+const task = (id: string, title: string, extra: Partial<EditorTask> = {}): EditorTask => ({
   id,
   title,
   notes: '',
@@ -34,7 +73,16 @@ const task = (id, title, extra = {}) => ({
   ...extra,
 });
 
-async function fixture(width, height, options = {}) {
+async function fixture(
+  width: number,
+  height: number,
+  options: EditorFixtureOptions = {},
+): Promise<{
+  page: Page;
+  state: EditorState;
+  errors: string[];
+  context: BrowserContext;
+}> {
   const context = await browser.newContext({
     viewport: { width, height },
     isMobile: width <= 760,
@@ -45,13 +93,13 @@ async function fixture(width, height, options = {}) {
   await page.clock.setFixedTime(new Date(stamp));
   page.setDefaultTimeout(10000);
   page.setDefaultNavigationTimeout(60000);
-  const errors = [];
+  const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
     if (message.type() === 'error' && !message.text().includes('status of 401'))
       errors.push(message.text());
   });
-  const state = {
+  const state: EditorState = {
     tasks: [
       ...Array.from({ length: options.leadingTasks || 0 }, (_, i) =>
         task('filler-' + i, 'Earlier task ' + i, { position: i }),
@@ -80,7 +128,7 @@ async function fixture(width, height, options = {}) {
     if (path === '/api/projects')
       return route.fulfill({ json: { projects: [] } });
     if (path.startsWith('/api/weeks/')) {
-      const weekStart = path.split('/').at(-1);
+      const weekStart = path.split('/').at(-1) ?? '';
       const note = state.weeklyNotes[weekStart] || {
         weekStart,
         plan: '',
@@ -113,11 +161,12 @@ async function fixture(width, height, options = {}) {
     }
     if (path.endsWith('/attachments')) {
       if (method === 'POST') {
-        const attachment = {
+        const buffer = request.postDataBuffer() ?? Buffer.alloc(0);
+        const attachment: EditorAttachment = {
           id: 'image-' + state.attachments.length,
           fileName: url.searchParams.get('filename'),
-          contentType: request.headers()['content-type'],
-          size: request.postDataBuffer().length,
+          contentType: request.headers()['content-type'] ?? '',
+          size: buffer.length,
           createdAt: stamp,
         };
         state.attachments.push(attachment);
@@ -134,7 +183,7 @@ async function fixture(width, height, options = {}) {
     if (path === '/api/tasks') {
       if (method === 'POST') {
         const created = {
-          ...request.postDataJSON(),
+          ...(request.postDataJSON() as EditorTask),
           createdAt: stamp,
           updatedAt: stamp,
         };
@@ -149,7 +198,7 @@ async function fixture(width, height, options = {}) {
         state.tasks = state.tasks.filter((t) => t.id !== id);
       else
         Object.assign(
-          state.tasks.find((t) => t.id === id),
+          state.tasks.find((t) => t.id === id)!,
           request.postDataJSON(),
         );
       return route.fulfill({
@@ -162,24 +211,43 @@ async function fixture(width, height, options = {}) {
   return { page, state, errors, context };
 }
 
-async function settled(page) {
+async function settled(page: Page): Promise<void> {
   await page.waitForTimeout(250);
 }
-async function openEditor(page, title = 'Review task details') {
+
+async function openEditor(page: Page, title = 'Review task details'): Promise<void> {
   await page
     .getByRole('button', { name: 'Task: ' + title, exact: true })
     .click();
   await page.locator('.task-editor-form').waitFor();
   await settled(page);
 }
-async function geometry(page, width, height) {
+
+interface EditorGeometry {
+  width: number;
+  top: number;
+  bottom: number;
+  footerTop: number;
+  footerBottom: number;
+  scrollWidth: number;
+  clientWidth: number;
+  fields: Array<{ background: string; clientHeight: number; scrollHeight: number }>;
+}
+
+async function geometry(
+  page: Page,
+  width: number,
+  height: number,
+): Promise<EditorGeometry> {
   const result = await page.locator('.task-editor-form').evaluate((form) => {
-    const dialog = form.closest('[role=dialog]');
+    const dialog = (form as HTMLElement).closest('[role=dialog]')!;
     const rect = dialog.getBoundingClientRect();
-    const footer = form
-      .querySelector('.task-editor-actions')
+    const footer = (form as HTMLElement)
+      .querySelector('.task-editor-actions')!
       .getBoundingClientRect();
-    const scroll = form.querySelector('.task-editor-scroll');
+    const scroll = (form as HTMLElement).querySelector(
+      '.task-editor-scroll',
+    )!;
     return {
       width: rect.width,
       top: rect.top,
@@ -188,13 +256,13 @@ async function geometry(page, width, height) {
       footerBottom: footer.bottom,
       scrollWidth: scroll.scrollWidth,
       clientWidth: scroll.clientWidth,
-      fields: [...form.querySelectorAll('input:not([type=file]),textarea')].map(
-        (el) => ({
-          background: getComputedStyle(el).backgroundColor,
-          clientHeight: el.clientHeight,
-          scrollHeight: el.scrollHeight,
-        }),
-      ),
+      fields: [
+        ...(form as HTMLElement).querySelectorAll('input:not([type=file]),textarea'),
+      ].map((el) => ({
+        background: getComputedStyle(el as Element).backgroundColor,
+        clientHeight: (el as HTMLElement).clientHeight,
+        scrollHeight: (el as HTMLElement).scrollHeight,
+      })),
     };
   });
   assert(
@@ -227,12 +295,14 @@ async function geometry(page, width, height) {
   }
   return result;
 }
-async function touchDrag(page, delta) {
+
+async function touchDrag(page: Page, delta: number): Promise<void> {
   const handle = page.locator('.task-mobile-drawer > div').first();
   const rect = await handle.boundingBox();
+  assert(rect, 'Drawer handle must be measurable');
   const cdp = await page.context().newCDPSession(page);
-  const x = rect.x + rect.width / 2,
-    y = rect.y + rect.height / 2;
+  const x = rect.x + rect.width / 2;
+  const y = rect.y + rect.height / 2;
   await cdp.send('Input.dispatchTouchEvent', {
     type: 'touchStart',
     touchPoints: [{ x, y }],
@@ -372,7 +442,7 @@ try {
       .getByRole('button', { name: 'Save changes', exact: true })
       .click();
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
-    assert.equal(state.tasks.find((t) => t.id === 'review').notes, longNotes);
+    assert.equal(state.tasks.find((t) => t.id === 'review')?.notes, longNotes);
     assert(
       state.tasks.some(
         (t) =>
@@ -380,7 +450,7 @@ try {
       ),
     );
     await page.reload();
-    await openEditor(page, state.tasks.find((t) => t.id === 'review').title);
+    await openEditor(page, state.tasks.find((t) => t.id === 'review')?.title);
     assert.equal(
       await page.getByLabel('Notes', { exact: true }).inputValue(),
       longNotes,

@@ -2,13 +2,34 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
-import { checkPalette } from './visual-checks.browser.mjs';
+import { checkPalette } from './visual-checks.browser.ts';
 
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE_PATH,
 });
 const stamp = '2026-10-07T09:00:00Z';
 await mkdir('outputs/week-browser', { recursive: true });
+
+interface WeekTask {
+  id: string;
+  title: string;
+  notes: string;
+  projectId: string;
+  parentId: string | null;
+  date: string;
+  time: string | null;
+  completedAt: string | null;
+  position: number;
+  createdAt: string;
+  updatedAt: string;
+  [key: string]: unknown;
+}
+
+interface WeekWrite {
+  path: string;
+  body: Record<string, unknown>;
+}
+
 try {
   for (const width of [1280, 390]) {
     const context = await browser.newContext({
@@ -18,12 +39,12 @@ try {
     });
     const page = await context.newPage();
     await page.clock.setFixedTime(new Date(stamp));
-    const errors = [];
+    const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
-    const writes = [];
-    const weeklyNotes = {};
+    const writes: WeekWrite[] = [];
+    const weeklyNotes: Record<string, { plan: string; review: string }> = {};
     let failNoteSave = false;
-    const tasks = Array.from({ length: 70 }, (_, i) => ({
+    const tasks: WeekTask[] = Array.from({ length: 70 }, (_, i) => ({
       id: `task-${i}`,
       title: `Week task ${i + 1}`,
       notes: '',
@@ -46,27 +67,27 @@ try {
       const req = route.request();
       const path = new URL(req.url()).pathname;
       if (!['GET', 'HEAD'].includes(req.method()))
-        writes.push({ path, body: req.postDataJSON() });
+        writes.push({ path, body: req.postDataJSON() as Record<string, unknown> });
       if (req.method() === 'PATCH' && path.startsWith('/api/tasks/')) {
         const row = tasks.find(
-          (task) => task.id === decodeURIComponent(path.split('/').at(-1)),
+          (task) => task.id === decodeURIComponent(path.split('/').at(-1) ?? ''),
         );
         if (row) Object.assign(row, req.postDataJSON());
       }
       if (req.method() === 'POST' && path === '/api/tasks')
         tasks.push({
-          ...req.postDataJSON(),
+          ...(req.postDataJSON() as WeekTask),
           createdAt: stamp,
           updatedAt: stamp,
         });
       if (path.startsWith('/api/weeks/')) {
-        const key = path.split('/').at(-1);
+        const key = path.split('/').at(-1) ?? '';
         const note = (weeklyNotes[key] ??= {
           weekStart: key,
           plan: '',
           review: '',
           updatedAt: null,
-        });
+        } as unknown as { plan: string; review: string });
         if (req.method() === 'PATCH') {
           if (failNoteSave) {
             failNoteSave = false;
@@ -157,12 +178,14 @@ try {
       );
     }
     const options = page.getByRole('button', { name: 'More page options' });
-    async function selectLayout(name) {
-      await options.evaluate((el) => el.focus({ preventScroll: true }));
+    async function selectLayout(name: string): Promise<void> {
+      await options.evaluate((el) =>
+        (el as HTMLElement).focus({ preventScroll: true }),
+      );
       await options.press('Enter');
       await page
         .getByRole('menuitemradio', { name, exact: true })
-        .evaluate((el) => el.click());
+        .evaluate((el) => (el as HTMLElement).click());
     }
     assert.equal(
       await page.getByRole('group', { name: 'Week layout' }).count(),
@@ -186,6 +209,8 @@ try {
       const to = await list
         .getByRole('button', { name: 'Task: Week task 21', exact: true })
         .boundingBox();
+      assert(from, 'Drag source must be measurable');
+      assert(to, 'Drag destination must be measurable');
       await page.mouse.move(from.x + 250, from.y + 10);
       await page.mouse.down();
       await page.mouse.move(from.x + 250, from.y + 25, { steps: 3 });
@@ -198,6 +223,7 @@ try {
       const source = await list
         .getByRole('button', { name: 'Task: Week task 6', exact: true })
         .boundingBox();
+      assert(source, 'Drag source must be measurable');
       await page.mouse.move(source.x + 80, source.y + 10);
       await page.mouse.down();
       await page.mouse.move(source.x + 80, source.y + 25, { steps: 3 });
@@ -288,7 +314,7 @@ try {
         path: `outputs/week-browser/${width}-${theme}-board.png`,
       });
       await selectLayout('Day');
-      for (const kind of ['plan', 'review']) {
+      for (const kind of ['plan', 'review'] as const) {
         await page
           .getByRole('button', { name: `Weekly ${kind}`, exact: true })
           .click();
@@ -335,6 +361,7 @@ try {
           assert(await dialog.isVisible());
         }
         const footer = await dialog.locator('footer').boundingBox();
+        assert(footer, 'Save footer must be measurable');
         assert(
           footer.y + footer.height <= 850,
           'Save footer must remain visible',

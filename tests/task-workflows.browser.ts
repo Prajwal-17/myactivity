@@ -1,4 +1,45 @@
 import assert from 'node:assert/strict';
+import type { BrowserContext, Page } from 'playwright';
+
+export interface TaskWorkflowsTask {
+  id: string;
+  title: string;
+  date: string | null;
+  time: string | null;
+  completedAt: string | null;
+  parentId: string | null;
+  [key: string]: unknown;
+}
+
+export interface TaskWorkflowsState {
+  tasks: TaskWorkflowsTask[];
+  attachments: Array<{ id: string }>;
+  writes: unknown[];
+  weeklyNotes: Record<string, { plan: string; review: string }>;
+  failNext: boolean;
+  [key: string]: unknown;
+}
+
+export interface TaskWorkflowsFixtureResult {
+  page: Page;
+  state: TaskWorkflowsState;
+  errors: string[];
+  context: BrowserContext;
+}
+
+export type TaskWorkflowsFixture = (
+  width: number,
+  height: number,
+  options?: { leadingTasks?: number; taskTitle?: string; signedOut?: boolean },
+) => Promise<TaskWorkflowsFixtureResult>;
+
+export type OpenEditor = (page: Page, title?: string) => Promise<void>;
+
+export type CheckGeometry = (
+  page: Page,
+  width: number,
+  height: number,
+) => Promise<unknown>;
 
 export async function checkTaskWorkflows({
   fixture,
@@ -6,7 +47,13 @@ export async function checkTaskWorkflows({
   geometry,
   output,
   png,
-}) {
+}: {
+  fixture: TaskWorkflowsFixture;
+  openEditor: OpenEditor;
+  geometry: CheckGeometry;
+  output: string;
+  png: Buffer;
+}): Promise<void> {
   for (const width of [1440, 390]) {
     const { page, state, errors, context } = await fixture(width, 900);
     const row = page.locator('[data-task-id="review"]');
@@ -20,7 +67,7 @@ export async function checkTaskWorkflows({
     const time = row.locator('time');
     const savedTime = '2026-09-25T10:00:00.000Z';
     assert.equal(
-      state.tasks.find((task) => task.id === 'review').completedAt,
+      state.tasks.find((task) => task.id === 'review')?.completedAt,
       savedTime,
     );
     assert.equal(await time.getAttribute('datetime'), savedTime);
@@ -62,7 +109,7 @@ export async function checkTaskWorkflows({
     await reopen.click();
     await complete.waitFor();
     assert.equal(
-      state.tasks.find((task) => task.id === 'review').completedAt,
+      state.tasks.find((task) => task.id === 'review')?.completedAt,
       null,
     );
     assert.equal(await row.locator('.task-completion-time').count(), 0);
@@ -151,7 +198,7 @@ export async function checkTaskWorkflows({
     });
     const row = page.locator('[data-task-id="review"]');
     const metrics = await row.evaluate((element) => {
-      const name = element.querySelector('.task-name');
+      const name = element.querySelector('.task-name')!;
       const rowBox = element.getBoundingClientRect();
       const nameBox = name.getBoundingClientRect();
       return {
@@ -200,8 +247,10 @@ export async function checkTaskWorkflows({
     await popup.waitFor();
     await page.waitForTimeout(250);
     const bounds = await popup.boundingBox();
+    assert(bounds, 'Schedule dialog must be measurable');
     const save = popup.getByRole('button', { name: 'Save', exact: true });
     const saveBounds = await save.boundingBox();
+    assert(saveBounds, 'Save button must be measurable');
     assert(
       bounds.y >= 0 && bounds.y + bounds.height <= height + 1,
       'Schedule exceeds viewport',
@@ -225,7 +274,10 @@ export async function checkTaskWorkflows({
       .getByText('Test save failed. Try again.', { exact: true })
       .waitFor();
     await popup.getByRole('alert').waitFor();
-    assert.equal(state.tasks.find((t) => t.id === 'review').date, '2026-09-25');
+    assert.equal(
+      state.tasks.find((t) => t.id === 'review')?.date,
+      '2026-09-25',
+    );
     const retried = page.waitForResponse(
       (response) =>
         response.url().endsWith('/api/tasks/review') &&
@@ -233,12 +285,15 @@ export async function checkTaskWorkflows({
     );
     await popup.getByRole('button', { name: 'Save', exact: true }).click();
     await retried;
-    assert.equal(state.tasks.find((t) => t.id === 'review').date, '2026-09-26');
-    assert.equal(state.tasks.find((t) => t.id === 'review').time, '07:30');
+    assert.equal(
+      state.tasks.find((t) => t.id === 'review')?.date,
+      '2026-09-26',
+    );
+    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '07:30');
     await page.reload();
     await row.waitFor();
     assert.match(
-      await row.locator('.task-date').innerText(),
+      (await row.locator('.task-date').innerText()) ?? '',
       /26 Sat · 7:30 AM/,
     );
     await row.hover();
@@ -251,8 +306,8 @@ export async function checkTaskWorkflows({
     await popup.getByRole('button', { name: 'None', exact: true }).click();
     await save.click();
     await popup.waitFor({ state: 'hidden' });
-    assert.equal(state.tasks.find((t) => t.id === 'review').date, null);
-    assert.equal(state.tasks.find((t) => t.id === 'review').time, null);
+    assert.equal(state.tasks.find((t) => t.id === 'review')?.date, null);
+    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, null);
     assert.deepEqual(
       errors.filter((e) => !e.includes('status of 500')),
       [],
@@ -334,13 +389,16 @@ export async function checkTaskWorkflows({
       await page.locator('.task-editor-form').isVisible(),
       'A failed editor save must retain the draft',
     );
-    assert.equal(state.tasks.find((t) => t.id === 'review').time, '17:30');
+    assert.equal(
+      state.tasks.find((t) => t.id === 'review')?.time,
+      '17:30',
+    );
     await page
       .getByRole('button', { name: 'Save changes', exact: true })
       .click();
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
-    assert.equal(state.tasks.find((t) => t.id === 'review').time, '00:30');
-    assert.equal(state.tasks.find((t) => t.id === 'review').date, '2026-09-26');
+    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '00:30');
+    assert.equal(state.tasks.find((t) => t.id === 'review')?.date, '2026-09-26');
     await page.keyboard.press('Alt+1');
     const row = page.locator('[data-task-id="review"]');
     if (width > 760) {

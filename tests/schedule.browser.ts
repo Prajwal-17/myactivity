@@ -1,5 +1,32 @@
 import assert from 'node:assert/strict';
-export async function checkSchedule({ fixture, output }) {
+import type { BrowserContext, Page } from 'playwright';
+
+export interface ScheduleFixtureState {
+  tasks: Array<{ date: string | null; time: string | null }>;
+  writes: unknown[];
+  failNext: boolean;
+  [key: string]: unknown;
+}
+
+export interface ScheduleFixtureResult {
+  page: Page;
+  state: ScheduleFixtureState;
+  errors: string[];
+  context: BrowserContext;
+}
+
+export type ScheduleFixture = (
+  width: number,
+  height: number,
+) => Promise<ScheduleFixtureResult>;
+
+export async function checkSchedule({
+  fixture,
+  output,
+}: {
+  fixture: ScheduleFixture;
+  output: string;
+}): Promise<void> {
   for (const [width, height] of [
     [1280, 800],
     [800, 450],
@@ -11,7 +38,7 @@ export async function checkSchedule({ fixture, output }) {
       process.env.SCHEDULE_WIDTHS.split(',').includes(String(width)),
   )) {
     const { page, state, errors, context } = await fixture(width, height);
-    const open = async () => {
+    const open = async (): Promise<void> => {
       if (width > 760) {
         await page.locator('[data-task-id="review"]').hover();
         await page
@@ -46,6 +73,7 @@ export async function checkSchedule({ fixture, output }) {
       }, theme);
       await page.waitForTimeout(250);
       const bounds = await popup.boundingBox();
+      assert(bounds, 'Schedule dialog must be measurable');
       assert(bounds.y >= 0 && bounds.y + bounds.height <= height + 1);
       assert(bounds.x >= 0 && bounds.x + bounds.width <= width + 1);
       assert.equal(
@@ -55,6 +83,7 @@ export async function checkSchedule({ fixture, output }) {
       const save = await popup
         .getByRole('button', { name: 'Save', exact: true })
         .boundingBox();
+      assert(save, 'Save button must be measurable');
       assert(save.y >= 0 && save.y + save.height <= height);
       await page.screenshot({
         path: `${output}/${width}-schedule-${theme}.png`,

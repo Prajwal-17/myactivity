@@ -3,22 +3,39 @@ import { createServer } from 'node:http';
 import { readFile, mkdir } from 'node:fs/promises';
 import { resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { chromium } from 'playwright';
-import { checkPalette } from './visual-checks.browser.mjs';
+import { chromium, type Browser } from 'playwright';
+import { checkPalette } from './visual-checks.browser.ts';
 
-export async function checkExtensionWorkflows(browser) {
+interface ExtensionTask {
+  id: string;
+  title: string;
+  position: number;
+  parentId: string | null;
+  projectId: string | null;
+  date: string | null;
+  completedAt: string | null;
+  [key: string]: unknown;
+}
+
+interface ExtensionWrite {
+  id: string;
+  method: string;
+  body: Record<string, unknown>;
+}
+
+export async function checkExtensionWorkflows(browser: Browser): Promise<void> {
   const root = resolve('extension');
   const server = createServer(async (request, response) => {
     const file = resolve(
       root,
-      '.' + new URL(request.url, 'http://localhost').pathname,
+      '.' + new URL(request.url ?? '/', 'http://localhost').pathname,
     );
     if (!file.startsWith(root + '/')) {
       response.writeHead(404).end();
       return;
     }
     try {
-      const mime = {
+      const mime: Record<string, string> = {
         '.html': 'text/html',
         '.js': 'text/javascript',
         '.css': 'text/css',
@@ -34,17 +51,22 @@ export async function checkExtensionWorkflows(browser) {
       response.writeHead(404).end();
     }
   });
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const origin = 'http://127.0.0.1:' + server.address().port;
+  await new Promise<void>((resolve) =>
+    server.listen(0, '127.0.0.1', resolve),
+  );
+  const address = server.address();
+  const port =
+    typeof address === 'object' && address !== null ? address.port : 0;
+  const origin = 'http://127.0.0.1:' + port;
   const context = await browser.newContext({
     viewport: { width: 420, height: 740 },
   });
   const page = await context.newPage();
-  const errors = [],
-    writes = [],
-    gates = new Map();
+  const errors: string[] = [];
+  const writes: ExtensionWrite[] = [];
+  const gates = new Map<string, (value: boolean) => void>();
   let reads = 0;
-  const tasks = ['a', 'b'].map((id, position) => ({
+  const tasks: ExtensionTask[] = ['a', 'b'].map((id, position) => ({
     id,
     title: id === 'a' ? 'Review the release' : 'Clean up documentation',
     position,
@@ -55,7 +77,7 @@ export async function checkExtensionWorkflows(browser) {
   }));
   page.on('pageerror', (error) => errors.push(error.message));
   await page.addInitScript(() => {
-    window.chrome = {
+    (window as unknown as Record<string, unknown>).chrome = {
       storage: {
         local: {
           get: async () => ({
@@ -64,7 +86,7 @@ export async function checkExtensionWorkflows(browser) {
               localStorage.getItem('extension-test-storage') || '{}',
             ),
           }),
-          set: async (patch) =>
+          set: async (patch: Record<string, unknown>) =>
             localStorage.setItem(
               'extension-test-storage',
               JSON.stringify({
@@ -81,9 +103,9 @@ export async function checkExtensionWorkflows(browser) {
     };
   });
   await page.route('**/api/**', async (route) => {
-    const request = route.request(),
-      method = request.method(),
-      path = new URL(request.url()).pathname;
+    const request = route.request();
+    const method = request.method();
+    const path = new URL(request.url()).pathname;
     const headers = {
       'Access-Control-Allow-Origin': origin,
       'Access-Control-Allow-Credentials': 'true',
@@ -102,20 +124,25 @@ export async function checkExtensionWorkflows(browser) {
             : { tasks },
       });
     }
-    const body = request.postDataJSON(),
-      id = method === 'POST' ? body.id : path.split('/').at(-1);
+    const body = request.postDataJSON() as Record<string, unknown>;
+    const id =
+      method === 'POST'
+        ? (body.id as string)
+        : (path.split('/').at(-1) as string);
     writes.push({ id, method, body });
-    const success = await new Promise((resolve) => gates.set(id, resolve));
+    const success = await new Promise<boolean>((resolve) =>
+      gates.set(id, resolve),
+    );
     if (!success)
       return route.fulfill({
         status: 500,
         headers,
         json: { error: 'Simulated extension save failure' },
       });
-    if (method === 'POST') tasks.push(body);
+    if (method === 'POST') tasks.push(body as unknown as ExtensionTask);
     else
       Object.assign(
-        tasks.find((task) => task.id === id),
+        tasks.find((task) => task.id === id)!,
         body,
       );
     return route.fulfill({
@@ -123,7 +150,7 @@ export async function checkExtensionWorkflows(browser) {
       json: { task: tasks.find((task) => task.id === id) },
     });
   });
-  const gate = async (id) => {
+  const gate = async (id: string): Promise<void> => {
     for (let i = 0; i < 100 && !gates.has(id); i++)
       await new Promise((resolve) => setTimeout(resolve, 20));
     assert(gates.has(id), 'Missing request for ' + id);
@@ -139,9 +166,11 @@ export async function checkExtensionWorkflows(browser) {
     await page.locator('#task-title').fill('First capture');
     await page
       .locator('#capture-form')
-      .evaluate((form) => form.requestSubmit());
+      .evaluate((form) =>
+        (form as HTMLFormElement).requestSubmit(),
+      );
     await page.waitForFunction(
-      () => document.querySelector('#task-title').value === '',
+      () => document.querySelector<HTMLInputElement>('#task-title')?.value === '',
     );
     await gate(writes[0].id);
     const first = writes[0].id;
@@ -152,9 +181,11 @@ export async function checkExtensionWorkflows(browser) {
     await page.locator('#task-title').fill('Second capture');
     await page
       .locator('#capture-form')
-      .evaluate((form) => form.requestSubmit());
+      .evaluate((form) =>
+        (form as HTMLFormElement).requestSubmit(),
+      );
     await page.waitForFunction(
-      () => document.querySelector('#task-title').value === '',
+      () => document.querySelector<HTMLInputElement>('#task-title')?.value === '',
     );
     await gate(writes[2].id);
     const second = writes[2].id;
@@ -171,7 +202,7 @@ export async function checkExtensionWorkflows(browser) {
       (response) =>
         response.request().method() === 'POST' && response.status() === 500,
     );
-    gates.get(first)(false);
+    gates.get(first)?.(false);
     await firstFailed;
     await page
       .getByRole('button', { name: 'Retry failed capture', exact: true })
@@ -180,8 +211,8 @@ export async function checkExtensionWorkflows(browser) {
       await page.locator('#task-title').inputValue(),
       'Draft still being written',
     );
-    gates.get(second)(true);
-    gates.get('a')(true);
+    gates.get(second)?.(true);
+    gates.get('a')?.(true);
     await page.getByText('Needs attention', { exact: true }).waitFor();
     assert.equal(
       await page.locator('#task-title').inputValue(),
@@ -191,13 +222,13 @@ export async function checkExtensionWorkflows(browser) {
       .getByRole('button', { name: 'Retry failed capture', exact: true })
       .click();
     await page.waitForFunction(
-      () => document.querySelector('#retry-save').hidden,
+      () => document.querySelector<HTMLElement>('#retry-save')?.hidden,
     );
     // The retry keeps the original UUID, preventing a different task on each attempt.
     for (let i = 0; i < 100 && writes.length < 4; i++)
       await new Promise((resolve) => setTimeout(resolve, 20));
     assert.equal(writes[3].id, first);
-    gates.get(first)(true);
+    gates.get(first)?.(true);
     await page.getByText('Synced', { exact: true }).waitFor();
     assert.equal(
       reads,
@@ -246,7 +277,7 @@ export async function checkExtensionWorkflows(browser) {
     );
   } finally {
     await context.close();
-    await new Promise((resolve) => server.close(resolve));
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 }
 
