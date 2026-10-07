@@ -3,9 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
     <title>ToDo · extension settings</title>
     <link rel="stylesheet" href="options.css" />
+    <script src="theme.js"></script>
   </head>
   <body>
     <main class="settings-page">
@@ -23,7 +24,6 @@
       </header>
 
       <section class="settings-card">
-        <p class="eyebrow">Connection</p>
         <h1>Keep your workspace close.</h1>
         <p class="intro">
           Choose the ToDo address you use in your browser. The extension uses
@@ -39,7 +39,16 @@
       </section>
 
       <section class="settings-card secondary-card">
-        <p class="eyebrow">Session</p>
+        <h2>Appearance</h2>
+        <p class="intro">Choose a light or dark workspace.</p>
+        <label for="appearance" class="appearance-label">Theme</label>
+        <select id="appearance">
+          <option value="light">Light</option>
+          <option value="dark">Dark</option>
+        </select>
+      </section>
+
+      <section class="settings-card secondary-card">
         <h2>Check your connection</h2>
         <p class="intro">
           If the popup asks you to sign in, open ToDo once and finish Google

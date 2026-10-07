@@ -1,0 +1,102 @@
+/* Theme values mirror src/app/globals.css. Both extension surfaces share them. */
+::selection {
+  background: var(--primary-soft);
+  color: var(--foreground);
+}
+input {
+  caret-color: var(--primary-text);
+}
+:root {
+  color-scheme: light;
+  --background: oklch(0.98 0.003 285);
+  --foreground: oklch(0.23 0.01 285);
+  --card: oklch(0.995 0.002 285);
+  --popover: oklch(1 0 0);
+  --primary: oklch(0.25 0.012 285);
+  --primary-foreground: oklch(0.98 0.003 285);
+  --primary-hover: oklch(0.34 0.016 285);
+  --primary-text: oklch(0.47 0.105 285);
+  --primary-soft: oklch(0.93 0.025 285);
+  --secondary: oklch(0.925 0.008 285);
+  --secondary-foreground: oklch(0.31 0.012 285);
+  --muted: oklch(0.95 0.005 285);
+  --muted-foreground: oklch(0.46 0.014 285);
+  --subtle-foreground: oklch(0.48 0.014 285);
+  --accent: oklch(0.91 0.012 285);
+  --accent-foreground: var(--foreground);
+  --destructive: oklch(0.53 0.18 25);
+  --destructive-foreground: oklch(0.46 0.17 25);
+  --border: oklch(0.87 0.009 285);
+  --input: oklch(0.61 0.014 285);
+  --control-border: oklch(0.53 0.018 285);
+  --ring: oklch(0.5 0.105 285);
+  --sidebar: oklch(0.945 0.008 285);
+  --sidebar-foreground: oklch(0.38 0.014 285);
+  --sidebar-border: oklch(0.84 0.01 285);
+  --project-violet: oklch(0.47 0.13 295);
+  --project-blue: oklch(0.45 0.13 249);
+  --project-green: oklch(0.42 0.11 165);
+  --project-orange: oklch(0.44 0.12 70);
+  --project-rose: oklch(0.48 0.15 355);
+  --success: oklch(0.42 0.11 165);
+  --overlay: oklch(0.12 0.008 285 / 0.45);
+  --shadow-floating: 0 12px 40px oklch(0.2 0.015 285 / 0.14);
+  --shadow-capture: 0 6px 20px oklch(0.2 0.015 285 / 0.2);
+  --card-foreground: var(--foreground);
+  --popover-foreground: var(--foreground);
+  --sidebar-primary: var(--primary);
+  --sidebar-primary-foreground: var(--primary-foreground);
+  --sidebar-accent: var(--primary-soft);
+  --sidebar-accent-foreground: var(--primary-text);
+  --sidebar-ring: var(--ring);
+  --radius: 0.625rem;
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --duration-feedback: 140ms;
+  --duration-panel: 200ms;
+  --bg: var(--background);
+  --surface: var(--card);
+  --surface-raised: var(--popover);
+  --surface-quiet: var(--sidebar);
+  --line: var(--border);
+  --line-strong: var(--control-border);
+  --text: var(--foreground);
+  --subtle: var(--subtle-foreground);
+  --danger: var(--destructive-foreground);
+}
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --background: oklch(0.16 0.004 285);
+  --foreground: oklch(0.96 0.003 285);
+  --card: oklch(0.215 0.006 285);
+  --popover: oklch(0.24 0.007 285);
+  --primary: oklch(0.94 0.004 285);
+  --primary-foreground: oklch(0.19 0.006 285);
+  --primary-hover: oklch(0.99 0.001 285);
+  --primary-text: oklch(0.8 0.095 285);
+  --primary-soft: oklch(0.285 0.025 285);
+  --secondary: oklch(0.29 0.008 285);
+  --secondary-foreground: oklch(0.9 0.004 285);
+  --muted: oklch(0.235 0.006 285);
+  --muted-foreground: oklch(0.75 0.008 285);
+  --subtle-foreground: oklch(0.72 0.008 285);
+  --accent: oklch(0.3 0.01 285);
+  --destructive: oklch(0.56 0.18 25);
+  --destructive-foreground: oklch(0.8 0.12 25);
+  --border: oklch(0.29 0.008 285);
+  --input: oklch(0.54 0.011 285);
+  --control-border: oklch(0.56 0.012 285);
+  --ring: oklch(0.76 0.09 285);
+  --sidebar: oklch(0.185 0.006 285);
+  --sidebar-foreground: oklch(0.8 0.006 285);
+  --sidebar-border: oklch(0.275 0.008 285);
+  --project-violet: oklch(0.76 0.12 295);
+  --project-blue: oklch(0.75 0.12 249);
+  --project-green: oklch(0.76 0.12 165);
+  --project-orange: oklch(0.79 0.13 70);
+  --project-rose: oklch(0.76 0.13 355);
+  --success: oklch(0.76 0.12 165);
+  --overlay: oklch(0.08 0.003 285 / 0.8);
+  --shadow-floating: 0 16px 48px oklch(0 0 0 / 0.35);
+  --shadow-capture: 0 6px 20px oklch(0 0 0 / 0.38);
+}

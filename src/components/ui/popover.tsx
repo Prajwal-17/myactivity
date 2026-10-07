@@ -1,6 +1,6 @@
-import * as React from 'react';
 import { cn } from '@/src/lib/utils';
 import { Popover as PopoverPrimitive } from 'radix-ui';
+import * as React from 'react';
 
 function Popover({
   ...props
@@ -27,7 +27,7 @@ function PopoverContent({
         align={align}
         sideOffset={sideOffset}
         className={cn(
-          'z-50 w-72 rounded-md border bg-popover p-4 text-popover-foreground shadow-md outline-hidden duration-150 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
+          'z-50 w-72 origin-[var(--radix-popover-content-transform-origin)] rounded-xl border bg-popover p-4 text-popover-foreground shadow-floating outline-hidden duration-150 ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
           className,
         )}
         {...props}
@@ -42,45 +42,4 @@ function PopoverAnchor({
   return <PopoverPrimitive.Anchor data-slot="popover-anchor" {...props} />;
 }
 
-function PopoverHeader({ className, ...props }: React.ComponentProps<'div'>) {
-  return (
-    <div
-      data-slot="popover-header"
-      className={cn('flex flex-col gap-1 text-sm', className)}
-      {...props}
-    />
-  );
-}
-
-function PopoverTitle({ className, ...props }: React.ComponentProps<'h2'>) {
-  return (
-    <div
-      data-slot="popover-title"
-      className={cn('font-medium', className)}
-      {...props}
-    />
-  );
-}
-
-function PopoverDescription({
-  className,
-  ...props
-}: React.ComponentProps<'p'>) {
-  return (
-    <p
-      data-slot="popover-description"
-      className={cn('text-muted-foreground', className)}
-      {...props}
-    />
-  );
-}
-
-export {
-  Popover,
-  PopoverTrigger,
-  PopoverContent,
-  PopoverAnchor,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverDescription,
-};
+export { Popover, PopoverAnchor, PopoverContent, PopoverTrigger };

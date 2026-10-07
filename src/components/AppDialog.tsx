@@ -24,6 +24,7 @@ export function AppDialog({
   description,
   children,
   className = '',
+  compactHeader = false,
   mobileBodyClassName = '',
   mobileFullscreen = false,
   mobileDrawer = false,
@@ -31,6 +32,7 @@ export function AppDialog({
   mobileDrawerExpanded = false,
   onMobileDrawerExpandedChange,
   mobileHeaderAction,
+  dialogHeaderAction,
   onOpenAutoFocus,
 }: {
   open: boolean;
@@ -39,6 +41,7 @@ export function AppDialog({
   description?: string;
   children: ReactNode;
   className?: string;
+  compactHeader?: boolean;
   mobileBodyClassName?: string;
   mobileFullscreen?: boolean;
   mobileDrawer?: boolean;
@@ -46,6 +49,7 @@ export function AppDialog({
   mobileDrawerExpanded?: boolean;
   onMobileDrawerExpandedChange?: (expanded: boolean) => void;
   mobileHeaderAction?: ReactNode;
+  dialogHeaderAction?: ReactNode;
   onOpenAutoFocus?: (event: Event) => void;
 }) {
   const [internalExpanded, setInternalExpanded] = useState(false);
@@ -123,7 +127,7 @@ export function AppDialog({
           showCloseButton={false}
           data-expanded={drawerExpanded || undefined}
           {...(!description ? { 'aria-describedby': undefined } : {})}
-          className={`task-mobile-drawer gap-0 transition-[height,border-radius] duration-200 motion-reduce:transition-none overflow-hidden border-x-0 border-b-0 bg-popover p-0 outline-none [&_.task-composer]:rounded-none [&_.task-composer]:border-0 [&_.task-composer]:bg-transparent [&_.task-composer]:shadow-none ${drawerExpanded ? 'h-dvh max-h-none rounded-none border-t-0 pt-[env(safe-area-inset-top)]' : mobileDrawerExpandable ? 'h-[82dvh] max-h-[92dvh] rounded-t-[18px]' : 'min-h-[54dvh] max-h-[92dvh] rounded-t-[18px]'}`}
+          className={`task-mobile-drawer gap-0 transition-[height,border-radius] duration-200 ease-drawer motion-reduce:transition-none overflow-hidden border-x-0 border-b-0 bg-popover p-0 outline-none [&_.task-composer]:rounded-none [&_.task-composer]:border-0 [&_.task-composer]:bg-transparent [&_.task-composer]:shadow-none ${drawerExpanded ? 'h-dvh max-h-none rounded-none border-t-0 pt-[env(safe-area-inset-top)]' : mobileDrawerExpandable ? 'h-[82dvh] max-h-[92dvh] rounded-t-[18px]' : 'min-h-[54dvh] max-h-[92dvh] rounded-t-[18px]'}`}
           style={
             drawerDragHeight === null
               ? undefined
@@ -147,9 +151,17 @@ export function AppDialog({
               className={`h-1 w-9 rounded-full ${drawerExpanded ? 'bg-input/70' : 'bg-input'}`}
             />
           </div>
-          <SheetHeader className="shrink-0 flex-row items-start gap-3 border-b border-border px-5 py-3 text-left">
+          <SheetHeader
+            className={`shrink-0 flex-row items-center gap-3 px-5 text-left ${compactHeader ? 'pb-2 pt-0' : 'border-b border-border py-3'}`}
+          >
             <div className="min-w-0 flex-1 py-1">
-              <SheetTitle className="truncate text-[16px] font-semibold tracking-[-0.2px]">
+              <SheetTitle
+                className={
+                  compactHeader
+                    ? 'truncate text-xs font-medium text-muted-foreground'
+                    : 'truncate text-[16px] font-semibold tracking-[-0.2px]'
+                }
+              >
                 {title}
               </SheetTitle>
               {description && (
@@ -209,15 +221,25 @@ export function AppDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        data-mobile-fullscreen={mobileFullscreen || undefined}
-        className={`app-dialog w-[calc(100%-2rem)] max-w-[450px] gap-[20px] ${mobileFullscreen ? 'max-[760px]:inset-0 max-[760px]:h-dvh max-[760px]:w-screen max-[760px]:max-h-none max-[760px]:max-w-none max-[760px]:translate-x-0 max-[760px]:translate-y-0 max-[760px]:flex max-[760px]:min-h-0 max-[760px]:flex-col max-[760px]:rounded-none max-[760px]:border-0 max-[760px]:shadow-none' : 'max-[760px]:max-h-[85dvh] max-[760px]:[overflow-y:auto]'} ${className}`}
+        className={`w-[calc(100%-2rem)] max-w-[450px] gap-[20px] ${mobileFullscreen ? 'max-[760px]:inset-0 max-[760px]:h-dvh max-[760px]:w-screen max-[760px]:max-h-none max-[760px]:max-w-none max-[760px]:translate-x-0 max-[760px]:translate-y-0 max-[760px]:flex max-[760px]:min-h-0 max-[760px]:flex-col max-[760px]:overflow-hidden max-[760px]:rounded-none max-[760px]:border-0 max-[760px]:shadow-none' : 'max-[760px]:max-h-[85dvh] max-[760px]:overflow-y-auto'} ${className}`}
         {...(!description ? { 'aria-describedby': undefined } : {})}
         onOpenAutoFocus={onOpenAutoFocus}
       >
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
+        <DialogHeader
+          className={
+            compactHeader ? '' : '-mx-6 -mt-6 border-b border-border px-6 py-5'
+          }
+        >
+          <DialogTitle className={dialogHeaderAction ? 'mr-20' : undefined}>
+            {title}
+          </DialogTitle>
           {description && <DialogDescription>{description}</DialogDescription>}
         </DialogHeader>
+        {dialogHeaderAction && (
+          <div className="absolute right-14 top-3 z-10">
+            {dialogHeaderAction}
+          </div>
+        )}
         {children}
       </DialogContent>
     </Dialog>

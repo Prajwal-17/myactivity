@@ -1,18 +1,16 @@
+@import './palette.css';
+
+@font-face {
+  font-family: 'Geist Variable';
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url('./fonts/geist-latin-wght-normal.woff2') format('woff2');
+}
+
 :root {
-  color-scheme: dark;
-  --bg: #1b1a19;
-  --surface: #242220;
-  --surface-raised: #2b2927;
-  --line: #3b3835;
-  --text: #f2eee9;
-  --muted: #a49d96;
-  --subtle: #746e68;
-  --ember: #e3773b;
-  --ember-text: #f0a16f;
-  --ember-soft: #452b20;
-  --danger: #ed8b78;
   font-family:
-    Inter,
+    'Geist Variable',
     ui-sans-serif,
     system-ui,
     -apple-system,
@@ -36,13 +34,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
-  background:
-    radial-gradient(
-      circle at 50% 0,
-      rgba(227, 119, 59, 0.07),
-      transparent 430px
-    ),
-    var(--bg);
+  background: var(--bg);
 }
 
 button,
@@ -58,7 +50,7 @@ select {
 
 button:focus-visible,
 select:focus-visible {
-  outline: 2px solid var(--ember-text);
+  outline: 2px solid var(--primary-text);
   outline-offset: 3px;
 }
 
@@ -92,7 +84,7 @@ select:focus-visible {
   height: 29px;
   padding-left: 7px;
   border-radius: 8px;
-  background: var(--ember);
+  background: var(--primary);
   transform: rotate(-3deg);
 }
 
@@ -101,7 +93,7 @@ select:focus-visible {
   width: 15px;
   height: 2px;
   border-radius: 3px;
-  background: #fff8f2;
+  background: var(--primary-foreground);
 }
 
 .brand-mark i:nth-child(2) {
@@ -120,14 +112,13 @@ select:focus-visible {
 }
 
 .brand-dot {
-  color: var(--ember-text);
+  color: var(--primary-text);
 }
 
 .brand-caption,
 .version,
-.eyebrow,
 .privacy-note {
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 11px;
 }
 
@@ -145,16 +136,11 @@ select:focus-visible {
   border: 1px solid var(--line);
   border-radius: 12px;
   background: var(--surface);
-  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.14);
+  box-shadow: var(--shadow-floating);
 }
 
 .secondary-card {
   margin-top: 13px;
-}
-
-.eyebrow {
-  margin: 0 0 8px;
-  letter-spacing: 0.02em;
 }
 
 h1,
@@ -180,7 +166,7 @@ h2 {
 .intro {
   max-width: 505px;
   margin-top: 10px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 13px;
   line-height: 1.75;
 }
@@ -201,7 +187,7 @@ select {
   width: 100%;
   height: 43px;
   padding: 0 12px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--input);
   border-radius: 7px;
   appearance: none;
   background: var(--surface-raised);
@@ -226,12 +212,12 @@ select option {
 
 .primary-button {
   margin-top: 12px;
-  background: var(--ember);
-  color: #fff8f2;
+  background: var(--primary);
+  color: var(--primary-foreground);
 }
 
 .primary-button:hover {
-  background: #ec8647;
+  background: var(--primary-hover);
 }
 
 .secondary-button {
@@ -240,23 +226,23 @@ select option {
 }
 
 .secondary-button:hover {
-  background: #34312e;
+  background: var(--secondary);
 }
 
 .text-button {
   padding: 0 3px;
   background: transparent;
-  color: var(--ember-text);
+  color: var(--primary-text);
 }
 
 .text-button:hover {
-  color: #f4b184;
+  color: var(--primary-hover);
 }
 
 .status {
   min-height: 18px;
   margin-top: 10px;
-  color: var(--muted);
+  color: var(--muted-foreground);
   font-size: 12px;
 }
 
@@ -264,7 +250,7 @@ select option {
   color: var(--danger);
 }
 .status.is-success {
-  color: #8bc2a4;
+  color: var(--success);
 }
 
 .button-row {
@@ -281,7 +267,7 @@ select option {
 }
 
 .privacy-note span {
-  color: #79b899;
+  color: var(--success);
   font-size: 8px;
   vertical-align: 1px;
 }
@@ -294,4 +280,8 @@ select option {
   .settings-card {
     padding: 22px 20px 23px;
   }
+}
+
+.appearance-label {
+  margin-top: 18px;
 }

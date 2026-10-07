@@ -1,11 +1,14 @@
 'use client';
 
+import { TaskScheduleProvider } from '@/src/components/TaskSchedule';
+
 import { QueryClientProvider } from '@tanstack/react-query';
 import TodoApp from '../TodoApp';
-import { Auth } from '@/src/components/Auth';
+import { AppLoading } from '@/src/components/AppLoading';
 import { Toaster } from '@/src/components/ui/sonner';
 import { TooltipProvider } from '@/src/components/ui/tooltip';
 import { queryClient } from '@/src/lib/query';
+import { ThemeProvider } from '@/src/lib/theme';
 import { useEffect, useSyncExternalStore } from 'react';
 
 const subscribe = () => () => {};
@@ -49,12 +52,19 @@ export default function Page() {
     clientSnapshot,
     serverSnapshot,
   );
-  if (!mounted) return <Auth />;
+  if (!mounted)
+    return (
+      <ThemeProvider>
+        <AppLoading />
+      </ThemeProvider>
+    );
   return (
-    <>
+    <ThemeProvider>
       <TooltipProvider>
         <QueryClientProvider client={queryClient}>
-          <TodoApp />
+          <TaskScheduleProvider>
+            <TodoApp />
+          </TaskScheduleProvider>
         </QueryClientProvider>
       </TooltipProvider>
       <Toaster
@@ -66,8 +76,8 @@ export default function Page() {
         }}
         swipeDirections={['left', 'right']}
         closeButton
-        toastOptions={{ className: 'todo-toast' }}
+        toastOptions={{ className: 'font-sans text-[13px]' }}
       />
-    </>
+    </ThemeProvider>
   );
 }

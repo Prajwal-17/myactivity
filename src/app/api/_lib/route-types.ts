@@ -9,3 +9,7 @@ export type TaskParams = {
 export type AttachmentParams = {
   params: Promise<{ id: string }>;
 };
+
+export type WeekParams = {
+  params: Promise<{ weekStart: string }>;
+};

@@ -1,4 +1,5 @@
 import { env } from 'cloudflare:workers';
+import { getDb } from '@/db';
 import { identity, route } from '@/src/app/api/_lib/api';
 import { ApiError } from '@/src/app/api/_lib/http';
 import {
@@ -22,11 +23,12 @@ export const GET = (
 ) =>
   route(request, async () => {
     const user = await identity(request);
+    const db = getDb(env.DB);
     const { id: taskId } = await params;
-    if (!(await findTask(env.DB, user.id, taskId)))
+    if (!(await findTask(db, user.id, taskId)))
       throw new ApiError(404, 'Task not found.');
     return Response.json({
-      attachments: await listTaskAttachments(env.DB, user.id, taskId),
+      attachments: await listTaskAttachments(db, user.id, taskId),
     });
   });
 
@@ -36,8 +38,9 @@ export const POST = (
 ) =>
   route(request, async () => {
     const user = await identity(request);
+    const db = getDb(env.DB);
     const { id: taskId } = await params;
-    if (!(await findTask(env.DB, user.id, taskId)))
+    if (!(await findTask(db, user.id, taskId)))
       throw new ApiError(404, 'Task not found.');
     const contentLength = assertUploadLength(
       request.headers.get('content-length'),
@@ -87,7 +90,7 @@ export const POST = (
       createdAt,
     };
     try {
-      await createAttachment(env.DB, user.id, taskId, attachment);
+      await createAttachment(db, user.id, taskId, attachment);
     } catch (error) {
       await env.FILES.delete(objectKey);
       throw error;

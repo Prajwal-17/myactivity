@@ -68,12 +68,11 @@ function Row({
   return (
     <div
       ref={setNodeRef}
-      className={`inline-subtask group/subtask relative flex items-center [&_.task-check]:mt-0 ${editable ? 'min-h-11 gap-2 rounded-md' : 'min-h-8 gap-2 pr-1'}`}
+      className={`inline-subtask group/subtask relative flex items-center [&_.task-check]:mt-0 ${editable ? 'min-h-11 gap-2 rounded-md' : 'min-h-7 gap-1.5 pr-1 max-[760px]:min-h-8'} ${isDragging ? 'cursor-grabbing' : ''}`}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
         opacity: isDragging ? 0.4 : 1,
-        cursor: isDragging ? 'grabbing' : undefined,
       }}
     >
       {placement && (
@@ -96,7 +95,7 @@ function Row({
         </Button>
       )}
       <Checkbox
-        className="task-check w-[18px] h-[18px] rounded-[50%] mt-[4px] relative border-[color:var(--control-border)] shadow-[none] [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-5px] [&:hover]:border-[color:var(--primary-text)] [&[data-state=checked]]:bg-primary [&[data-state=checked]]:border-[color:var(--primary)] [&.is-completing]:opacity-[1] [&.is-completing_svg]:[stroke-dasharray:30] [&.is-completing_svg]:[animation:check-draw_0.16s_ease-out_both] min-w-[18px] shrink-[0] [&_svg]:w-[12px] [&_svg]:h-[12px] [&_svg]:stroke-[2.2] [&[data-state=checked]]:text-primary-foreground"
+        className="task-check relative mt-[2px] h-[18px] w-[18px] min-w-[18px] shrink-[0] rounded-[4px] shadow-[none] [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-5px] [&.is-completing]:opacity-[1] [&.is-completing_svg]:[stroke-dasharray:30] [&.is-completing_svg]:[animation:check-draw_0.16s_ease-out_both] [&_svg]:h-[12px] [&_svg]:w-[12px] [&_svg]:stroke-[2.4]"
         checked={item.done}
         disabled={disabled}
         aria-label={`${item.done ? 'Reopen' : 'Complete'} subtask: ${item.title}`}
@@ -128,9 +127,8 @@ function Row({
         <Button
           type="button"
           variant="ghost"
-          className={`subtask-drag-title h-8 min-w-0 flex-1 justify-start overflow-hidden text-ellipsis whitespace-nowrap rounded-md px-3 text-[15px] font-[425] [touch-action:pan-y] ${item.done ? 'struck text-muted-foreground [text-decoration:line-through]' : ''}`}
+          className={`subtask-drag-title h-7 min-w-0 flex-1 justify-start overflow-hidden text-ellipsis whitespace-nowrap rounded-md bg-transparent px-0 text-[14px] leading-[22px] tracking-normal max-[760px]:h-8 hover:bg-transparent dark:hover:bg-transparent font-[450] [touch-action:pan-y] ${item.done ? 'struck text-muted-foreground [text-decoration:line-through]' : ''} ${isDragging ? 'cursor-grabbing' : ''}`}
           {...attributes}
-          style={{ cursor: isDragging ? 'grabbing' : undefined }}
           {...listeners}
           aria-label={`Reorder subtask: ${item.title}`}
         >
@@ -142,7 +140,7 @@ function Row({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-8 shrink-0 text-muted-foreground/60 opacity-0 hover:text-destructive group-hover/subtask:opacity-100 focus-visible:opacity-100 max-[760px]:size-9 max-[760px]:opacity-100"
+          className="size-7 shrink-0 text-muted-foreground/60 opacity-0 hover:text-destructive-foreground group-hover/subtask:opacity-100 focus-visible:opacity-100 max-[760px]:size-8 max-[760px]:opacity-100"
           aria-label={`Delete subtask: ${item.title}`}
           disabled={disabled}
           onClick={onDelete}
@@ -160,12 +158,14 @@ export function SubtaskList({
   disabled = false,
   parentId,
   dropHint,
+  hideCompleted = false,
 }: {
   items: Sub[];
   onChange: (items: Sub[]) => void;
   editable?: boolean;
   disabled?: boolean;
   parentId?: string;
+  hideCompleted?: boolean;
   dropHint?: {
     subtaskId: string;
     placement: 'before' | 'after' | 'before-parent' | 'after-parent';
@@ -180,14 +180,17 @@ export function SubtaskList({
       coordinateGetter: sortableKeyboardCoordinates,
     }),
   );
+  const visibleItems = hideCompleted
+    ? items.filter((item) => !item.done)
+    : items;
   const rows = (
     <SortableContext
-      items={items.map((item) =>
+      items={visibleItems.map((item) =>
         parentId ? subtaskDragId(parentId, item.id) : item.id,
       )}
       strategy={verticalListSortingStrategy}
     >
-      {items.map((item) => (
+      {visibleItems.map((item) => (
         <Row
           key={item.id}
           item={item}

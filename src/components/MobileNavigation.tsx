@@ -4,7 +4,6 @@ import { useStore } from '@/src/store';
 import type { View } from '@/src/types';
 import {
   Archive,
-  CalendarCheck,
   CalendarDays,
   Folder,
   Hash,
@@ -38,7 +37,7 @@ export function MobileNavigation({
   return (
     <>
       <Button
-        className={`mobile-fab hidden max-[760px]:fixed max-[760px]:bottom-[calc(72px_+_env(safe-area-inset-bottom))] max-[760px]:right-4 max-[760px]:z-[34] max-[760px]:h-12 max-[760px]:w-12 max-[760px]:rounded-full max-[760px]:shadow-[0_6px_20px_oklch(0.05_0_0_/_0.4)] ${searchActive ? '' : 'max-[760px]:flex'}`}
+        className={`mobile-fab hidden max-[760px]:fixed max-[760px]:bottom-[calc(72px_+_env(safe-area-inset-bottom))] max-[760px]:right-4 max-[760px]:z-[34] max-[760px]:h-12 max-[760px]:w-12 max-[760px]:rounded-full max-[760px]:shadow-capture ${searchActive ? '' : 'max-[760px]:flex'}`}
         size="icon"
         aria-label="Add task"
         onClick={onAdd}
@@ -46,12 +45,11 @@ export function MobileNavigation({
         <Plus size={23} />
       </Button>
       <nav
-        className="mobile-bottom-nav fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-5 border-t border-border bg-background px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid max-[760px]:[&_button]:flex max-[760px]:[&_button]:h-12 max-[760px]:[&_button]:flex-col max-[760px]:[&_button]:gap-1 max-[760px]:[&_button]:rounded-md max-[760px]:[&_button]:text-[11px] max-[760px]:[&_button]:text-muted-foreground max-[760px]:[&_button.active]:bg-[var(--accent)] max-[760px]:[&_button.active]:text-[color:var(--primary-text)]"
+        className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-4 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid max-[760px]:[&_button]:flex max-[760px]:[&_button]:h-12 max-[760px]:[&_button]:flex-col max-[760px]:[&_button]:gap-1 max-[760px]:[&_button]:rounded-md max-[760px]:[&_button]:text-[11px] max-[760px]:[&_button]:text-muted-foreground max-[760px]:[&_button.active]:bg-accent max-[760px]:[&_button.active]:text-primary-text"
         aria-label="Mobile navigation"
       >
         {[
           { id: 'inbox', label: 'Someday', icon: Inbox },
-          { id: 'today', label: 'Today', icon: CalendarCheck },
           {
             id: 'upcoming',
             label: `Week ${weekNumber(dayKey())}`,
@@ -63,12 +61,10 @@ export function MobileNavigation({
             variant="ghost"
             className={
               !searchActive && store.view === item.id
-                ? 'active [&_.nav-count]:text-[color:var(--primary-text)]'
+                ? 'active [&_.nav-count]:text-primary-text'
                 : ''
             }
-            onClick={() =>
-              onNavigate(item.id as 'inbox' | 'today' | 'upcoming')
-            }
+            onClick={() => onNavigate(item.id as 'inbox' | 'upcoming')}
           >
             <item.icon size={20} />
             <span>{item.label}</span>
@@ -88,7 +84,7 @@ export function MobileNavigation({
           variant="ghost"
           className={
             !searchActive && store.view.startsWith('project:')
-              ? 'active [&_.nav-count]:text-[color:var(--primary-text)]'
+              ? 'active [&_.nav-count]:text-primary-text'
               : ''
           }
           onClick={() => setOpen(true)}

@@ -29,6 +29,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from './ConfirmDialog';
+import { useStore } from '@/src/store';
 
 const extensionTypes: Record<string, string> = {
   avif: 'image/avif',
@@ -476,8 +477,9 @@ export function TaskAttachments({
   const viewerTrigger = useRef<HTMLButtonElement>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleting, setDeleting] = useState<Set<string>>(() => new Set());
   const [viewer, setViewer] = useState<Attachment | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Attachment | null>(null);
   const imageAttachments = attachments.filter((attachment) =>
@@ -493,7 +495,10 @@ export function TaskAttachments({
       '/tasks/' + encodeURIComponent(taskId) + '/attachments',
     )
       .then((data) => {
-        if (active) setAttachments(data.attachments);
+        if (active) {
+          setAttachments(data.attachments);
+          setLoaded(true);
+        }
       })
       .catch((error: unknown) => {
         if (active)
@@ -510,6 +515,16 @@ export function TaskAttachments({
       active = false;
     };
   }, [taskId]);
+
+  useEffect(() => {
+    if (!loaded) return;
+    useStore.setState((state) => ({
+      attachmentCounts: {
+        ...state.attachmentCounts,
+        [taskId]: attachments.length,
+      },
+    }));
+  }, [attachments.length, loaded, taskId]);
 
   async function upload(files: FileList | null) {
     if (!files?.length) return;
@@ -553,23 +568,35 @@ export function TaskAttachments({
   }
 
   async function remove(attachment: Attachment) {
-    setDeleting(attachment.id);
+    if (deleting.has(attachment.id)) return;
+    setDeleting((current) => new Set(current).add(attachment.id));
+    const index = attachments.findIndex((item) => item.id === attachment.id);
+    setAttachments((current) =>
+      current.filter((item) => item.id !== attachment.id),
+    );
+    if (viewer?.id === attachment.id) setViewer(null);
+    setPendingDelete(null);
     try {
       await request('/attachments/' + encodeURIComponent(attachment.id), {
         method: 'DELETE',
       });
-      setAttachments((current) =>
-        current.filter((item) => item.id !== attachment.id),
-      );
-      if (viewer?.id === attachment.id) setViewer(null);
-      setPendingDelete(null);
       toast.success('Attachment deleted');
     } catch (error) {
+      setAttachments((current) => {
+        if (current.some((item) => item.id === attachment.id)) return current;
+        const next = [...current];
+        next.splice(Math.min(index, next.length), 0, attachment);
+        return next;
+      });
       toast.error(
         error instanceof Error ? error.message : 'Could not delete attachment.',
       );
     } finally {
-      setDeleting(null);
+      setDeleting((current) => {
+        const next = new Set(current);
+        next.delete(attachment.id);
+        return next;
+      });
     }
   }
 
@@ -579,7 +606,7 @@ export function TaskAttachments({
         <div className="flex items-center justify-between gap-3">
           <h3
             id="task-attachments-title"
-            className="flex items-center gap-2 text-sm font-medium"
+            className="flex items-center gap-2 text-xs font-medium text-muted-foreground"
           >
             <Paperclip size={15} aria-hidden="true" />
             Attachments
@@ -602,7 +629,7 @@ export function TaskAttachments({
             type="button"
             size="sm"
             variant="ghost"
-            className="text-primary-text hover:text-primary-text"
+            className="h-8 text-xs text-muted-foreground hover:text-foreground"
             disabled={disabled || uploading}
             onClick={() => input.current?.click()}
           >
@@ -622,9 +649,7 @@ export function TaskAttachments({
         {imageAttachments.length > 0 && (
           <ul
             className={
-              imageAttachments.length === 1
-                ? 'grid grid-cols-1 gap-4'
-                : 'grid grid-cols-2 gap-x-4 gap-y-5 max-[380px]:grid-cols-1'
+              'grid grid-cols-[repeat(auto-fill,minmax(140px,180px))] gap-3'
             }
             aria-label="Attached images"
           >
@@ -633,7 +658,7 @@ export function TaskAttachments({
                 <button
                   ref={viewer?.id === attachment.id ? viewerTrigger : undefined}
                   type="button"
-                  className="group/image relative block aspect-[16/10] w-full overflow-hidden rounded-lg bg-secondary ring-1 ring-border/80 hover:ring-[var(--control-border)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  className="group/image relative block aspect-[16/10] w-full overflow-hidden rounded-lg bg-secondary ring-1 ring-border/80 hover:ring-control-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   aria-label={'View ' + attachment.fileName}
                   onClick={(event) => {
                     viewerTrigger.current = event.currentTarget;
@@ -671,13 +696,13 @@ export function TaskAttachments({
                     type="button"
                     variant="ghost"
                     size="icon"
-                    className="size-8 shrink-0 text-muted-foreground hover:text-destructive"
-                    disabled={disabled || deleting === attachment.id}
+                    className="size-8 shrink-0 text-muted-foreground hover:text-destructive-foreground"
+                    disabled={disabled || deleting.has(attachment.id)}
                     aria-label={'Delete ' + attachment.fileName}
                     title="Delete image"
                     onClick={() => setPendingDelete(attachment)}
                   >
-                    {deleting === attachment.id ? (
+                    {deleting.has(attachment.id) ? (
                       <LoaderCircle className="size-4 animate-spin" />
                     ) : (
                       <Trash2 size={15} />
@@ -723,13 +748,13 @@ export function TaskAttachments({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-8 shrink-0 text-muted-foreground hover:text-destructive"
-                  disabled={disabled || deleting === attachment.id}
+                  className="size-8 shrink-0 text-muted-foreground hover:text-destructive-foreground"
+                  disabled={disabled || deleting.has(attachment.id)}
                   aria-label={'Delete ' + attachment.fileName}
                   title="Delete file"
                   onClick={() => setPendingDelete(attachment)}
                 >
-                  {deleting === attachment.id ? (
+                  {deleting.has(attachment.id) ? (
                     <LoaderCircle className="size-4 animate-spin" />
                   ) : (
                     <Trash2 size={15} />
@@ -821,7 +846,7 @@ export function TaskAttachments({
       <ConfirmDialog
         open={pendingDelete !== null}
         onOpenChange={(open) => {
-          if (!open && !deleting) setPendingDelete(null);
+          if (!open) setPendingDelete(null);
         }}
         title="Delete this attachment?"
         description={
@@ -831,7 +856,7 @@ export function TaskAttachments({
         }
         cancelLabel="Keep file"
         confirmLabel="Delete attachment"
-        busy={deleting !== null}
+        busy={false}
         onConfirm={() => {
           if (pendingDelete) void remove(pendingDelete);
         }}

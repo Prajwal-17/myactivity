@@ -4,7 +4,6 @@ import { useStore } from '@/src/store';
 import type { Project } from '@/src/types';
 import {
   Archive,
-  CalendarCheck,
   CalendarDays,
   ChevronDown,
   ChevronLeft,
@@ -23,6 +22,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Logo } from './Auth';
 import { ArchivedProjects } from './ArchivedProjects';
 import { TaskDestination } from './TaskDestination';
+import { ThemeControl } from './ThemeControl';
 import { Button } from './ui/button';
 import {
   DropdownMenu,
@@ -56,7 +56,7 @@ export function Navigation({
     tasks,
     view,
     setView,
-    busy,
+    pendingCount,
     user,
     logout,
   } = useStore();
@@ -74,7 +74,7 @@ export function Navigation({
   const compact = collapsed && !mobile;
   const currentWeek = weekNumber(dayKey());
   const navItemClass =
-    'nav-item relative flex h-9 min-h-9 w-full items-center justify-start gap-2.5 rounded-md px-2.5 text-left text-[14px] font-[450] text-[color:var(--sidebar-foreground)] hover:bg-[var(--accent)] hover:text-foreground [&.active]:bg-[var(--accent)] [&.active]:font-[550] [&.active]:text-foreground [&.active]:before:absolute [&.active]:before:left-0 [&.active]:before:top-1/2 [&.active]:before:h-4 [&.active]:before:w-0.5 [&.active]:before:-translate-y-1/2 [&.active]:before:rounded-full [&.active]:before:bg-[var(--primary-text)] [&_>_span:first-of-type]:min-w-0 [&_>_span:first-of-type]:flex-1 [&_>_span:first-of-type]:truncate';
+    'nav-item relative flex h-9 min-h-9 w-full items-center justify-start gap-2.5 rounded-md px-2.5 text-left text-[14px] font-[450] text-sidebar-foreground hover:bg-accent hover:text-foreground [&.active]:bg-sidebar-accent [&.active]:font-[550] [&.active]:text-sidebar-accent-foreground [&.active]:before:hidden [&_>_span:first-of-type]:min-w-0 [&_>_span:first-of-type]:flex-1 [&_>_span:first-of-type]:truncate';
   useEffect(() => {
     const element = projectRegion.current;
     if (!element) return;
@@ -111,26 +111,30 @@ export function Navigation({
     >
       <div className="sidebar-top mb-2 flex min-h-10 items-center justify-between px-1">
         {!compact && <Logo small />}
-        {!mobile && (
-          <Button
-            variant="ghost"
-            size="icon"
-            className="sidebar-collapse w-[28px] h-[28px] text-muted-foreground"
-            aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-            aria-expanded={!compact}
-            onClick={onCollapse}
-            title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-          >
-            {compact ? (
-              <PanelLeftOpen size={18} />
-            ) : (
-              <PanelLeftClose size={18} />
-            )}
-          </Button>
-        )}
+        <div className="flex items-center gap-1">
+          <ThemeControl />
+          {!mobile && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className="sidebar-collapse w-[28px] h-[28px] text-muted-foreground"
+              aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-expanded={!compact}
+              onClick={onCollapse}
+              title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {compact ? (
+                <PanelLeftOpen size={18} />
+              ) : (
+                <PanelLeftClose size={18} />
+              )}
+            </Button>
+          )}
+        </div>
       </div>
       <Button
-        className="sidebar-add h-9 w-full justify-start gap-2.5 rounded-md bg-[var(--secondary)] px-2.5 text-[14px] font-[550] text-[color:var(--secondary-foreground)] shadow-[inset_0_0_0_1px_oklch(1_0_0_/_0.035)] hover:bg-[var(--accent)] [&_svg]:text-[color:var(--primary-text)] [&_span]:flex-1 [&_span]:text-left [&_[data-slot=kbd]]:border-0 [&_[data-slot=kbd]]:bg-transparent [&_[data-slot=kbd]]:text-[10px] [&_[data-slot=kbd]]:text-muted-foreground"
+        className="sidebar-add h-10 w-full justify-start gap-2.5 rounded-md bg-secondary px-2.5 text-[14px] font-[550] text-secondary-foreground shadow-none hover:bg-accent [&_svg]:text-primary-text [&_span]:flex-1 [&_span]:text-left [&_[data-slot=kbd]]:border-0 [&_[data-slot=kbd]]:bg-transparent [&_[data-slot=kbd]]:text-[10px] [&_[data-slot=kbd]]:text-muted-foreground"
+        variant="secondary"
         onClick={onAdd}
         title="Add task"
         aria-label={compact ? 'Add task' : undefined}
@@ -145,7 +149,7 @@ export function Navigation({
       </Button>
       <Button
         variant="ghost"
-        className="search-trigger mb-3 mt-1 flex h-9 w-full items-center justify-start gap-2.5 rounded-md px-2.5 text-[14px] font-normal text-muted-foreground hover:bg-[var(--accent)] hover:text-foreground [&_span]:flex-1 [&_span]:text-left [&_[data-slot=kbd]]:text-[10px]"
+        className="search-trigger mb-3 mt-1 flex h-9 w-full items-center justify-start gap-2.5 rounded-md px-2.5 text-[14px] font-normal text-muted-foreground hover:bg-accent hover:text-foreground [&_span]:flex-1 [&_span]:text-left [&_[data-slot=kbd]]:text-[10px]"
         onClick={onSearch}
         title="Search tasks"
         aria-label={compact ? 'Search tasks' : undefined}
@@ -162,17 +166,6 @@ export function Navigation({
         {(
           [
             { id: 'inbox', name: 'Someday', icon: Inbox, count: count(null) },
-            {
-              id: 'today',
-              name: 'Today',
-              icon: CalendarCheck,
-              count: active.filter(
-                (t) =>
-                  t.date &&
-                  t.date <= dayKey() &&
-                  !allProjects.find((p) => p.id === t.projectId)?.archived,
-              ).length,
-            },
             {
               id: 'upcoming',
               name: `Week ${currentWeek}`,
@@ -195,7 +188,7 @@ export function Navigation({
           >
             <Button
               variant="ghost"
-              className={`${navItemClass} ${view === item.id ? 'active [&_.nav-count]:text-muted-foreground [&_svg]:text-[color:var(--primary-text)]' : ''}`}
+              className={`${navItemClass} ${view === item.id ? 'active [&_.nav-count]:text-muted-foreground [&_svg]:text-primary-text' : ''}`}
               onClick={() => setView(item.id)}
               aria-current={view === item.id ? 'page' : undefined}
               aria-label={compact ? item.name : undefined}
@@ -205,7 +198,7 @@ export function Navigation({
               {!compact && (
                 <>
                   <span>{item.name}</span>
-                  <span className="nav-count text-[12px] text-[color:var(--subtle-foreground)] [font-variant-numeric:tabular-nums]">
+                  <span className="nav-count text-[12px] text-subtle-foreground [font-variant-numeric:tabular-nums]">
                     {item.count || ''}
                   </span>
                 </>
@@ -243,7 +236,7 @@ export function Navigation({
                 key={project.id}
                 id={project.id}
                 projectId={project.id}
-                className={`project-nav-row relative rounded-md [&.active_.nav-item]:bg-[var(--accent)] [&.active_.nav-item]:font-[550] [&.active_.nav-item]:text-foreground [&.active_.nav-item]:before:absolute [&.active_.nav-item]:before:left-0 [&.active_.nav-item]:before:top-1/2 [&.active_.nav-item]:before:h-4 [&.active_.nav-item]:before:w-0.5 [&.active_.nav-item]:before:-translate-y-1/2 [&.active_.nav-item]:before:rounded-full [&.active_.nav-item]:before:bg-[var(--primary-text)] [&.active_.project-edit]:bg-[var(--accent)] [&:focus-within_.nav-count]:text-foreground [&:hover_.nav-count]:text-foreground ${view === `project:${project.id}` ? 'active [&_.nav-count]:text-muted-foreground' : ''}`}
+                className={`project-nav-row relative rounded-md [&.active_.nav-item]:bg-sidebar-accent [&.active_.nav-item]:font-[550] [&.active_.nav-item]:text-sidebar-accent-foreground [&.active_.project-edit]:bg-accent [&:focus-within_.nav-count]:text-foreground [&:hover_.nav-count]:text-foreground ${view === `project:${project.id}` ? 'active [&_.nav-count]:text-muted-foreground' : ''}`}
               >
                 <Button
                   variant="ghost"
@@ -262,7 +255,7 @@ export function Navigation({
                   {!compact && (
                     <>
                       <span>{project.name}</span>
-                      <span className="nav-count text-[12px] text-[color:var(--subtle-foreground)] [font-variant-numeric:tabular-nums]">
+                      <span className="nav-count text-[12px] text-subtle-foreground [font-variant-numeric:tabular-nums]">
                         {count(project.id) || ''}
                       </span>
                     </>
@@ -281,7 +274,7 @@ export function Navigation({
           )}
         </nav>
         {pages > 1 && (
-          <div className="project-pages flex items-center justify-between h-[32px] text-[color:var(--subtle-foreground)] text-[10px] [&_button]:w-[26px] [&_button]:h-[28px]">
+          <div className="project-pages flex items-center justify-between h-[32px] text-subtle-foreground text-[10px] [&_button]:w-[26px] [&_button]:h-[28px]">
             <Button
               variant="ghost"
               size="icon"
@@ -317,7 +310,7 @@ export function Navigation({
           <Archive size={16} />
           <span className="flex-1 text-left">Archived projects</span>
           {archivedCount > 0 && (
-            <span className="text-[11px] tabular-nums text-[color:var(--subtle-foreground)]">
+            <span className="text-[11px] tabular-nums text-subtle-foreground">
               {archivedCount}
             </span>
           )}
@@ -334,17 +327,17 @@ export function Navigation({
           <Kbd>Alt /</Kbd>
         </Button>
       )}
-      <div className="sidebar-account mt-2 border-t border-[var(--sidebar-border)] pt-2">
+      <div className="sidebar-account mt-2 border-t border-sidebar-border pt-2">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className={`w-full justify-start gap-2.5 overflow-hidden rounded-md text-[12px] font-normal text-[color:var(--sidebar-foreground)] hover:bg-[var(--accent)] hover:text-foreground ${compact ? 'h-9 justify-center px-0' : 'h-9 px-2'}`}
+              className={`w-full justify-start gap-2.5 overflow-hidden rounded-md text-[12px] font-normal text-sidebar-foreground hover:bg-accent hover:text-foreground ${compact ? 'h-9 justify-center px-0' : 'h-9 px-2'}`}
               aria-label="Account"
               title={compact ? 'Account' : undefined}
             >
               <span
-                className="grid size-5 shrink-0 place-items-center rounded-full bg-[var(--secondary)] text-[10px] font-semibold text-secondary-foreground"
+                className="grid size-5 shrink-0 place-items-center rounded-full bg-secondary text-[10px] font-semibold text-secondary-foreground"
                 aria-hidden="true"
               >
                 {user?.email?.charAt(0).toUpperCase() || 'U'}
@@ -376,7 +369,7 @@ export function Navigation({
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              disabled={busy}
+              disabled={pendingCount > 0}
               onSelect={() => void logout()}
               className="text-[14px]"
             >

@@ -4,6 +4,7 @@ import {
   type AnySQLiteColumn,
   index,
   integer,
+  primaryKey,
   real,
   sqliteTable,
   text,
@@ -159,6 +160,27 @@ export const tasks = sqliteTable(
     check(
       'tasks_time_requires_date',
       sql.raw('due_time IS NULL OR due_date IS NOT NULL'),
+    ),
+  ],
+);
+
+export const weeklyNotes = sqliteTable(
+  'weekly_notes',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    weekStart: text('week_start').notNull(),
+    plan: text('plan').notNull().default(''),
+    review: text('review').notNull().default(''),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.weekStart] }),
+    check(
+      'weekly_notes_week_start_valid',
+      sql.raw("week_start GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"),
     ),
   ],
 );

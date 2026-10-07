@@ -1,7 +1,8 @@
 import { z } from 'zod';
 
 export const colors = ['violet', 'blue', 'green', 'orange', 'rose'] as const;
-const idSchema = z.string().regex(/^[a-zA-Z0-9_.~-]{1,100}$/);
+// Demo rows are namespaced with colons; keep IDs URL-safe while accepting them.
+const idSchema = z.string().regex(/^[a-zA-Z0-9_.~:-]{1,100}$/);
 
 export const projectWriteSchema = z
   .object({
@@ -45,6 +46,13 @@ export const taskPatchSchema = taskFieldsSchema
   .partial()
   .strict();
 
+export const weeklyNotePatchSchema = z
+  .object({
+    plan: z.string().max(10000).optional(),
+    review: z.string().max(10000).optional(),
+  })
+  .strict();
+
 export type Project = {
   id: string;
   name: string;
@@ -84,8 +92,14 @@ export type Task = TaskViewFields & {
 };
 
 export type Workspace = { projects: Project[]; tasks: Task[] };
+export type WeeklyNote = {
+  weekStart: string;
+  plan: string;
+  review: string;
+  updatedAt: string | null;
+};
 export type User = { id: string; email: string };
-export type View = 'inbox' | 'today' | 'upcoming' | `project:${string}`;
+export type View = 'inbox' | 'upcoming' | `project:${string}`;
 export type Attachment = {
   id: string;
   fileName: string;

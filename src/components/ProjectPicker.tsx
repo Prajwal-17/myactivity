@@ -1,10 +1,10 @@
 import { projectText } from '@/src/lib/project-colors';
 import { cn } from '@/src/lib/utils';
 import { useStore } from '@/src/store';
-import { Check, Hash, Inbox } from '@/src/components/ui/icons';
+import { Check, ChevronDown, Hash, Inbox } from '@/src/components/ui/icons';
 import { useState } from 'react';
-import { AppDialog } from './AppDialog';
 import { Button } from './ui/button';
+import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
 import {
   Command,
   CommandEmpty,
@@ -23,28 +23,61 @@ export function ProjectPicker({
 }) {
   const [open, setOpen] = useState(false);
   const allProjects = useStore((s) => s.projects);
-  const projects = allProjects.filter((p) => !p.archived);
+  const selected = allProjects.find((project) => project.id === value);
+  const projects = allProjects.filter(
+    (project) => !project.archived || project.id === value,
+  );
   return (
-    <>
-      <Button
-        type="button"
-        variant="outline"
-        className={cn(className)}
-        onClick={() => setOpen(true)}
-        aria-label="Move to project"
+    <Popover open={open} onOpenChange={setOpen} modal>
+      <PopoverTrigger asChild>
+        <Button
+          type="button"
+          variant="outline"
+          className={cn('min-w-0 max-w-60 justify-start gap-2', className)}
+          aria-label="Move to project"
+        >
+          {selected ? (
+            <Hash
+              className={`size-3.5 shrink-0 ${projectText[selected.color]}`}
+            />
+          ) : (
+            <Inbox className="size-3.5 shrink-0 text-muted-foreground" />
+          )}
+          <span className="min-w-0 truncate">
+            {selected?.name || 'Someday'}
+          </span>
+          <ChevronDown className="ml-auto size-3 shrink-0 text-muted-foreground" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        collisionPadding={12}
+        sideOffset={6}
+        className="w-[min(280px,calc(100vw-24px))] overflow-hidden rounded-xl p-0"
+        aria-label="Choose project"
       >
-        <Hash size={14} />
-        {allProjects.find((p) => p.id === value)?.name || 'Someday'}
-      </Button>
-      <AppDialog open={open} onOpenChange={setOpen} title="Move to project">
-        <Command>
-          <CommandInput placeholder="Search projects…" />
-          <CommandList>
-            <CommandEmpty>No projects found</CommandEmpty>
-            {[{ id: '', name: 'Someday', color: '' }, ...projects].map((p) => (
+        <Command
+          defaultValue={value ? `project:${value}` : 'someday'}
+          className="rounded-none"
+        >
+          <CommandInput
+            aria-label="Search projects"
+            placeholder="Search projects…"
+            className="h-10 text-[13px] max-[760px]:text-base"
+          />
+          <CommandList className="max-h-[min(280px,calc(var(--radix-popover-content-available-height)-48px))] scroll-py-1.5 overscroll-contain p-1.5">
+            <CommandEmpty className="px-3 py-6 text-center text-xs text-muted-foreground">
+              No matching projects
+            </CommandEmpty>
+            {[
+              { id: '', name: 'Someday', color: '', archived: false },
+              ...projects,
+            ].map((p) => (
               <CommandItem
                 key={p.id}
-                value={p.name}
+                value={p.id ? `project:${p.id}` : 'someday'}
+                className="min-h-9 cursor-pointer gap-2.5 rounded-md px-2.5 py-2 text-[13px] max-[760px]:min-h-11"
+                keywords={[p.name]}
                 onSelect={() => {
                   onChange(p.id || null);
                   setOpen(false);
@@ -58,13 +91,24 @@ export function ProjectPicker({
                 ) : (
                   <Inbox size={16} />
                 )}
-                <span>{p.name}</span>
-                {(value || '') === p.id && <Check size={14} />}
+                <span className="min-w-0 flex-1 break-words leading-5">
+                  {p.name}
+                </span>
+                {p.archived && (
+                  <span className="text-[11px] text-muted-foreground">
+                    Archived
+                  </span>
+                )}
+                <span className="flex size-4 shrink-0 items-center justify-center">
+                  {(value || '') === p.id && (
+                    <Check className="size-3.5 text-foreground" />
+                  )}
+                </span>
               </CommandItem>
             ))}
           </CommandList>
         </Command>
-      </AppDialog>
-    </>
+      </PopoverContent>
+    </Popover>
   );
 }

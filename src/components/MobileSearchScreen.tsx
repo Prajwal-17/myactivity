@@ -3,12 +3,13 @@ import type { Project, Task } from '@/src/types';
 import {
   ArrowLeft,
   ChevronRight,
-  CircleCheck,
+  SquareCheck,
   Hash,
   Inbox,
   Search,
 } from '@/src/components/ui/icons';
 import { useEffect, useRef } from 'react';
+import { ThemeControl } from './ThemeControl';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 
@@ -54,6 +55,9 @@ export function MobileSearchScreen({
         >
           Search
         </h1>
+        <div className="ml-auto">
+          <ThemeControl />
+        </div>
       </div>
 
       <div className="relative">
@@ -90,13 +94,13 @@ export function MobileSearchScreen({
                   onClick={() => onOpenTask(task)}
                 >
                   {task.done ? (
-                    <CircleCheck
+                    <SquareCheck
                       className="size-[18px] shrink-0 text-muted-foreground"
                       aria-hidden="true"
                     />
                   ) : (
                     <span
-                      className="size-[18px] shrink-0 rounded-full border border-[var(--control-border)]"
+                      className="size-[18px] shrink-0 rounded-[4px] border border-[var(--control-border)]"
                       aria-hidden="true"
                     />
                   )}

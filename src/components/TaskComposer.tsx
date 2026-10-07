@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type SyntheticEvent } from 'react';
+import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { AlignLeft, Plus } from '@/src/components/ui/icons';
 import { toast } from 'sonner';
 import { useStore } from '../store';
@@ -20,8 +20,8 @@ export function TaskComposer({
   defaultDate?: string;
   continueAfterAdd?: boolean;
 }) {
+  const formId = useId();
   const addTask = useStore((state) => state.addTask);
-  const busy = useStore((state) => state.busy);
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [date, setDate] = useState(defaultDate);
@@ -36,7 +36,7 @@ export function TaskComposer({
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim() || busy) return;
+    if (!title.trim()) return;
     const submittedTitle = title.trim();
     const pending = addTask({
       title: submittedTitle,
@@ -55,10 +55,6 @@ export function TaskComposer({
       onClose();
     }
     if (await pending) toast.success('Task added');
-    else if (continueAfterAdd) {
-      setTitle(submittedTitle);
-      requestAnimationFrame(() => titleInput.current?.focus());
-    }
   }
 
   return (
@@ -67,11 +63,11 @@ export function TaskComposer({
       autoComplete="off"
       className="task-composer rounded-xl border border-border bg-card px-4 py-3 shadow-sm max-[760px]:flex max-[760px]:min-h-0 max-[760px]:flex-col max-[760px]:border-0 max-[760px]:bg-transparent max-[760px]:px-0 max-[760px]:shadow-none"
     >
-      <label htmlFor="new-task-title" className="sr-only">
+      <label htmlFor={`${formId}-title`} className="sr-only">
         Task name
       </label>
       <Input
-        id="new-task-title"
+        id={`${formId}-title`}
         name="todo-new-task-title"
         type="text"
         inputMode="text"
@@ -93,11 +89,11 @@ export function TaskComposer({
       />
       {showDetails && (
         <div className="mt-2 space-y-3">
-          <label htmlFor="new-task-notes" className="sr-only">
+          <label htmlFor={`${formId}-notes`} className="sr-only">
             Description
           </label>
           <Textarea
-            id="new-task-notes"
+            id={`${formId}-notes`}
             name="todo-new-task-description"
             autoComplete="off"
             autoCapitalize="sentences"
@@ -139,9 +135,9 @@ export function TaskComposer({
           <Button type="button" variant="ghost" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" size="sm" disabled={!title.trim() || busy}>
+          <Button type="submit" size="sm" disabled={!title.trim()}>
             <Plus className="size-4" />
-            {busy ? 'Adding…' : 'Add task'}
+            Add task
           </Button>
         </div>
       </div>

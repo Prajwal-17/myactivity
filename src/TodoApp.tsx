@@ -25,34 +25,28 @@ import {
   type DragEndEvent,
   type DragMoveEvent,
 } from '@dnd-kit/core';
+import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import {
-  SortableContext,
-  sortableKeyboardCoordinates,
-  verticalListSortingStrategy,
-} from '@dnd-kit/sortable';
-import {
-  Archive,
-  ArrowDownAZ,
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
-  CalendarCheck,
   CalendarDays,
   Check,
-  ChevronRight,
-  CircleCheck,
   Columns3,
+  List,
+  Pencil,
+  Archive,
+  Trash2,
+  ChevronLeft,
+  ChevronRight,
+  SquareCheck,
   Hash,
   Inbox,
   Keyboard,
   Layers,
-  List,
   LogOut,
   MoreHorizontal,
   PanelLeftOpen,
-  Pencil,
   Plus,
-  SlidersHorizontal,
-  Trash2,
   UserRound,
 } from '@/src/components/ui/icons';
 import {
@@ -66,16 +60,18 @@ import { toast } from 'sonner';
 import { AppDialog as Dialog } from './components/AppDialog';
 import { Auth } from './components/Auth';
 import { AppLoading } from './components/AppLoading';
-import { CompletedTasks } from './components/CompletedTasks';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { KanbanBoard } from './components/KanbanBoard';
 import { MobileNavigation } from './components/MobileNavigation';
 import { MobileSearchScreen } from './components/MobileSearchScreen';
 import { Navigation } from './components/Navigation';
 import { ProjectEditor } from './components/ProjectEditor';
+import { ProjectTaskList } from './components/ProjectTaskList';
+import { ThemeControl } from './components/ThemeControl';
+import { SyncStatus } from './components/SyncStatus';
 import { TaskEditor } from './components/TaskEditor';
 import { TaskComposer } from './components/TaskComposer';
-import { TaskRow } from './components/TaskRow';
+import { WeeklyNotes } from './components/WeeklyNotes';
 import { Button } from './components/ui/button';
 import {
   Tooltip,
@@ -84,7 +80,15 @@ import {
 } from './components/ui/tooltip';
 import { Upcoming } from './components/Upcoming';
 import { completionTimestamp } from './lib/completion';
-import { dateLabel, dayKey, weekNumber } from './lib/dates';
+import {
+  APP_TIME_ZONE,
+  dateLabel,
+  dateObject,
+  dayKey,
+  shiftDay,
+  weekNumber,
+  weekStart,
+} from './lib/dates';
 import {
   moveTaskHierarchy,
   type HierarchySource,
@@ -92,10 +96,9 @@ import {
 } from './lib/task-hierarchy';
 import { useStore } from './store';
 import { type Project, type Task } from './types';
-const icons = { inbox: Inbox, today: CalendarCheck, upcoming: CalendarDays };
+const icons = { inbox: Inbox, upcoming: CalendarDays };
 const viewNames = {
   inbox: 'Someday',
-  today: 'Today',
   upcoming: 'Week',
 };
 function MenuItem({
@@ -109,7 +112,8 @@ function MenuItem({
 }) {
   return (
     <Dropdown.DropdownMenuItem
-      className={`menu-item ${danger ? 'danger' : ''}`}
+      className="menu-item"
+      variant={danger ? 'destructive' : 'default'}
       onSelect={onSelect}
     >
       {children}
@@ -125,12 +129,15 @@ export default function App() {
   });
   const sidebar = sidebarState.view === view && sidebarState.open;
   const setSidebar = (open: boolean) => setSidebarState({ view, open });
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [layout, setLayout] = useState<'list' | 'board'>('list');
   const [selectedDate, setSelectedDate] = useState(dayKey());
   const [upcomingLayout, setUpcomingLayout] = useState<'list' | 'board'>(
     'list',
   );
+  const weekScrollPositions = useRef<
+    Partial<Record<'list' | 'board', { top: number; left: number }>>
+  >({});
   function toggleSidebar() {
     setSidebarCollapsed((collapsed) => !collapsed);
   }
@@ -156,7 +163,7 @@ export default function App() {
     null,
   );
   const [deleteProject, setDeleteProject] = useState<Project | null>(null);
-  const [sort, setSort] = useState('manual');
+  const [hideCompleted, setHideCompleted] = useState(false);
   const [subtasksExpanded, setSubtasksExpanded] = useState(true);
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [draggingTitle, setDraggingTitle] = useState<string | null>(null);
@@ -195,23 +202,28 @@ export default function App() {
     }),
   );
   const collisionDetection: CollisionDetection = (args) => {
+    const droppableContainers = args.droppableContainers.filter(
+      (container) => container.id !== args.active.id,
+    );
     if (args.pointerCoordinates) {
       const hits = pointerWithin({
         ...args,
-        droppableContainers: args.droppableContainers.filter(
-          (c) => c.id !== args.active.id,
-        ),
+        droppableContainers,
       });
-      const subtask = hits.find(
-        (hit) =>
-          args.droppableContainers.find((container) => container.id === hit.id)
-            ?.data.current?.kind === 'subtask',
-      );
-      return subtask ? [subtask] : hits;
+      for (const kind of ['subtask', 'task', 'project', 'board', 'date']) {
+        const preferred = hits.find(
+          (hit) =>
+            droppableContainers.find((container) => container.id === hit.id)
+              ?.data.current?.kind === kind,
+        );
+        if (preferred) return [preferred];
+      }
+      // A pointer released outside a target is a cancelled placement.
+      return [];
     }
     return closestCenter({
       ...args,
-      droppableContainers: args.droppableContainers.filter(
+      droppableContainers: droppableContainers.filter(
         (c) =>
           c.data.current?.kind === 'task' ||
           c.data.current?.kind === 'subtask' ||
@@ -221,6 +233,10 @@ export default function App() {
     });
   };
   function dragPoint(event: DragMoveEvent | DragEndEvent) {
+    if (event.activatorEvent instanceof KeyboardEvent) {
+      const rect = event.active.rect.current.translated;
+      return rect ? { x: rect.left, y: rect.top + rect.height / 2 } : null;
+    }
     if (dragPointer.current) return dragPointer.current;
     const start = event.activatorEvent;
     if (start instanceof MouseEvent || start instanceof PointerEvent)
@@ -269,7 +285,9 @@ export default function App() {
     const rect = row?.getBoundingClientRect() ?? over!.rect;
     const y = point?.y ?? rect.top + rect.height / 2;
     const indented =
-      !!point && point.x > rect.left + Math.min(140, rect.width * 0.42);
+      !!point &&
+      event.delta.x > 32 &&
+      point.x > rect.left + Math.min(140, rect.width * 0.42);
     const placement =
       y < rect.top + 12
         ? 'before'
@@ -338,10 +356,6 @@ export default function App() {
     void useStore.getState().boot();
   }, []);
   useEffect(() => {
-    if (window.matchMedia('(max-width:760px)').matches)
-      useStore.getState().setView('upcoming');
-  }, []);
-  useEffect(() => {
     const media = window.matchMedia('(max-width:760px)');
     const change = () => setMobile(media.matches);
     media.addEventListener('change', change);
@@ -392,10 +406,8 @@ export default function App() {
         event.code === 'Digit1'
           ? 'inbox'
           : event.code === 'Digit2'
-            ? 'today'
-            : event.code === 'Digit3'
-              ? 'upcoming'
-              : null;
+            ? 'upcoming'
+            : null;
       if (destination) {
         event.preventDefault();
         setSearch(false);
@@ -427,35 +439,63 @@ export default function App() {
     mobile,
     setInlineAdd,
   ]);
-  const canUseBoard = view.startsWith('project:');
-  const showBoard = canUseBoard && layout === 'board';
+  const pageLayout = view === 'upcoming' ? upcomingLayout : layout;
+  const showBoard = view !== 'upcoming' && layout === 'board';
   const currentProject = projects.find((p) => view === `project:${p.id}`);
   const title =
     currentProject?.name ||
     (view === 'upcoming'
       ? `Week ${weekNumber(selectedDate)}`
       : viewNames[view as keyof typeof viewNames] || 'Someday');
+  const selectedWeekStart = weekStart(selectedDate);
+  const selectedWeekEnd = shiftDay(selectedWeekStart, 6);
+  const selectedWeekRange = `${dateObject(selectedWeekStart).toLocaleDateString(
+    'en-US',
+    {
+      month: 'short',
+      day: 'numeric',
+      timeZone: APP_TIME_ZONE,
+    },
+  )} – ${dateObject(selectedWeekEnd).toLocaleDateString('en-US', {
+    month:
+      selectedWeekStart.slice(0, 7) === selectedWeekEnd.slice(0, 7)
+        ? undefined
+        : 'short',
+    day: 'numeric',
+    timeZone: APP_TIME_ZONE,
+  })}`;
+  const selectedWeekCompactRange =
+    selectedWeekStart.slice(0, 7) === selectedWeekEnd.slice(0, 7)
+      ? `${dateObject(selectedWeekStart).toLocaleDateString('en-US', {
+          month: 'short',
+          timeZone: APP_TIME_ZONE,
+        })} ${Number(selectedWeekStart.slice(-2))}–${Number(selectedWeekEnd.slice(-2))}`
+      : selectedWeekRange.replace(' – ', '–');
+  const currentWeek = selectedWeekStart === weekStart(dayKey());
   const active = tasks.filter((task) => !task.done);
   function inView(task: Task) {
     if (view.startsWith('project:'))
       return `project:${task.projectId}` === view;
     if (projects.find((p) => p.id === task.projectId)?.archived) return false;
-    return view === 'inbox'
-      ? !task.projectId
-      : view === 'today'
-        ? !!task.date && task.date <= dayKey()
-        : task.date === selectedDate;
+    return view === 'inbox' ? !task.projectId : task.date === selectedDate;
   }
-  const filtered = tasks
-    .filter((task) => !task.done && inView(task))
-    .sort((a, b) => (sort === 'title' ? a.title.localeCompare(b.title) : 0));
-  const completed = tasks
-    .filter((task) => task.done && inView(task))
-    .sort((a, b) => (b.completedAt || 0) - (a.completedAt || 0));
+  const filtered = tasks.filter(
+    (task) => inView(task) && (!hideCompleted || !task.done),
+  );
   const showSubtaskToggle =
-    !showBoard &&
-    (view !== 'upcoming' || upcomingLayout === 'list') &&
-    [...filtered, ...completed].some((task) => task.subtasks.length > 0);
+    pageLayout !== 'board' &&
+    (view === 'upcoming'
+      ? tasks.filter(
+          (task) =>
+            task.date &&
+            task.date >= selectedWeekStart &&
+            task.date <= selectedWeekEnd,
+        )
+      : filtered
+    ).some((task) =>
+      task.subtasks.some((subtask) => !hideCompleted || !subtask.done),
+    );
+  const groupingActive = view === 'upcoming' && pageLayout !== 'board';
   const results = tasks
     .filter((t) =>
       `${t.title} ${t.notes} ${projects.find((p) => p.id === t.projectId)?.name || ''}`
@@ -495,7 +535,7 @@ export default function App() {
     setDropHint(null);
     setDropFeedback(null);
     const { active, over } = event;
-    if (!over || store.busy) return;
+    if (!over) return;
     const source: HierarchySource | null =
       active.data.current?.kind === 'subtask'
         ? {
@@ -523,7 +563,12 @@ export default function App() {
         return;
       const next = moveTaskHierarchy(tasks, source, placement);
       if (next) {
-        if (await store.commit({ projects, tasks: next }))
+        if (
+          await store.commit(
+            { projects, tasks: next },
+            source.kind === 'subtask' ? source.subtaskId : source.taskId,
+          )
+        )
           toast.success(
             source.kind === 'subtask' && placement.placement.includes('parent')
               ? 'Moved to tasks'
@@ -548,18 +593,71 @@ export default function App() {
             ? 'done'
             : 'todo'
           : null;
+    if (dragged && target && placement?.kind === 'task') {
+      const scheduled = tasks.map((task) =>
+        task.id === dragged.id
+          ? {
+              ...task,
+              date: view === 'upcoming' ? target.date : task.date,
+              projectId: groupingActive ? target.projectId : task.projectId,
+              ...(showBoard
+                ? {
+                    done: target.done,
+                    completedAt: completionTimestamp(
+                      target.done,
+                      task.done,
+                      task.completedAt,
+                    ),
+                  }
+                : {}),
+            }
+          : task,
+      );
+      const next = moveTaskHierarchy(
+        scheduled,
+        { kind: 'task', taskId: dragged.id },
+        placement,
+      );
+      if (next) await store.commit({ projects, tasks: next }, dragged.id);
+      return;
+    }
+    if (groupingActive && dragged) {
+      const overProject = over.data.current?.kind === 'project';
+      const hasProjectTarget = overProject || Boolean(target);
+      const projectId = overProject
+        ? (over.data.current?.projectId as string | null)
+        : target?.projectId;
+      if (
+        hasProjectTarget &&
+        projectId !== undefined &&
+        projectId !== dragged.projectId
+      ) {
+        const date =
+          view === 'upcoming'
+            ? over.data.current?.date || target?.date
+            : undefined;
+        await store.updateTask(dragged.id, {
+          projectId,
+          ...(date ? { date } : {}),
+        });
+        return;
+      }
+    }
     if (view === 'upcoming' && dragged) {
       const date =
-        over.data.current?.kind === 'date'
-          ? (over.data.current.date as string)
-          : target?.date;
+        (over.data.current?.date as string | undefined) || target?.date;
       if (date) {
         if (date !== dragged.date) {
           await store.updateTask(dragged.id, { date });
-        } else if (target && dragged.id !== target.id && sort === 'manual') {
+        } else if (target && dragged.id !== target.id) {
           await store.reorderTasks(
             tasks
-              .filter((task) => !task.done && task.date === date)
+              .filter(
+                (task) =>
+                  (!hideCompleted || !task.done) &&
+                  task.date === date &&
+                  (!groupingActive || task.projectId === dragged.projectId),
+              )
               .map((task) => task.id),
             dragged.id,
             target.id,
@@ -599,7 +697,11 @@ export default function App() {
     } else if (dragged && active.id !== over.id) {
       if (
         await store.reorderTasks(
-          filtered.map((t) => t.id),
+          filtered
+            .filter(
+              (task) => !groupingActive || task.projectId === dragged.projectId,
+            )
+            .map((t) => t.id),
           String(active.id),
           String(over.id),
         )
@@ -684,13 +786,14 @@ export default function App() {
         },
       }}
     >
+      <SyncStatus />
       <div className="app-shell flex min-h-[100dvh] [--sidebar-width:248px] max-[1050px]:[--sidebar-width:232px] min-[1500px]:[--sidebar-width:260px]">
         {!mobile && (
           <aside
             id="desktop-sidebar"
             aria-hidden={sidebarCollapsed}
             inert={sidebarCollapsed}
-            className={`sidebar fixed inset-[0_auto_0_0] z-[20] w-[var(--sidebar-width)] overflow-hidden bg-[var(--sidebar)] [border-right:1px_solid_var(--sidebar-border)] transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none -translate-x-full opacity-0' : 'translate-x-0 opacity-100'}`}
+            className={`sidebar fixed inset-[0_auto_0_0] z-[20] w-[var(--sidebar-width)] overflow-hidden bg-sidebar [border-right:1px_solid_var(--sidebar-border)] transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none -translate-x-full opacity-0' : 'translate-x-0 opacity-100'}`}
           >
             {navigation}
           </aside>
@@ -718,9 +821,9 @@ export default function App() {
         )}
 
         <div
-          className={`main-shell min-w-0 transition-[margin-left,width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:w-full ${sidebarCollapsed ? 'ml-0 w-full' : 'ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))]'}`}
+          className={`main-shell min-w-0 transition-[margin-left,width] duration-200 ease-out motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:w-full ${sidebarCollapsed ? 'ml-0 w-full' : 'ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))]'}`}
         >
-          <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[960px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px] [&:has(.upcoming-board)]:max-w-[1400px]">
+          <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[840px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px] [&:has(.upcoming-board)]:max-w-[1400px]">
             {mobile && search ? (
               <MobileSearchScreen
                 query={query}
@@ -735,336 +838,343 @@ export default function App() {
               />
             ) : (
               <>
-                <div className="page-heading flex items-center justify-between gap-[16px] max-[760px]:gap-[8px] max-[760px]:mb-0">
-                  <div className="page-title flex items-center gap-[13px] min-w-0 [&_h1]:text-[26px] [&_h1]:font-[650] [&_h1]:tracking-[-0.7px] [&_h1]:leading-[1.3] [&_h1]:[overflow-wrap:anywhere] max-[760px]:[&_h1]:text-[25px] max-[390px]:gap-[10px] max-[760px]:gap-[8px] max-[760px]:[&_>_button]:w-[28px] max-[760px]:[&_>_button]:h-[30px] max-[760px]:[&_>_button]:ml-[-5px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden">
-                    {sidebarCollapsed && !mobile && (
+                <div className="flex items-center justify-between gap-[16px] pb-6 max-[760px]:gap-[8px] max-[760px]:mb-0 max-[760px]:pb-4">
+                  <div className="page-title flex min-w-0 items-center gap-[13px] [&_h1]:text-[26px] [&_h1]:font-[650] [&_h1]:leading-[1.3] [&_h1]:tracking-[-0.7px] [&_h1]:[overflow-wrap:anywhere] max-[760px]:gap-1.5 max-[760px]:[&_h1]:text-[25px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden max-[760px]:[&_>_button]:ml-[-5px] max-[760px]:[&_>_button]:h-[30px] max-[760px]:[&_>_button]:w-[28px] max-[350px]:[&_h1]:text-[23px]">
+                    {!mobile && (
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="-ml-1 size-8 shrink-0 rounded-md bg-[var(--secondary)] text-muted-foreground hover:bg-[var(--accent)] hover:text-foreground"
-                        aria-label="Expand sidebar"
+                        className="-ml-1 size-8 shrink-0 rounded-md bg-secondary text-muted-foreground hover:bg-accent hover:text-foreground"
+                        aria-label={
+                          sidebarCollapsed
+                            ? 'Expand sidebar'
+                            : 'Collapse sidebar'
+                        }
                         aria-controls="desktop-sidebar"
-                        aria-expanded="false"
+                        aria-expanded={!sidebarCollapsed}
                         onClick={toggleSidebar}
-                        title="Expand sidebar"
+                        title={
+                          sidebarCollapsed
+                            ? 'Expand sidebar'
+                            : 'Collapse sidebar'
+                        }
                       >
                         <PanelLeftOpen size={18} />
                       </Button>
                     )}
                     <span
-                      className={`view-icon flex text-[color:var(--primary-text)] ${currentProject ? `${projectText[currentProject.color as keyof typeof projectText] || ''}` : ''}`}
+                      className={`view-icon flex text-primary-text ${currentProject ? `${projectText[currentProject.color as keyof typeof projectText] || ''}` : ''}`}
                     >
                       <ViewIcon size={26} strokeWidth={1.6} />
                     </span>
-                    <h1>{title}</h1>
-                  </div>
-                  <div className="page-controls flex items-center gap-[8px] shrink-[0]">
-                    {mobile && (
-                      <Dropdown.DropdownMenu>
-                        <Dropdown.DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-9 rounded-full border border-border bg-card text-muted-foreground"
-                            aria-label="More page options"
-                          >
-                            <MoreHorizontal size={19} />
-                          </Button>
-                        </Dropdown.DropdownMenuTrigger>
-                        <Dropdown.DropdownMenuContent
-                          align="end"
-                          sideOffset={7}
+                    <h1
+                      className={
+                        view === 'upcoming'
+                          ? 'shrink-0 whitespace-nowrap'
+                          : undefined
+                      }
+                    >
+                      {title}
+                    </h1>
+                    {view === 'upcoming' && (
+                      <>
+                        <div
+                          data-week-navigator
+                          className="flex h-8 shrink-0 items-center gap-0.5 rounded-lg border border-border bg-card p-0.5 shadow-[0_1px_0_color-mix(in_oklch,var(--foreground)_5%,transparent)] max-[760px]:hidden"
+                          aria-label={`${title}, ${selectedWeekRange}`}
                         >
-                          <Dropdown.DropdownMenuLabel className="text-[11px] text-muted-foreground">
-                            View
-                          </Dropdown.DropdownMenuLabel>
-                          <MenuItem onSelect={() => setSort('manual')}>
-                            <Layers size={15} />
-                            Manual order
-                            {sort === 'manual' && (
-                              <Check size={14} className="ml-auto" />
-                            )}
-                          </MenuItem>
-                          <MenuItem onSelect={() => setSort('title')}>
-                            <ArrowDownAZ size={15} />
-                            Alphabetical
-                            {sort === 'title' && (
-                              <Check size={14} className="ml-auto" />
-                            )}
-                          </MenuItem>
-                          {view === 'upcoming' && (
-                            <>
-                              <Dropdown.DropdownMenuSeparator />
-                              <MenuItem
-                                onSelect={() => setSelectedDate(dayKey())}
-                              >
-                                <CalendarCheck size={15} />
-                                Jump to today
-                              </MenuItem>
-                              <MenuItem
-                                onSelect={() => setUpcomingLayout('list')}
-                              >
-                                <List size={15} />
-                                List view
-                                {upcomingLayout === 'list' && (
-                                  <Check size={14} className="ml-auto" />
-                                )}
-                              </MenuItem>
-                              <MenuItem
-                                onSelect={() => setUpcomingLayout('board')}
-                              >
-                                <Columns3 size={15} />
-                                Board view
-                                {upcomingLayout === 'board' && (
-                                  <Check size={14} className="ml-auto" />
-                                )}
-                              </MenuItem>
-                            </>
-                          )}
-                          {showSubtaskToggle && (
-                            <MenuItem
-                              onSelect={() =>
-                                setSubtasksExpanded((expanded) => !expanded)
-                              }
-                            >
-                              {subtasksExpanded ? (
-                                <ArrowsInLineVertical size={15} />
-                              ) : (
-                                <ArrowsOutLineVertical size={15} />
-                              )}
-                              {subtasksExpanded
-                                ? 'Collapse subtasks'
-                                : 'Expand subtasks'}
-                            </MenuItem>
-                          )}
-                          {canUseBoard && view !== 'upcoming' && (
-                            <MenuItem
-                              onSelect={() =>
-                                setLayout(layout === 'list' ? 'board' : 'list')
-                              }
-                            >
-                              {layout === 'list' ? (
-                                <Columns3 size={15} />
-                              ) : (
-                                <List size={15} />
-                              )}
-                              {layout === 'list' ? 'Board view' : 'List view'}
-                            </MenuItem>
-                          )}
-                          {currentProject && (
-                            <>
-                              <Dropdown.DropdownMenuSeparator />
-                              <MenuItem
-                                onSelect={() => openProject(currentProject)}
-                              >
-                                <Pencil size={15} />
-                                Edit project
-                              </MenuItem>
-                              <MenuItem
-                                onSelect={() => {
-                                  void (async () => {
-                                    if (
-                                      await store.saveProject({
-                                        ...currentProject,
-                                        archived: !currentProject.archived,
-                                      })
-                                    ) {
-                                      toast.success('Project archived');
-                                      store.setView('inbox');
-                                    }
-                                  })();
-                                }}
-                              >
-                                <Archive size={15} />
-                                Archive project
-                              </MenuItem>
-                              <MenuItem
-                                danger
-                                onSelect={() =>
-                                  setDeleteProject(currentProject)
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                className="size-6 rounded-[6px] text-muted-foreground max-[760px]:size-5"
+                                aria-label="Previous week"
+                                onClick={() =>
+                                  setSelectedDate(shiftDay(selectedDate, -7))
                                 }
                               >
-                                <Trash2 size={15} />
-                                Delete project
-                              </MenuItem>
-                            </>
-                          )}
-                          <Dropdown.DropdownMenuSeparator />
-                          <MenuItem onSelect={() => setAccountOpen(true)}>
-                            <UserRound size={15} />
-                            Account
-                          </MenuItem>
-                        </Dropdown.DropdownMenuContent>
-                      </Dropdown.DropdownMenu>
+                                <ChevronLeft className="size-3.5" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom" sideOffset={6}>
+                              Previous week
+                            </TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="xs"
+                                className={`h-6 rounded-[6px] px-2 text-[11px] font-medium tabular-nums max-[760px]:px-1 max-[760px]:text-[10px] max-[350px]:hidden ${currentWeek ? 'text-primary-text' : 'text-muted-foreground'}`}
+                                aria-label={`Jump to today, ${selectedWeekRange}`}
+                                aria-current={currentWeek ? 'date' : undefined}
+                                onClick={() => setSelectedDate(dayKey())}
+                              >
+                                {selectedWeekCompactRange}
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom" sideOffset={6}>
+                              Jump to this week
+                            </TooltipContent>
+                          </Tooltip>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon-xs"
+                                className="size-6 rounded-[6px] text-muted-foreground max-[760px]:size-5"
+                                aria-label="Next week"
+                                onClick={() =>
+                                  setSelectedDate(shiftDay(selectedDate, 7))
+                                }
+                              >
+                                <ChevronRight className="size-3.5" />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent side="bottom" sideOffset={6}>
+                              Next week
+                            </TooltipContent>
+                          </Tooltip>
+                        </div>
+                        <WeeklyNotes
+                          key={selectedWeekStart}
+                          weekStart={selectedWeekStart}
+                          weekLabel={`Week ${weekNumber(selectedDate)}`}
+                        />
+                      </>
                     )}
-                    {!mobile && showSubtaskToggle && (
+                  </div>
+                  <div className="page-controls flex shrink-0 items-center gap-2 max-[760px]:gap-1">
+                    {mobile && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className="size-9 text-muted-foreground"
+                        aria-label="Account"
+                        onClick={() => setAccountOpen(true)}
+                      >
+                        <UserRound className="size-4" />
+                      </Button>
+                    )}
+
+                    {showSubtaskToggle && (
                       <Tooltip>
                         <TooltipTrigger asChild>
                           <Button
                             variant="ghost"
                             size="icon"
-                            className="size-8 text-muted-foreground"
+                            className="size-8 shrink-0 rounded-lg border border-border/60 bg-secondary/50 text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground max-[760px]:size-9 max-[350px]:size-8"
                             aria-label={
                               subtasksExpanded
-                                ? 'Collapse all subtasks'
-                                : 'Expand all subtasks'
+                                ? 'Collapse subtasks'
+                                : 'Expand subtasks'
                             }
+                            aria-pressed={subtasksExpanded}
                             onClick={() =>
                               setSubtasksExpanded((expanded) => !expanded)
                             }
                           >
                             {subtasksExpanded ? (
-                              <ArrowsInLineVertical className="size-4" />
+                              <ArrowsInLineVertical size={19} />
                             ) : (
-                              <ArrowsOutLineVertical className="size-4" />
+                              <ArrowsOutLineVertical size={19} />
                             )}
                           </Button>
                         </TooltipTrigger>
                         <TooltipContent side="bottom" sideOffset={6}>
                           {subtasksExpanded
-                            ? 'Collapse all subtasks'
-                            : 'Expand all subtasks'}
+                            ? 'Collapse subtasks'
+                            : 'Expand subtasks'}
                         </TooltipContent>
                       </Tooltip>
                     )}
-                    {!mobile && canUseBoard && view !== 'upcoming' && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        aria-label={
-                          layout === 'list'
-                            ? 'Switch to board'
-                            : 'Switch to list'
-                        }
-                        onClick={() =>
-                          setLayout(layout === 'list' ? 'board' : 'list')
-                        }
-                      >
-                        {layout === 'list' ? (
-                          <Columns3 size={18} />
-                        ) : (
-                          <List size={18} />
-                        )}
-                      </Button>
-                    )}
-                    {!mobile && (
-                      <Dropdown.DropdownMenu modal={false}>
-                        <Dropdown.DropdownMenuTrigger
-                          className="display-button flex items-center gap-[7px] text-[12px] p-[7px_10px] [border:1px_solid_var(--border)] rounded-[7px] text-muted-foreground bg-[var(--card)] [&:hover]:text-foreground [&:hover]:bg-[var(--secondary)] max-[390px]:[&_span]:hidden"
-                          aria-label="Display options"
-                        >
-                          <SlidersHorizontal size={15} />
-                          <span>Display</span>
-                        </Dropdown.DropdownMenuTrigger>
-
-                        <Dropdown.DropdownMenuContent
-                          className="dropdown-menu"
-                          sideOffset={8}
-                          align="end"
-                        >
-                          <Dropdown.DropdownMenuLabel className="menu-label text-[11px] text-muted-foreground font-[500]">
-                            Sort tasks
-                          </Dropdown.DropdownMenuLabel>
-                          <MenuItem onSelect={() => setSort('manual')}>
-                            <Layers size={15} />
-                            Manual order
-                            {sort === 'manual' && (
-                              <Check size={14} className="menu-check ml-auto" />
-                            )}
-                          </MenuItem>
-                          <MenuItem onSelect={() => setSort('title')}>
-                            <ArrowDownAZ size={15} />
-                            Alphabetical
-                            {sort === 'title' && (
-                              <Check size={14} className="menu-check ml-auto" />
-                            )}
-                          </MenuItem>
-                        </Dropdown.DropdownMenuContent>
-                      </Dropdown.DropdownMenu>
-                    )}
-                    {!mobile && currentProject && (
-                      <Dropdown.DropdownMenu modal={false}>
-                        <Dropdown.DropdownMenuTrigger
-                          className="icon-button w-[30px] h-[30px] p-[0] shrink-[0] text-muted-foreground button-ghost"
-                          aria-label="Project options"
+                    <Dropdown.DropdownMenu>
+                      <Dropdown.DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="size-8 shrink-0 rounded-lg border border-border/60 bg-secondary/50 text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground max-[760px]:size-9 max-[350px]:size-8"
+                          aria-label="More page options"
                         >
                           <MoreHorizontal size={19} />
-                        </Dropdown.DropdownMenuTrigger>
-
-                        <Dropdown.DropdownMenuContent
-                          className="dropdown-menu"
-                          align="end"
+                        </Button>
+                      </Dropdown.DropdownMenuTrigger>
+                      <Dropdown.DropdownMenuContent
+                        className="w-52 rounded-xl border-border p-1.5 [&_[role^=menuitem]]:min-h-9 [&_[role^=menuitem]]:rounded-md [&_[role^=menuitem]]:text-[13px] max-[760px]:[&_[role^=menuitem]]:min-h-11"
+                        aria-label="Page options"
+                        align="end"
+                        sideOffset={7}
+                      >
+                        <Dropdown.DropdownMenuLabel className="px-2.5 pb-1.5 pt-2 text-[11px] font-medium text-muted-foreground">
+                          Layout
+                        </Dropdown.DropdownMenuLabel>
+                        <Dropdown.DropdownMenuRadioGroup
+                          value={pageLayout}
+                          onValueChange={(nextLayout) => {
+                            const next = nextLayout as 'list' | 'board';
+                            if (view === 'upcoming')
+                              setUpcomingLayout(nextLayout as 'list' | 'board');
+                            else setLayout(next);
+                          }}
                         >
-                          <MenuItem
-                            onSelect={() => openProject(currentProject)}
-                          >
-                            <Pencil size={15} />
-                            Edit project
-                          </MenuItem>
-                          <MenuItem
-                            onSelect={async () => {
-                              if (
-                                await store.saveProject({
-                                  ...currentProject,
-                                  archived: !currentProject.archived,
-                                })
-                              ) {
-                                toast.success(
-                                  currentProject.archived
-                                    ? 'Project restored'
-                                    : 'Project archived',
-                                );
-                                store.setView('inbox');
-                              }
-                            }}
-                          >
-                            <Archive size={15} />
-                            {currentProject.archived
-                              ? 'Restore project'
-                              : 'Archive project'}
-                          </MenuItem>
-                          <MenuItem
-                            danger
-                            onSelect={() => setDeleteProject(currentProject)}
-                          >
-                            <Trash2 size={15} />
-                            Delete project
-                          </MenuItem>
-                        </Dropdown.DropdownMenuContent>
-                      </Dropdown.DropdownMenu>
-                    )}
+                          {(['list', 'board'] as const).map((value) => {
+                            const LayoutIcon =
+                              value === 'list' ? List : Columns3;
+                            const label =
+                              value === 'list'
+                                ? view === 'upcoming'
+                                  ? 'Day'
+                                  : 'List'
+                                : view === 'upcoming'
+                                  ? 'Board'
+                                  : 'Kanban';
+                            return (
+                              <Dropdown.DropdownMenuRadioItem
+                                key={value}
+                                value={value}
+                                className="gap-2.5 pl-2.5 pr-2.5 [&>span:first-child]:hidden"
+                              >
+                                <LayoutIcon className="size-4 text-muted-foreground" />
+                                <span className="flex-1">{label}</span>
+                                {pageLayout === value && (
+                                  <Check
+                                    className="size-4 text-foreground"
+                                    aria-hidden="true"
+                                  />
+                                )}
+                              </Dropdown.DropdownMenuRadioItem>
+                            );
+                          })}
+                        </Dropdown.DropdownMenuRadioGroup>
+                        <Dropdown.DropdownMenuSeparator className="mx-1 my-1.5" />
+                        <Dropdown.DropdownMenuCheckboxItem
+                          className="gap-2.5 pl-2.5 pr-8 [&>span:first-child]:left-auto [&>span:first-child]:right-2.5"
+                          checked={hideCompleted}
+                          onCheckedChange={(checked) =>
+                            setHideCompleted(checked === true)
+                          }
+                        >
+                          <SquareCheck className="size-4 text-muted-foreground" />
+                          <span className="flex-1">Hide completed</span>
+                        </Dropdown.DropdownMenuCheckboxItem>
+                        {currentProject && (
+                          <>
+                            <Dropdown.DropdownMenuSeparator />
+                            <MenuItem
+                              onSelect={() => openProject(currentProject)}
+                            >
+                              <Pencil className="size-4" />
+                              Edit project
+                            </MenuItem>
+                            <MenuItem
+                              onSelect={async () => {
+                                if (
+                                  await store.saveProject({
+                                    ...currentProject,
+                                    archived: !currentProject.archived,
+                                  })
+                                ) {
+                                  toast.success(
+                                    currentProject.archived
+                                      ? 'Project restored'
+                                      : 'Project archived',
+                                  );
+                                  store.setView('inbox');
+                                }
+                              }}
+                            >
+                              <Archive className="size-4" />
+                              {currentProject.archived
+                                ? 'Restore project'
+                                : 'Archive project'}
+                            </MenuItem>
+                            <MenuItem
+                              danger
+                              onSelect={() => setDeleteProject(currentProject)}
+                            >
+                              <Trash2 className="size-4" />
+                              Delete project
+                            </MenuItem>
+                          </>
+                        )}
+                        {mobile && (
+                          <>
+                            <Dropdown.DropdownMenuSeparator />
+                            <MenuItem onSelect={() => setAccountOpen(true)}>
+                              <UserRound className="size-4" />
+                              Account
+                            </MenuItem>
+                          </>
+                        )}
+                      </Dropdown.DropdownMenuContent>
+                    </Dropdown.DropdownMenu>
                   </div>
                 </div>
+                {view === 'upcoming' && mobile && (
+                  <div
+                    className="mb-3 flex items-center justify-between gap-2"
+                    aria-label="Week navigation"
+                  >
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Previous week"
+                      onClick={() =>
+                        setSelectedDate(shiftDay(selectedDate, -7))
+                      }
+                    >
+                      <ChevronLeft className="size-4" />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      className="text-xs tabular-nums text-muted-foreground"
+                      aria-label={`Jump to today, ${selectedWeekRange}`}
+                      onClick={() => setSelectedDate(dayKey())}
+                    >
+                      {selectedWeekRange}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      aria-label="Next week"
+                      onClick={() => setSelectedDate(shiftDay(selectedDate, 7))}
+                    >
+                      <ChevronRight className="size-4" />
+                    </Button>
+                  </div>
+                )}
                 {view === 'upcoming' && (
                   <Upcoming
                     selected={selectedDate}
                     onSelect={setSelectedDate}
                     layout={upcomingLayout}
-                    onLayoutChange={setUpcomingLayout}
-                    tasks={tasks
-                      .filter(
-                        (task) =>
-                          !projects.find(
-                            (project) => project.id === task.projectId,
-                          )?.archived,
-                      )
-                      .sort((a, b) =>
-                        sort === 'title' ? a.title.localeCompare(b.title) : 0,
-                      )}
-                    completedTasks={completed}
+                    scrollPositions={weekScrollPositions}
+                    tasks={tasks.filter(
+                      (task) =>
+                        !projects.find(
+                          (project) => project.id === task.projectId,
+                        )?.archived,
+                    )}
+                    projects={projects}
+                    hideCompleted={hideCompleted}
+                    mobile={mobile}
                     onEdit={(task) => setEditor({ task })}
                     onComplete={complete}
-                    draggable={sort === 'manual'}
+                    draggable
                     dropHint={dropHint}
                     subtasksExpanded={subtasksExpanded}
                   />
                 )}
                 {view === 'upcoming' ? null : showBoard ? (
                   <KanbanBoard
-                    tasks={tasks.filter(inView)}
+                    tasks={tasks.filter(
+                      (task) => inView(task) && (!hideCompleted || !task.done),
+                    )}
                     onEdit={(task) => setEditor({ task })}
                     onComplete={complete}
                     dropHint={dropHint}
+                    hideCompletedSubtasks={hideCompleted}
                   />
                 ) : (
                   <section>
@@ -1073,33 +1183,27 @@ export default function App() {
                         Tasks
                         <Badge
                           variant="secondary"
-                          className="count-badge text-[10px] h-[19px] min-w-[19px] p-[0_5px] rounded-[5px] bg-[var(--secondary)] text-muted-foreground"
+                          className="count-badge text-[10px] h-[19px] min-w-[19px] p-[0_5px] rounded-[5px] bg-secondary text-muted-foreground"
                         >
                           {filtered.length}
                         </Badge>
                       </h2>
                     </div>
-                    <SortableContext
-                      items={filtered.map((t) => t.id)}
-                      strategy={verticalListSortingStrategy}
-                    >
-                      <div className="task-list">
-                        {filtered.map((task) => (
-                          <TaskRow
-                            key={`${task.id}:${subtasksExpanded}`}
-                            task={task}
-                            onEdit={() => setEditor({ task })}
-                            onComplete={() => complete(task)}
-                            draggable={sort === 'manual'}
-                            dropHint={dropHint}
-                            subtasksExpanded={subtasksExpanded}
-                          />
-                        ))}
-                      </div>
-                    </SortableContext>
+                    <ProjectTaskList
+                      tasks={filtered}
+                      projects={projects}
+                      grouped={groupingActive}
+                      onEdit={(task) => setEditor({ task })}
+                      onComplete={complete}
+                      draggable
+                      dropHint={dropHint}
+                      subtasksExpanded={subtasksExpanded}
+                      hideCompletedSubtasks={hideCompleted}
+                      hideProject={currentProject !== null}
+                    />
                     {!filtered.length && !inlineAdd && (
                       <div className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]">
-                        <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-[color:var(--primary-text)] bg-[var(--primary-soft)] rounded-[17px] mb-[17px]">
+                        <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-primary-text bg-primary-soft rounded-[17px] mb-[17px]">
                           <ViewIcon size={30} strokeWidth={1.3} />
                         </div>
                         <h2>No tasks</h2>
@@ -1117,7 +1221,7 @@ export default function App() {
                     {filtered.length > 0 && !inlineAdd && (
                       <Button
                         variant="ghost"
-                        className="inline-add-trigger flex items-center [justify-content:flex-start] gap-[11px] text-muted-foreground p-[18px_0] text-[14px] w-full h-[36px] [text-align:left] font-[400] [&_svg]:text-[color:var(--primary-text)] [&:hover]:text-[color:var(--primary-text)] [&:hover]:bg-[transparent] [&_[data-slot=kbd]]:opacity-[0] [&_[data-slot=kbd]]:ml-auto [&:hover_[data-slot=kbd]]:opacity-[1] min-h-[36px] mt-[4px] pl-[28px]"
+                        className="inline-add-trigger flex items-center [justify-content:flex-start] gap-[11px] text-muted-foreground p-[18px_0] text-[14px] w-full h-[36px] [text-align:left] font-[400] [&_svg]:text-primary-text [&:hover]:text-primary-text [&:hover]:bg-[transparent] [&_[data-slot=kbd]]:opacity-[0] [&_[data-slot=kbd]]:ml-auto [&:hover_[data-slot=kbd]]:opacity-[1] min-h-[36px] mt-[4px] pl-[28px]"
                         onClick={() => setInlineAdd(true)}
                       >
                         <Plus size={19} />
@@ -1131,18 +1235,11 @@ export default function App() {
                           key={`${view}:${selectedDate}`}
                           onClose={() => setInlineAdd(false)}
                           projectId={currentProject?.id ?? null}
-                          defaultDate={view === 'today' ? dayKey() : ''}
+                          defaultDate=""
                           continueAfterAdd
                         />
                       </div>
                     )}
-                    <CompletedTasks
-                      key={`${view}:${selectedDate}`}
-                      tasks={completed}
-                      onEdit={(task) => setEditor({ task })}
-                      onComplete={complete}
-                      subtasksExpanded={subtasksExpanded}
-                    />
                   </section>
                 )}
               </>
@@ -1155,6 +1252,10 @@ export default function App() {
           title="Account"
           className="max-w-[360px]"
         >
+          <div className="flex items-center justify-between">
+            <span className="text-sm text-muted-foreground">Appearance</span>
+            <ThemeControl />
+          </div>
           <div className="flex min-w-0 items-center gap-3 rounded-lg bg-card p-3">
             <UserRound className="size-5 shrink-0 text-muted-foreground" />
             <div className="min-w-0">
@@ -1167,7 +1268,7 @@ export default function App() {
           <Button
             variant="outline"
             className="w-full justify-start gap-2"
-            disabled={store.busy}
+            disabled={store.pendingCount > 0}
             onClick={() => {
               setAccountOpen(false);
               void store.logout();
@@ -1184,13 +1285,7 @@ export default function App() {
           task={editor?.task}
           projectId={null}
           mobile={mobile}
-          defaultDate={
-            view === 'today'
-              ? dayKey()
-              : view === 'upcoming'
-                ? selectedDate
-                : ''
-          }
+          defaultDate={view === 'upcoming' ? selectedDate : ''}
         />
         <TaskEditor
           key={creating ? 'new-task-open' : 'new-task-closed'}
@@ -1198,13 +1293,7 @@ export default function App() {
           onClose={() => setCreating(false)}
           projectId={null}
           mobile={mobile}
-          defaultDate={
-            view === 'today'
-              ? dayKey()
-              : view === 'upcoming'
-                ? selectedDate
-                : ''
-          }
+          defaultDate={view === 'upcoming' ? selectedDate : ''}
         />
         {!mobile && (
           <Dialog
@@ -1239,9 +1328,9 @@ export default function App() {
                       }}
                     >
                       {t.done ? (
-                        <CircleCheck size={17} />
+                        <SquareCheck size={17} />
                       ) : (
-                        <span className="search-circle w-[16px] h-[16px] [border:1px_solid_var(--input)] rounded-[50%] shrink-[0]" />
+                        <span className="search-check w-[16px] h-[16px] [border:1px_solid_var(--input)] rounded-[4px] shrink-[0]" />
                       )}
                       <span className="search-result-title flex-1 min-w-0 [overflow-wrap:anywhere] [&_small]:block [&_small]:text-[11px] [&_small]:text-muted-foreground [&_small]:mt-[4px]">
                         {t.title}
@@ -1278,16 +1367,14 @@ export default function App() {
           description={`Tasks in ${deleteProject?.name || 'this project'} will move to Someday. Your tasks will be kept.`}
           cancelLabel="Keep project"
           confirmLabel="Delete project"
-          busy={store.busy}
+          busy={false}
           onConfirm={async () => {
-            if (
-              deleteProject &&
-              (await store.removeProject(deleteProject.id))
-            ) {
-              setDeleteProject(null);
-              store.setView('inbox');
+            if (!deleteProject) return;
+            const id = deleteProject.id;
+            setDeleteProject(null);
+            store.setView('inbox');
+            if (await store.removeProject(id))
               toast.success('Project deleted. Tasks moved to Someday.');
-            }
           }}
         />
         <Dialog
@@ -1295,7 +1382,7 @@ export default function App() {
           onOpenChange={setShortcuts}
           title="Workspace shortcuts"
         >
-          <div className="shortcut-list [&_>_div]:flex [&_>_div]:items-center [&_>_div]:justify-between [&_>_div]:gap-4 [&_>_div]:text-[13px] [&_>_div]:text-[color:var(--secondary-foreground)] [&_>_div]:p-[13px_0] [&_>_div]:[border-bottom:1px_solid_var(--border)] [&_>_div_>_span:last-child]:flex [&_>_div_>_span:last-child]:gap-[4px]">
+          <div className="shortcut-list [&_>_div]:flex [&_>_div]:items-center [&_>_div]:justify-between [&_>_div]:gap-4 [&_>_div]:text-[13px] [&_>_div]:text-secondary-foreground [&_>_div]:p-[13px_0] [&_>_div]:[border-bottom:1px_solid_var(--border)] [&_>_div_>_span:last-child]:flex [&_>_div_>_span:last-child]:gap-[4px]">
             <div>
               <span>Add a task</span>
               <span>
@@ -1309,9 +1396,9 @@ export default function App() {
               </span>
             </div>
             <div>
-              <span>Someday / Today / Week</span>
+              <span>Someday / Week</span>
               <span>
-                <Kbd>Alt</Kbd> <Kbd>1–3</Kbd>
+                <Kbd>Alt</Kbd> <Kbd>1–2</Kbd>
               </span>
             </div>
             <div>
@@ -1337,7 +1424,7 @@ export default function App() {
               <Kbd>Esc</Kbd>
             </div>
           </div>
-          <div className="shortcut-tip mt-[5px] flex gap-[12px] items-center bg-[var(--card)] p-[14px] rounded-[8px] text-[color:var(--primary-text)] [&_p]:text-[12px] [&_p]:leading-[1.7] [&_p]:text-muted-foreground">
+          <div className="shortcut-tip mt-[5px] flex gap-[12px] items-center bg-card p-[14px] rounded-[8px] text-primary-text [&_p]:text-[12px] [&_p]:leading-[1.7] [&_p]:text-muted-foreground">
             <Keyboard size={18} />
             <p>
               Drag a task to arrange your list, or hold it first on touch
@@ -1350,7 +1437,7 @@ export default function App() {
       <DragOverlay dropAnimation={null}>
         {draggingId && (
           <div
-            className="task-drag-preview flex min-w-0 flex-col gap-2 rounded-[9px] bg-[var(--popover)] p-3 text-[14px] text-foreground shadow-[var(--shadow-floating)] [&_svg]:text-[color:var(--primary-text)]"
+            className="task-drag-preview flex min-w-0 flex-col gap-2 rounded-[9px] bg-popover p-3 text-[14px] text-foreground shadow-floating [&_svg]:text-primary-text"
             style={{
               width: draggingWidth ? `${draggingWidth}px` : undefined,
               maxWidth: 'calc(100vw - 24px)',
@@ -1371,7 +1458,7 @@ export default function App() {
                 </output>
               ) : (
                 <div className="flex min-w-0 items-center gap-2 text-[11px] leading-4 text-muted-foreground">
-                  <span className="size-2 shrink-0 rounded-full bg-[var(--primary-text)]" />
+                  <span className="size-2 shrink-0 rounded-full bg-primary-text" />
                   <span className="min-w-0 flex-1 truncate" aria-live="polite">
                     {dropFeedback}
                   </span>

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
-import '@fontsource-variable/inter/wght.css';
+import '@fontsource-variable/geist/wght.css';
 import './globals.css';
+import { themeScript } from '@/src/lib/theme-script';
 
 export const metadata: Metadata = {
   title: 'ToDo',
@@ -18,7 +19,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport = {
-  themeColor: '#1b1a19',
+  themeColor: '#141414',
   width: 'device-width',
   initialScale: 1,
   viewportFit: 'cover',
@@ -28,7 +29,10 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en" className="dark">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+      </head>
       <body>{children}</body>
     </html>
   );

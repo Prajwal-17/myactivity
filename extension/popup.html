@@ -3,9 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="color-scheme" content="dark" />
+    <meta name="color-scheme" content="light dark" />
     <title>ToDo · quick capture</title>
     <link rel="stylesheet" href="popup.css" />
+    <script src="theme.js"></script>
   </head>
   <body>
     <main class="shell">
@@ -46,7 +47,18 @@
       </section>
 
       <section class="state-panel" id="setup-state" hidden>
-        <span class="state-glyph">↗</span>
+        <span class="state-glyph" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <path d="M7 17 17 7M7 7h10v10" />
+          </svg>
+        </span>
         <h1>Choose your ToDo address</h1>
         <p>Pick the workspace address in extension settings to get started.</p>
         <button class="primary-button" id="setup-settings" type="button">
@@ -55,7 +67,19 @@
       </section>
 
       <section class="state-panel" id="auth-state" hidden>
-        <span class="state-glyph">✦</span>
+        <span class="state-glyph" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <rect x="5" y="10" width="14" height="11" rx="2" />
+            <path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3" />
+          </svg>
+        </span>
         <h1>Your tasks are ready when you are.</h1>
         <p>
           Sign in to ToDo in a tab once. The toolbar will use the same session.
@@ -66,7 +90,19 @@
       </section>
 
       <section class="state-panel error-panel" id="error-state" hidden>
-        <span class="state-glyph">!</span>
+        <span class="state-glyph" aria-hidden="true">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.5"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          >
+            <circle cx="12" cy="12" r="9" />
+            <path d="M12 7v6M12 17h.01" />
+          </svg>
+        </span>
         <h1>Couldn’t reach ToDo</h1>
         <p id="error-message">Check your connection and try again.</p>
         <div class="state-actions">
@@ -167,14 +203,23 @@
         <section class="task-section" aria-labelledby="list-heading">
           <div class="section-heading">
             <div>
-              <p class="section-kicker" id="section-kicker">Right now</p>
               <h2 id="list-heading">Your focus</h2>
             </div>
             <span class="task-total" id="task-total">0 tasks</span>
           </div>
           <ul class="task-list" id="task-list"></ul>
           <div class="empty-state" id="empty-state" hidden>
-            <span class="empty-mark" aria-hidden="true">✓</span>
+            <span class="empty-mark" aria-hidden="true"
+              ><svg viewBox="0 0 24 24">
+                <path
+                  d="m5 12 4.5 4.5L19 7"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.8"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                /></svg
+            ></span>
             <p id="empty-title">Clear runway.</p>
             <span id="empty-copy"
               >Capture the next thing before it slips away.</span
@@ -183,6 +228,9 @@
         </section>
 
         <p class="feedback" id="feedback" role="status" aria-live="polite"></p>
+        <button id="retry-save" class="quiet-button" type="button" hidden>
+          Retry failed capture
+        </button>
 
         <footer class="footer-actions">
           <button class="open-planner" id="open-planner" type="button">

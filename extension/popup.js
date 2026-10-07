@@ -26,12 +26,12 @@ const elements = {
   emptyTitle: document.querySelector('#empty-title'),
   emptyCopy: document.querySelector('#empty-copy'),
   listHeading: document.querySelector('#list-heading'),
-  sectionKicker: document.querySelector('#section-kicker'),
   taskTotal: document.querySelector('#task-total'),
   focusCount: document.querySelector('#focus-count'),
   upcomingCount: document.querySelector('#upcoming-count'),
   feedback: document.querySelector('#feedback'),
   refresh: document.querySelector('#refresh'),
+  retrySave: document.querySelector('#retry-save'),
   openPlanner: document.querySelector('#open-planner'),
 };
 
@@ -39,7 +39,9 @@ const state = {
   origin: defaultOrigin,
   workspace: null,
   view: 'focus',
-  busy: false,
+  pending: new Set(),
+  failedCaptures: [],
+  failedCompletions: new Set(),
 };
 
 function showOnly(name) {
@@ -134,7 +136,7 @@ function taskMarkup(task) {
     : '';
 
   return `<li class="task-item" data-task-id="${escapeHtml(task.id)}">
-    <button class="task-check" type="button" data-action="complete" aria-label="Complete ${escapeHtml(task.title)}">
+    <button class="task-check" type="button" data-action="complete" ${state.pending.has(task.id) ? 'disabled aria-busy="true"' : ''} aria-label="Complete ${escapeHtml(task.title)}">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4.5 4.5L19 7" /></svg>
     </button>
     <div class="task-body">
@@ -176,8 +178,6 @@ function renderTasks() {
   elements.taskTotal.textContent = formatCount(tasks.length);
   elements.listHeading.textContent =
     state.view === 'focus' ? 'Your focus' : 'Coming up';
-  elements.sectionKicker.textContent =
-    state.view === 'focus' ? 'Right now' : 'Next on the horizon';
   elements.list.innerHTML = tasks.map(taskMarkup).join('');
   elements.empty.hidden = tasks.length !== 0;
   if (!tasks.length) {
@@ -199,7 +199,7 @@ function renderWorkspace() {
   renderProjects();
   renderTasks();
   showOnly('workspace');
-  setConnection('Synced');
+  updateConnection();
 }
 
 function errorMessage(error) {
@@ -230,14 +230,49 @@ async function load() {
   }
 }
 
-async function saveTask(event) {
+function updateConnection() {
+  elements.refresh.disabled = state.pending.size > 0;
+  if (state.pending.size)
+    setConnection(
+      `Saving ${state.pending.size > 1 ? state.pending.size + ' changes' : 'change'}`,
+      'syncing',
+    );
+  else if (state.failedCaptures.length || state.failedCompletions.size)
+    setConnection('Needs attention', 'error');
+  else setConnection('Synced');
+  elements.retrySave.hidden = state.failedCaptures.length === 0;
+}
+
+async function persistCapture(payload) {
+  state.pending.add(payload.id);
+  renderTasks();
+  updateConnection();
+  try {
+    await request(state.origin, '/tasks', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+    setFeedback('Task added.');
+  } catch (error) {
+    state.workspace.tasks = state.workspace.tasks.filter(
+      (task) => task.id !== payload.id,
+    );
+    state.failedCaptures.push(payload);
+    setFeedback(
+      `${payload.title}: ${errorMessage(error) || 'Could not add task.'}`,
+    );
+    renderTasks();
+  } finally {
+    state.pending.delete(payload.id);
+    renderTasks();
+    updateConnection();
+  }
+}
+
+function saveTask(event) {
   event.preventDefault();
   const title = elements.title.value.trim();
-  if (!title || state.busy || !state.workspace) return;
-  state.busy = true;
-  elements.add.disabled = true;
-  setFeedback();
-  setConnection('Saving', 'syncing');
+  if (!title || !state.workspace) return;
   const dateChoice = elements.date.value;
   const date =
     dateChoice === 'today'
@@ -249,53 +284,44 @@ async function saveTask(event) {
     Math.max(
       0,
       ...state.workspace.tasks.map((task) => Number(task.position) || 0),
-    ) + 1;
-  try {
-    await request(state.origin, '/tasks', {
-      method: 'POST',
-      body: JSON.stringify(
-        taskPayload({
-          title,
-          projectId: elements.project.value,
-          date,
-          position,
-        }),
-      ),
-    });
-    elements.title.value = '';
-    elements.date.value = '';
-    setFeedback('Task added.');
-    await load();
-    elements.title.focus();
-  } catch (error) {
-    setConnection('Needs attention', 'error');
-    setFeedback(errorMessage(error) || 'The task could not be added.');
-  } finally {
-    state.busy = false;
-    elements.add.disabled = false;
-  }
+    ) + 1024;
+  const payload = taskPayload({
+    title,
+    projectId: elements.project.value,
+    date,
+    position,
+  });
+  state.workspace.tasks.push(payload);
+  elements.title.value = '';
+  elements.date.value = '';
+  renderTasks();
+  elements.title.focus();
+  void persistCapture(payload);
 }
 
-async function completeTask(taskId, button) {
-  if (state.busy) return;
+async function completeTask(taskId) {
+  if (state.pending.has(taskId)) return;
   const task = state.workspace?.tasks.find((item) => item.id === taskId);
   if (!task) return;
-  state.busy = true;
-  button.disabled = true;
-  setConnection('Saving', 'syncing');
+  state.pending.add(taskId);
+  task.completedAt = new Date().toISOString();
+  renderTasks();
+  updateConnection();
   try {
     await request(state.origin, '/tasks/' + encodeURIComponent(taskId), {
       method: 'PATCH',
-      body: JSON.stringify({ completedAt: new Date().toISOString() }),
+      body: JSON.stringify({ completedAt: task.completedAt }),
     });
-    setFeedback('Completed. Nice work.');
-    await load();
+    state.failedCompletions.delete(taskId);
+    setFeedback('Task completed.');
   } catch (error) {
-    button.disabled = false;
-    setConnection('Needs attention', 'error');
+    task.completedAt = null;
+    state.failedCompletions.add(taskId);
+    renderTasks();
     setFeedback(errorMessage(error) || 'That task could not be completed.');
   } finally {
-    state.busy = false;
+    state.pending.delete(taskId);
+    updateConnection();
   }
 }
 
@@ -317,7 +343,16 @@ elements.setupSettings.addEventListener('click', openSettings);
 elements.errorSettings.addEventListener('click', openSettings);
 elements.signIn.addEventListener('click', openPlanner);
 elements.retry.addEventListener('click', () => void load());
-elements.refresh.addEventListener('click', () => void load());
+elements.refresh.addEventListener('click', () => {
+  if (!state.pending.size) void load();
+});
+elements.retrySave.addEventListener('click', () => {
+  const payload = state.failedCaptures.shift();
+  if (!payload) return;
+  state.workspace.tasks.push(payload);
+  renderTasks();
+  void persistCapture(payload);
+});
 elements.openPlanner.addEventListener('click', openPlanner);
 
 for (const tab of document.querySelectorAll('[data-view]'))
