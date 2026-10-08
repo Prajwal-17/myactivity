@@ -1,3 +1,4 @@
+import { TaskLinkFields } from '@/src/features/tasks/TaskLinkFields';
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { AlignLeft, ListChecks, Plus, X } from '@/src/components/ui/icons';
 import type { Task } from '../types';
@@ -101,6 +102,7 @@ export function TaskComposer({
           if (event.key === 'Escape') onClose();
         }}
       />
+      <TaskLinkFields title={title} onChange={setTitle} />
       {showDetails && (
         <div id={`${formId}-details`} className="px-2 pb-2">
           <label htmlFor={`${formId}-notes`} className="sr-only">

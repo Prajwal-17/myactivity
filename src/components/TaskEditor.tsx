@@ -1,3 +1,4 @@
+import { TaskLinkFields } from '@/src/features/tasks/TaskLinkFields';
 import {
   Eye,
   Pencil,
@@ -276,6 +277,7 @@ export function TaskEditor({
               rows={1}
             />
 
+            <TaskLinkFields title={title} onChange={setTitle} />
             <fieldset
               className="my-5 flex flex-wrap items-center gap-2 [&_[data-slot=button]]:h-8 [&_[data-slot=button]]:max-w-full [&_[data-slot=button]]:rounded-md [&_[data-slot=button]]:border-border/70 [&_[data-slot=button]]:bg-secondary/50 dark:[&_[data-slot=button]]:bg-secondary/50 dark:[&_[data-slot=button]]:border-border/70 [&_[data-slot=button]]:px-2.5 [&_[data-slot=button]]:text-xs [&_[data-slot=button]]:shadow-none max-[760px]:[&_[data-slot=button]]:h-10"
               aria-label="Task plan"
