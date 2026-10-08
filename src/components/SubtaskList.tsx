@@ -16,7 +16,6 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import { DotsSixVertical, Trash2 } from '@/src/components/ui/icons';
 import { DropIndicator } from './DropIndicator';
 import { Button } from './ui/button';
@@ -45,32 +44,25 @@ function Row({
     placement: 'before' | 'after' | 'before-parent' | 'after-parent';
   } | null;
 }) {
-  const {
-    setNodeRef,
-    attributes,
-    listeners,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
-    id: parentId ? subtaskDragId(parentId, item.id) : item.id,
-    disabled,
-    data: parentId
-      ? {
-          kind: 'subtask',
-          taskId: parentId,
-          subtaskId: item.id,
-          title: item.title,
-        }
-      : undefined,
-  });
+  const { setNodeRef, attributes, listeners, transition, isDragging } =
+    useSortable({
+      id: parentId ? subtaskDragId(parentId, item.id) : item.id,
+      disabled,
+      data: parentId
+        ? {
+            kind: 'subtask',
+            taskId: parentId,
+            subtaskId: item.id,
+            title: item.title,
+          }
+        : undefined,
+    });
   const placement = dropHint?.subtaskId === item.id ? dropHint.placement : null;
   return (
     <div
       ref={setNodeRef}
       className={`inline-subtask group/subtask relative flex items-center [&_.task-check]:mt-0 ${editable ? 'min-h-11 gap-2 rounded-md' : 'min-h-7 gap-1.5 pr-1 max-[760px]:min-h-8'} ${isDragging ? 'cursor-grabbing' : ''}`}
       style={{
-        transform: CSS.Transform.toString(transform),
         transition,
         opacity: isDragging ? 0.4 : 1,
       }}

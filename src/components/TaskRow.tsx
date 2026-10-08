@@ -13,7 +13,6 @@ import type { HierarchyTarget } from '@/src/lib/task-hierarchy';
 import { useStore } from '@/src/store';
 import type { Task } from '@/src/types';
 import { useSortable } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
 import { motion } from 'motion/react';
 import {
   ChevronDown,
@@ -95,7 +94,6 @@ export function TaskRow({
     listeners,
     setNodeRef,
     setActivatorNodeRef,
-    transform,
     transition,
     isDragging,
   } = useSortable({
@@ -114,7 +112,6 @@ export function TaskRow({
       <motion.div
         ref={setNodeRef}
         style={{
-          transform: CSS.Transform.toString(transform),
           transition,
           opacity: isDragging ? 0.3 : 1,
         }}
@@ -123,7 +120,7 @@ export function TaskRow({
       >
         {line && <DropIndicator edge={line} />}
         <div
-          className={`task-row relative grid min-h-11 items-start border-b border-border py-2 max-[760px]:min-h-[52px] max-[760px]:py-2.5 min-[761px]:[&:hover_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:hover_.task-actions-desktop]:opacity-100 min-[761px]:[&:hover_.task-meta]:pointer-events-none min-[761px]:[&:hover_.task-meta]:opacity-0 min-[761px]:[&:focus-within_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:focus-within_.task-actions-desktop]:opacity-100 min-[761px]:[&:focus-within_.task-meta]:pointer-events-none min-[761px]:[&:focus-within_.task-meta]:opacity-0 ${board ? 'gap-2 max-[760px]:gap-[5px] [&_>_.task-check]:mt-[4px]' : 'gap-1.5 max-[760px]:gap-1.5 [&_>_.task-check]:mt-[2px]'} ${board ? 'grid-cols-[18px_minmax(0,_1fr)] max-[760px]:grid-cols-[18px_minmax(0,_1fr)]' : compact ? (task.subtasks.length ? 'grid-cols-[18px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]' : 'grid-cols-[18px_minmax(0,_1fr)] max-[760px]:grid-cols-[18px_minmax(0,_1fr)]') : 'grid-cols-[18px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]'} ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
+          className={`task-row relative grid min-h-11 items-start border-b border-border py-2 max-[760px]:min-h-[52px] max-[760px]:py-2.5 ${board ? 'gap-2 max-[760px]:gap-[5px] [&_>_.task-check]:mt-[4px]' : 'gap-1.5 max-[760px]:gap-1.5 [&_>_.task-check]:mt-[2px]'} ${board ? 'grid-cols-[18px_minmax(0,_1fr)] max-[760px]:grid-cols-[18px_minmax(0,_1fr)]' : compact ? (task.subtasks.length ? 'grid-cols-[18px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]' : 'grid-cols-[18px_minmax(0,_1fr)] max-[760px]:grid-cols-[18px_minmax(0,_1fr)]') : 'grid-cols-[18px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]'} ${taskHint === 'inside' ? 'bg-primary-soft/40' : ''} ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
         >
           {!board && (!compact || visibleSubtasks.length > 0) && (
             <div className="task-toggle-slot grid h-[22px] w-[18px] [place-items:center] max-[760px]:w-[16px] [&_.parent-collapse]:h-[22px] [&_.parent-collapse]:w-[22px]">
@@ -152,7 +149,7 @@ export function TaskRow({
             aria-busy={completing}
           />
           <div className="task-body flex-1 min-w-0">
-            <div className="task-heading flex min-h-6 items-start gap-1">
+            <div className="task-heading relative flex min-h-8 items-start gap-1 [&_.task-actions]:top-0 min-[761px]:[&:hover_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:hover_.task-actions-desktop]:opacity-100 min-[761px]:[&:hover_.task-meta]:pointer-events-none min-[761px]:[&:hover_.task-meta]:opacity-0 min-[761px]:[&:focus-within_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:focus-within_.task-actions-desktop]:opacity-100 min-[761px]:[&:focus-within_.task-meta]:pointer-events-none min-[761px]:[&:focus-within_.task-meta]:opacity-0">
               <Button
                 ref={setActivatorNodeRef}
                 {...(draggable ? attributes : {})}
@@ -255,6 +252,16 @@ export function TaskRow({
                   </span>
                 )}
               </div>
+              {!addingSubtask && (
+                <TaskActions
+                  task={task}
+                  onEdit={onEdit}
+                  onAddSubtask={() => {
+                    setExpanded(true);
+                    setAddingSubtask(true);
+                  }}
+                />
+              )}
             </div>
             {!board && visibleSubtasks.length > 0 && (
               <CollapsibleContent
@@ -286,16 +293,6 @@ export function TaskRow({
               />
             )}
           </div>
-          {!addingSubtask && (
-            <TaskActions
-              task={task}
-              onEdit={onEdit}
-              onAddSubtask={() => {
-                setExpanded(true);
-                setAddingSubtask(true);
-              }}
-            />
-          )}
           {taskHint === 'inside' && (
             <DropIndicator edge="after" indent="inside" />
           )}

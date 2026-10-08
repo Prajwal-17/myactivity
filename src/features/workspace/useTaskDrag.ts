@@ -171,9 +171,9 @@ export function useTaskDrag({
       ?.getBoundingClientRect();
     // Expanded children are not part of the parent title's drop zone.
     const rect = {
-      left: rowRect.left,
-      top: rowRect.top,
-      width: rowRect.width,
+      left: over!.rect.left,
+      top: over!.rect.top,
+      width: over!.rect.width,
       height: heading
         ? Math.max(44, heading.bottom - rowRect.top + 8)
         : rowRect.height,
