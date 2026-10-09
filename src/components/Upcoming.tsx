@@ -32,7 +32,7 @@ export function Upcoming({
   onSelect: (date: string) => void;
   layout: 'list' | 'board';
   tasks: Task[];
-  onEdit: (task: Task) => void;
+  onEdit: (task: Task, subtaskId?: string) => void;
   onComplete: (task: Task) => Promise<void>;
   draggable: boolean;
   dropHint?: HierarchyTarget | null;

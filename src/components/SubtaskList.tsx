@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react';
 import type { Task } from '@/src/types';
 import { subtaskDragId } from '@/src/lib/task-hierarchy';
 import {
@@ -16,11 +17,15 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { DotsSixVertical, Trash2 } from '@/src/components/ui/icons';
+import {
+  DotsSixVertical,
+  MoreHorizontal,
+  Trash2,
+} from '@/src/components/ui/icons';
 import { DropIndicator } from './DropIndicator';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
-import { Input } from './ui/input';
+import { Textarea } from './ui/textarea';
 import { TaskTitle } from '@/src/features/tasks/TaskTitle';
 import { TaskLinkFields } from '@/src/features/tasks/TaskLinkFields';
 import { taskTitleParts } from '@/src/lib/task-links';
@@ -30,6 +35,7 @@ function Row({
   onToggle,
   onDelete,
   onTitleChange,
+  onOpenTask,
   disabled,
   editable,
   parentId,
@@ -39,6 +45,7 @@ function Row({
   onToggle: () => void;
   onDelete?: () => void;
   onTitleChange?: (title: string) => void;
+  onOpenTask?: (subtaskId: string) => void;
   disabled: boolean;
   editable: boolean;
   parentId?: string;
@@ -60,6 +67,25 @@ function Row({
           }
         : undefined,
     });
+  const titleRef = useRef<HTMLButtonElement>(null);
+  const [titleOverflow, setTitleOverflow] = useState(false);
+  const mobileCompact = !editable && Boolean(onOpenTask);
+  useEffect(() => {
+    const title = titleRef.current;
+    if (!mobileCompact || !title) return;
+    let active = true;
+    const measure = () => {
+      if (active) setTitleOverflow(title.scrollWidth > title.clientWidth);
+    };
+    const observer = new ResizeObserver(measure);
+    observer.observe(title);
+    measure();
+    void document.fonts.ready.then(measure);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [item.title, mobileCompact]);
   const placement = dropHint?.subtaskId === item.id ? dropHint.placement : null;
   const titleParts = taskTitleParts(item.title);
   const hasLinks = titleParts.some((part) => part.url);
@@ -67,7 +93,8 @@ function Row({
     <div
       ref={setNodeRef}
       data-subtask-id={item.id}
-      className={`inline-subtask group/subtask relative flex items-start ${editable ? 'min-h-11 gap-2 rounded-md [&_.task-check]:mt-3' : 'min-h-7 gap-1.5 pr-1 max-[760px]:min-h-8 [&_.task-check]:mt-1.5'} ${isDragging ? 'cursor-grabbing' : ''}`}
+      tabIndex={editable ? -1 : undefined}
+      className={`inline-subtask group/subtask relative flex items-start ${editable ? 'min-h-11 gap-2 rounded-md [&_.task-check]:mt-3' : 'min-h-7 gap-1.5 pr-1 max-[761px]:min-h-8 [&_.task-check]:mt-1.5'} ${isDragging ? 'cursor-grabbing' : ''}`}
       style={{
         transition,
         opacity: isDragging ? 0.4 : 1,
@@ -84,7 +111,7 @@ function Row({
           type="button"
           variant="ghost"
           size="icon"
-          className="mt-1 size-8 shrink-0 cursor-grab text-muted-foreground/55 opacity-60 hover:text-muted-foreground group-hover/subtask:opacity-100 active:cursor-grabbing max-[760px]:size-9 max-[760px]:opacity-80"
+          className="mt-1 size-8 shrink-0 cursor-grab text-muted-foreground/55 opacity-60 hover:text-muted-foreground group-hover/subtask:opacity-100 active:cursor-grabbing max-[761px]:size-9 max-[761px]:opacity-80"
           {...attributes}
           {...listeners}
           aria-label={`Reorder subtask: ${item.title}`}
@@ -102,9 +129,9 @@ function Row({
       <div className="min-w-0 flex-1">
         {editable ? (
           <>
-            <Input
+            <Textarea
               name={`subtask-${item.id}`}
-              type="text"
+              rows={1}
               inputMode="text"
               autoComplete="off"
               autoCapitalize="sentences"
@@ -114,7 +141,7 @@ function Row({
               value={item.title}
               maxLength={300}
               aria-label="Subtask name"
-              className={`h-10 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 text-[14px]! font-[450] shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[16px]! ${item.done ? 'text-muted-foreground [text-decoration:line-through]' : ''}`}
+              className={`h-10 min-h-10 min-w-0 flex-1 resize-none overflow-hidden whitespace-pre rounded-none border-0 bg-transparent px-0 py-2 text-[14px]! font-[450] shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[761px]:h-auto max-[761px]:whitespace-pre-wrap max-[761px]:[field-sizing:content] max-[761px]:text-[16px]! ${item.done ? 'text-muted-foreground [text-decoration:line-through]' : ''}`}
               onChange={(event) => onTitleChange?.(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
@@ -136,11 +163,14 @@ function Row({
             )}
           </>
         ) : (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 py-0.5">
+          <div
+            className={`flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 py-0.5 ${mobileCompact ? 'max-[761px]:flex-nowrap' : ''}`}
+          >
             <Button
+              ref={titleRef}
               type="button"
               variant="ghost"
-              className={`subtask-drag-title h-auto min-h-6 min-w-0 max-w-full justify-start whitespace-normal rounded-md bg-transparent p-0 text-left text-[14px] leading-[22px] tracking-normal [overflow-wrap:anywhere] hover:bg-transparent dark:hover:bg-transparent font-[450] [touch-action:pan-y] ${item.done ? 'struck text-muted-foreground [text-decoration:line-through]' : ''} ${isDragging ? 'cursor-grabbing' : ''}`}
+              className={`subtask-drag-title h-auto min-h-6 min-w-0 max-w-full justify-start whitespace-normal rounded-md bg-transparent p-0 text-left text-[14px] leading-[22px] tracking-normal [overflow-wrap:anywhere] hover:bg-transparent dark:hover:bg-transparent font-[450] [touch-action:pan-y] ${mobileCompact ? 'max-[761px]:block max-[761px]:flex-1 max-[761px]:overflow-hidden max-[761px]:text-ellipsis max-[761px]:whitespace-nowrap max-[761px]:[overflow-wrap:normal]' : ''} ${item.done ? 'struck text-muted-foreground [text-decoration:line-through]' : ''} ${isDragging ? 'cursor-grabbing' : ''}`}
               {...attributes}
               {...listeners}
               aria-label={`Reorder subtask: ${item.title}`}
@@ -151,7 +181,34 @@ function Row({
                 .join('')
                 .trim() || 'Linked subtask'}
             </Button>
-            <TaskTitle title={item.title} />
+            <span
+              className={
+                mobileCompact ? 'contents max-[761px]:hidden' : 'contents'
+              }
+            >
+              <TaskTitle title={item.title} />
+            </span>
+            {mobileCompact && (titleOverflow || hasLinks) && (
+              <Button
+                type="button"
+                data-no-drag
+                variant="ghost"
+                size="icon-sm"
+                className="subtask-overflow -my-0.5 shrink-0 text-muted-foreground min-[761px]:hidden"
+                aria-label={`Open full task for subtask: ${item.title}`}
+                disabled={disabled}
+                onPointerDown={(event) => event.stopPropagation()}
+                onMouseDown={(event) => event.stopPropagation()}
+                onTouchStart={(event) => event.stopPropagation()}
+                onKeyDown={(event) => event.stopPropagation()}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenTask?.(item.id);
+                }}
+              >
+                <MoreHorizontal className="size-4" aria-hidden="true" />
+              </Button>
+            )}
           </div>
         )}
       </div>
@@ -160,7 +217,7 @@ function Row({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-7 shrink-0 text-muted-foreground/60 opacity-0 hover:text-destructive-foreground group-hover/subtask:opacity-100 focus-visible:opacity-100 max-[760px]:size-8 max-[760px]:opacity-100"
+          className="size-7 shrink-0 text-muted-foreground/60 opacity-0 hover:text-destructive-foreground group-hover/subtask:opacity-100 focus-visible:opacity-100 max-[761px]:size-8 max-[761px]:opacity-100"
           aria-label={`Delete subtask: ${item.title}`}
           disabled={disabled}
           onClick={onDelete}
@@ -179,6 +236,7 @@ export function SubtaskList({
   parentId,
   dropHint,
   hideCompleted = false,
+  onOpenTask,
 }: {
   items: Sub[];
   onChange: (items: Sub[]) => void;
@@ -186,6 +244,7 @@ export function SubtaskList({
   disabled?: boolean;
   parentId?: string;
   hideCompleted?: boolean;
+  onOpenTask?: (subtaskId: string) => void;
   dropHint?: {
     subtaskId: string;
     placement: 'before' | 'after' | 'before-parent' | 'after-parent';
@@ -216,6 +275,7 @@ export function SubtaskList({
           item={item}
           disabled={disabled}
           editable={editable}
+          onOpenTask={onOpenTask}
           parentId={parentId}
           dropHint={dropHint}
           onToggle={() =>

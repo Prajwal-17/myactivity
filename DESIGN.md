@@ -345,7 +345,7 @@ Commit actions are clear; supporting actions are quiet. The default primary butt
 
 ### Chips and Project Tags
 
-Task and subtask title links share compact secondary-surface chips with a site favicon or globe fallback. Multiple links wrap within the title region. Hover and keyboard focus use the original URL-only tooltip. Each chip has one copy button beside its link label, outside the tooltip, available on desktop and touch screens. Subtask editing reuses the main task's per-link label fields.
+Task and subtask title links share compact secondary-surface chips with a site favicon or globe fallback. Multiple links wrap within the title region. Hover and keyboard focus use the original URL-only tooltip. Each chip has one copy button beside its link label, outside the tooltip, available on desktop and touch screens. Subtask editing reuses the main task's per-link label fields. At widths up to 760px, inline subtask titles stay on one line and link pills are hidden. A trailing ellipsis opens the full task editor at the selected subtask for clipped titles or linked subtasks. Short, unlinked subtasks need no extra control. The editor shows all links and wraps long subtask text on mobile.
 
 Dates are compact neutral labels on a quiet gray ground with tabular numerals. Project identity is an inline hash icon and colored label, without a filled pill. Counts use neutral compact badges. A selected day in the week strip uses the same accent foreground and ground as selected navigation.
 

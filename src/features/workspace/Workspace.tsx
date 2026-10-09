@@ -64,7 +64,10 @@ export default function App() {
   const [mobile, setMobile] = useState(
     () => window.matchMedia('(max-width:760px)').matches,
   );
-  const [editor, setEditor] = useState<{ task: Task } | null>(null);
+  const [editor, setEditor] = useState<{
+    task: Task;
+    subtaskId?: string;
+  } | null>(null);
   const [creating, setCreating] = useState(false);
   const [inlineAddState, setInlineAddState] = useState({
     view,
@@ -322,7 +325,7 @@ export default function App() {
                   projects={projects}
                   hideCompleted={hideCompleted}
                   mobile={mobile}
-                  onEdit={(task) => setEditor({ task })}
+                  onEdit={(task, subtaskId) => setEditor({ task, subtaskId })}
                   onComplete={complete}
                   draggable
                   dropHint={dropHint}
@@ -356,7 +359,7 @@ export default function App() {
                     tasks={filtered}
                     projects={projects}
                     grouped={groupingActive}
-                    onEdit={(task) => setEditor({ task })}
+                    onEdit={(task, subtaskId) => setEditor({ task, subtaskId })}
                     onComplete={complete}
                     draggable
                     dropHint={dropHint}
@@ -413,6 +416,7 @@ export default function App() {
           open={editor !== null}
           onClose={() => setEditor(null)}
           task={editor?.task}
+          initialSubtaskId={editor?.subtaskId}
           projectId={null}
           mobile={mobile}
           defaultDate={view === 'upcoming' ? selectedDate : ''}
