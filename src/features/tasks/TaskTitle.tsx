@@ -1,7 +1,12 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Check, Copy } from '@/src/components/ui/icons';
 import { SiteIcon } from './SiteIcon';
-import { taskTitleParts } from '@/src/lib/task-links';
+import { taskTitleParts, type TitlePart } from '@/src/lib/task-links';
+import {
+  Popover,
+  PopoverAnchor,
+  PopoverContent,
+} from '@/src/components/ui/popover';
 import {
   Tooltip,
   TooltipContent,
@@ -9,39 +14,102 @@ import {
 } from '@/src/components/ui/tooltip';
 
 export function TaskTitle({ title }: { title: string }) {
-  return taskTitleParts(title)
-    .filter((part) => part.url)
-    .map((part) => (
-      <span
-        key={part.start}
-        data-no-drag
-        className="mx-0.5 inline-flex h-6 min-w-0 max-w-[min(100%,240px)] items-center rounded bg-secondary align-middle text-[12px] font-medium leading-4 text-secondary-foreground"
-      >
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <a
-              onPointerDown={(event) => event.stopPropagation()}
-              onMouseDown={(event) => event.stopPropagation()}
-              onTouchStart={(event) => event.stopPropagation()}
-              onKeyDown={(event) => event.stopPropagation()}
-              onClick={(event) => event.stopPropagation()}
-              href={part.url}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label={`${part.label} (opens in new tab)`}
-              className="inline-flex min-w-0 items-center gap-1 rounded-l px-1.5 py-0.5 no-underline hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-            >
-              <SiteIcon url={part.url!} />
-              <span className="truncate">{part.label}</span>
-            </a>
-          </TooltipTrigger>
-          <TooltipContent className="max-w-80 break-all">
+  const descriptionId = useId();
+  const links = taskTitleParts(title).filter((part) => part.url);
+  if (!links.length) return null;
+  return (
+    <span className="task-links inline-flex min-w-0 max-w-full flex-wrap items-center gap-1">
+      {links.map((part) => (
+        <LinkChip
+          key={part.start}
+          part={part}
+          descriptionId={`${descriptionId}-${part.start}`}
+        />
+      ))}
+    </span>
+  );
+}
+
+function LinkChip({
+  part,
+  descriptionId,
+}: {
+  part: TitlePart;
+  descriptionId: string;
+}) {
+  const [open, setOpen] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (timer.current) clearTimeout(timer.current);
+    },
+    [],
+  );
+  const show = () => {
+    if (timer.current) clearTimeout(timer.current);
+    setOpen(true);
+  };
+  const hide = () => {
+    if (timer.current) clearTimeout(timer.current);
+    timer.current = setTimeout(() => setOpen(false), 150);
+  };
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverAnchor asChild>
+        <span
+          data-no-drag
+          className="inline-flex h-6 min-w-0 max-w-[min(100%,240px)] items-center rounded bg-secondary align-middle text-[12px] font-medium leading-4 text-secondary-foreground"
+          onPointerEnter={(event) => {
+            if (event.pointerType !== 'touch') show();
+          }}
+          onPointerLeave={hide}
+          onFocusCapture={show}
+          onBlurCapture={hide}
+        >
+          <a
+            onPointerDown={(event) => event.stopPropagation()}
+            onMouseDown={(event) => event.stopPropagation()}
+            onTouchStart={(event) => event.stopPropagation()}
+            onKeyDown={(event) => event.stopPropagation()}
+            onClick={(event) => event.stopPropagation()}
+            href={part.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${part.label} (opens in new tab)`}
+            aria-describedby={descriptionId}
+            className="inline-flex min-w-0 items-center gap-1 rounded-l px-1.5 py-0.5 no-underline hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          >
+            <SiteIcon url={part.url!} />
+            <span className="truncate">{part.label}</span>
+          </a>
+          <CopyLinkButton url={part.url!} label={part.label!} />
+          <span id={descriptionId} className="sr-only">
             {part.url}
-          </TooltipContent>
-        </Tooltip>
-        <CopyLinkButton url={part.url!} label={part.label!} />
-      </span>
-    ));
+          </span>
+        </span>
+      </PopoverAnchor>
+      <PopoverContent
+        data-link-preview
+        aria-label={`Link preview for ${part.label}`}
+        className="w-80 max-w-[calc(100vw-2rem)] p-3"
+        align="start"
+        sideOffset={6}
+        onPointerEnter={show}
+        onPointerLeave={hide}
+        onFocusCapture={show}
+        onBlurCapture={hide}
+        onOpenAutoFocus={(event) => event.preventDefault()}
+        onCloseAutoFocus={(event) => event.preventDefault()}
+      >
+        <div className="flex items-start gap-2">
+          <span className="min-w-0 flex-1 break-all text-xs leading-5">
+            {part.url}
+          </span>
+          <CopyLinkButton url={part.url!} label={part.label!} />
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
 }
 
 function CopyLinkButton({ url, label }: { url: string; label: string }) {

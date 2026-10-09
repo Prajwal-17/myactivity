@@ -21,6 +21,9 @@ import { DropIndicator } from './DropIndicator';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import { Input } from './ui/input';
+import { TaskTitle } from '@/src/features/tasks/TaskTitle';
+import { TaskLinkFields } from '@/src/features/tasks/TaskLinkFields';
+import { taskTitleParts } from '@/src/lib/task-links';
 type Sub = Task['subtasks'][number];
 function Row({
   item,
@@ -58,10 +61,13 @@ function Row({
         : undefined,
     });
   const placement = dropHint?.subtaskId === item.id ? dropHint.placement : null;
+  const titleParts = taskTitleParts(item.title);
+  const hasLinks = titleParts.some((part) => part.url);
   return (
     <div
       ref={setNodeRef}
-      className={`inline-subtask group/subtask relative flex items-center [&_.task-check]:mt-0 ${editable ? 'min-h-11 gap-2 rounded-md' : 'min-h-7 gap-1.5 pr-1 max-[760px]:min-h-8'} ${isDragging ? 'cursor-grabbing' : ''}`}
+      data-subtask-id={item.id}
+      className={`inline-subtask group/subtask relative flex items-start ${editable ? 'min-h-11 gap-2 rounded-md [&_.task-check]:mt-3' : 'min-h-7 gap-1.5 pr-1 max-[760px]:min-h-8 [&_.task-check]:mt-1.5'} ${isDragging ? 'cursor-grabbing' : ''}`}
       style={{
         transition,
         opacity: isDragging ? 0.4 : 1,
@@ -78,7 +84,7 @@ function Row({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-8 shrink-0 cursor-grab text-muted-foreground/55 opacity-60 hover:text-muted-foreground group-hover/subtask:opacity-100 active:cursor-grabbing max-[760px]:size-9 max-[760px]:opacity-80"
+          className="mt-1 size-8 shrink-0 cursor-grab text-muted-foreground/55 opacity-60 hover:text-muted-foreground group-hover/subtask:opacity-100 active:cursor-grabbing max-[760px]:size-9 max-[760px]:opacity-80"
           {...attributes}
           {...listeners}
           aria-label={`Reorder subtask: ${item.title}`}
@@ -93,40 +99,62 @@ function Row({
         aria-label={`${item.done ? 'Reopen' : 'Complete'} subtask: ${item.title}`}
         onCheckedChange={onToggle}
       />
-      {editable ? (
-        <Input
-          name={`subtask-${item.id}`}
-          type="text"
-          inputMode="text"
-          autoComplete="off"
-          autoCapitalize="sentences"
-          spellCheck
-          data-1p-ignore
-          data-lpignore="true"
-          value={item.title}
-          maxLength={300}
-          aria-label="Subtask name"
-          className={`h-10 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 text-[14px]! font-[450] shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[16px]! ${item.done ? 'text-muted-foreground [text-decoration:line-through]' : ''}`}
-          onChange={(event) => onTitleChange?.(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter') {
-              event.preventDefault();
-              event.currentTarget.blur();
-            }
-          }}
-        />
-      ) : (
-        <Button
-          type="button"
-          variant="ghost"
-          className={`subtask-drag-title h-7 min-w-0 flex-1 justify-start overflow-hidden text-ellipsis whitespace-nowrap rounded-md bg-transparent px-0 text-[14px] leading-[22px] tracking-normal max-[760px]:h-8 hover:bg-transparent dark:hover:bg-transparent font-[450] [touch-action:pan-y] ${item.done ? 'struck text-muted-foreground [text-decoration:line-through]' : ''} ${isDragging ? 'cursor-grabbing' : ''}`}
-          {...attributes}
-          {...listeners}
-          aria-label={`Reorder subtask: ${item.title}`}
-        >
-          {item.title}
-        </Button>
-      )}
+      <div className="min-w-0 flex-1">
+        {editable ? (
+          <>
+            <Input
+              name={`subtask-${item.id}`}
+              type="text"
+              inputMode="text"
+              autoComplete="off"
+              autoCapitalize="sentences"
+              spellCheck
+              data-1p-ignore
+              data-lpignore="true"
+              value={item.title}
+              maxLength={300}
+              aria-label="Subtask name"
+              className={`h-10 min-w-0 flex-1 rounded-none border-0 bg-transparent px-0 text-[14px]! font-[450] shadow-none focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[16px]! ${item.done ? 'text-muted-foreground [text-decoration:line-through]' : ''}`}
+              onChange={(event) => onTitleChange?.(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter') {
+                  event.preventDefault();
+                  event.currentTarget.blur();
+                }
+              }}
+            />
+            {hasLinks && (
+              <div className="pb-2">
+                <TaskTitle title={item.title} />
+                <TaskLinkFields
+                  title={item.title}
+                  onChange={(title) => onTitleChange?.(title)}
+                  ariaLabel={`Links for subtask: ${item.title}`}
+                  labelPrefix="Subtask link"
+                />
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 py-0.5">
+            <Button
+              type="button"
+              variant="ghost"
+              className={`subtask-drag-title h-auto min-h-6 min-w-0 max-w-full justify-start whitespace-normal rounded-md bg-transparent p-0 text-left text-[14px] leading-[22px] tracking-normal [overflow-wrap:anywhere] hover:bg-transparent dark:hover:bg-transparent font-[450] [touch-action:pan-y] ${item.done ? 'struck text-muted-foreground [text-decoration:line-through]' : ''} ${isDragging ? 'cursor-grabbing' : ''}`}
+              {...attributes}
+              {...listeners}
+              aria-label={`Reorder subtask: ${item.title}`}
+            >
+              {titleParts
+                .filter((part) => !part.url)
+                .map((part) => part.text)
+                .join('')
+                .trim() || 'Linked subtask'}
+            </Button>
+            <TaskTitle title={item.title} />
+          </div>
+        )}
+      </div>
       {onDelete && (
         <Button
           type="button"
