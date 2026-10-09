@@ -158,22 +158,37 @@ try {
 
     if (width > 760) {
       await screenshot(page, 'desktop-links');
-      await reactLink.hover();
-      const preview = page.getByRole('dialog', {
-        name: 'Link preview for React docs',
-        exact: true,
-      });
-      await preview.waitFor();
-      assert.match(
-        await preview.innerText(),
-        /https:\/\/react.dev\/reference\/react/,
+      // Preserve the original URL-only tooltip on both tasks and subtasks.
+      const parentLink = parent.locator('.task-heading .task-links a').first();
+      await parentLink.hover();
+      const tooltip = page.getByRole('tooltip');
+      await tooltip.waitFor();
+      assert.equal(
+        await tooltip.innerText(),
+        'https://github.com/Prajwal-17/todo/pull/7',
       );
-      await screenshot(page, 'desktop-hover');
-      await preview
-        .getByRole('button', { name: 'Copy link to React docs', exact: true })
-        .click();
+      assert.equal(await tooltip.getByRole('button').count(), 0);
       await page.mouse.move(20, 20, { steps: 10 });
-      await preview.waitFor({ state: 'hidden' });
+      await tooltip.waitFor({ state: 'hidden' });
+      await reactLink.hover();
+      await tooltip.waitFor();
+      assert.equal(
+        await tooltip.innerText(),
+        'https://react.dev/reference/react',
+      );
+      assert.equal(await tooltip.getByRole('button').count(), 0);
+      assert.equal(await page.locator('[data-link-preview]').count(), 0);
+      assert.equal(await child.locator('.task-links button').count(), 3);
+      await screenshot(page, 'desktop-hover');
+      await page.mouse.move(20, 20, { steps: 10 });
+      await tooltip.waitFor({ state: 'hidden' });
+      await reactLink.focus();
+      await tooltip.waitFor();
+      assert.equal(
+        await tooltip.innerText(),
+        'https://react.dev/reference/react',
+      );
+      await copy.click();
       assert.equal(
         await page.evaluate(() => navigator.clipboard.readText()),
         'https://react.dev/reference/react',
