@@ -15,6 +15,7 @@
     "test": "vitest run",
     "test:extension": "vitest run tests/extension.test.ts",
     "test:week": "node tests/week.browser.ts",
+    "test:links": "node tests/task-links.browser.ts",
     "test:browser": "node tests/editor.browser.ts",
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:studio": "drizzle-kit studio --config=drizzle.studio.config.ts",

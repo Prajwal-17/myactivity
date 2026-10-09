@@ -25,4 +25,24 @@ describe('task title links', () => {
       ),
     ).toBe(false);
   });
+  it('handles several pasted URLs separated by spaces and newlines', () => {
+    const title =
+      'References https://react.dev/learn\nhttps://vercel.com/docs https://linear.app/docs.';
+    const parts = taskTitleParts(title);
+    expect(parts.filter((part) => part.url).map((part) => part.url)).toEqual([
+      'https://react.dev/learn',
+      'https://vercel.com/docs',
+      'https://linear.app/docs',
+    ]);
+    expect(parts.map((part) => part.text).join('')).toBe(title);
+  });
+  it('keeps same-site links distinct, including their full query strings', () => {
+    const parts = taskTitleParts(
+      'https://example.com/one?id=1&mode=preview https://example.com/two?id=2',
+    ).filter((part) => part.url);
+    expect(parts).toHaveLength(2);
+    expect(parts[0].url).toBe('https://example.com/one?id=1&mode=preview');
+    expect(parts[1].url).toBe('https://example.com/two?id=2');
+    expect(parts[0].start).not.toBe(parts[1].start);
+  });
 });

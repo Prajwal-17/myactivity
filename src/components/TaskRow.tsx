@@ -152,62 +152,64 @@ export function TaskRow({
           />
           <div className="task-body flex-1 min-w-0">
             <div className="task-heading relative flex min-h-8 items-center gap-1 [&_.task-actions]:top-0 min-[761px]:[&:hover_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:hover_.task-actions-desktop]:opacity-100 min-[761px]:[&:hover_.task-meta]:pointer-events-none min-[761px]:[&:hover_.task-meta]:opacity-0 min-[761px]:[&:focus-within_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:focus-within_.task-actions-desktop]:opacity-100 min-[761px]:[&:focus-within_.task-meta]:pointer-events-none min-[761px]:[&:focus-within_.task-meta]:opacity-0">
-              <Button
-                ref={setActivatorNodeRef}
-                {...(draggable ? attributes : {})}
-                {...(draggable ? listeners : {})}
-                data-task-main
-                aria-label={`Task: ${task.title}`}
-                aria-description={
-                  [
-                    task.notes.trim() ? 'Has a description' : '',
-                    hasAttachments ? 'Has attachments' : '',
-                  ]
-                    .filter(Boolean)
-                    .join('. ') || undefined
-                }
-                variant="ghost"
-                className={`task-main h-auto min-h-6 min-w-0 flex-[0_1_auto] items-start justify-start gap-1 whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent hover:text-primary-text [touch-action:pan-y] ${draggable ? 'active:cursor-grabbing' : ''} ${isDragging ? 'cursor-grabbing' : ''}`}
-                onClick={() => {
-                  if (!isDragging) onEdit();
-                }}
-              >
-                <span
-                  className={`task-title-line min-w-0 max-w-full leading-[22px] tracking-normal [overflow-wrap:anywhere] max-[760px]:whitespace-normal ${board ? 'text-[14px]' : 'text-[15px]'}`}
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
+                <Button
+                  ref={setActivatorNodeRef}
+                  {...(draggable ? attributes : {})}
+                  {...(draggable ? listeners : {})}
+                  data-task-main
+                  aria-label={`Task: ${task.title}`}
+                  aria-description={
+                    [
+                      task.notes.trim() ? 'Has a description' : '',
+                      hasAttachments ? 'Has attachments' : '',
+                    ]
+                      .filter(Boolean)
+                      .join('. ') || undefined
+                  }
+                  variant="ghost"
+                  className={`task-main h-auto min-h-6 min-w-0 flex-[0_1_auto] items-start justify-start gap-1 whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent hover:text-primary-text [touch-action:pan-y] ${draggable ? 'active:cursor-grabbing' : ''} ${isDragging ? 'cursor-grabbing' : ''}`}
+                  onClick={() => {
+                    if (!isDragging) onEdit();
+                  }}
                 >
-                  <span className="task-name font-[450] text-foreground [transition:color_0.15s]">
-                    {taskTitleParts(task.title)
-                      .filter((part) => !part.url)
-                      .map((part) => part.text)
-                      .join('')
-                      .trim() || 'Linked task'}
+                  <span
+                    className={`task-title-line min-w-0 max-w-full leading-[22px] tracking-normal [overflow-wrap:anywhere] max-[760px]:whitespace-normal ${board ? 'text-[14px]' : 'text-[15px]'}`}
+                  >
+                    <span className="task-name font-[450] text-foreground [transition:color_0.15s]">
+                      {taskTitleParts(task.title)
+                        .filter((part) => !part.url)
+                        .map((part) => part.text)
+                        .join('')
+                        .trim() || 'Linked task'}
+                    </span>
+                    {task.done && task.completedAt !== null && (
+                      <span className={board ? '' : 'max-[760px]:hidden'}>
+                        <TaskCompletionTime completedAt={task.completedAt} />
+                      </span>
+                    )}
+                    {task.notes.trim() && (
+                      <span
+                        aria-hidden="true"
+                        title="Description"
+                        className="ml-1 inline-grid size-5 shrink-0 place-items-center rounded-[5px] bg-primary-soft align-middle text-primary-text"
+                      >
+                        <FileText className="size-3.5" />
+                      </span>
+                    )}
+                    {hasAttachments && (
+                      <span
+                        aria-hidden="true"
+                        title="Attachments"
+                        className="ml-1 inline-grid size-5 shrink-0 place-items-center rounded-[5px] bg-secondary align-middle text-secondary-foreground"
+                      >
+                        <Paperclip className="size-3.5" />
+                      </span>
+                    )}
                   </span>
-                  {task.done && task.completedAt !== null && (
-                    <span className={board ? '' : 'max-[760px]:hidden'}>
-                      <TaskCompletionTime completedAt={task.completedAt} />
-                    </span>
-                  )}
-                  {task.notes.trim() && (
-                    <span
-                      aria-hidden="true"
-                      title="Description"
-                      className="ml-1 inline-grid size-5 shrink-0 place-items-center rounded-[5px] bg-primary-soft align-middle text-primary-text"
-                    >
-                      <FileText className="size-3.5" />
-                    </span>
-                  )}
-                  {hasAttachments && (
-                    <span
-                      aria-hidden="true"
-                      title="Attachments"
-                      className="ml-1 inline-grid size-5 shrink-0 place-items-center rounded-[5px] bg-secondary align-middle text-secondary-foreground"
-                    >
-                      <Paperclip className="size-3.5" />
-                    </span>
-                  )}
-                </span>
-              </Button>
-              <TaskTitle title={task.title} />
+                </Button>
+                <TaskTitle title={task.title} />
+              </div>
               <div
                 className={`task-meta ml-auto flex min-h-6 shrink-0 items-center gap-2 pl-2 text-[12px] transition-opacity duration-100 motion-reduce:transition-none ${board ? 'max-[760px]:ml-0 max-[760px]:min-h-5 max-[760px]:max-w-full max-[760px]:flex-row max-[760px]:flex-wrap max-[760px]:items-center max-[760px]:gap-x-2 max-[760px]:gap-y-0 max-[760px]:pl-0' : 'max-[760px]:min-h-5 max-[760px]:flex-nowrap max-[760px]:items-center max-[760px]:gap-x-2 max-[760px]:gap-y-0'}`}
               >

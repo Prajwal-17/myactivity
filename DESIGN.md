@@ -345,6 +345,8 @@ Commit actions are clear; supporting actions are quiet. The default primary butt
 
 ### Chips and Project Tags
 
+Task and subtask title links share compact secondary-surface chips with a site favicon or globe fallback. Multiple links wrap within the title region. Hover and keyboard focus reveal the full URL beside a copy action; each chip also keeps a direct copy control available on touch screens. Subtask editing reuses the main task's per-link label fields.
+
 Dates are compact neutral labels on a quiet gray ground with tabular numerals. Project identity is an inline hash icon and colored label, without a filled pill. Counts use neutral compact badges. A selected day in the week strip uses the same accent foreground and ground as selected navigation.
 
 ### Cards / Containers

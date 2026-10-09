@@ -4,18 +4,22 @@ import { Input } from '@/src/components/ui/input';
 export function TaskLinkFields({
   title,
   onChange,
+  ariaLabel = 'Task links',
+  labelPrefix = 'Link',
 }: {
   title: string;
   onChange: (title: string) => void;
+  ariaLabel?: string;
+  labelPrefix?: string;
 }) {
   const links = taskTitleParts(title).filter((part) => part.url);
   if (!links.length) return null;
   return (
-    <div className="mt-3 space-y-2" aria-label="Task links">
+    <fieldset className="mt-3 min-w-0 space-y-2" aria-label={ariaLabel}>
       {links.map((link, index) => (
         <div key={index} className="flex flex-wrap items-center gap-2">
           <Input
-            aria-label={`Link ${index + 1} label`}
+            aria-label={`${labelPrefix} ${index + 1} label`}
             value={link.label}
             placeholder="Link label"
             className="h-8 w-36 border-border bg-transparent text-xs shadow-none"
@@ -36,6 +40,6 @@ export function TaskLinkFields({
           </span>
         </div>
       ))}
-    </div>
+    </fieldset>
   );
 }
