@@ -14,7 +14,7 @@ type TaskListProps = {
   date?: string;
   projects: Project[];
   grouped: boolean;
-  onEdit: (task: Task, subtaskId?: string) => void;
+  onEdit: (task: Task) => void;
   onComplete: (task: Task) => Promise<void>;
   draggable: boolean;
   dropHint?: HierarchyTarget | null;
@@ -45,7 +45,7 @@ function Rows({
           <TaskRow
             key={`${task.id}:${subtasksExpanded ?? 'local'}`}
             task={task}
-            onEdit={(subtaskId) => onEdit(task, subtaskId)}
+            onEdit={() => onEdit(task)}
             onComplete={() => onComplete(task)}
             draggable={draggable}
             dropHint={dropHint}

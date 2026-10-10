@@ -32,7 +32,6 @@ export function TaskEditor({
   projectId = null,
   defaultDate = '',
   mobile = false,
-  initialSubtaskId,
 }: {
   open: boolean;
   onClose: () => void;
@@ -40,7 +39,6 @@ export function TaskEditor({
   projectId?: string | null;
   defaultDate?: string;
   mobile?: boolean;
-  initialSubtaskId?: string;
 }) {
   const store = useStore();
   const [saving, setSaving] = useState(false);
@@ -241,17 +239,6 @@ export function TaskEditor({
       mobileHeaderAction={taskActions}
       dialogHeaderAction={taskActions}
       onOpenAutoFocus={(event) => {
-        if (initialSubtaskId) {
-          event.preventDefault();
-          requestAnimationFrame(() => {
-            const row = form.current?.querySelector<HTMLElement>(
-              `[data-subtask-id="${CSS.escape(initialSubtaskId)}"]`,
-            );
-            row?.scrollIntoView({ block: 'start' });
-            row?.focus({ preventScroll: true });
-          });
-          return;
-        }
         if (task) return;
         event.preventDefault();
         titleInput.current?.focus({ preventScroll: true });

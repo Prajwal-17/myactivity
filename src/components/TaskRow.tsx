@@ -45,7 +45,7 @@ export function TaskRow({
   hideCompletedSubtasks = false,
 }: {
   task: Task;
-  onEdit: (subtaskId?: string) => void;
+  onEdit: () => void;
   onComplete: () => Promise<void>;
   draggable: boolean;
   compact?: boolean;
@@ -264,7 +264,7 @@ export function TaskRow({
               {!addingSubtask && (
                 <TaskActions
                   task={task}
-                  onEdit={() => onEdit()}
+                  onEdit={onEdit}
                   onAddSubtask={() => {
                     setExpanded(true);
                     setAddingSubtask(true);
@@ -284,7 +284,6 @@ export function TaskRow({
                   <SubtaskList
                     items={task.subtasks}
                     parentId={task.id}
-                    onOpenTask={onEdit}
                     dropHint={childHint && !parentLine ? childHint : null}
                     disabled={false}
                     hideCompleted={hideCompletedSubtasks}

@@ -136,15 +136,77 @@ try {
     );
     assert.equal(
       await parent
-        .getByRole('button', { name: /^Reorder subtask: https:\/\/developer/ })
-        .innerText(),
-      'Linked subtask',
+        .getByRole('button', { name: /^Subtask: https:\/\/developer/ })
+        .textContent(),
+      'Linked subtask…',
     );
     assert.equal(
       await child.locator('button a').count(),
       0,
       'Links must not be nested inside a drag button',
     );
+    // Every viewport uses the title itself to expand locally: no drawer,
+    // extra dots button, mutation, or hidden focusable links.
+    const longChild = parent.locator('[data-subtask-id="long-step"]');
+    const longTitle = longChild.locator('.subtask-drag-title');
+    const title = child.locator('.subtask-drag-title');
+    assert.equal(await parent.locator('.subtask-overflow').count(), 0);
+    assert.equal(await child.getByRole('link').count(), 0);
+    assert.equal(await title.getAttribute('aria-expanded'), 'false');
+    assert.equal(
+      await longTitle
+        .locator('span')
+        .evaluate((node) => getComputedStyle(node).textOverflow),
+      'ellipsis',
+    );
+    for (const row of [
+      child,
+      longChild,
+      parent.locator('[data-subtask-id="url-only"]'),
+    ]) {
+      assert(
+        (await row.boundingBox())!.height <= 36,
+        'Collapsed subtask stays on one line',
+      );
+    }
+    await screenshot(page, `inline-collapsed-${width}`);
+    await longTitle.click();
+    assert.equal(await longTitle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await longTitle.innerText(), longChildTitle);
+    assert(
+      await longTitle
+        .locator('span')
+        .evaluate(
+          (node) =>
+            node.scrollHeight <= node.clientHeight + 1 &&
+            node.scrollWidth <= node.clientWidth + 1,
+        ),
+      'Expanded title is fully readable inline',
+    );
+    assert.equal(await page.locator('.task-editor-form').count(), 0);
+    await longTitle.click();
+    assert.equal(await longTitle.getAttribute('aria-expanded'), 'false');
+    // Enter expands the same title; Space remains available for sorting.
+    await title.focus();
+    await title.press('Enter');
+    assert.equal(await title.getAttribute('aria-expanded'), 'true');
+    assert.equal(await child.getByRole('link').count(), 3);
+    assert.equal(await page.locator('.task-editor-form').count(), 0);
+    await title.press('Enter');
+    assert.equal(await title.getAttribute('aria-expanded'), 'false');
+    assert.equal(await child.getByRole('link').count(), 0);
+    for (const id of ['review-docs', 'deployment', 'url-only', 'long-step']) {
+      await parent
+        .locator(`[data-subtask-id="${id}"] .subtask-drag-title`)
+        .click();
+    }
+    assert.equal(await child.locator('.task-links a:visible').count(), 3);
+    assert.equal(
+      writes.length,
+      0,
+      'Expanding and collapsing must not save or complete a subtask',
+    );
+    await screenshot(page, `inline-expanded-${width}`);
     const reactLink = child.locator(
       'a[href="https://react.dev/reference/react"]',
     );
@@ -273,6 +335,7 @@ try {
       );
       assert(savedTitle.includes('https://linear.app/docs'));
       await page.reload({ waitUntil: 'domcontentloaded' });
+      await child.locator('.subtask-drag-title').click();
       await child
         .getByRole('link', {
           name: 'React API (opens in new tab)',
@@ -334,12 +397,17 @@ try {
       // The existing keyboard drop at the left edge promotes a subtask.
       // Its labels and URL chips must survive becoming a main task.
       const drag = child.getByRole('button', {
-        name: `Reorder subtask: ${savedTitle}`,
+        name: `Subtask: ${savedTitle}`,
         exact: true,
       });
       await drag.focus();
       await drag.press('Space');
       await drag.press('ArrowDown');
+      await page.waitForFunction(() =>
+        document
+          .querySelector('.task-drag-preview output')
+          ?.textContent?.includes('task Prepare release'),
+      );
       const promotion = page.waitForResponse(
         (response) =>
           response.url().endsWith('/api/tasks/review-docs') &&
@@ -359,119 +427,31 @@ try {
         savedTitle,
       );
     } else {
-      assert.equal(await child.locator('.task-links:visible').count(), 0);
-      assert.equal(await child.getByRole('link').count(), 0);
-      const longChild = parent.locator('[data-subtask-id="long-step"]');
-      const longText = longChild.locator('.subtask-drag-title');
-      assert(
-        await longText.evaluate((node) => node.scrollWidth > node.clientWidth),
-      );
-      assert.equal(
-        await longText.evaluate((node) => getComputedStyle(node).textOverflow),
-        'ellipsis',
-      );
-      for (const row of [
-        child,
-        longChild,
-        parent.locator('[data-subtask-id="url-only"]'),
-      ]) {
-        assert(
-          (await row.boundingBox())!.height <= 36,
-          'Mobile subtask stays on one line',
-        );
-        await row
-          .getByRole('button', { name: /^Open full task for subtask:/ })
-          .waitFor();
-      }
-      assert.equal(
-        await parent
-          .locator('[data-subtask-id="short-step"] .subtask-overflow')
-          .count(),
-        0,
-      );
-      await screenshot(page, `mobile-compact-${width}`);
-      // Even a plain long title opens full details, without writing anything.
-      await longChild
-        .getByRole('button', { name: /^Open full task for subtask:/ })
-        .click();
-      let form = page.locator('.task-editor-form');
-      await form.waitFor();
-      const longInput = form
-        .locator('[data-subtask-id="long-step"]')
-        .getByRole('textbox', { name: 'Subtask name', exact: true });
-      assert.equal(await longInput.inputValue(), longChildTitle);
-      await page.waitForFunction(() => {
-        const row = document.querySelector(
-          '.task-editor-form [data-subtask-id="long-step"]',
-        );
-        return row === document.activeElement;
-      });
-      const inputBounds = (await longInput.boundingBox())!;
-      const scrollBounds = (await form
-        .locator('.task-editor-scroll')
-        .boundingBox())!;
-      assert(inputBounds.y >= scrollBounds.y - 1);
-      assert(inputBounds.y < scrollBounds.y + scrollBounds.height);
-      assert(
-        await longInput.evaluate(
-          (node) => node.clientHeight >= node.scrollHeight - 1,
-        ),
-        'Full mobile title is readable without clipping',
-      );
-      await form.getByRole('button', { name: 'Cancel', exact: true }).click();
-      await form.waitFor({ state: 'hidden' });
-      // Link-heavy subtasks open the same complete editor.
       await child
-        .getByRole('button', { name: /^Open full task for subtask:/ })
-        .click();
-      form = page.locator('.task-editor-form');
-      await form.waitFor();
-      const editingChild = form.locator('[data-subtask-id="review-docs"]');
-      assert.equal(
-        await editingChild.locator('.task-links a:visible').count(),
-        3,
-      );
-      await editingChild
         .getByRole('button', { name: 'Copy link to React docs', exact: true })
-        .click();
+        .tap();
       assert.equal(
         await page.evaluate(() => navigator.clipboard.readText()),
         'https://react.dev/reference/react',
       );
+      assert.equal(await title.getAttribute('aria-expanded'), 'true');
+      assert.equal(await page.locator('.task-editor-form').count(), 0);
       assert.equal(writes.length, 0);
-      await editingChild
-        .getByRole('textbox', { name: 'Subtask link 2 label', exact: true })
-        .fill('Issue #12');
-      assert(
-        (
-          await editingChild
-            .getByRole('textbox', { name: 'Subtask name', exact: true })
-            .inputValue()
-        ).includes('[Issue #12](https://github.com/Prajwal-17/todo/issues/12)'),
-      );
-      await editingChild.scrollIntoViewIfNeeded();
-      await screenshot(page, `mobile-editor-${width}`);
-      await form.getByRole('button', { name: 'Cancel', exact: true }).click();
-      await form.waitFor({ state: 'hidden' });
-      assert.equal(
-        writes.length,
-        0,
-        'Cancelling a subtask link label draft must not save it',
-      );
+      await title.tap();
+      assert.equal(await title.getAttribute('aria-expanded'), 'false');
+      assert.equal(await child.getByRole('link').count(), 0);
+      await title.tap();
+      assert.equal(await child.getByRole('link').count(), 3);
       if (width === 760) {
         await page.setViewportSize({ width: 761, height: 844 });
         await reactLink.waitFor();
-        assert.equal(
-          await parent.locator('.subtask-overflow:visible').count(),
-          0,
-        );
-        assert.equal(
-          await longText.evaluate((node) => getComputedStyle(node).whiteSpace),
-          'normal',
-        );
+        assert.equal(await title.getAttribute('aria-expanded'), 'true');
+        await title.click();
+        assert.equal(await child.getByRole('link').count(), 0);
         await page.setViewportSize({ width: 760, height: 844 });
-        await child.locator('.subtask-overflow').waitFor();
-        assert.equal(await child.locator('.task-links:visible').count(), 0);
+        assert.equal(await title.getAttribute('aria-expanded'), 'false');
+        await title.click();
+        await reactLink.waitFor();
       }
     }
     assert.equal(
