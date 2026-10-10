@@ -17,12 +17,12 @@ export function TaskActions({
   onEdit: () => void;
   onAddSubtask: () => void;
 }) {
-  const store = useStore();
+  const removeTask = useStore((state) => state.removeTask);
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   async function remove() {
     setConfirmDelete(false);
-    if (!(await store.removeTask(task.id))) return;
+    if (!(await removeTask(task.id))) return;
     toast('Task deleted', {
       action: {
         label: 'Undo',

@@ -12,6 +12,7 @@ import {
   LoaderCircle,
   Paperclip,
   Trash2,
+  TriangleAlertIcon,
   X,
 } from '@/src/components/ui/icons';
 import {
@@ -33,7 +34,19 @@ import {
   previewUrl,
 } from '@/src/features/attachments/files';
 import { ZoomableAttachmentImage } from '@/src/features/attachments/ZoomableAttachmentImage';
-export function TaskAttachments({
+function setAttachmentPresence(taskId: string, present: boolean) {
+  useStore.setState((state) =>
+    state.hasAttachments[taskId] === present
+      ? state
+      : { hasAttachments: { ...state.hasAttachments, [taskId]: present } },
+  );
+}
+
+export function TaskAttachments(props: { taskId: string; disabled?: boolean }) {
+  return <TaskAttachmentPanel key={props.taskId} {...props} />;
+}
+
+function TaskAttachmentPanel({
   taskId,
   disabled = false,
 }: {
@@ -45,6 +58,8 @@ export function TaskAttachments({
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState<Set<string>>(() => new Set());
   const [viewer, setViewer] = useState<Attachment | null>(null);
@@ -58,8 +73,10 @@ export function TaskAttachments({
 
   useEffect(() => {
     let active = true;
+    const controller = new AbortController();
     void request<{ attachments: Attachment[] }>(
       '/tasks/' + encodeURIComponent(taskId) + '/attachments',
+      { signal: controller.signal },
     )
       .then((data) => {
         if (active) {
@@ -69,10 +86,10 @@ export function TaskAttachments({
       })
       .catch((error: unknown) => {
         if (active)
-          toast.error(
+          setLoadError(
             error instanceof Error
               ? error.message
-              : 'Could not load attachments.',
+              : 'Check your connection and try again.',
           );
       })
       .finally(() => {
@@ -80,17 +97,13 @@ export function TaskAttachments({
       });
     return () => {
       active = false;
+      controller.abort();
     };
-  }, [taskId]);
+  }, [taskId, loadAttempt]);
 
   useEffect(() => {
     if (!loaded) return;
-    useStore.setState((state) => ({
-      hasAttachments: {
-        ...state.hasAttachments,
-        [taskId]: attachments.length > 0,
-      },
-    }));
+    setAttachmentPresence(taskId, attachments.length > 0);
   }, [attachments.length, loaded, taskId]);
 
   async function upload(files: FileList | null) {
@@ -118,6 +131,7 @@ export function TaskAttachments({
             body: file,
           });
           setAttachments((current) => [...current, result.attachment]);
+          setAttachmentPresence(taskId, true);
         } catch (error) {
           toast.error(
             file.name +
@@ -169,7 +183,11 @@ export function TaskAttachments({
 
   return (
     <>
-      <section className="space-y-3" aria-labelledby="task-attachments-title">
+      <section
+        className="space-y-3"
+        aria-labelledby="task-attachments-title"
+        aria-busy={loading}
+      >
         <div className="flex items-center justify-between gap-3">
           <h3
             id="task-attachments-title"
@@ -183,6 +201,7 @@ export function TaskAttachments({
             className="sr-only"
             type="file"
             multiple
+            disabled={disabled || uploading || loading}
             accept=".avif,.csv,.docx,.gif,.jpeg,.jpg,.pdf,.png,.pptx,.txt,.webp,.xls,.xlsx,.zip,image/avif,image/gif,image/jpeg,image/png,image/webp,application/pdf,text/csv,text/plain"
             aria-label="Choose task attachments"
             onChange={(event) => void upload(event.currentTarget.files)}
@@ -192,7 +211,7 @@ export function TaskAttachments({
             size="sm"
             variant="ghost"
             className="h-8 text-xs text-muted-foreground hover:text-foreground"
-            disabled={disabled || uploading}
+            disabled={disabled || uploading || loading}
             onClick={() => input.current?.click()}
           >
             {uploading ? (
@@ -205,7 +224,47 @@ export function TaskAttachments({
         </div>
 
         {loading && (
-          <p className="text-xs text-muted-foreground">Loading files…</p>
+          <output className="block text-xs text-muted-foreground">
+            Loading files…
+          </output>
+        )}
+
+        {loadError && (
+          <div
+            role="alert"
+            className="flex items-start gap-3 rounded-md border border-border bg-secondary/30 p-3"
+          >
+            <TriangleAlertIcon
+              className="mt-0.5 size-4 shrink-0 text-destructive-foreground"
+              aria-hidden="true"
+            />
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-medium">Couldn’t load attachments.</p>
+              <p className="mt-1 break-words text-xs text-muted-foreground">
+                {loadError}
+              </p>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="mt-3"
+                disabled={disabled || uploading}
+                onClick={() => {
+                  setLoading(true);
+                  setLoaded(false);
+                  setLoadError(null);
+                  setLoadAttempt((attempt) => attempt + 1);
+                }}
+              >
+                Retry
+              </Button>
+            </div>
+          </div>
+        )}
+        {!loading && loaded && attachments.length === 0 && (
+          <p className="text-xs text-muted-foreground">
+            No files attached yet.
+          </p>
         )}
 
         {imageAttachments.length > 0 && (
@@ -218,7 +277,6 @@ export function TaskAttachments({
             {imageAttachments.map((attachment) => (
               <li key={attachment.id} className="min-w-0">
                 <button
-                  ref={viewer?.id === attachment.id ? viewerTrigger : undefined}
                   type="button"
                   className="group/image relative block aspect-[16/10] w-full overflow-hidden rounded-lg bg-secondary ring-1 ring-border/80 hover:ring-control-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                   aria-label={'View ' + attachment.fileName}
@@ -348,13 +406,16 @@ export function TaskAttachments({
             {viewer ? 'Viewing ' + viewer.fileName : 'Image viewer'}
           </DialogTitle>
           <DialogDescription className="sr-only">
-            Use the mouse wheel or pinch with two fingers to zoom. Drag with the
-            mouse or one finger to move the zoomed image. Press Escape or tap
-            outside the image to close.
+            Use the image controls to zoom, reset, and pan. Press plus or minus
+            to zoom, arrow keys to pan, or 0 to reset. Mouse wheel, pinch, and
+            drag also work. Press Escape to close.
           </DialogDescription>
           {viewer && (
             <>
-              <div className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 bg-black/70 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-sm">
+              <div
+                data-image-toolbar
+                className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 bg-black/70 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-sm"
+              >
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-white">
                     {viewer.fileName}

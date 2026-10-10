@@ -274,6 +274,55 @@ function workspace(current: Model): Workspace {
   };
 }
 
+function sameFields(a: object, b: object, except?: string) {
+  const left = Object.entries(a).filter(([key]) => key !== except);
+  const right = Object.entries(b).filter(([key]) => key !== except);
+  return (
+    left.length === right.length &&
+    left.every(([key, value]) =>
+      Object.is(value, (b as Record<string, unknown>)[key]),
+    )
+  );
+}
+
+/** Save acknowledgements must not invalidate unchanged task trees. */
+function reuseWorkspace(previous: Workspace, next: Workspace): Workspace {
+  const oldTasks = new Map(previous.tasks.map((task) => [task.id, task]));
+  const tasks = next.tasks.map((task) => {
+    const old = oldTasks.get(task.id);
+    if (!old) return task;
+    const oldChildren = new Map(old.subtasks.map((child) => [child.id, child]));
+    const subtasks = task.subtasks.map((child) => {
+      const before = oldChildren.get(child.id);
+      return before && sameFields(before, child) ? before : child;
+    });
+    const sameChildren =
+      subtasks.length === old.subtasks.length &&
+      subtasks.every((child, index) => child === old.subtasks[index]);
+    if (sameChildren && sameFields(old, task, 'subtasks')) return old;
+    return { ...task, subtasks: sameChildren ? old.subtasks : subtasks };
+  });
+  const oldProjects = new Map(
+    previous.projects.map((project) => [project.id, project]),
+  );
+  const projects = next.projects.map((project) => {
+    const old = oldProjects.get(project.id);
+    return old && sameFields(old, project) ? old : project;
+  });
+  return {
+    tasks:
+      tasks.length === previous.tasks.length &&
+      tasks.every((task, i) => task === previous.tasks[i])
+        ? previous.tasks
+        : tasks,
+    projects:
+      projects.length === previous.projects.length &&
+      projects.every((project, i) => project === previous.projects[i])
+        ? previous.projects
+        : projects,
+  };
+}
+
 export function applyWorkspaceChange(
   current: Workspace,
   change: WorkspaceChange,
@@ -318,6 +367,7 @@ export type SyncWriter = (
 /** Independent resources save concurrently; related edits retain their click order. */
 export class WorkspaceSync {
   private confirmed: Model;
+  private rendered: Workspace;
   private pending: Pending[] = [];
   constructor(
     initial: Workspace,
@@ -326,6 +376,7 @@ export class WorkspaceSync {
     private failed: (error: unknown, remaining: WorkspaceChange) => void,
   ) {
     this.confirmed = model(initial);
+    this.rendered = initial;
   }
 
   enqueue(change: WorkspaceChange): Promise<boolean> {
@@ -346,15 +397,16 @@ export class WorkspaceSync {
   }
 
   private render() {
-    this.publish(
+    this.rendered = reuseWorkspace(
+      this.rendered,
       workspace(
         this.pending.reduce(
           (current, item) => applyModel(current, item.change),
           this.confirmed,
         ),
       ),
-      this.pending.length,
     );
+    this.publish(this.rendered, this.pending.length);
   }
 
   private pump() {
