@@ -24,13 +24,13 @@ import {
   Inbox,
   ListChecks,
 } from '@/src/components/ui/icons';
-import { useState } from 'react';
+import { memo, useState } from 'react';
 import { DropIndicator } from './DropIndicator';
 import { SubtaskList } from './SubtaskList';
 import { TaskActions } from './TaskActions';
 import { TaskCompletionTime } from './TaskCompletionTime';
 
-export function TaskRow({
+export const TaskRow = memo(function TaskRow({
   task,
   onEdit,
   onComplete,
@@ -45,8 +45,8 @@ export function TaskRow({
   hideCompletedSubtasks = false,
 }: {
   task: Task;
-  onEdit: () => void;
-  onComplete: () => Promise<void>;
+  onEdit: (task: Task) => void;
+  onComplete: (task: Task) => Promise<void>;
   draggable: boolean;
   compact?: boolean;
   board?: boolean;
@@ -57,11 +57,13 @@ export function TaskRow({
   hideDate?: boolean;
   hideCompletedSubtasks?: boolean;
 }) {
-  const { projects, updateTask } = useStore();
+  const project = useStore((state) =>
+    state.projects.find((p) => p.id === task.projectId),
+  );
+  const updateTask = useStore((state) => state.updateTask);
   const hasAttachments = useStore(
     (state) => state.hasAttachments[task.id] ?? false,
   );
-  const project = projects.find((p) => p.id === task.projectId);
   const [completing, setCompleting] = useState(false);
   const [expanded, setExpanded] = useState(subtasksExpanded ?? true);
   const [addingSubtask, setAddingSubtask] = useState(false);
@@ -106,7 +108,7 @@ export function TaskRow({
   async function handleComplete() {
     if (completing) return;
     setCompleting(true);
-    await onComplete();
+    await onComplete(task);
     setCompleting(false);
   }
   return (
@@ -170,7 +172,7 @@ export function TaskRow({
                   variant="ghost"
                   className={`task-main h-auto min-h-6 min-w-0 flex-[0_1_auto] items-start justify-start gap-1 whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent hover:text-primary-text [touch-action:pan-y] ${draggable ? 'active:cursor-grabbing' : ''} ${isDragging ? 'cursor-grabbing' : ''}`}
                   onClick={() => {
-                    if (!isDragging) onEdit();
+                    if (!isDragging) onEdit(task);
                   }}
                 >
                   <span
@@ -264,7 +266,7 @@ export function TaskRow({
               {!addingSubtask && (
                 <TaskActions
                   task={task}
-                  onEdit={onEdit}
+                  onEdit={() => onEdit(task)}
                   onAddSubtask={() => {
                     setExpanded(true);
                     setAddingSubtask(true);
@@ -309,4 +311,4 @@ export function TaskRow({
       </motion.div>
     </Collapsible>
   );
-}
+});

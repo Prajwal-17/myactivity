@@ -593,7 +593,7 @@ export async function checkResponsiveWorkflows(
       });
       await thursday.waitFor();
       assert.equal(await thursday.getAttribute('aria-selected'), 'true');
-      assert.equal(await tuesday.locator('[data-today-dot]').count(), 1);
+      assert.equal(await tuesday.locator('[data-today-dot]').count(), 0);
       await page
         .getByText('No tasks scheduled for Oct 8.', { exact: true })
         .waitFor();

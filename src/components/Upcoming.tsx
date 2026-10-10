@@ -10,8 +10,8 @@ import type { HierarchyTarget } from '@/src/lib/task-hierarchy';
 import type { Project, Task } from '@/src/types';
 import { motion, useReducedMotion, type PanInfo } from 'motion/react';
 import type { RefObject } from 'react';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { Button } from './ui/button';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { WeekDayTab } from '@/src/features/week/WeekDayTab';
 
 export function Upcoming({
   selected,
@@ -44,6 +44,8 @@ export function Upcoming({
     Partial<Record<'list' | 'board', { top: number; left: number }>>
   >;
 }) {
+  const id = useId();
+  const dayPanelId = `week-day-panel-${id}`;
   const boardRef = useRef<HTMLDivElement>(null);
   const dayButtons = useRef<Array<HTMLButtonElement | null>>([]);
   const reduceMotion = useReducedMotion();
@@ -109,9 +111,12 @@ export function Upcoming({
     };
   }, [layout, scrollPositions]);
   return (
-    <section className="upcoming-calendar min-w-0" aria-label="Weekly schedule">
+    <section
+      className={`upcoming-calendar min-w-0 ${layout === 'list' ? 'min-[761px]:grid min-[761px]:grid-cols-[104px_minmax(0,1fr)] min-[761px]:items-start min-[761px]:gap-8 min-[761px]:border-t min-[761px]:border-border min-[761px]:pt-6' : ''}`}
+      aria-label="Weekly schedule"
+    >
       {layout === 'list' && (
-        <div className="relative overflow-hidden border-x-0 border-y border-solid border-border max-[760px]:mx-1">
+        <div className="relative overflow-hidden border-x-0 border-y border-solid border-border max-[760px]:mx-1 min-[761px]:sticky min-[761px]:top-6 min-[761px]:overflow-visible min-[761px]:border-0">
           <span id="week-swipe-hint" className="sr-only">
             Swipe left or right to change one week.
           </span>
@@ -122,9 +127,10 @@ export function Upcoming({
             key={firstDay}
             data-week-swipe
             role="tablist"
+            aria-orientation={mobile ? 'horizontal' : 'vertical'}
             aria-label={`Week of ${dateObject(dates[0]).toLocaleDateString('en-US', { dateStyle: 'long', timeZone: APP_TIME_ZONE })}`}
             aria-describedby={mobile ? 'week-swipe-hint' : undefined}
-            className="m-0 grid min-w-0 grid-cols-7 gap-1.5 px-0 py-2 max-[760px]:gap-0.5 max-[760px]:py-1.5 max-[390px]:gap-0"
+            className="m-0 grid min-w-0 grid-cols-7 gap-1.5 px-0 py-2 max-[760px]:gap-0.5 max-[760px]:py-1.5 max-[390px]:gap-0 min-[761px]:grid-cols-1 min-[761px]:gap-2 min-[761px]:py-0"
             initial={
               mobile && weekDirection && !reduceMotion
                 ? {
@@ -171,25 +177,38 @@ export function Upcoming({
                 },
               );
               return (
-                <Button
+                <WeekDayTab
                   key={date}
-                  ref={(element) => {
+                  date={date}
+                  droppable={draggable && !mobile}
+                  onButtonRef={(element) => {
                     dayButtons.current[index] = element;
                   }}
                   data-week-date={date}
+                  id={`week-day-tab-${date}-${id}`}
                   variant="ghost"
                   role="tab"
-                  className={`relative h-[46px] min-h-10 w-full min-w-0 flex-col gap-0 rounded-lg px-1 py-1 hover:bg-task-hover focus-visible:ring-ring max-[760px]:h-11 ${activeDate || currentDate ? 'text-primary-text hover:text-primary-text' : 'text-muted-foreground hover:text-muted-foreground'}`}
+                  className={`relative h-[46px] min-h-10 w-full min-w-0 flex-col gap-0 rounded-lg px-1 py-1 hover:bg-task-hover focus-visible:ring-ring max-[760px]:h-11 min-[761px]:h-12 min-[761px]:flex-row min-[761px]:justify-between min-[761px]:gap-2 min-[761px]:px-3 ${activeDate ? 'min-[761px]:bg-primary-soft min-[761px]:hover:bg-primary-soft min-[761px]:dark:hover:bg-primary-soft' : ''} ${activeDate || currentDate ? 'text-primary-text hover:text-primary-text' : 'text-muted-foreground hover:text-muted-foreground'}`}
                   aria-label={`${accessibleDate}, ${taskCount} ${taskCount === 1 ? 'task' : 'tasks'}`}
                   aria-selected={activeDate}
+                  aria-controls={dayPanelId}
                   aria-current={currentDate ? 'date' : undefined}
                   tabIndex={activeDate ? 0 : -1}
                   onClick={() => onSelect(date)}
                   onKeyDown={(event) => {
+                    if (
+                      event.altKey ||
+                      event.ctrlKey ||
+                      event.metaKey ||
+                      event.shiftKey
+                    )
+                      return;
                     const offset =
-                      event.key === 'ArrowRight'
+                      event.key === 'ArrowRight' ||
+                      (!mobile && event.key === 'ArrowDown')
                         ? 1
-                        : event.key === 'ArrowLeft'
+                        : event.key === 'ArrowLeft' ||
+                            (!mobile && event.key === 'ArrowUp')
                           ? -1
                           : 0;
                     if (!offset) return;
@@ -203,31 +222,24 @@ export function Upcoming({
                     );
                   }}
                 >
-                  <span className="text-[9px] font-[650] uppercase leading-[14px] tracking-[0.09em]">
+                  <span className="text-[9px] font-[650] uppercase leading-[14px] tracking-[0.09em] min-[761px]:text-[11px] min-[761px]:font-medium min-[761px]:tracking-[0.025em]">
                     {weekday}
                   </span>
                   <span className="relative leading-none">
-                    {currentDate && !activeDate && (
-                      <span
-                        data-today-dot
-                        className="absolute -top-0.5 left-1/2 size-1 -translate-x-1/2 rounded-full bg-primary-text"
-                        aria-hidden="true"
-                      />
-                    )}
                     <span
-                      className={`block pt-1 text-[16px] leading-5 tabular-nums max-[760px]:pt-0.5 ${activeDate ? 'font-[700]' : 'font-[550]'}`}
+                      className={`block pt-1 text-[16px] leading-5 tabular-nums max-[760px]:pt-0.5 min-[761px]:pt-0 min-[761px]:text-[17px] ${activeDate ? 'font-[700]' : 'font-[550]'}`}
                     >
                       {Number(date.slice(-2))}
                     </span>
                   </span>
-                  {activeDate && (
+                  {activeDate && mobile && (
                     <span
                       data-selected-underline
                       className="absolute -bottom-[9px] left-[30%] right-[30%] h-0.5 bg-primary-text max-[760px]:-bottom-[7px]"
                       aria-hidden="true"
                     />
                   )}
-                </Button>
+                </WeekDayTab>
               );
             })}
           </motion.div>
@@ -256,7 +268,12 @@ export function Upcoming({
       ) : (
         <motion.div
           key={firstDay}
+          id={dayPanelId}
+          role="tabpanel"
+          aria-labelledby={`week-day-tab-${selected}-${id}`}
+          tabIndex={0}
           data-week-task-list
+          className="min-w-0 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ring"
           initial={
             mobile && weekDirection && !reduceMotion
               ? {
@@ -271,6 +288,16 @@ export function Upcoming({
             ease: [0.16, 1, 0.3, 1],
           }}
         >
+          {!mobile && (
+            <h2 className="px-1 pb-4 text-[22px] font-semibold leading-[30px] tracking-[-0.025em]">
+              {dateObject(selected).toLocaleDateString('en-US', {
+                weekday: 'long',
+                month: 'long',
+                day: 'numeric',
+                timeZone: APP_TIME_ZONE,
+              })}
+            </h2>
+          )}
           <SelectedDateList
             key={selected}
             date={selected}

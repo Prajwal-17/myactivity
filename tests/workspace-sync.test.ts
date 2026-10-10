@@ -80,6 +80,92 @@ function harness(workspace: Workspace = initial()) {
 }
 
 describe('workspace-sync', () => {
+  it('keeps unchanged rows and arrays stable when a save is acknowledged', async () => {
+    const before = initial();
+    const h = harness(before);
+    const save = h.edit('a', { notes: 'A new note' });
+    expect(h.current.tasks[1]).toBe(before.tasks[1]);
+    expect(h.current.tasks[2]).toBe(before.tasks[2]);
+    const optimistic = h.current;
+    h.calls[0].success();
+    await save;
+    expect(h.current.tasks).toBe(optimistic.tasks);
+    expect(h.current.projects).toBe(optimistic.projects);
+    expect(h.count).toBe(0);
+  });
+
+  it('updates the edited subtask while retaining its siblings and unrelated parents', async () => {
+    const seed = initial();
+    seed.tasks[0].subtasks = [
+      { id: 'child-a', title: 'First child', done: false, position: 0 },
+      { id: 'child-b', title: 'Second child', done: false, position: 1024 },
+    ];
+    const before = applyWorkspaceChange(seed, { tasks: [], projects: [] });
+    const h = harness(before);
+    const next = {
+      ...before,
+      tasks: before.tasks.map((row) =>
+        row.id === 'a'
+          ? {
+              ...row,
+              subtasks: row.subtasks.map((child) =>
+                child.id === 'child-a'
+                  ? { ...child, title: 'Updated child' }
+                  : child,
+              ),
+            }
+          : row,
+      ),
+    };
+    const save = h.sync.enqueue(changed(before, next));
+    expect(h.current.tasks[0].subtasks[1]).toBe(before.tasks[0].subtasks[1]);
+    expect(h.current.tasks[1]).toBe(before.tasks[1]);
+    const optimistic = h.current;
+    h.calls[0].success();
+    await save;
+    expect(h.current.tasks).toBe(optimistic.tasks);
+    expect(h.current.tasks[0].subtasks[0].title).toBe('Updated child');
+  });
+
+  it('project-only changes do not invalidate task arrays', async () => {
+    const before: Workspace = {
+      ...initial(),
+      projects: [
+        {
+          id: 'p',
+          name: 'Project',
+          color: 'blue',
+          position: 0,
+          archived: false,
+        },
+      ],
+    };
+    const h = harness(before);
+    const save = h.sync.enqueue(
+      changed(before, {
+        ...before,
+        projects: [{ ...before.projects[0], name: 'Renamed' }],
+      }),
+    );
+    expect(h.current.tasks).toBe(before.tasks);
+    h.calls[0].success();
+    await save;
+    expect(h.current.tasks).toBe(before.tasks);
+    expect(h.current.projects[0].name).toBe('Renamed');
+  });
+
+  it('a failed edit rolls back only its row and retains unrelated row references', async () => {
+    const before = initial();
+    const h = harness(before);
+    const save = h.edit('a', { title: 'Unsaved' });
+    h.calls[0].fail();
+    expect(await save).toBe(false);
+    expect(h.current.tasks[0].title).toBe('a');
+    expect(h.current.tasks[1]).toBe(before.tasks[1]);
+    expect(h.current.tasks[2]).toBe(before.tasks[2]);
+  });
+
+
   it('deleting an early task sends one DELETE, without renumbering later tasks', async () => {
     const before = initial();
     const change = changed(before, { ...before, tasks: before.tasks.slice(1) });

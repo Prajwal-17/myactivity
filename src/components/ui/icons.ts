@@ -46,6 +46,8 @@ export {
   CircleNotchIcon as LoaderCircle,
   SignOutIcon as LogOut,
   MoonIcon as Moon,
+  MagnifyingGlassPlusIcon as ZoomIn,
+  MagnifyingGlassMinusIcon as ZoomOut,
   DotsThreeIcon as MoreHorizontal,
   NotebookIcon as Notebook,
   XCircleIcon as OctagonXIcon,
