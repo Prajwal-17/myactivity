@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Task } from '@/src/types';
 import { subtaskDragId } from '@/src/lib/task-hierarchy';
 import {
@@ -47,6 +48,7 @@ function Row({
     placement: 'before' | 'after' | 'before-parent' | 'after-parent';
   } | null;
 }) {
+  const [expanded, setExpanded] = useState(false);
   const { setNodeRef, attributes, listeners, transition, isDragging } =
     useSortable({
       id: parentId ? subtaskDragId(parentId, item.id) : item.id,
@@ -136,22 +138,35 @@ function Row({
             )}
           </>
         ) : (
-          <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 py-0.5">
+          <div className="min-w-0 py-0.5">
             <Button
               type="button"
               variant="ghost"
-              className={`subtask-drag-title h-auto min-h-6 min-w-0 max-w-full justify-start whitespace-normal rounded-md bg-transparent p-0 text-left text-[14px] leading-[22px] tracking-normal [overflow-wrap:anywhere] hover:bg-transparent dark:hover:bg-transparent font-[450] [touch-action:pan-y] ${item.done ? 'struck text-muted-foreground [text-decoration:line-through]' : ''} ${isDragging ? 'cursor-grabbing' : ''}`}
+              className={`subtask-drag-title h-auto min-h-6 w-full min-w-0 max-w-full justify-start rounded-md bg-transparent p-0 text-left text-[14px] leading-[22px] tracking-normal hover:bg-transparent dark:hover:bg-transparent font-[450] [touch-action:pan-y] ${expanded ? 'whitespace-normal [overflow-wrap:anywhere]' : 'gap-0 whitespace-nowrap'} ${item.done ? 'struck text-muted-foreground [text-decoration:line-through]' : ''} ${isDragging ? 'cursor-grabbing' : ''}`}
               {...attributes}
               {...listeners}
-              aria-label={`Reorder subtask: ${item.title}`}
+              aria-label={`Subtask: ${item.title}`}
+              aria-expanded={expanded}
+              aria-description="Click or press Enter to expand or collapse this subtask. Press Space to reorder."
+              onClick={(event) => {
+                event.stopPropagation();
+                if (!isDragging) setExpanded((value) => !value);
+              }}
             >
-              {titleParts
-                .filter((part) => !part.url)
-                .map((part) => part.text)
-                .join('')
-                .trim() || 'Linked subtask'}
+              <span className={expanded ? 'min-w-0' : 'truncate'}>
+                {titleParts
+                  .filter((part) => !part.url)
+                  .map((part) => part.text)
+                  .join('')
+                  .trim() || 'Linked subtask'}
+                {!expanded && hasLinks && <span aria-hidden="true">…</span>}
+              </span>
             </Button>
-            <TaskTitle title={item.title} />
+            {hasLinks && (
+              <div hidden={!expanded} className="pt-1">
+                <TaskTitle title={item.title} />
+              </div>
+            )}
           </div>
         )}
       </div>

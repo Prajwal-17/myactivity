@@ -9,6 +9,8 @@ const output = 'outputs/task-links';
 const stamp = '2026-10-09T10:00:00Z';
 const parentTitle =
   'Prepare release [Pull request](https://github.com/Prajwal-17/todo/pull/7) https://vercel.com/docs/deployments';
+const longChildTitle =
+  'Review the complete deployment checklist and document every unresolved accessibility issue before publishing the next release to customers';
 const childTitle =
   'Review [React docs](https://react.dev/reference/react) https://github.com/Prajwal-17/todo/issues/12 https://linear.app/docs';
 const task = (
@@ -41,7 +43,7 @@ async function screenshot(page: Page, name: string) {
 }
 
 try {
-  for (const width of [1280, 390]) {
+  for (const width of [1280, 390, 320, 760]) {
     const context = await browser.newContext({
       viewport: { width, height: width > 760 ? 900 : 844 },
       isMobile: width <= 760,
@@ -67,6 +69,8 @@ try {
         2048,
         'release',
       ),
+      task('long-step', longChildTitle, 3072, 'release'),
+      task('short-step', 'Write notes', 4096, 'release'),
       task('next-week', 'Capture next week’s improvements', 1024),
     ];
     const writes: { id: string; body: Record<string, unknown> }[] = [];
@@ -132,31 +136,96 @@ try {
     );
     assert.equal(
       await parent
-        .getByRole('button', { name: /^Reorder subtask: https:\/\/developer/ })
-        .innerText(),
-      'Linked subtask',
+        .getByRole('button', { name: /^Subtask: https:\/\/developer/ })
+        .textContent(),
+      'Linked subtask…',
     );
     assert.equal(
       await child.locator('button a').count(),
       0,
       'Links must not be nested inside a drag button',
     );
-    const reactLink = child.getByRole('link', {
-      name: 'React docs (opens in new tab)',
-      exact: true,
-    });
+    // Every viewport uses the title itself to expand locally: no drawer,
+    // extra dots button, mutation, or hidden focusable links.
+    const longChild = parent.locator('[data-subtask-id="long-step"]');
+    const longTitle = longChild.locator('.subtask-drag-title');
+    const title = child.locator('.subtask-drag-title');
+    assert.equal(await parent.locator('.subtask-overflow').count(), 0);
+    assert.equal(await child.getByRole('link').count(), 0);
+    assert.equal(await title.getAttribute('aria-expanded'), 'false');
+    assert.equal(
+      await longTitle
+        .locator('span')
+        .evaluate((node) => getComputedStyle(node).textOverflow),
+      'ellipsis',
+    );
+    for (const row of [
+      child,
+      longChild,
+      parent.locator('[data-subtask-id="url-only"]'),
+    ]) {
+      assert(
+        (await row.boundingBox())!.height <= 36,
+        'Collapsed subtask stays on one line',
+      );
+    }
+    await screenshot(page, `inline-collapsed-${width}`);
+    await longTitle.click();
+    assert.equal(await longTitle.getAttribute('aria-expanded'), 'true');
+    assert.equal(await longTitle.innerText(), longChildTitle);
+    assert(
+      await longTitle
+        .locator('span')
+        .evaluate(
+          (node) =>
+            node.scrollHeight <= node.clientHeight + 1 &&
+            node.scrollWidth <= node.clientWidth + 1,
+        ),
+      'Expanded title is fully readable inline',
+    );
+    assert.equal(await page.locator('.task-editor-form').count(), 0);
+    await longTitle.click();
+    assert.equal(await longTitle.getAttribute('aria-expanded'), 'false');
+    // Enter expands the same title; Space remains available for sorting.
+    await title.focus();
+    await title.press('Enter');
+    assert.equal(await title.getAttribute('aria-expanded'), 'true');
+    assert.equal(await child.getByRole('link').count(), 3);
+    assert.equal(await page.locator('.task-editor-form').count(), 0);
+    await title.press('Enter');
+    assert.equal(await title.getAttribute('aria-expanded'), 'false');
+    assert.equal(await child.getByRole('link').count(), 0);
+    for (const id of ['review-docs', 'deployment', 'url-only', 'long-step']) {
+      await parent
+        .locator(`[data-subtask-id="${id}"] .subtask-drag-title`)
+        .click();
+    }
+    assert.equal(await child.locator('.task-links a:visible').count(), 3);
+    assert.equal(
+      writes.length,
+      0,
+      'Expanding and collapsing must not save or complete a subtask',
+    );
+    await screenshot(page, `inline-expanded-${width}`);
+    const reactLink = child.locator(
+      'a[href="https://react.dev/reference/react"]',
+    );
     assert.equal(
       await reactLink.getAttribute('href'),
       'https://react.dev/reference/react',
     );
     assert.equal(await reactLink.getAttribute('target'), '_blank');
     assert.match((await reactLink.getAttribute('rel'))!, /noopener/);
-    const copy = child.getByRole('button', {
-      name: 'Copy link to React docs',
-      exact: true,
-    });
 
     if (width > 760) {
+      const copy = child.getByRole('button', {
+        name: 'Copy link to React docs',
+        exact: true,
+      });
+      assert.equal(
+        await parent.locator('.subtask-overflow:visible').count(),
+        0,
+      );
       await screenshot(page, 'desktop-links');
       // Preserve the original URL-only tooltip on both tasks and subtasks.
       const parentLink = parent.locator('.task-heading .task-links a').first();
@@ -266,6 +335,7 @@ try {
       );
       assert(savedTitle.includes('https://linear.app/docs'));
       await page.reload({ waitUntil: 'domcontentloaded' });
+      await child.locator('.subtask-drag-title').click();
       await child
         .getByRole('link', {
           name: 'React API (opens in new tab)',
@@ -327,12 +397,17 @@ try {
       // The existing keyboard drop at the left edge promotes a subtask.
       // Its labels and URL chips must survive becoming a main task.
       const drag = child.getByRole('button', {
-        name: `Reorder subtask: ${savedTitle}`,
+        name: `Subtask: ${savedTitle}`,
         exact: true,
       });
       await drag.focus();
       await drag.press('Space');
       await drag.press('ArrowDown');
+      await page.waitForFunction(() =>
+        document
+          .querySelector('.task-drag-preview output')
+          ?.textContent?.includes('task Prepare release'),
+      );
       const promotion = page.waitForResponse(
         (response) =>
           response.url().endsWith('/api/tasks/review-docs') &&
@@ -352,40 +427,32 @@ try {
         savedTitle,
       );
     } else {
-      await copy.click();
+      await child
+        .getByRole('button', { name: 'Copy link to React docs', exact: true })
+        .tap();
       assert.equal(
         await page.evaluate(() => navigator.clipboard.readText()),
         'https://react.dev/reference/react',
       );
+      assert.equal(await title.getAttribute('aria-expanded'), 'true');
+      assert.equal(await page.locator('.task-editor-form').count(), 0);
       assert.equal(writes.length, 0);
-      await page.getByRole('heading', { name: 'Someday', exact: true }).click();
-      await screenshot(page, 'mobile-links');
-      await parent
-        .getByRole('button', { name: `Task: ${parentTitle}`, exact: true })
-        .click();
-      const form = page.locator('.task-editor-form');
-      await form.waitFor();
-      const editingChild = form.locator('[data-subtask-id="review-docs"]');
-      assert.equal(await editingChild.locator('.task-links a').count(), 3);
-      await editingChild
-        .getByRole('textbox', { name: 'Subtask link 2 label', exact: true })
-        .fill('Issue #12');
-      assert(
-        (
-          await editingChild
-            .getByRole('textbox', { name: 'Subtask name', exact: true })
-            .inputValue()
-        ).includes('[Issue #12](https://github.com/Prajwal-17/todo/issues/12)'),
-      );
-      await editingChild.scrollIntoViewIfNeeded();
-      await screenshot(page, 'mobile-editor');
-      await form.getByRole('button', { name: 'Cancel', exact: true }).click();
-      await form.waitFor({ state: 'hidden' });
-      assert.equal(
-        writes.length,
-        0,
-        'Cancelling a subtask link label draft must not save it',
-      );
+      await title.tap();
+      assert.equal(await title.getAttribute('aria-expanded'), 'false');
+      assert.equal(await child.getByRole('link').count(), 0);
+      await title.tap();
+      assert.equal(await child.getByRole('link').count(), 3);
+      if (width === 760) {
+        await page.setViewportSize({ width: 761, height: 844 });
+        await reactLink.waitFor();
+        assert.equal(await title.getAttribute('aria-expanded'), 'true');
+        await title.click();
+        assert.equal(await child.getByRole('link').count(), 0);
+        await page.setViewportSize({ width: 760, height: 844 });
+        assert.equal(await title.getAttribute('aria-expanded'), 'false');
+        await title.click();
+        await reactLink.waitFor();
+      }
     }
     assert.equal(
       await page.evaluate(
@@ -394,14 +461,16 @@ try {
       false,
       'Link chips must not create horizontal page overflow',
     );
-    const chipsFit = await page.locator('.task-links').evaluateAll((groups) =>
-      groups.every((group) => {
-        const bounds = group.getBoundingClientRect();
-        return [...group.querySelectorAll('a')].every(
-          (link) => link.getBoundingClientRect().right <= bounds.right + 1,
-        );
-      }),
-    );
+    const chipsFit = await page
+      .locator('.task-links:visible')
+      .evaluateAll((groups) =>
+        groups.every((group) => {
+          const bounds = group.getBoundingClientRect();
+          return [...group.querySelectorAll('a')].every(
+            (link) => link.getBoundingClientRect().right <= bounds.right + 1,
+          );
+        }),
+      );
     assert(chipsFit, 'Each link must remain inside its wrapping group');
     assert.deepEqual(errors, []);
     console.log(
