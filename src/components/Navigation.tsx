@@ -17,6 +17,7 @@ import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
 import { dayKey, shiftDay, weekNumber, weekStart } from '@/src/lib/dates';
 import { projectText } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
+import { useShallow } from 'zustand/react/shallow';
 import type { Project } from '@/src/types';
 import { useEffect, useRef, useState } from 'react';
 import { ArchivedProjects } from './ArchivedProjects';
@@ -55,7 +56,15 @@ export function Navigation({
     pendingCount,
     user,
     logout,
-  } = useStore();
+  } = useStore(
+    useShallow((state) => ({
+      projects: state.projects,
+      tasks: state.tasks,
+      pendingCount: state.pendingCount,
+      user: state.user,
+      logout: state.logout,
+    })),
+  );
   const { view, navigate } = useWorkspaceNavigation();
   const currentWeekStart = weekStart(dayKey());
   const currentWeekEnd = shiftDay(currentWeekStart, 6);

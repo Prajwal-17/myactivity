@@ -6,6 +6,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { useState } from 'react';
+import { useShallow } from 'zustand/react/shallow';
 import { TaskRow } from './TaskRow';
 import { Button } from './ui/button';
 function Column({
@@ -30,6 +31,10 @@ function Column({
     data: { kind: 'board', status: id },
   });
   const [limit, setLimit] = useState(20);
+  const selectIds = useShallow((rows: Task[]) =>
+    rows.slice(0, limit).map((task) => task.id),
+  );
+  const ids = selectIds(tasks);
   return (
     <section
       ref={setNodeRef}
@@ -39,16 +44,13 @@ function Column({
         {title}
         <span>{tasks.length}</span>
       </h2>
-      <SortableContext
-        items={tasks.slice(0, limit).map((t) => t.id)}
-        strategy={verticalListSortingStrategy}
-      >
+      <SortableContext items={ids} strategy={verticalListSortingStrategy}>
         {tasks.slice(0, limit).map((t) => (
           <TaskRow
             key={t.id}
             task={t}
-            onEdit={() => onEdit(t)}
-            onComplete={() => onComplete(t)}
+            onEdit={onEdit}
+            onComplete={onComplete}
             draggable
             dropHint={dropHint}
             board

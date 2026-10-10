@@ -451,6 +451,9 @@ try {
     );
     await page.reload();
     await openEditor(page, state.tasks.find((t) => t.id === 'review')?.title);
+    await page
+      .getByRole('button', { name: 'Edit description', exact: true })
+      .click();
     assert.equal(
       await page.getByLabel('Notes', { exact: true }).inputValue(),
       longNotes,

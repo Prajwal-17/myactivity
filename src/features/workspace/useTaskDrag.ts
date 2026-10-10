@@ -8,6 +8,7 @@ import {
   type HierarchyTarget,
 } from '@/src/lib/task-hierarchy';
 import { useStore } from '@/src/store';
+import { useShallow } from 'zustand/react/shallow';
 import { type Task } from '@/src/types';
 import {
   closestCenter,
@@ -27,6 +28,19 @@ import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 import type { View } from '@/src/types';
+const mouseSensorOptions = { activationConstraint: { distance: 6 } };
+const touchSensorOptions = {
+  activationConstraint: { delay: 250, tolerance: 8 },
+};
+const keyboardSensorOptions = {
+  coordinateGetter: sortableKeyboardCoordinates,
+  keyboardCodes: {
+    start: [KeyboardCode.Space],
+    cancel: [KeyboardCode.Esc],
+    end: [KeyboardCode.Space, KeyboardCode.Enter],
+  },
+};
+
 export function useTaskDrag({
   view,
   layout,
@@ -46,8 +60,15 @@ export function useTaskDrag({
   filtered: Task[];
   inView: (task: Task) => boolean;
 }) {
-  const store = useStore();
-  const { tasks, projects } = store;
+  const { tasks, projects, commit, updateTask, reorderTasks } = useStore(
+    useShallow((state) => ({
+      tasks: state.tasks,
+      projects: state.projects,
+      commit: state.commit,
+      updateTask: state.updateTask,
+      reorderTasks: state.reorderTasks,
+    })),
+  );
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [draggingTitle, setDraggingTitle] = useState<string | null>(null);
   const [draggingWidth, setDraggingWidth] = useState<number | null>(null);
@@ -71,18 +92,9 @@ export function useTaskDrag({
     };
   }, []);
   const sensors = useSensors(
-    useSensor(MouseSensor, { activationConstraint: { distance: 6 } }),
-    useSensor(TouchSensor, {
-      activationConstraint: { delay: 250, tolerance: 8 },
-    }),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-      keyboardCodes: {
-        start: [KeyboardCode.Space],
-        cancel: [KeyboardCode.Esc],
-        end: [KeyboardCode.Space, KeyboardCode.Enter],
-      },
-    }),
+    useSensor(MouseSensor, mouseSensorOptions),
+    useSensor(TouchSensor, touchSensorOptions),
+    useSensor(KeyboardSensor, keyboardSensorOptions),
   );
   const collisionDetection: CollisionDetection = (args) => {
     const droppableContainers = args.droppableContainers.filter(
@@ -269,7 +281,7 @@ export function useTaskDrag({
       const next = moveTaskHierarchy(tasks, source, placement);
       if (next) {
         if (
-          await store.commit(
+          await commit(
             { projects, tasks: next },
             source.kind === 'subtask' ? source.subtaskId : source.taskId,
           )
@@ -323,7 +335,7 @@ export function useTaskDrag({
         { kind: 'task', taskId: dragged.id },
         placement,
       );
-      if (next) await store.commit({ projects, tasks: next }, dragged.id);
+      if (next) await commit({ projects, tasks: next }, dragged.id);
       return;
     }
     if (groupingActive && dragged) {
@@ -341,7 +353,7 @@ export function useTaskDrag({
           view === 'upcoming'
             ? over.data.current?.date || target?.date
             : undefined;
-        await store.updateTask(dragged.id, {
+        await updateTask(dragged.id, {
           projectId,
           ...(date ? { date } : {}),
         });
@@ -353,9 +365,9 @@ export function useTaskDrag({
         (over.data.current?.date as string | undefined) || target?.date;
       if (date) {
         if (date !== dragged.date) {
-          await store.updateTask(dragged.id, { date });
+          await updateTask(dragged.id, { date });
         } else if (target && dragged.id !== target.id) {
-          await store.reorderTasks(
+          await reorderTasks(
             tasks
               .filter(
                 (task) =>
@@ -372,7 +384,7 @@ export function useTaskDrag({
       }
     }
     if (boardStatus && dragged) {
-      await store.updateTask(dragged.id, {
+      await updateTask(dragged.id, {
         done: boardStatus === 'done',
         completedAt: completionTimestamp(
           boardStatus === 'done',
@@ -381,7 +393,7 @@ export function useTaskDrag({
         ),
       });
       if (target && dragged.id !== target.id)
-        await store.reorderTasks(
+        await reorderTasks(
           tasks.filter(inView).map((t) => t.id),
           dragged.id,
           target.id,
@@ -394,14 +406,14 @@ export function useTaskDrag({
       if (
         task &&
         task.projectId !== projectId &&
-        (await store.updateTask(task.id, { projectId }))
+        (await updateTask(task.id, { projectId }))
       )
         toast.success(
           `Moved to ${projects.find((p) => p.id === projectId)?.name || 'Someday'}`,
         );
     } else if (dragged && active.id !== over.id) {
       if (
-        await store.reorderTasks(
+        await reorderTasks(
           filtered
             .filter(
               (task) => !groupingActive || task.projectId === dragged.projectId,

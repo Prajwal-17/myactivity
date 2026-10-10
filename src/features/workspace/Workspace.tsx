@@ -49,8 +49,13 @@ const viewNames = {
   upcoming: 'Week',
 };
 export default function App() {
-  const store = useStore();
-  const { tasks, projects, mode } = store;
+  const tasks = useStore((state) => state.tasks);
+  const projects = useStore((state) => state.projects);
+  const mode = useStore((state) => state.mode);
+  const bootError = useStore((state) => state.bootError);
+  const boot = useStore((state) => state.boot);
+  const updateTask = useStore((state) => state.updateTask);
+  const removeProject = useStore((state) => state.removeProject);
   const { view, navigate } = useWorkspaceNavigation();
   const {
     sidebarCollapsed,
@@ -160,25 +165,29 @@ export default function App() {
   function openProject(p?: Project) {
     setProjectEditor(p || {});
   }
-  async function complete(task: Task) {
-    const patch = {
-      done: !task.done,
-      completedAt: task.done ? null : Date.now(),
-    };
-    if (await store.updateTask(task.id, patch)) {
-      toast(task.done ? 'Task reopened' : 'Task completed', {
-        action: {
-          label: 'Undo',
-          onClick: () => {
-            void useStore.getState().updateTask(task.id, {
-              done: task.done,
-              completedAt: task.completedAt,
-            });
+  const complete = useCallback(
+    async (task: Task) => {
+      const patch = {
+        done: !task.done,
+        completedAt: task.done ? null : Date.now(),
+      };
+      if (await updateTask(task.id, patch)) {
+        toast(task.done ? 'Task reopened' : 'Task completed', {
+          action: {
+            label: 'Undo',
+            onClick: () => {
+              void useStore.getState().updateTask(task.id, {
+                done: task.done,
+                completedAt: task.completedAt,
+              });
+            },
           },
-        },
-      });
-    }
-  }
+        });
+      }
+    },
+    [updateTask],
+  );
+  const editTask = useCallback((task: Task) => setEditor({ task }), []);
   const {
     draggingId,
     draggingTitle,
@@ -222,12 +231,12 @@ export default function App() {
             Couldn’t load your workspace
           </h1>
           <p className="text-[13px] leading-[1.8] text-muted-foreground">
-            {store.bootError}
+            {bootError}
           </p>
           <Button
             variant="outline"
             className="mt-2"
-            onClick={() => void store.boot()}
+            onClick={() => void boot()}
           >
             Try again
           </Button>
@@ -331,7 +340,7 @@ export default function App() {
                   projects={projects}
                   hideCompleted={hideCompleted}
                   mobile={mobile}
-                  onEdit={(task) => setEditor({ task })}
+                  onEdit={editTask}
                   onComplete={complete}
                   draggable
                   dropHint={dropHint}
@@ -343,7 +352,7 @@ export default function App() {
                   tasks={tasks.filter(
                     (task) => inView(task) && (!hideCompleted || !task.done),
                   )}
-                  onEdit={(task) => setEditor({ task })}
+                  onEdit={editTask}
                   onComplete={complete}
                   dropHint={dropHint}
                   hideCompletedSubtasks={hideCompleted}
@@ -365,7 +374,7 @@ export default function App() {
                     tasks={filtered}
                     projects={projects}
                     grouped={groupingActive}
-                    onEdit={(task) => setEditor({ task })}
+                    onEdit={editTask}
                     onComplete={complete}
                     draggable
                     dropHint={dropHint}
@@ -452,7 +461,7 @@ export default function App() {
             const id = deleteProject.id;
             setDeleteProject(null);
             navigate('inbox');
-            if (await store.removeProject(id))
+            if (await removeProject(id))
               toast.success('Project deleted. Tasks moved to Someday.');
           }}
         />

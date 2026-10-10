@@ -8,6 +8,7 @@ import {
 } from '@dnd-kit/sortable';
 import { TaskDestination } from './TaskDestination';
 import { TaskRow } from './TaskRow';
+import { useShallow } from 'zustand/react/shallow';
 
 type TaskListProps = {
   tasks: Task[];
@@ -35,18 +36,17 @@ function Rows({
   hideTaskDate,
   hideCompletedSubtasks,
 }: Omit<TaskListProps, 'projects' | 'grouped'> & { hideProject: boolean }) {
+  const selectIds = useShallow((rows: Task[]) => rows.map((task) => task.id));
+  const ids = selectIds(tasks);
   return (
-    <SortableContext
-      items={tasks.map((task) => task.id)}
-      strategy={verticalListSortingStrategy}
-    >
+    <SortableContext items={ids} strategy={verticalListSortingStrategy}>
       <div className="task-list">
         {tasks.map((task) => (
           <TaskRow
             key={`${task.id}:${subtasksExpanded ?? 'local'}`}
             task={task}
-            onEdit={() => onEdit(task)}
-            onComplete={() => onComplete(task)}
+            onEdit={onEdit}
+            onComplete={onComplete}
             draggable={draggable}
             dropHint={dropHint}
             subtasksExpanded={subtasksExpanded}

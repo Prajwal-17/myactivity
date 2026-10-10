@@ -1,6 +1,8 @@
 /* oxlint-disable next/no-img-element -- Private attachment previews require the authenticated image route. */
 import type { Attachment } from '@/src/types';
 import {
+  useEffect,
+  useId,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
@@ -9,6 +11,16 @@ import {
 import { toast } from 'sonner';
 
 import { previewUrl } from '@/src/features/attachments/files';
+import { Button } from '@/src/components/ui/button';
+import {
+  ArrowCounterClockwise,
+  ChevronLeft,
+  ChevronRight,
+  ChevronDown,
+  ChevronUpIcon,
+  ZoomIn,
+  ZoomOut,
+} from '@/src/components/ui/icons';
 type ImageTransform = { scale: number; x: number; y: number };
 
 const MIN_IMAGE_SCALE = 1;
@@ -21,8 +33,11 @@ export function ZoomableAttachmentImage({
   attachment: Attachment;
   onClose: () => void;
 }) {
+  const instructionsId = useId();
   const stage = useRef<HTMLDivElement>(null);
   const image = useRef<HTMLImageElement>(null);
+  const controls = useRef<HTMLDivElement>(null);
+  const [insets, setInsets] = useState({ top: 64, bottom: 80 });
   const [transform, setTransform] = useState<ImageTransform>({
     scale: MIN_IMAGE_SCALE,
     x: 0,
@@ -56,6 +71,68 @@ export function ZoomableAttachmentImage({
     imageY: number;
   } | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+
+  function reset() {
+    updateTransform({ scale: MIN_IMAGE_SCALE, x: 0, y: 0 });
+  }
+
+  function zoom(direction: number) {
+    const current = transformRef.current;
+    const scale = Math.min(
+      MAX_IMAGE_SCALE,
+      Math.max(MIN_IMAGE_SCALE, current.scale + direction * 0.5),
+    );
+    if (scale === MIN_IMAGE_SCALE) return reset();
+    updateTransform(
+      clampTransform({
+        scale,
+        x: (current.x * scale) / current.scale,
+        y: (current.y * scale) / current.scale,
+      }),
+    );
+  }
+
+  function pan(x: number, y: number) {
+    const current = transformRef.current;
+    updateTransform(
+      clampTransform({ ...current, x: current.x + x, y: current.y + y }),
+    );
+  }
+
+  function handleKeyDown(event: KeyboardEvent) {
+    if (event.altKey || event.ctrlKey || event.metaKey) return;
+    const distance = event.shiftKey ? 160 : 80;
+    switch (event.key) {
+      case '+':
+      case '=':
+        zoom(1);
+        break;
+      case '-':
+      case '_':
+        zoom(-1);
+        break;
+      case '0':
+      case 'Home':
+        reset();
+        break;
+      case 'ArrowLeft':
+        pan(-distance, 0);
+        break;
+      case 'ArrowRight':
+        pan(distance, 0);
+        break;
+      case 'ArrowUp':
+        pan(0, -distance);
+        break;
+      case 'ArrowDown':
+        pan(0, distance);
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  }
 
   function updateTransform(next: ImageTransform) {
     transformRef.current = next;
@@ -359,41 +436,163 @@ export function ZoomableAttachmentImage({
     setIsDragging(false);
   }
 
+  // Keep the image clear of the controls and within bounds after resizing.
+  useEffect(() => {
+    const dialog = stage.current?.closest('[role="dialog"]');
+    const toolbar = dialog?.querySelector<HTMLElement>('[data-image-toolbar]');
+    const observer = new ResizeObserver(() => {
+      const top = toolbar?.offsetHeight ?? 64;
+      const bottom = controls.current?.offsetHeight ?? 80;
+      setInsets((current) =>
+        current.top === top && current.bottom === bottom
+          ? current
+          : { top, bottom },
+      );
+      const next = clampTransform(transformRef.current);
+      if (
+        next.x !== transformRef.current.x ||
+        next.y !== transformRef.current.y
+      )
+        updateTransform(next);
+    });
+    if (stage.current) observer.observe(stage.current);
+    if (image.current) observer.observe(image.current);
+    if (toolbar) observer.observe(toolbar);
+    if (controls.current) observer.observe(controls.current);
+    dialog?.addEventListener('keydown', handleKeyDown as EventListener);
+    return () => {
+      observer.disconnect();
+      dialog?.removeEventListener('keydown', handleKeyDown as EventListener);
+    };
+  }, []);
+
   return (
-    <div
-      ref={stage}
-      className={
-        'absolute inset-0 flex touch-none items-center justify-center overflow-hidden ' +
-        (isDragging ? 'cursor-grabbing' : 'cursor-default')
-      }
-      onWheel={handleWheel}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerCancel}
-    >
-      <img
-        ref={image}
-        src={previewUrl(attachment.id)}
-        alt={attachment.fileName}
-        draggable={false}
-        decoding="async"
+    <div className="absolute inset-0">
+      <div
+        ref={stage}
+        style={{ top: insets.top, bottom: insets.bottom }}
         className={
-          'max-h-full max-w-full select-none object-contain ' +
-          (isDragging
-            ? 'cursor-grabbing transition-none'
-            : transform.scale > MIN_IMAGE_SCALE
-              ? 'cursor-grab transition-transform duration-100'
-              : 'cursor-zoom-in transition-transform duration-100')
+          'absolute inset-x-0 flex touch-none items-center justify-center overflow-hidden ' +
+          (isDragging ? 'cursor-grabbing' : 'cursor-default')
         }
-        style={{
-          transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
-        }}
-        onError={() => {
-          toast.error('Could not load this image.');
-          onClose();
-        }}
-      />
+        onWheel={handleWheel}
+        onPointerDown={handlePointerDown}
+        onPointerMove={handlePointerMove}
+        onPointerUp={handlePointerUp}
+        onPointerCancel={handlePointerCancel}
+      >
+        <img
+          ref={image}
+          src={previewUrl(attachment.id)}
+          alt={attachment.fileName}
+          aria-describedby={instructionsId}
+          draggable={false}
+          decoding="async"
+          className={
+            'max-h-full max-w-full select-none object-contain ' +
+            (isDragging
+              ? 'cursor-grabbing transition-none'
+              : transform.scale > MIN_IMAGE_SCALE
+                ? 'cursor-grab transition-transform duration-100 motion-reduce:transition-none'
+                : 'cursor-default transition-transform duration-100 motion-reduce:transition-none')
+          }
+          style={{
+            transform: `translate3d(${transform.x}px, ${transform.y}px, 0) scale(${transform.scale})`,
+          }}
+          onError={() => {
+            toast.error('Could not load this image.');
+            onClose();
+          }}
+        />
+      </div>
+      <div
+        ref={controls}
+        className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-1 bg-black/80 px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] text-white"
+      >
+        <p id={instructionsId} className="sr-only">
+          Plus or minus zooms. Arrow keys pan the image; hold Shift for a larger
+          step. Press 0 or Home to reset.
+        </p>
+        <fieldset
+          aria-label="Image controls"
+          className="m-0 flex flex-wrap items-center justify-center gap-1 border-0 p-0"
+        >
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-10 text-white hover:bg-white/15 hover:text-white"
+            aria-label="Zoom out"
+            title="Zoom out (−)"
+            disabled={transform.scale <= MIN_IMAGE_SCALE}
+            onClick={() => zoom(-1)}
+          >
+            <ZoomOut className="size-4" aria-hidden="true" />
+          </Button>
+          <output
+            aria-live="polite"
+            aria-atomic="true"
+            aria-label="Zoom level"
+            className="min-w-12 text-center text-xs tabular-nums"
+          >
+            {Math.round(transform.scale * 100)}%
+          </output>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-10 text-white hover:bg-white/15 hover:text-white"
+            aria-label="Zoom in"
+            title="Zoom in (+)"
+            disabled={transform.scale >= MAX_IMAGE_SCALE}
+            onClick={() => zoom(1)}
+          >
+            <ZoomIn className="size-4" aria-hidden="true" />
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-10 text-white hover:bg-white/15 hover:text-white"
+            aria-label="Reset image"
+            title="Reset image (0)"
+            onClick={reset}
+          >
+            <ArrowCounterClockwise className="size-4" aria-hidden="true" />
+          </Button>
+          <fieldset
+            aria-label="Pan image"
+            className="m-0 flex items-center gap-1 border-0 p-0"
+          >
+            {[
+              { label: 'Pan left', icon: ChevronLeft, x: -80, y: 0 },
+              { label: 'Pan right', icon: ChevronRight, x: 80, y: 0 },
+              { label: 'Pan up', icon: ChevronUpIcon, x: 0, y: -80 },
+              { label: 'Pan down', icon: ChevronDown, x: 0, y: 80 },
+            ].map(({ label, icon: Icon, x, y }) => (
+              <Button
+                key={label}
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="size-10 text-white hover:bg-white/15 hover:text-white"
+                aria-label={label}
+                title={label}
+                disabled={transform.scale <= MIN_IMAGE_SCALE}
+                onClick={() => pan(x, y)}
+              >
+                <Icon className="size-4" aria-hidden="true" />
+              </Button>
+            ))}
+          </fieldset>
+        </fieldset>
+        <p
+          aria-hidden="true"
+          className="text-[11px] text-white/70 max-[760px]:hidden"
+        >
+          + / − zoom · Arrow keys pan · 0 reset
+        </p>
+      </div>
     </div>
   );
 }

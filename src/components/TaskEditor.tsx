@@ -40,7 +40,9 @@ export function TaskEditor({
   defaultDate?: string;
   mobile?: boolean;
 }) {
-  const store = useStore();
+  const updateTask = useStore((state) => state.updateTask);
+  const addTask = useStore((state) => state.addTask);
+  const removeTask = useStore((state) => state.removeTask);
   const [saving, setSaving] = useState(false);
   const mounted = useRef(true);
   useEffect(() => {
@@ -100,9 +102,7 @@ export function TaskEditor({
       projectId: project,
       subtasks: cleanedSubtasks,
     };
-    const pending = task
-      ? store.updateTask(task.id, data)
-      : store.addTask(data);
+    const pending = task ? updateTask(task.id, data) : addTask(data);
     const saved = await pending;
     if (mounted.current) setSaving(false);
     if (saved) {
@@ -140,7 +140,7 @@ export function TaskEditor({
     if (!task) return;
     setConfirmDelete(false);
     onClose();
-    if (!(await store.removeTask(task.id))) return;
+    if (!(await removeTask(task.id))) return;
     toast('Task deleted', {
       action: {
         label: 'Undo',
@@ -168,7 +168,7 @@ export function TaskEditor({
   async function duplicate() {
     if (!task) return;
     if (
-      await store.addTask({
+      await addTask({
         title: `${task.title} (copy)`,
         notes: task.notes,
         projectId: task.projectId,
