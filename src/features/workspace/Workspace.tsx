@@ -29,12 +29,21 @@ import {
 } from '@/src/lib/dates';
 import { useStore } from '@/src/store';
 import { type Project, type Task } from '@/src/types';
-import { DndContext, DragOverlay } from '@dnd-kit/core';
+import { DndContext, DragOverlay, type Modifier } from '@dnd-kit/core';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';
 import { WorkspaceHeader } from './WorkspaceHeader';
 import { useWorkspaceSession } from './WorkspaceSession';
+const weekRailOverlayModifiers: Modifier[] = [
+  ({ activeNodeRect, over, transform }) =>
+    activeNodeRect && String(over?.id).startsWith('week-day:')
+      ? {
+          ...transform,
+          x: over!.rect.right + 16 - activeNodeRect.left,
+        }
+      : transform,
+];
 const viewNames = {
   inbox: 'Someday',
   upcoming: 'Week',
@@ -449,7 +458,7 @@ export default function App() {
         />
         <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
       </div>
-      <DragOverlay dropAnimation={null}>
+      <DragOverlay dropAnimation={null} modifiers={weekRailOverlayModifiers}>
         {draggingId && (
           <div
             className="task-drag-preview flex min-w-0 flex-col gap-2 rounded-[9px] bg-popover p-3 text-[14px] text-foreground shadow-floating [&_svg]:text-primary-text"

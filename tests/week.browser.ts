@@ -57,6 +57,7 @@ try {
       createdAt: stamp,
       updatedAt: stamp,
     }));
+    tasks[0].time = '09:30';
     tasks.push({
       ...tasks[0],
       id: 'subtask',
@@ -67,10 +68,14 @@ try {
       const req = route.request();
       const path = new URL(req.url()).pathname;
       if (!['GET', 'HEAD'].includes(req.method()))
-        writes.push({ path, body: req.postDataJSON() as Record<string, unknown> });
+        writes.push({
+          path,
+          body: req.postDataJSON() as Record<string, unknown>,
+        });
       if (req.method() === 'PATCH' && path.startsWith('/api/tasks/')) {
         const row = tasks.find(
-          (task) => task.id === decodeURIComponent(path.split('/').at(-1) ?? ''),
+          (task) =>
+            task.id === decodeURIComponent(path.split('/').at(-1) ?? ''),
         );
         if (row) Object.assign(row, req.postDataJSON());
       }
@@ -148,6 +153,49 @@ try {
       await page.getByRole('button', { name: 'Today', exact: true }).count(),
       0,
     );
+    const dayTabs = page.getByRole('tablist', { name: /Week of/ });
+    assert.equal(
+      await dayTabs.getAttribute('aria-orientation'),
+      width > 760 ? 'vertical' : 'horizontal',
+    );
+    const firstTab = await dayTabs.getByRole('tab').first().boundingBox();
+    const lastTab = await dayTabs.getByRole('tab').last().boundingBox();
+    assert(firstTab && lastTab, 'Every day must remain visible');
+    if (width > 760) {
+      assert.equal(firstTab.x, lastTab.x, 'Desktop days share a vertical rail');
+      assert(lastTab.y > firstTab.y + firstTab.height);
+      const selectedTab = () => dayTabs.getByRole('tab', { selected: true });
+      async function moveDay(key: string, date: string) {
+        await selectedTab().press(key);
+        await page.waitForFunction(
+          (expected) =>
+            document.activeElement?.getAttribute('data-week-date') ===
+              expected &&
+            document.activeElement?.getAttribute('aria-selected') === 'true',
+          date,
+        );
+        assert.equal(
+          await selectedTab().getAttribute('aria-controls'),
+          await page.getByRole('tabpanel').getAttribute('id'),
+        );
+      }
+      await moveDay('ArrowDown', '2026-10-08');
+      await moveDay('ArrowUp', '2026-10-07');
+      await moveDay('ArrowLeft', '2026-10-06');
+      await moveDay('ArrowRight', '2026-10-07');
+      await page.locator('[data-week-date="2026-10-11"]').click();
+      await moveDay('ArrowDown', '2026-10-12');
+      await moveDay('ArrowUp', '2026-10-11');
+      await page.locator('[data-week-date="2026-10-07"]').click();
+      assert.equal(writes.length, 0, 'Changing days must not write task data');
+    } else {
+      assert.equal(
+        firstTab.y,
+        lastTab.y,
+        'Mobile retains the horizontal strip',
+      );
+      assert(lastTab.x > firstTab.x + firstTab.width);
+    }
     if (width > 760) {
       assert.equal(
         await page.locator('#desktop-sidebar').getAttribute('inert'),
@@ -187,6 +235,27 @@ try {
         .getByRole('menuitemradio', { name, exact: true })
         .evaluate((el) => (el as HTMLElement).click());
     }
+    async function swipeWeek(direction: -1 | 1, expectedDate: string) {
+      await selectLayout('Day');
+      await dayTabs.scrollIntoViewIfNeeded();
+      const strip = await dayTabs.boundingBox();
+      assert(strip, 'The mobile week strip must be measurable');
+      const start = direction === 1 ? 0.75 : 0.2;
+      const end = direction === 1 ? 0.2 : 0.75;
+      await page.mouse.move(
+        strip.x + strip.width * start,
+        strip.y + strip.height / 2,
+      );
+      await page.mouse.down();
+      await page.mouse.move(
+        strip.x + strip.width * end,
+        strip.y + strip.height / 2,
+        { steps: 8 },
+      );
+      await page.mouse.up();
+      await page.locator(`[data-week-date="${expectedDate}"]`).waitFor();
+      await selectLayout('Board');
+    }
     assert.equal(
       await page.getByRole('group', { name: 'Week layout' }).count(),
       0,
@@ -197,6 +266,7 @@ try {
       0,
     );
     await page.locator('[data-week-date="2026-10-05"]').click();
+    assert.equal(await page.locator('[data-today-dot]').count(), 0);
     assert.equal(
       await page.locator('.upcoming-day-list .task-name').count(),
       14,
@@ -207,14 +277,15 @@ try {
         .getByRole('button', { name: 'Task: Week task 6', exact: true })
         .boundingBox();
       const to = await list
-        .getByRole('button', { name: 'Task: Week task 21', exact: true })
+        .locator('[data-task-id="task-20"] > .task-row')
         .boundingBox();
       assert(from, 'Drag source must be measurable');
       assert(to, 'Drag destination must be measurable');
-      await page.mouse.move(from.x + 250, from.y + 10);
+      const dragX = from.x + from.width / 2;
+      await page.mouse.move(dragX, from.y + from.height / 2);
       await page.mouse.down();
-      await page.mouse.move(from.x + 250, from.y + 25, { steps: 3 });
-      await page.mouse.move(from.x + 250, to.y + 17, { steps: 15 });
+      await page.mouse.move(dragX, from.y + from.height / 2 + 15, { steps: 3 });
+      await page.mouse.move(dragX, to.y + to.height - 3, { steps: 15 });
       await page.mouse.up();
       await page.waitForTimeout(250);
       assert.equal(writes.length, 1, 'One reorder must save one rank');
@@ -224,9 +295,12 @@ try {
         .getByRole('button', { name: 'Task: Week task 6', exact: true })
         .boundingBox();
       assert(source, 'Drag source must be measurable');
-      await page.mouse.move(source.x + 80, source.y + 10);
+      const cancelX = source.x + source.width / 2;
+      await page.mouse.move(cancelX, source.y + source.height / 2);
       await page.mouse.down();
-      await page.mouse.move(source.x + 80, source.y + 25, { steps: 3 });
+      await page.mouse.move(cancelX, source.y + source.height / 2 + 15, {
+        steps: 3,
+      });
       await page.mouse.move(10, 100, { steps: 15 });
       await page.mouse.up();
       await page.waitForTimeout(150);
@@ -239,6 +313,14 @@ try {
     await page.evaluate(() => window.scrollTo(0, 350));
     await page.waitForTimeout(100);
     const dayScroll = await page.evaluate(() => scrollY);
+    if (width > 760) {
+      const rail = await dayTabs.boundingBox();
+      assert(rail, 'The day rail must remain measurable after scrolling');
+      assert(
+        Math.abs(rail.y - 24) < 2,
+        'The rail must stay available while the task list scrolls',
+      );
+    }
     // Switch via keyboard without scrolling the header button into view.
     await selectLayout('Board');
     assert.equal(await page.locator('.upcoming-column').count(), 7);
@@ -257,12 +339,18 @@ try {
       boardScroll,
     );
     assert.equal(writes.length, beforeLayouts);
-    await page.getByRole('button', { name: 'Next week', exact: true }).click();
+    if (width > 760)
+      await page
+        .getByRole('button', { name: 'Next week', exact: true })
+        .click();
+    else await swipeWeek(1, '2026-10-12');
     assert.equal(
       await page.locator('.upcoming-column').first().getAttribute('data-date'),
       '2026-10-12',
     );
-    await page.getByRole('button', { name: /Jump to today/ }).click();
+    if (width > 760)
+      await page.getByRole('button', { name: /Jump to today/ }).click();
+    else await swipeWeek(-1, '2026-10-05');
     await page
       .locator('.upcoming-column')
       .last()
@@ -319,8 +407,7 @@ try {
           .getByRole('button', { name: `Weekly ${kind}`, exact: true })
           .click();
         const dialog = page.getByRole('dialog', {
-          name: `Weekly ${kind}`,
-          exact: true,
+          name: new RegExp(`^Weekly ${kind} ·`),
         });
         await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
         const editor = dialog.getByRole('textbox', {
@@ -377,7 +464,6 @@ try {
         );
       }
     }
-    assert.deepEqual(errors, []);
     await page.reload({ waitUntil: 'networkidle' });
     await page.getByRole('heading', { name: 'Week 41', exact: true }).waitFor();
     assert.equal(await page.locator('.upcoming-day-list').count(), 1);
@@ -386,6 +472,150 @@ try {
       await page.locator('.upcoming-day-list .task-name').allTextContents(),
       savedOrder,
     );
+    if (width > 760) {
+      async function hoverRailDay(taskNumber: number, date: string) {
+        const selected = await dayTabs
+          .getByRole('tab', { selected: true })
+          .getAttribute('data-week-date');
+        const source = await page
+          .locator('.upcoming-day-list')
+          .getByRole('button', {
+            name: `Task: Week task ${taskNumber}`,
+            exact: true,
+          })
+          .boundingBox();
+        const destination = page.locator(`[data-week-date="${date}"]`);
+        const target = await destination.boundingBox();
+        assert(source && target, 'Task and rail day must be measurable');
+        const x = source.x + source.width / 2;
+        const y = source.y + source.height / 2;
+        await page.mouse.move(x, y);
+        await page.mouse.down();
+        await page.mouse.move(x, y + 15, { steps: 3 });
+        await page.mouse.move(
+          target.x + target.width / 2,
+          target.y + target.height / 2,
+          { steps: 15 },
+        );
+        await page
+          .locator(`[data-week-date="${date}"][data-drop-active="true"]`)
+          .waitFor();
+        const preview = await page.locator('.task-drag-preview').boundingBox();
+        assert(
+          preview && preview.x >= target.x + target.width + 12,
+          'The drag preview must leave the target day visible',
+        );
+        assert.equal(
+          await dayTabs
+            .getByRole('tab', { selected: true })
+            .getAttribute('data-week-date'),
+          selected,
+          'Hovering a rail day must keep the current day open',
+        );
+      }
+      const beforeRail = writes.length;
+      await hoverRailDay(6, '2026-10-05');
+      await page.mouse.up();
+      await page.waitForTimeout(150);
+      assert.equal(writes.length, beforeRail, 'Same-day drop must be a no-op');
+
+      await hoverRailDay(1, '2026-10-06');
+      await page.keyboard.press('Escape');
+      await page.mouse.up();
+      assert.equal(await dayTabs.locator('[data-drop-active]').count(), 0);
+      assert.equal(writes.length, beforeRail, 'Escape must cancel a rail drop');
+
+      async function moveToRailDay(taskNumber: number, date: string) {
+        const before = writes.length;
+        const taskId = `task-${taskNumber - 1}`;
+        const previous = { ...tasks.find((task) => task.id === taskId)! };
+        await hoverRailDay(taskNumber, date);
+        await page
+          .getByText(`Move to Oct ${Number(date.slice(-2))}`, {
+            exact: true,
+          })
+          .waitFor();
+        if (taskNumber === 1)
+          await page.screenshot({
+            animations: 'disabled',
+            path: 'outputs/week-browser/1280-day-rail-drop.png',
+          });
+        const saved = page.waitForResponse(
+          (response) =>
+            response.request().method() === 'PATCH' &&
+            new URL(response.url()).pathname === `/api/tasks/${taskId}`,
+        );
+        await page.mouse.up();
+        await saved;
+        assert.equal(writes.length, before + 1);
+        assert.deepEqual(writes.at(-1), {
+          path: `/api/tasks/${taskId}`,
+          body: { date },
+        });
+        assert.deepEqual(
+          tasks.find((task) => task.id === taskId),
+          {
+            ...previous,
+            date,
+          },
+          'A rail drop must preserve project, time, completion and order',
+        );
+        assert.equal(
+          await dayTabs
+            .getByRole('tab', { selected: true })
+            .getAttribute('data-week-date'),
+          '2026-10-05',
+          'Dropping must keep Monday open',
+        );
+        assert.equal(
+          await page
+            .locator(`.upcoming-day-list [data-task-id="${taskId}"]`)
+            .count(),
+          0,
+        );
+      }
+      const previousSubtask = {
+        ...tasks.find((task) => task.id === 'subtask')!,
+      };
+      await moveToRailDay(1, '2026-10-06');
+      assert.deepEqual(
+        tasks.find((task) => task.id === 'subtask'),
+        previousSubtask,
+      );
+      assert.equal(
+        await page
+          .locator('[data-week-date="2026-10-10"]')
+          .getAttribute('aria-label'),
+        'Saturday, October 10, 0 tasks',
+      );
+      await moveToRailDay(11, '2026-10-10');
+      assert.equal(
+        await page
+          .locator('[data-week-date="2026-10-10"]')
+          .getAttribute('aria-label'),
+        'Saturday, October 10, 1 task',
+      );
+      await page.reload({ waitUntil: 'networkidle' });
+      await page.locator('[data-week-date="2026-10-06"]').click();
+      await page
+        .locator(
+          '.upcoming-day-list [data-task-id="task-0"] [data-subtask-id="subtask"]',
+        )
+        .waitFor();
+      await page.locator('[data-week-date="2026-10-10"]').click();
+      await page
+        .locator('.upcoming-day-list')
+        .getByRole('button', {
+          name: 'Task: Week task 11',
+          exact: true,
+        })
+        .waitFor();
+      assert.equal(await page.locator('[data-today-dot]').count(), 0);
+      console.log(
+        'PASS rail date drops, unchanged selection, cancel, no-op and reload',
+      );
+    }
+    assert.deepEqual(errors, []);
     console.log(
       `PASS Day / Board, drag persistence, palette and weekly dialogs at ${width}px`,
     );

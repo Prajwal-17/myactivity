@@ -38,8 +38,8 @@ export function Auth() {
     try {
       const result = await authClient.signIn.social({
         provider: 'google',
-        callbackURL: '/',
-        errorCallbackURL: '/?error=google',
+        callbackURL: '/week',
+        errorCallbackURL: '/week?error=google',
       });
       if (result.error) {
         setError('Google sign-in is unavailable. Please try again.');

@@ -45,7 +45,7 @@ export function SelectedDateList({
     <section
       ref={setNodeRef}
       data-date={date}
-      className={`upcoming-day-list mt-3 min-h-[180px] min-w-0 transition-colors motion-reduce:transition-none ${isOver ? 'bg-accent/35' : ''}`}
+      className={`upcoming-day-list mt-3 min-h-[180px] min-w-0 transition-colors motion-reduce:transition-none min-[761px]:mt-0 min-[761px]:[&_.project-task-group]:mb-5 min-[761px]:[&_.project-task-group-header]:pb-2 min-[761px]:[&_.project-task-group-header]:text-[13px] ${isOver ? 'bg-accent/35' : ''}`}
       aria-label={`${fullDate} tasks`}
     >
       {adding && (
