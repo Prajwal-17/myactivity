@@ -254,6 +254,7 @@ export function Upcoming({
             <DateColumn
               key={date}
               date={date}
+              mobile={mobile}
               tasks={weekTasks.filter(
                 (task) => task.date === date && (!hideCompleted || !task.done),
               )}
@@ -301,6 +302,7 @@ export function Upcoming({
           <SelectedDateList
             key={selected}
             date={selected}
+            mobile={mobile}
             tasks={weekTasks}
             onEdit={onEdit}
             onComplete={onComplete}

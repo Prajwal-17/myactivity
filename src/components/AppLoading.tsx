@@ -188,7 +188,10 @@ export function AppLoading() {
                     </div>
                   ))}
                 </div>
-                <div className="mt-7 flex items-center gap-2 px-2 text-muted-foreground">
+                <div
+                  data-loading-inline-add
+                  className="mt-7 flex items-center gap-2 px-2 text-muted-foreground max-[760px]:hidden"
+                >
                   <Plus className="size-4" />
                   <LoadingBar className="w-16" />
                 </div>

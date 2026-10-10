@@ -10,6 +10,7 @@ import { useState } from 'react';
 
 export function SelectedDateList({
   date,
+  mobile,
   tasks,
   onEdit,
   onComplete,
@@ -20,6 +21,7 @@ export function SelectedDateList({
   hideCompleted,
 }: {
   date: string;
+  mobile: boolean;
   tasks: Task[];
   onEdit: (task: Task) => void;
   onComplete: (task: Task) => Promise<void>;
@@ -48,7 +50,7 @@ export function SelectedDateList({
       className={`upcoming-day-list mt-3 min-h-[180px] min-w-0 transition-colors motion-reduce:transition-none min-[761px]:mt-0 min-[761px]:[&_.project-task-group]:mb-5 min-[761px]:[&_.project-task-group-header]:pb-2 min-[761px]:[&_.project-task-group-header]:text-[13px] ${isOver ? 'bg-accent/35' : ''}`}
       aria-label={`${fullDate} tasks`}
     >
-      {adding && (
+      {!mobile && adding && (
         <div className="mb-3">
           <TaskComposer
             onClose={() => setAdding(false)}
@@ -70,7 +72,7 @@ export function SelectedDateList({
         hideTaskDate
         hideCompletedSubtasks={hideCompleted}
       />
-      {!adding && (
+      {!mobile && !adding && (
         <Button
           variant="ghost"
           className="mt-2 h-9 justify-start gap-2 px-2 text-sm font-normal text-muted-foreground hover:text-primary-text"
@@ -81,7 +83,7 @@ export function SelectedDateList({
           Add task
         </Button>
       )}
-      {!dayTasks.length && !adding && (
+      {!dayTasks.length && (!adding || mobile) && (
         <p className="py-8 text-center text-[13px] text-muted-foreground">
           {active
             ? 'Drop a task here'

@@ -185,6 +185,16 @@ try {
       await loading.locator('[data-loading-week-navigator]').isVisible(),
       width > 760,
     );
+    assert.equal(
+      await loading.locator('[data-loading-inline-add]').isVisible(),
+      width > 760,
+      'The mobile loading screen must omit the inline capture footer',
+    );
+    assert.equal(
+      await loading.locator('[data-loading-fab]').isVisible(),
+      width < 761,
+      'The mobile loading screen keeps its round capture placeholder',
+    );
     if (width < 761) {
       assert.deepEqual(
         await loading.locator('[data-loading-nav-item]').allTextContents(),

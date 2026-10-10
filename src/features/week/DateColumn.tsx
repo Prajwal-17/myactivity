@@ -14,6 +14,7 @@ import { useState } from 'react';
 
 export function DateColumn({
   date,
+  mobile,
   tasks,
   onEdit,
   onComplete,
@@ -23,6 +24,7 @@ export function DateColumn({
   hideCompletedSubtasks,
 }: {
   date: string;
+  mobile: boolean;
   tasks: Task[];
   onEdit: (task: Task) => void;
   onComplete: (task: Task) => Promise<void>;
@@ -94,7 +96,7 @@ export function DateColumn({
           ))}
         </div>
       </SortableContext>
-      {adding ? (
+      {mobile ? null : adding ? (
         <div className="mt-3">
           <TaskComposer
             onClose={() => setAdding(false)}

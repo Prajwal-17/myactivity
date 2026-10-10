@@ -382,13 +382,13 @@ export default function App() {
                     hideCompletedSubtasks={hideCompleted}
                     hideProject={currentProject !== null}
                   />
-                  {!filtered.length && !inlineAdd && (
+                  {!filtered.length && (!inlineAdd || mobile) && (
                     <div className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]">
                       <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-primary-text bg-primary-soft rounded-[17px] mb-[17px]">
                         <ViewIcon size={30} strokeWidth={1.3} />
                       </div>
                       <h2>No tasks</h2>
-                      {
+                      {!mobile && (
                         <Button
                           variant="secondary"
                           onClick={() => setInlineAdd(true)}
@@ -396,10 +396,10 @@ export default function App() {
                           <Plus size={16} />
                           Add your first task
                         </Button>
-                      }
+                      )}
                     </div>
                   )}
-                  {filtered.length > 0 && !inlineAdd && (
+                  {!mobile && filtered.length > 0 && !inlineAdd && (
                     <Button
                       variant="ghost"
                       className="inline-add-trigger flex items-center [justify-content:flex-start] gap-[11px] text-muted-foreground p-[18px_0] text-[14px] w-full h-[36px] [text-align:left] font-[400] [&_svg]:text-primary-text [&:hover]:text-primary-text [&:hover]:bg-[transparent] [&_[data-slot=kbd]]:opacity-[0] [&_[data-slot=kbd]]:ml-auto [&:hover_[data-slot=kbd]]:opacity-[1] min-h-[36px] mt-[4px] pl-[28px]"
@@ -410,7 +410,7 @@ export default function App() {
                       <Kbd>Alt N</Kbd>
                     </Button>
                   )}
-                  {inlineAdd && (
+                  {!mobile && inlineAdd && (
                     <div className="mt-3">
                       <TaskComposer
                         key={`${view}:${selectedDate}`}

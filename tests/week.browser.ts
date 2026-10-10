@@ -351,18 +351,41 @@ try {
     if (width > 760)
       await page.getByRole('button', { name: /Jump to today/ }).click();
     else await swipeWeek(-1, '2026-10-05');
-    await page
-      .locator('.upcoming-column')
-      .last()
-      .getByRole('button', { name: /Add task for/ })
-      .click();
-    await page
-      .getByRole('textbox', { name: 'Task name', exact: true })
-      .fill('Sunday capture');
-    await page
-      .locator('.task-composer')
-      .getByRole('button', { name: 'Add task', exact: true })
-      .click();
+    if (width > 760) {
+      await page
+        .locator('.upcoming-column')
+        .last()
+        .getByRole('button', { name: /Add task for/ })
+        .click();
+      await page
+        .getByRole('textbox', { name: 'Task name', exact: true })
+        .fill('Sunday capture');
+      await page
+        .locator('.task-composer')
+        .getByRole('button', { name: 'Add task', exact: true })
+        .click();
+    } else {
+      assert.equal(
+        await page.getByRole('button', { name: /Add task for/ }).count(),
+        0,
+      );
+      assert.equal(await page.locator('.task-composer').count(), 0);
+      await selectLayout('Day');
+      await page.locator('[data-week-date="2026-10-11"]').click();
+      assert.equal(
+        await page.getByRole('button', { name: /Add task for/ }).count(),
+        0,
+      );
+      await page.locator('.mobile-fab').click();
+      await page.locator('.task-mobile-drawer').waitFor();
+      await page
+        .getByRole('textbox', { name: 'Task name', exact: true })
+        .fill('Sunday capture');
+      await page
+        .getByRole('button', { name: 'Create task', exact: true })
+        .click();
+      await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
+    }
     await page.waitForTimeout(200);
     assert(
       writes.some(
