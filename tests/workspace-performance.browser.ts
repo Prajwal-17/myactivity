@@ -120,7 +120,6 @@ try {
       await page.evaluate((operation) => {
         const store = (window as any).__profileStore;
         if (operation === 'pending-count') store.setState({ pendingCount: 1 });
-        if (operation === 'edit') assert.equal(renders.taskRows, 1);
         if (operation === 'attachment-flag')
           store.setState({ hasAttachments: { 'task-2': true } });
         if (operation === 'edit')
@@ -150,7 +149,8 @@ try {
     if (label !== 'before') {
       if (operation === 'pending-count' || operation === 'save-ack')
         assert.equal(renders.taskRows, 0);
-      if (operation === 'attachment-flag') assert.equal(renders.taskRows, 1);
+      if (operation === 'edit' || operation === 'attachment-flag')
+        assert.equal(renders.taskRows, 1);
     }
   }
   await mkdir('outputs/performance', { recursive: true });
