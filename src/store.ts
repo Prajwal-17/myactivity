@@ -1,3 +1,7 @@
+import {
+  resetPlanningWrites,
+  usePlanningWrites,
+} from './features/planning/pending-writes';
 import { authClient } from '@/lib/auth-client';
 import { toast } from 'sonner';
 import { create } from 'zustand';
@@ -139,6 +143,11 @@ export const useStore = create<Store>((set, get) => ({
     set({ mode: 'loading', bootError: null });
     try {
       const session = await fetchSession();
+      if (get().user?.id !== session.user.id) {
+        await queryClient.cancelQueries({ queryKey: ['planning'] });
+        queryClient.removeQueries({ queryKey: ['planning'] });
+        resetPlanningWrites(session.user.id);
+      }
       set({ user: session.user, mode: 'loading' });
       const resources = await fetchResources();
       const workspace = {
@@ -159,6 +168,9 @@ export const useStore = create<Store>((set, get) => ({
           ? (error as Error & { status?: number }).status
           : undefined;
       if (status === 401) {
+        await queryClient.cancelQueries({ queryKey: ['planning'] });
+        queryClient.removeQueries({ queryKey: ['planning'] });
+        resetPlanningWrites(null);
         set({ ...empty, user: null, mode: 'auth', bootError: null });
       } else {
         set({
@@ -172,8 +184,11 @@ export const useStore = create<Store>((set, get) => ({
     }
   },
   logout: async () => {
-    if (get().pendingCount > 0) return;
+    if (get().pendingCount > 0 || usePlanningWrites.getState().count > 0)
+      return;
     if (get().mode === 'account') await authClient.signOut();
+    resetPlanningWrites(null);
+    await queryClient.cancelQueries();
     queryClient.clear();
     set({
       ...empty,

@@ -5,6 +5,10 @@ describe('workspace routes', () => {
   it('maps the home destinations to real App Router URLs', () => {
     expect(workspaceHref('upcoming')).toBe('/week');
     expect(workspaceHref('inbox')).toBe('/someday');
+    expect(workspaceHref('calendar')).toBe('/calendar');
+    expect(workspaceHref('curiosity')).toBe('/curiosity');
+    expect(workspaceView('/calendar')).toBe('calendar');
+    expect(workspaceView('/curiosity')).toBe('curiosity');
     expect(workspaceView('/week')).toBe('upcoming');
     expect(workspaceView('/someday')).toBe('inbox');
   });

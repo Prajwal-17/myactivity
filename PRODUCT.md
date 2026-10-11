@@ -16,11 +16,11 @@ A developer managing personal work and life tasks.
 
 ## Product Purpose
 
-Capture tasks quickly, organize and reorder them by project, check subtasks inline, plan and review each week, schedule work when needed, and finish it from a list or board.
+Capture tasks quickly, organize and reorder them by project, check subtasks inline, plan spatially across dates or weeks, compare intentions with actual work, and finish tasks from a list or board.
 
 ## Capabilities and Constraints
 
-Google OAuth for a fixed allowlist of verified accounts, with each account's data isolated. Optional task dates and times use India time, with Today and an Upcoming week strip. Each week can store a Markdown plan and review. Private files attach to tasks. No task priorities, reminders, or monthly calendar. Minimal cost and UI.
+Google OAuth for a fixed allowlist of verified accounts, with each account's data isolated. Optional task dates and times use India time, with Today and an Upcoming week strip. Each week can store a Markdown plan and review. Calendar provides month/week planning boxes, whole-week outcomes, monthly focus, independent actual completion dates, and saved review revisions. Curiosity questions become calendar intentions only through explicit exploration. Private files attach to tasks. No task priorities, reminders, hourly calendar, or automatic rescheduling. Minimal cost and UI.
 
 ## Brand Commitments
 
@@ -38,7 +38,9 @@ Fast capture. Clear task ownership. Low visual noise. Personal data persists. Ke
 
 Keyboard shortcuts use Alt+N to add a task, H to show or hide completed tasks, and Ctrl+B to toggle the desktop sidebar. With a task focused, Up/Down moves between visible tasks and Enter opens the focused task. On Week, Left/Right changes the selected date; Up/Down also changes it when a desktop day-rail tab is focused. Alt+/ opens the shortcut guide.
 
-The workspace dropdown and breadcrumb bar are removed. Desktop navigation uses a non-scrolling collapsible sidebar, with paginated projects and signed-in email at the bottom. Mobile opens to Upcoming and uses bottom navigation for Someday, Week, and Projects, plus a project drawer and a header Account button for email and sign out, with no mobile sidebar. Compact task rows share rounded-square completion controls, left-side disclosure, and supporting date and project labels on the right on desktop and below the task name on mobile.
+The workspace dropdown and breadcrumb bar are removed. Desktop navigation uses a non-scrolling collapsible sidebar, with Calendar and Curiosity before Week, paginated projects, and signed-in email at the bottom. Mobile opens to Upcoming and uses bottom navigation for Someday, Calendar, Week, Projects, and Profile, with Curiosity reachable from Calendar and no mobile sidebar. Compact task rows share rounded-square completion controls, left-side disclosure, and supporting date and project labels on the right on desktop and below the task name on mobile.
+
+Calendar stores semantic inclusive ranges, never pixel positions. A title creates work on selected dates or an outcome on selected whole weeks; either meaning can use either anchor. Original title/range remains recorded, while moving a start across weeks closes the source and creates one linked successor. Supporting work shifts only when selected, and resolves independently. Actual completion appears once on its recorded date. Reviews open as stable snapshots; explicit editing and saving creates a new revision. Unplanned accomplishments and selected completed tasks can be included without altering task records. Ended unfinished intentions require an explicit Move or Drop to close a weekly review; continuing spans and monthly rollups do not trigger carryover. Questions can be edited, archived, restored, and deliberately explored more than once.
 
 Component styling uses Tailwind utilities. Global CSS is limited to semantic tokens, shared base/component rules, and keyframes. TanStack Query manages server reads; Zustand holds optimistic workspace state, and WorkspaceSync queues sparse resource writes. Independent resources save concurrently while related edits retain their order. A failed write preserves successful and unrelated changes and exposes Retry for the unsaved change. Each task or project editor disables only its own submitted fields during its save; the task editor waits for saving to finish before dismissal; other workspace actions remain usable. A live saving indicator reports pending changes, sign out waits for saves to finish, and navigation away warns while saves are pending.
 

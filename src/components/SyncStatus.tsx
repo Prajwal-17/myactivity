@@ -1,9 +1,12 @@
+import { usePlanningWrites } from '@/src/features/planning/pending-writes';
 import { useEffect } from 'react';
 import { useStore } from '../store';
 import { SpinnerGap } from './ui/icons';
 
 export function SyncStatus() {
-  const count = useStore((state) => state.pendingCount);
+  const planningCount = usePlanningWrites((s) => s.count);
+  const taskCount = useStore((state) => state.pendingCount);
+  const count = taskCount + planningCount;
   useEffect(() => {
     if (!count) return;
     const warn = (event: BeforeUnloadEvent) => {

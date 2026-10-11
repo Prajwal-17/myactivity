@@ -207,10 +207,11 @@ export function AppLoading() {
         </div>
         <div
           data-loading-mobile-nav
-          className="fixed inset-x-0 bottom-0 hidden grid-cols-4 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid"
+          className="fixed inset-x-0 bottom-0 hidden grid-cols-5 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid"
         >
           {[
             { label: 'Someday', icon: Inbox },
+            { label: 'Calendar', icon: CalendarDays },
             { label: `Week ${week}`, icon: CalendarDays },
             { label: 'Projects', icon: Folder },
             { label: 'Profile', icon: UserRound },

@@ -99,7 +99,12 @@ export type WeeklyNote = {
   updatedAt: string | null;
 };
 export type User = { id: string; email: string };
-export type View = 'inbox' | 'upcoming' | `project:${string}`;
+export type View =
+  | 'inbox'
+  | 'upcoming'
+  | 'calendar'
+  | 'curiosity'
+  | `project:${string}`;
 export type Attachment = {
   id: string;
   fileName: string;

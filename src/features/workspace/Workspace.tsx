@@ -9,7 +9,6 @@ import { MobileNavigation } from '@/src/components/MobileNavigation';
 import { Navigation } from '@/src/components/Navigation';
 import { ProjectEditor } from '@/src/components/ProjectEditor';
 import { ProjectTaskList } from '@/src/components/ProjectTaskList';
-import { SyncStatus } from '@/src/components/SyncStatus';
 import { TaskComposer } from '@/src/components/TaskComposer';
 import { TaskEditor } from '@/src/components/TaskEditor';
 import { Badge } from '@/src/components/ui/badge';
@@ -47,6 +46,8 @@ const weekRailOverlayModifiers: Modifier[] = [
 const viewNames = {
   inbox: 'Someday',
   upcoming: 'Week',
+  calendar: 'Calendar',
+  curiosity: 'Curiosity',
 };
 export default function App() {
   const tasks = useStore((state) => state.tasks);
@@ -276,7 +277,6 @@ export default function App() {
         },
       }}
     >
-      <SyncStatus />
       <div className="app-shell flex min-h-[100dvh] [--sidebar-width:248px] max-[1050px]:[--sidebar-width:232px] min-[1500px]:[--sidebar-width:260px]">
         {!mobile && (
           <aside

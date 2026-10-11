@@ -222,7 +222,7 @@ try {
           .getByRole('navigation', { name: 'Mobile navigation' })
           .getByRole('button')
           .count(),
-        4,
+        5,
       );
     }
     const options = page.getByRole('button', { name: 'More page options' });

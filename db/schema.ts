@@ -212,3 +212,163 @@ export const attachments = sqliteTable(
     check('attachments_file_name_valid', sql.raw('length(file_name) > 0')),
   ],
 );
+
+export const curiosityItems = sqliteTable(
+  'curiosity_items',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    question: text('question').notNull(),
+    notes: text('notes').notNull().default(''),
+    position: real('position').notNull().default(0),
+    archivedAt: text('archived_at'),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [index('curiosity_owner_position').on(t.userId, t.position)],
+);
+
+export const planningItems = sqliteTable(
+  'planning_items',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    lineageId: text('lineage_id').notNull(),
+    originWeekStart: text('origin_week_start').notNull(),
+    kind: text('kind', { enum: ['outcome', 'work'] }).notNull(),
+    title: text('title').notNull(),
+    notes: text('notes').notNull().default(''),
+    originalTitle: text('original_title').notNull(),
+    originalAnchorKind: text('original_anchor_kind', {
+      enum: ['dates', 'weeks'],
+    }),
+    originalStart: text('original_start'),
+    originalEnd: text('original_end'),
+    intendedAnchorKind: text('intended_anchor_kind', {
+      enum: ['dates', 'weeks'],
+    }),
+    intendedStart: text('intended_start'),
+    intendedEnd: text('intended_end'),
+    wasPlanned: integer('was_planned', { mode: 'boolean' }).notNull(),
+    parentOutcomeId: text('parent_outcome_id').references(
+      (): AnySQLiteColumn => planningItems.id,
+      { onDelete: 'set null' },
+    ),
+    position: real('position').notNull().default(0),
+    disposition: text('disposition', {
+      enum: ['open', 'done', 'rescheduled', 'dropped'],
+    })
+      .notNull()
+      .default('open'),
+    completedOn: text('completed_on'),
+    completedAt: text('completed_at'),
+    carriedFromId: text('carried_from_id').references(
+      (): AnySQLiteColumn => planningItems.id,
+    ),
+    carriedToId: text('carried_to_id').references(
+      (): AnySQLiteColumn => planningItems.id,
+    ),
+    sourceCuriosityId: text('source_curiosity_id').references(
+      () => curiosityItems.id,
+      { onDelete: 'set null' },
+    ),
+    sourceTaskId: text('source_task_id').references(() => tasks.id, {
+      onDelete: 'set null',
+    }),
+    sourceKey: text('source_key'),
+    revision: integer('revision').notNull().default(1),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [
+    index('planning_owner_origin_position').on(
+      t.userId,
+      t.originWeekStart,
+      t.position,
+    ),
+    index('planning_owner_original').on(t.userId, t.originalStart),
+    index('planning_owner_intended').on(t.userId, t.intendedStart),
+    index('planning_owner_completed').on(t.userId, t.completedOn),
+    uniqueIndex('planning_owner_source').on(t.userId, t.sourceKey),
+    check('planning_kind', sql.raw("kind IN ('work', 'outcome')")),
+    check(
+      'planning_disposition',
+      sql.raw("disposition IN ('open','done','rescheduled','dropped')"),
+    ),
+    check(
+      'planning_ranges',
+      sql.raw(
+        "(was_planned = 1 AND original_anchor_kind IN ('dates','weeks') AND intended_anchor_kind IN ('dates','weeks') AND original_start IS NOT NULL AND original_end >= original_start AND intended_start IS NOT NULL AND intended_end >= intended_start) OR (was_planned = 0 AND kind = 'work' AND original_anchor_kind IS NULL AND original_start IS NULL AND original_end IS NULL AND intended_anchor_kind IS NULL AND intended_start IS NULL AND intended_end IS NULL)",
+      ),
+    ),
+    check(
+      'planning_actual',
+      sql.raw(
+        "(disposition = 'done' AND completed_on IS NOT NULL AND completed_at IS NOT NULL) OR (disposition <> 'done' AND completed_on IS NULL AND completed_at IS NULL)",
+      ),
+    ),
+  ],
+);
+
+export const planningMonths = sqliteTable(
+  'planning_months',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    month: text('month').notNull(),
+    focus: text('focus').notNull().default(''),
+    originalFocus: text('original_focus').notNull().default(''),
+    revision: integer('revision').notNull().default(1),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.month] })],
+);
+
+export const planningReviews = sqliteTable(
+  'planning_reviews',
+  {
+    id: text('id').primaryKey(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    periodType: text('period_type', { enum: ['week', 'month'] }).notNull(),
+    periodStart: text('period_start').notNull(),
+    status: text('status', { enum: ['draft', 'closed'] }).notNull(),
+    revision: integer('revision').notNull(),
+    snapshotJson: text('snapshot_json').notNull(),
+    progressed: text('progressed').notNull(),
+    didNot: text('did_not').notNull(),
+    change: text('change').notNull(),
+    savedAt: text('saved_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('planning_review_revision').on(
+      t.userId,
+      t.periodType,
+      t.periodStart,
+      t.revision,
+    ),
+  ],
+);
+
+export const planningOperations = sqliteTable(
+  'planning_operations',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    operationId: text('operation_id').notNull(),
+    action: text('action').notNull(),
+    payload: text('payload').notNull(),
+    resultJson: text('result_json').notNull(),
+    executionId: text('execution_id').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.operationId] })],
+);

@@ -13,6 +13,7 @@ import {
   PanelLeftOpen,
   Plus,
 } from '@/src/components/ui/icons';
+import { usePlanningWrites } from '@/src/features/planning/pending-writes';
 import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
 import { dayKey, shiftDay, weekNumber, weekStart } from '@/src/lib/dates';
 import { projectText } from '@/src/lib/project-colors';
@@ -35,6 +36,20 @@ import {
 } from './ui/dropdown-menu';
 import { Kbd } from './ui/kbd';
 
+function NavigationDestination({
+  enabled,
+  children,
+  ...props
+}: Parameters<typeof TaskDestination>[0] & { plain?: boolean }) {
+  return props.plain ? (
+    <div className={props.className}>{children}</div>
+  ) : (
+    <TaskDestination {...props} enabled={enabled}>
+      {children}
+    </TaskDestination>
+  );
+}
+
 export function Navigation({
   collapsed,
   mobile,
@@ -42,7 +57,9 @@ export function Navigation({
   onAdd,
   onShortcuts,
   onProject,
+  taskDestinations = true,
 }: {
+  taskDestinations?: boolean;
   collapsed: boolean;
   mobile: boolean;
   onCollapse: () => void;
@@ -50,6 +67,7 @@ export function Navigation({
   onShortcuts: () => void;
   onProject: (project?: Project) => void;
 }) {
+  const planningCount = usePlanningWrites((s) => s.count);
   const {
     projects: allProjects,
     tasks,
@@ -157,6 +175,8 @@ export function Navigation({
         {(
           [
             { id: 'inbox', name: 'Someday', icon: Inbox, count: count(null) },
+            { id: 'calendar', name: 'Calendar', icon: CalendarDays, count: 0 },
+            { id: 'curiosity', name: 'Curiosity', icon: Plus, count: 0 },
             {
               id: 'upcoming',
               name: `Week ${currentWeek}`,
@@ -171,7 +191,8 @@ export function Navigation({
             },
           ] as const
         ).map((item) => (
-          <TaskDestination
+          <NavigationDestination
+            plain={!taskDestinations}
             key={item.id}
             id={item.id}
             projectId={null}
@@ -195,7 +216,7 @@ export function Navigation({
                 </>
               )}
             </Button>
-          </TaskDestination>
+          </NavigationDestination>
         ))}
       </nav>
       <div className="projects-heading flex items-center justify-between px-2.5 pb-1.5 pt-5 text-[11px] font-[550] text-muted-foreground [&_button:last-child]:size-7">
@@ -223,7 +244,8 @@ export function Navigation({
           {projects
             .slice(currentPage * capacity, (currentPage + 1) * capacity)
             .map((project) => (
-              <TaskDestination
+              <NavigationDestination
+                plain={!taskDestinations}
                 key={project.id}
                 id={project.id}
                 projectId={project.id}
@@ -252,7 +274,7 @@ export function Navigation({
                     </>
                   )}
                 </Button>
-              </TaskDestination>
+              </NavigationDestination>
             ))}
           {!projects.length && !compact && (
             <Button
@@ -360,7 +382,7 @@ export function Navigation({
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              disabled={pendingCount > 0}
+              disabled={pendingCount + planningCount > 0}
               onSelect={() => void logout()}
               className="text-[14px]"
             >

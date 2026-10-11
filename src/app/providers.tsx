@@ -3,6 +3,7 @@ import { WorkspaceSession } from '@/src/features/workspace/WorkspaceSession';
 import { useStore } from '@/src/store';
 
 import { TaskScheduleProvider } from '@/src/components/TaskSchedule';
+import { SyncStatus } from '@/src/components/SyncStatus';
 
 import { QueryClientProvider } from '@tanstack/react-query';
 
@@ -68,7 +69,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       <TooltipProvider>
         <QueryClientProvider client={queryClient}>
           <TaskScheduleProvider>
-            <WorkspaceSession>{children}</WorkspaceSession>
+            <WorkspaceSession>
+              <SyncStatus />
+              {children}
+            </WorkspaceSession>
           </TaskScheduleProvider>
         </QueryClientProvider>
       </TooltipProvider>

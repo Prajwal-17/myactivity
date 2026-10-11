@@ -21,7 +21,8 @@
     "test:browser": "node tests/editor.browser.ts",
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:studio": "drizzle-kit studio --config=drizzle.studio.config.ts",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "test:planning": "vitest run --config vitest.planning.config.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.4",
