@@ -44,8 +44,9 @@ function LoadingBar({ className = '' }: { className?: string }) {
   );
 }
 
-export function AppLoading() {
-  const today = useSyncExternalStore(subscribe, dayKey, serverDay);
+export function AppLoading({ selectedDate }: { selectedDate?: string }) {
+  const currentDay = useSyncExternalStore(subscribe, dayKey, serverDay);
+  const today = selectedDate ?? currentDay;
   const week = today ? weekNumber(today) : '';
   const monday = today ? weekStart(today) : '';
   const sunday = monday ? shiftDay(monday, 6) : '';

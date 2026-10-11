@@ -7,7 +7,6 @@ import { Button } from '@/src/components/ui/button';
 import { ProjectEditor } from '@/src/components/ProjectEditor';
 import { ArchivedProjects } from '@/src/components/ArchivedProjects';
 import { MobileNavigation } from '@/src/components/MobileNavigation';
-import { AccountBoundary } from '../workspace/AccountBoundary';
 import { useWorkspaceNavigation } from '../workspace/navigation';
 import { workspaceHref } from '../workspace/routes';
 import { projectText } from '@/src/lib/project-colors';
@@ -19,7 +18,7 @@ export function ProjectsPage() {
   const [archived, setArchived] = useState(false);
   const active = projects.filter((project) => !project.archived);
   return (
-    <AccountBoundary>
+    <>
       <main className="mx-auto flex min-h-dvh max-w-[840px] flex-col px-5 pb-40 pt-6 sm:px-10">
         <header className="mb-6 flex items-center justify-between gap-3">
           <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
@@ -79,6 +78,6 @@ export function ProjectsPage() {
         onClose={() => setCreating(false)}
       />
       <ArchivedProjects open={archived} onOpenChange={setArchived} mobile />
-    </AccountBoundary>
+    </>
   );
 }

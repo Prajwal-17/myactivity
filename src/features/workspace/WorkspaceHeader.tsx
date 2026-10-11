@@ -45,7 +45,7 @@ function MenuItem({
 }) {
   return (
     <Dropdown.DropdownMenuItem
-      className="menu-item"
+      className="menu-item gap-2.5 px-2.5"
       variant={danger ? 'destructive' : 'default'}
       onSelect={onSelect}
     >

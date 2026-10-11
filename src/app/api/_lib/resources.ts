@@ -239,11 +239,14 @@ export async function updateTask(
 }
 
 export async function deleteTask(db: Database, userId: string, id: string) {
+  // D1 meta.changes also counts cascades; only the returned owner-scoped row
+  // determines whether this resource existed.
   const result = await db
     .delete(tasks)
     .where(and(eq(tasks.userId, userId), eq(tasks.id, id)))
-    .run();
-  return result.meta.changes === 1;
+    .returning({ id: tasks.id })
+    .get();
+  return Boolean(result);
 }
 
 export async function attachmentKeysForTaskTree(
@@ -376,11 +379,14 @@ export async function updateProject(
 }
 
 export async function deleteProject(db: Database, userId: string, id: string) {
+  // D1 meta.changes also counts cascades; only the returned owner-scoped row
+  // determines whether this resource existed.
   const result = await db
     .delete(projects)
     .where(and(eq(projects.userId, userId), eq(projects.id, id)))
-    .run();
-  return result.meta.changes === 1;
+    .returning({ id: projects.id })
+    .get();
+  return Boolean(result);
 }
 
 export function nowIso() {

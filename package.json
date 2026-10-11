@@ -13,15 +13,11 @@
     "lint": "oxlint src lib db",
     "format": "oxfmt",
     "test": "vitest run",
-    "test:extension": "vitest run tests/extension.test.ts",
-    "test:week": "node tests/week.browser.ts",
-    "test:links": "node tests/task-links.browser.ts",
-    "test:attachments": "node tests/attachments.browser.ts",
-    "test:performance": "node tests/workspace-performance.browser.ts",
-    "test:browser": "node tests/editor.browser.ts",
+    "icons": "node scripts/generate-icons.ts",
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:studio": "drizzle-kit studio --config=drizzle.studio.config.ts",
-    "db:generate": "drizzle-kit generate"
+    "db:generate": "drizzle-kit generate",
+    "dev:local": "node scripts/dev-local.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.4",

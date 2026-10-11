@@ -136,7 +136,7 @@ export const useStore = create<Store>((set, get) => ({
   bootError: null,
   pendingCount: 0,
   boot: async () => {
-    set({ mode: 'loading', bootError: null });
+    set({ user: null, mode: 'loading', bootError: null });
     try {
       const session = await fetchSession();
       set({ user: session.user, mode: 'loading' });

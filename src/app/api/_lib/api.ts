@@ -1,3 +1,4 @@
+import { localDevEnabled, localIdentity } from './local-dev';
 import { env } from 'cloudflare:workers';
 import { isAllowedUser } from '@/lib/owner';
 import { getAuth } from './auth';
@@ -38,6 +39,12 @@ export async function route(request: Request, action: () => Promise<Response>) {
 }
 
 export async function identity(request: Request): Promise<Identity> {
+  if (
+    typeof __LOCAL_DEV__ !== 'undefined' &&
+    __LOCAL_DEV__ &&
+    localDevEnabled(env, request)
+  )
+    return localIdentity(env, request);
   const session = await getAuth(env, request).api.getSession({
     headers: request.headers,
   });

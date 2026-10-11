@@ -1,62 +1,55 @@
 # ToDo
 
-ToDo is a personal task manager built with the Next.js App Router conventions supported by Vinext and deployed on Cloudflare Workers. Projects, tasks, and private attachment metadata live in D1; attachment bytes live in the private R2 bucket. Google OAuth uses Better Auth.
+My personal task planner, built with React, Vinext and Cloudflare Workers.
 
-Routes and layouts live in `src/app`, using the Next.js App Router APIs through the existing Vinext/Cloudflare runtime. `/` redirects to `/week`; `/someday` and `/projects/[projectId]` are separate page routes. Navigation uses `next/navigation`, including browser back/forward and direct links.
+Projects, weekly planning, list/board views, subtasks, dates, Markdown notes, private attachments and keyboard shortcuts. Works on desktop and mobile, with Google sign-in and offline PWA support.
 
-Frontend structure:
+## Setup
 
-- `src/app/layout.tsx` owns the document; `providers.tsx` owns client providers, authentication boot, and service-worker registration.
-- `src/app/(workspace)` contains thin route entry points.
-- `src/features/workspace` composes the workspace, header, shortcut dialog, drag-and-drop hook, route helpers, and session state. Routes own the active destination; the task store does not duplicate it.
-- `src/features/projects` and `src/features/account` provide the full-page mobile project directory and account settings at `/projects` and `/account`.
-- `src/features/week` contains the selected-day list and board date column.
-- `src/features/attachments` contains file metadata helpers and the interactive image preview.
-- `src/components` contains reusable task/project editors and UI compositions; `src/components/ui` contains shared primitives.
-- `src/lib` contains browser-side utilities and task algorithms; `src/store.ts` owns workspace data and mutations.
-
-Keep route files thin, feature behavior beside its UI, and shared primitives free of feature state. Session preferences stay in `WorkspaceSession`, so route navigation preserves the selected week, layouts, completion setting, and sidebar state. They reset on a fresh load.
-
-## Features
-
-Someday, Today, Upcoming, projects, list and board layouts, task notes, dates and times, sortable tasks and subtasks, inline completed tasks, archive and restore, private file attachments, keyboard shortcuts, and responsive mobile navigation are available. Google sign-in is restricted to the verified accounts in `OWNER_EMAILS`. Each account sees only its own projects, tasks, and attachments.
-
-## Local development
-
-Use Node 22.13+ and pnpm. Configure `.dev.vars` with `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `OWNER_EMAILS`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. `OWNER_EMAILS` is a comma-separated allowlist of verified Google account addresses. Register `http://localhost:3000/api/auth/callback/google` as a Google OAuth redirect for local sign-in. The auth URL must include the local origin.
+Requires Node 22.13+ and pnpm.
 
 ```sh
 pnpm install
+pnpm dev:local
+```
+
+Open `http://127.0.0.1:3000` and enter a development email. The same email reopens its local workspace; no Google setup or password is needed. D1/R2 data stays in `.wrangler/local-dev/`, separate from production. Delete that directory to reset it. Local sign-in is loopback-only and excluded from production builds.
+
+## Environment
+
+For Google sign-in locally, copy `.env.example` to `.dev.vars` and fill in `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `OWNER_EMAILS`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register `http://localhost:3000/api/auth/callback/google` as the OAuth redirect.
+
+```sh
 pnpm db:local
 pnpm dev
 ```
 
-After signing in once locally, `pnpm db:seed-demo` adds a repeatable sample workspace to the first local account. The sample covers unscheduled, overdue, timed, completed, parent/subtask, multi-project, archived-project, and weekly plan/review states. The command always targets Wrangler's local D1 database and never writes to production.
+`OWNER_EMAILS` limits sign-in to your verified Google accounts. Passwordless local development needs no environment file.
 
-The app uses the `DB` D1 binding and a single initial migration in `drizzle/`, generated from `db/schema.ts` with `pnpm db:generate`. The reset intentionally replaces the old D1 schema and data. The resource API exposes `/api/projects`, `/api/tasks`, task attachment routes under `/api/tasks/:id/attachments`, and private attachment routes under `/api/attachments/:id`. OAuth uses `/api/auth/[...path]`.
+## Build and run
 
-Run `pnpm db:studio` to start Drizzle Studio for the local D1 database, then open the URL printed by the command. Run `pnpm db:local` first if the local database has not been initialized. Studio locates the app database in Wrangler's local state; if multiple matching local databases exist, set `DRIZZLE_STUDIO_DATABASE_PATH` to the SQLite file to open.
+```sh
+pnpm build
+pnpm start
+```
 
-Dates and times are stored as India-local values using `Asia/Kolkata`; timezone selection is not stored per account or task. Each attachment is limited to 30 MB and is streamed to R2. Its filename, media type, size, and R2 object key are stored in D1, never the file bytes.
-
-## Browser regression checks
-
-With the dev server running at `http://127.0.0.1:3000`, run:
+## Checks
 
 ```sh
 pnpm exec playwright install chromium
-pnpm test:browser
+pnpm test
+pnpm check
+pnpm lint
 ```
 
-Set `BROWSER_BASE_URL` for another local origin. The suite intercepts all API requests with isolated fixtures; it never signs in or changes a real workspace. It checks desktop/mobile editor geometry, scrolling, touch expansion, save/reload, date/time scheduling, failure recovery, attachment actions, page view options, completed-task visibility, and inline subtasks. Screenshots are saved in `outputs/editor-browser/`. Phone coverage uses Chromium touch emulation, not a physical device or its software keyboard.
+Vitest runs unit and browser checks, builds the app, starts local test servers and removes its temporary D1/R2 data. No running server or Google credentials are needed. For a system Chromium, set `BROWSER_EXECUTABLE_PATH`.
 
-## Project commands
+## Deploy
+
+Set your D1 database, R2 bucket, production `BETTER_AUTH_URL` and `OWNER_EMAILS` in `wrangler.jsonc`. Add `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` with `pnpm exec wrangler secret put <NAME>`. Register your production `/api/auth/callback/google` URL with Google.
 
 ```sh
-pnpm check
-pnpm format
-pnpm lint
+pnpm exec wrangler d1 migrations apply DB --remote
 pnpm build
+pnpm exec wrangler deploy --config dist/server/wrangler.json
 ```
-
-The Worker name is `todo-v2`; the deployment name is unchanged. Review the configured OAuth origins, allowlist, D1 ID, and R2 bucket before deploying.

@@ -62,9 +62,9 @@ export async function checkTaskWorkflows({
       exact: true,
     });
     await complete.click();
-    await row.locator('.task-completion-time').waitFor();
+    await row.locator('.task-completion-time:visible').waitFor();
     assert.equal(await page.locator('.completed-toggle').count(), 0);
-    const time = row.locator('time');
+    const time = row.locator('time:visible');
     const savedTime = '2026-09-25T10:00:00.000Z';
     assert.equal(
       state.tasks.find((task) => task.id === 'review')?.completedAt,
@@ -112,7 +112,7 @@ export async function checkTaskWorkflows({
       state.tasks.find((task) => task.id === 'review')?.completedAt,
       null,
     );
-    assert.equal(await row.locator('.task-completion-time').count(), 0);
+    assert.equal(await row.locator('.task-completion-time:visible').count(), 0);
     await page.clock.setFixedTime(new Date('2026-09-26T00:30:00Z'));
     await complete.click();
     assert.equal(
@@ -120,13 +120,14 @@ export async function checkTaskWorkflows({
       '2026-09-26T00:30:00.000Z',
       'Completing again should show the new completion time',
     );
-    await page.getByRole('button', { name: 'Week 39', exact: true }).click();
+    // The authenticated root now opens Week directly, with desktop navigation collapsed.
+    assert.equal(new URL(page.url()).pathname, '/week');
     await page
       .getByRole('button', { name: 'Weekly plan', exact: true })
       .click();
     await page
       .getByRole('heading', {
-        name: 'Week 39 · Sep 21 – 27',
+        name: 'Weekly plan · Week 39',
         exact: true,
       })
       .waitFor();
@@ -144,7 +145,8 @@ export async function checkTaskWorkflows({
     });
     await plan.fill('# Ship the release\n\n- Keep scope tight');
     await page
-      .getByRole('button', { name: 'Preview weekly plan', exact: true })
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Preview', exact: true })
       .click();
     await plan.waitFor({ state: 'hidden' });
     await page
@@ -163,7 +165,8 @@ export async function checkTaskWorkflows({
     });
     await review.fill('## Review\n\n- The scope stayed focused');
     await page
-      .getByRole('button', { name: 'Preview weekly review', exact: true })
+      .getByRole('dialog')
+      .getByRole('button', { name: 'Preview', exact: true })
       .click();
     await review.waitFor({ state: 'hidden' });
     await page.getByRole('heading', { name: 'Review', exact: true }).waitFor();
@@ -232,6 +235,7 @@ export async function checkTaskWorkflows({
     const { page, state, errors, context } = await fixture(width, height, {
       leadingTasks: height > 500 ? 4 : 1,
     });
+    await page.goto(new URL('/someday', page.url()).href);
     const row = page.locator('[data-task-id="review"]');
     await row.hover();
     await page
@@ -293,7 +297,12 @@ export async function checkTaskWorkflows({
     await page.reload();
     await row.waitFor();
     assert.match(
-      (await row.locator('.task-date').innerText()) ?? '',
+      (await row
+        .getByRole('button', {
+          name: 'Change scheduled date for Review task details',
+          exact: true,
+        })
+        .innerText()) ?? '',
       /26 Sat · 7:30 AM/,
     );
     await row.hover();
@@ -303,7 +312,9 @@ export async function checkTaskWorkflows({
         exact: true,
       })
       .click();
-    await popup.getByRole('button', { name: 'None', exact: true }).click();
+    await popup
+      .getByRole('button', { name: 'Remove date', exact: true })
+      .click();
     await save.click();
     await popup.waitFor({ state: 'hidden' });
     assert.equal(state.tasks.find((t) => t.id === 'review')?.date, null);
@@ -323,6 +334,7 @@ export async function checkTaskWorkflows({
     [390, 844],
   ]) {
     const { page, state, errors, context } = await fixture(width, height);
+    await page.goto(new URL('/someday', page.url()).href);
     await openEditor(page);
     const fileInput = page.getByLabel('Choose task attachments', {
       exact: true,
@@ -389,17 +401,17 @@ export async function checkTaskWorkflows({
       await page.locator('.task-editor-form').isVisible(),
       'A failed editor save must retain the draft',
     );
-    assert.equal(
-      state.tasks.find((t) => t.id === 'review')?.time,
-      '17:30',
-    );
+    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '17:30');
     await page
       .getByRole('button', { name: 'Save changes', exact: true })
       .click();
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
     assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '00:30');
-    assert.equal(state.tasks.find((t) => t.id === 'review')?.date, '2026-09-26');
-    await page.keyboard.press('Alt+1');
+    assert.equal(
+      state.tasks.find((t) => t.id === 'review')?.date,
+      '2026-09-26',
+    );
+    assert.equal(new URL(page.url()).pathname, '/someday');
     const row = page.locator('[data-task-id="review"]');
     if (width > 760) {
       await row.hover();
@@ -429,7 +441,7 @@ export async function checkTaskWorkflows({
       await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
     }
     const child = page.getByRole('button', {
-      name: 'Reorder subtask: A quick step',
+      name: 'Subtask: A quick step',
       exact: true,
     });
     await child.waitFor();

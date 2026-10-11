@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser } from 'playwright';
-import { checkPalette, checkAppearance } from './visual-checks.browser.ts';
+import {
+  checkPalette,
+  checkAppearance,
+  chooseAppearance,
+} from './visual-checks.browser.ts';
 
 const stamp = '2026-10-06T10:00:00Z';
 
@@ -187,14 +191,12 @@ export async function checkResponsiveWorkflows(
           .click();
       } else {
         await page
-          .getByRole('button', { name: 'Task actions: ' + title, exact: true })
+          .getByRole('button', { name: 'Task: ' + title, exact: true })
           .click();
-        await page
-          .getByRole('menuitem', {
-            name: action === 'delete' ? 'Delete' : 'Edit task',
-            exact: true,
-          })
-          .click();
+        if (action === 'delete')
+          await page
+            .getByRole('button', { name: 'Delete task', exact: true })
+            .click();
       }
     }
     try {
@@ -205,7 +207,17 @@ export async function checkResponsiveWorkflows(
           .getByRole('navigation', { name: 'Mobile navigation' })
           .getByRole('button', { name: 'Someday', exact: true })
           .click();
-      else await page.keyboard.press('Alt+1');
+      else {
+        const expand = page.getByRole('button', {
+          name: 'Expand sidebar',
+          exact: true,
+        });
+        if (await expand.isVisible()) await expand.click();
+        await page
+          .getByRole('navigation', { name: 'Task lists' })
+          .getByRole('button', { name: /^Someday/ })
+          .click();
+      }
       await page
         .getByRole('button', { name: 'Task: ' + tasks[0].title, exact: true })
         .waitFor();
@@ -216,17 +228,31 @@ export async function checkResponsiveWorkflows(
           .getByRole('navigation', { name: 'Mobile navigation' })
           .getByRole('button', { name: 'Someday', exact: true })
           .click();
-      else await page.keyboard.press('Alt+1');
+      else {
+        const expand = page.getByRole('button', {
+          name: 'Expand sidebar',
+          exact: true,
+        });
+        if (await expand.isVisible()) await expand.click();
+        await page
+          .getByRole('navigation', { name: 'Task lists' })
+          .getByRole('button', { name: /^Someday/ })
+          .click();
+      }
       await checkPalette(page);
       await screenshot(width > 760 ? 'desktop' : 'mobile');
-      await page
-        .getByRole('button', {
-          name: 'Task actions: ' + tasks[0].title,
-          exact: true,
-        })
-        .click();
-      await screenshot(width > 760 ? 'desktop-menu' : 'mobile-menu');
-      await page.keyboard.press('Escape');
+      if (width > 760) {
+        await page
+          .getByRole('button', { name: 'Task: ' + tasks[0].title, exact: true })
+          .hover();
+        await screenshot('desktop-task-actions');
+      } else {
+        await page
+          .getByRole('button', { name: 'Task: ' + tasks[0].title, exact: true })
+          .click();
+        await screenshot('mobile-task-actions');
+        await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      }
       if (width > 760) {
         await page
           .getByRole('button', { name: 'Add project', exact: true })
@@ -272,7 +298,7 @@ export async function checkResponsiveWorkflows(
       assert(
         await page
           .getByRole('button', {
-            name: width > 760 ? 'Save changes' : 'Save',
+            name: 'Save changes',
             exact: true,
           })
           .isEnabled(),
@@ -285,7 +311,10 @@ export async function checkResponsiveWorkflows(
       await screenshot(
         width > 760 ? 'desktop-project-picker' : 'mobile-project-picker',
       );
-      await page.getByRole('option', { name: 'Someday', exact: true }).click();
+      await page
+        .getByRole('dialog', { name: 'Choose project' })
+        .getByRole('button', { name: 'Someday', exact: true })
+        .click();
       await page
         .getByLabel('Notes', { exact: true })
         .fill('Keep this edit when an unrelated deletion fails.');
@@ -293,10 +322,21 @@ export async function checkResponsiveWorkflows(
         .getByRole('button', { name: 'Save changes', exact: true })
         .click();
       await waitForGate('PATCH:fourth');
-      // Cancel an in-flight editor and immediately open another one. Its save state must be fresh.
-      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      // The current editor keeps its draft locked while its own save is pending.
+      assert.equal(
+        await page
+          .getByRole('button', { name: 'Cancel', exact: true })
+          .isDisabled(),
+        true,
+      );
       gates.get('DELETE:first')?.(false);
       await page.getByText('Simulated save failure', { exact: true }).waitFor();
+      const fourthSaved = page.waitForResponse((response) =>
+        response.url().endsWith('/api/tasks/fourth'),
+      );
+      gates.get('PATCH:fourth')?.(true);
+      await fourthSaved;
+      await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
       await page
         .getByRole('button', {
           name: 'Task: Review the release plan',
@@ -314,14 +354,9 @@ export async function checkResponsiveWorkflows(
           .getByRole('button', { name: 'Save changes', exact: true })
           .isEnabled(),
       );
-      const fourthSaved = page.waitForResponse((response) =>
-        response.url().endsWith('/api/tasks/fourth'),
-      );
-      gates.get('PATCH:fourth')?.(true);
-      await fourthSaved;
       assert(
         await page.locator('.task-editor-form').isVisible(),
-        'An old editor callback closed the newly opened task',
+        'The newly opened task editor must remain visible',
       );
       await page.getByRole('button', { name: 'Cancel', exact: true }).click();
       if (width > 760) {
@@ -393,7 +428,7 @@ export async function checkResponsiveWorkflows(
           .getByRole('navigation', { name: 'Mobile navigation' })
           .getByRole('button', { name: 'Projects', exact: true })
           .click();
-        await page.getByRole('button', { name: /Personal workspace/ }).click();
+        await page.getByRole('link', { name: /Personal workspace/ }).click();
       }
       await screenshot(
         width > 760 ? 'desktop-project-list' : 'mobile-project-list',
@@ -405,7 +440,11 @@ export async function checkResponsiveWorkflows(
         .getByRole('menuitemradio', { name: 'Kanban', exact: true })
         .click();
       await screenshot(width > 760 ? 'desktop-board' : 'mobile-board');
-      if (width > 760) await page.keyboard.press('Alt+3');
+      if (width > 760)
+        await page
+          .getByRole('navigation', { name: 'Task lists' })
+          .getByRole('button', { name: /^Week 41/ })
+          .click();
       else
         await page
           .getByRole('navigation', { name: 'Mobile navigation' })
@@ -430,7 +469,9 @@ export async function checkResponsiveWorkflows(
           : ['first', 'fourth', 'project-task', 'completed-week'],
       );
       assert.deepEqual(
-        await weekList.locator('.task-date').allInnerTexts(),
+        await weekList
+          .getByRole('button', { name: /^Change scheduled date for / })
+          .allInnerTexts(),
         width > 760
           ? ['5:00 PM', '9:30 AM', '11:45 AM']
           : ['9:30 AM', '5:00 PM', '11:45 AM'],
@@ -452,15 +493,15 @@ export async function checkResponsiveWorkflows(
       assert.equal(await tuesday.getAttribute('aria-current'), 'date');
       assert.equal(
         await tuesday.locator('[data-selected-underline]').count(),
-        1,
+        width <= 760 ? 1 : 0,
       );
       assert.equal(await tuesday.locator('[data-today-dot]').count(), 0);
       assert.match(
-        (await weekList.getByRole('heading', { level: 2 }).innerText()) ?? '',
-        /^Tasks\s+4$/,
+        (await weekList.getAttribute('aria-label')) ?? '',
+        /Tuesday, October 6, 2026 tasks/,
       );
       assert.equal(await page.locator('.upcoming-editorial-header').count(), 0);
-      const weekNavigator = page.locator('.page-heading [data-week-navigator]');
+      const weekNavigator = page.locator('[data-week-navigator]');
       const weekSwipe = page.locator('[data-week-swipe]');
       await weekSwipe.waitFor();
       if (width > 760) await weekNavigator.waitFor();
@@ -506,17 +547,13 @@ export async function checkResponsiveWorkflows(
         ),
         `Upcoming list overflows horizontally at ${width}px`,
       );
-      await page
-        .getByRole('button', { name: 'Switch to light theme', exact: true })
-        .click();
+      await chooseAppearance(page, 'Light');
       await screenshot(
         width > 760
           ? 'desktop-week-editorial-light'
           : 'mobile-week-editorial-light',
       );
-      await page
-        .getByRole('button', { name: 'Switch to dark theme', exact: true })
-        .click();
+      await chooseAppearance(page, 'Dark');
       await screenshot(
         width > 760
           ? 'desktop-week-editorial-dark'
@@ -604,14 +641,7 @@ export async function checkResponsiveWorkflows(
         await weekNavigator
           .getByRole('button', { name: /Jump to today, Oct 5 – 11/ })
           .click();
-      else {
-        await page
-          .getByRole('button', { name: 'More page options', exact: true })
-          .click();
-        await page
-          .getByRole('menuitem', { name: 'Jump to today', exact: true })
-          .click();
-      }
+      else await tuesday.click(); // Mobile returns through its current-day tab.
       await tuesday.waitFor();
       assert.equal(await tuesday.getAttribute('aria-selected'), 'true');
       await page
@@ -626,11 +656,14 @@ export async function checkResponsiveWorkflows(
         )
         .evaluateAll((items) =>
           items.map((item) => {
-            const text = [...item.childNodes].find(
-              (node) =>
-                node.nodeType === Node.TEXT_NODE &&
-                Boolean(node.textContent?.trim()),
+            // Labels may be wrapped in a span; measure their text, not the
+            // whole menu item (which includes its icon and padding).
+            const walker = document.createTreeWalker(
+              item,
+              NodeFilter.SHOW_TEXT,
             );
+            let text = walker.nextNode();
+            while (text && !text.textContent?.trim()) text = walker.nextNode();
             const range = document.createRange();
             range.selectNodeContents(text ?? item);
             return Math.round(range.getBoundingClientRect().x);
@@ -668,7 +701,7 @@ export async function checkResponsiveWorkflows(
       );
       await page
         .getByRole('button', {
-          name: 'Reorder subtask: Verify the saved filters',
+          name: 'Subtask: Verify the saved filters',
           exact: true,
         })
         .waitFor();
@@ -692,13 +725,13 @@ export async function checkResponsiveWorkflows(
         .waitFor({ state: 'hidden' });
       await page
         .getByRole('button', {
-          name: 'Reorder subtask: Verify the saved filters',
+          name: 'Subtask: Verify the saved filters',
           exact: true,
         })
         .waitFor({ state: 'hidden' });
       await page
         .getByRole('button', {
-          name: 'Reorder subtask: Check keyboard navigation',
+          name: 'Subtask: Check keyboard navigation',
           exact: true,
         })
         .waitFor();
@@ -719,7 +752,7 @@ export async function checkResponsiveWorkflows(
       assert.equal(
         await page
           .getByRole('button', {
-            name: 'Reorder subtask: Verify the saved filters',
+            name: 'Subtask: Verify the saved filters',
             exact: true,
           })
           .count(),
@@ -728,7 +761,7 @@ export async function checkResponsiveWorkflows(
       assert.equal(
         await page
           .getByRole('button', {
-            name: 'Reorder subtask: Check keyboard navigation',
+            name: 'Subtask: Check keyboard navigation',
             exact: true,
           })
           .count(),
@@ -745,7 +778,7 @@ export async function checkResponsiveWorkflows(
         .click();
       await page
         .getByRole('button', {
-          name: 'Reorder subtask: Verify the saved filters',
+          name: 'Subtask: Verify the saved filters',
           exact: true,
         })
         .waitFor();

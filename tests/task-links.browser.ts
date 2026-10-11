@@ -1,4 +1,4 @@
-// pnpm dev, then BROWSER_EXECUTABLE_PATH=/usr/bin/chromium pnpm test:links.
+// Run by Vitest through tests/browser.test.ts.
 // API fixtures are synthetic; this never reads or changes a real workspace.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';

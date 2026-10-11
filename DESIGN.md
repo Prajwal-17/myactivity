@@ -275,11 +275,11 @@ The frontmatter preserves the light and dark OKLCH source values in `src/app/glo
 
 **The Accent Restraint Rule.** A saturated lime fill identifies primary commit actions; lime tones identify selection, scheduling, links, focus, and placement. Project labels use five small chromatic hues; destructive red identifies deletion or errors.
 
-The browser extension retains its separate palette and shares Geist. `extension/palette.css` holds the shared semantic colors for both extension surfaces. Its Light/Dark setting persists in Chrome local storage and applies to the popup, including settings changes in another extension window. Existing project IDs remain compatible with saved data; their displayed names and colors map to Violet, Blue, Green, Lime, and Rose in the web app.
+Existing project IDs remain compatible with saved data; their displayed names and colors map to Violet, Blue, Green, Lime, and Rose in the web app.
 
 ## Typography
 
-**Body and Heading Font:** self-hosted Geist Variable, with the system fallback stack recorded in the frontmatter. The web app imports the variable face; the extension bundles the same face with `font-display: swap`.
+**Body and Heading Font:** self-hosted Geist Variable, with the system fallback stack recorded in the frontmatter. The web app imports the variable face.
 
 **Character:** a clear, compact interface sans with stronger task and page titles. No separate display or monospace family is required. Counts, dates, and times use tabular numerals where alignment matters.
 
@@ -320,7 +320,7 @@ The spacing tokens describe reused gaps and padding, not a requirement to enlarg
 
 ## Elevation & Depth
 
-Depth comes primarily from tonal surfaces and quiet borders. Task rows remain flat. Dialogs, drawers, menus, selects, and popovers share the floating shadow recorded in the sidecar; the modal scrim separates them from the workspace. Mobile capture has its own small diffuse shadow. The extension uses soft card shadows at its smaller scale.
+Depth comes primarily from tonal surfaces and quiet borders. Task rows remain flat. Dialogs, drawers, menus, selects, and popovers share the floating shadow recorded in the sidecar; the modal scrim separates them from the workspace. Mobile capture has its own small diffuse shadow.
 
 ### Shadow Vocabulary
 
@@ -335,7 +335,7 @@ Depth comes primarily from tonal surfaces and quiet borders. Task rows remain fl
 
 Shared controls use the `control` radius; compact task cards and icon controls use `compact-control`. Board columns, menus, and popovers use `panel`. Dialogs use `dialog`; the mobile drawer uses `drawer` on its upper corners and becomes square when expanded. Count badges, date backgrounds, and keyboard hints use smaller functional radii. Task and subtask completion controls use 4px corners. Project tags stay inline text and hash icons rather than colored pills.
 
-Icons come from the Phosphor product icon system through semantic aliases in `src/components/ui/icons.ts`. Keep labels or accessible names for actions and use SVG icons, including in the extension.
+Icons come from the Phosphor product icon system through semantic aliases in `src/components/ui/icons.ts`. Keep labels or accessible names for actions and use SVG icons.
 
 ## Components
 
@@ -359,7 +359,7 @@ Ordinary fields use the background ground, input border, control radius, and (40
 
 ### Navigation
 
-Desktop navigation groups capture, smart lists, and projects. Active smart lists and projects use the shared neutral selection ground and foreground; inactive labels use readable sidebar text. Pagination fits projects to available height without sidebar scrolling. Mobile has Someday, the numbered Week destination, and Projects, with safe-area-aware fixed navigation. Mobile task capture uses only the round floating + button opening the task drawer; list footers and date columns omit inline add buttons and composers. Alt+N adds a task, H shows or hides completed tasks, and Ctrl+B toggles the desktop sidebar. With a task focused, Up/Down moves focus through visible tasks; Enter opens the focused task. On Week, Left/Right switches the selected date; a focused desktop day-rail tab also supports Up/Down. The shortcut dialog is available with Alt+/. The extension keeps its existing Focus and Upcoming tabs; those tabs do not define web navigation.
+Desktop navigation groups capture, smart lists, and projects. Active smart lists and projects use the shared neutral selection ground and foreground; inactive labels use readable sidebar text. Pagination fits projects to available height without sidebar scrolling. Mobile has Someday, the numbered Week destination, and Projects, with safe-area-aware fixed navigation. Mobile task capture uses only the round floating + button opening the task drawer; list footers and date columns omit inline add buttons and composers. Alt+N adds a task, H shows or hides completed tasks, and Ctrl+B toggles the desktop sidebar. With a task focused, Up/Down moves focus through visible tasks; Enter opens the focused task. On Week, Left/Right switches the selected date; a focused desktop day-rail tab also supports Up/Down. The shortcut dialog is available with Alt+/.
 
 ### Dialogs, Drawers, and Menus
 
@@ -403,7 +403,7 @@ Palette reference: [T3 Code default theme roles](https://github.com/pingdotgg/t3
 
 ### Workspace startup
 
-Server rendering and hydration show the same Week loading shell until authentication resolves. The shell matches the current header and weekly-note controls, desktop week scrubber and selected day rail, mobile seven-day strip, project grouping, and compact task-row geometry. Mobile includes the four-item Someday, numbered Week, Projects, and Profile navigation plus the round capture-button placeholder; the inline add-task placeholder appears only on desktop, and the desktop sidebar remains hidden. Known dates and selection use the normal accent treatment, while unknown task content uses muted skeleton bars. Loading controls are noninteractive, one screen-reader status announces progress, and reduced motion disables the task-content pulse. Dates resolve on the client to avoid hydration differences across time zones or midnight. Login appears only after an unauthorized response, while network failures show a retry state.
+Server rendering and hydration show a centered ToDo logo and neutral session-check status. An unauthorized response navigates to `/sign-in`; protected deep links retain their destination for Google sign-in. Once the session is confirmed, Week uses its noninteractive loading shell while tasks load. Other destinations use a neutral workspace-loading status. Network failures show a retry state rather than sign-in. Reduced motion disables loader animation. Week dates and Day/Board layouts are encoded in the URL and restored by refresh and browser back/forward. The in-app mark, favicon, Apple touch icon, and PWA icons share the lime list mark from `public/favicon.svg`.
 
 Checkboxes use a rich green outline when open and an opaque green fill with a contrasting check when completed, including subtasks and weekly Markdown checklists. Completion uses dedicated tokens independent of the main app accent.
 
