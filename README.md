@@ -2,7 +2,7 @@
 
 ToDo is a personal task manager built with the Next.js App Router conventions supported by Vinext and deployed on Cloudflare Workers. Projects, tasks, and private attachment metadata live in D1; attachment bytes live in the private R2 bucket. Google OAuth uses Better Auth.
 
-Routes and layouts live in `src/app`, using the Next.js App Router APIs through the existing Vinext/Cloudflare runtime. `/` redirects to `/week`; `/someday` and `/projects/[projectId]` are separate page routes. Navigation uses `next/navigation`, including browser back/forward and direct links.
+Routes and layouts live in `src/app`, using the Next.js App Router APIs through the existing Vinext/Cloudflare runtime. `/` checks the session before redirecting to `/sign-in` or `/week`; `/someday`, `/projects`, `/projects/[projectId]`, and `/account` are separate page routes. Protected deep links return to their original destination after sign-in. Week dates and task-page layouts are represented by the `date` and `layout` query parameters and survive refresh and browser history navigation. Navigation uses `next/navigation`, including browser back/forward and direct links.
 
 Frontend structure:
 
@@ -15,7 +15,7 @@ Frontend structure:
 - `src/components` contains reusable task/project editors and UI compositions; `src/components/ui` contains shared primitives.
 - `src/lib` contains browser-side utilities and task algorithms; `src/store.ts` owns workspace data and mutations.
 
-Keep route files thin, feature behavior beside its UI, and shared primitives free of feature state. Session preferences stay in `WorkspaceSession`, so route navigation preserves the selected week, layouts, completion setting, and sidebar state. They reset on a fresh load.
+Keep route files thin, feature behavior beside its UI, and shared primitives free of feature state. Week dates and layouts are read from the URL by `WorkspaceSession`. Completion and sidebar preferences stay in the session and reset on a fresh load.
 
 ## Features
 
@@ -46,6 +46,7 @@ With the dev server running at `http://127.0.0.1:3000`, run:
 ```sh
 pnpm exec playwright install chromium
 pnpm test:browser
+pnpm test:startup
 ```
 
 Set `BROWSER_BASE_URL` for another local origin. The suite intercepts all API requests with isolated fixtures; it never signs in or changes a real workspace. It checks desktop/mobile editor geometry, scrolling, touch expansion, save/reload, date/time scheduling, failure recovery, attachment actions, page view options, completed-task visibility, and inline subtasks. Screenshots are saved in `outputs/editor-browser/`. Phone coverage uses Chromium touch emulation, not a physical device or its software keyboard.
@@ -60,3 +61,7 @@ pnpm build
 ```
 
 The Worker name is `todo-v2`; the deployment name is unchanged. Review the configured OAuth origins, allowlist, D1 ID, and R2 bucket before deploying.
+
+Run `pnpm test:pwa` against `pnpm start` (set `BROWSER_BASE_URL` when using another port) to check installed icon decoding and offline route/sign-in refresh.
+
+App branding uses `public/favicon.svg` as the source for the in-app mark, browser tab, and installed PWA icons. Run `pnpm icons` after editing it (requires Playwright Chromium). Maskable and Apple icons use an opaque background with the mark inside the maskable safe area. Versioned icon URLs and service-worker caches refresh existing installations.

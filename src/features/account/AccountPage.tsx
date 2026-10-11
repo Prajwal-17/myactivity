@@ -6,13 +6,12 @@ import { useStore } from '@/src/store';
 import { ArrowLeft, LogOut, UserRound } from '@/src/components/ui/icons';
 import { Button } from '@/src/components/ui/button';
 import { ThemeControl } from '@/src/components/ThemeControl';
-import { AccountBoundary } from '../workspace/AccountBoundary';
 
 export function AccountPage() {
   const { navigate } = useWorkspaceNavigation();
   const { user, logout, pendingCount } = useStore();
   return (
-    <AccountBoundary>
+    <>
       <main className="mx-auto min-h-dvh max-w-[560px] px-5 pb-28 pt-6 sm:px-10">
         <header className="mb-10 flex items-center gap-3">
           <Button
@@ -54,6 +53,6 @@ export function AccountPage() {
         )}
       </main>
       <MobileNavigation hideAdd onAdd={() => {}} onNavigate={navigate} />
-    </AccountBoundary>
+    </>
   );
 }

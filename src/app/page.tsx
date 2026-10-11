@@ -1,5 +1,4 @@
-import { redirect } from 'next/navigation';
-
 export default function HomePage() {
-  redirect('/week');
+  // The account boundary chooses sign-in or the workspace after checking the session.
+  return null;
 }

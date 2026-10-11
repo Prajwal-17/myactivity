@@ -21,7 +21,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { Project } from '@/src/types';
 import { useEffect, useRef, useState } from 'react';
 import { ArchivedProjects } from './ArchivedProjects';
-import { Logo } from './Auth';
+import { Logo } from './Logo';
 import { TaskDestination } from './TaskDestination';
 import { ThemeControl } from './ThemeControl';
 import { Button } from './ui/button';

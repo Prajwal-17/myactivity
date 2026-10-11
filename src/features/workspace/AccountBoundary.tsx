@@ -1,17 +1,55 @@
 'use client';
-import type { ReactNode } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { useStore } from '@/src/store';
 import { AppLoading } from '@/src/components/AppLoading';
-import { Auth } from '@/src/components/Auth';
+import { SessionLoading } from '@/src/components/SessionLoading';
 import { Button } from '@/src/components/ui/button';
+import { signInDestination, signInHref, workspaceDate } from './routes';
+import { dayKey } from '@/src/lib/dates';
 
 export function AccountBoundary({ children }: { children: ReactNode }) {
-  const { mode, bootError, boot } = useStore();
-  if (mode === 'loading') return <AppLoading />;
-  if (mode === 'auth') return <Auth />;
+  const mode = useStore((state) => state.mode);
+  const user = useStore((state) => state.user);
+  const bootError = useStore((state) => state.bootError);
+  const boot = useStore((state) => state.boot);
+  const pathname = usePathname() ?? '/';
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const search = searchParams.toString();
+  const destination = signInDestination(searchParams.get('next'));
+  const redirectTo =
+    mode === 'auth' && pathname !== '/sign-in'
+      ? signInHref(pathname, search ? '?' + search : '')
+      : user &&
+          mode !== 'error' &&
+          (pathname === '/sign-in' || pathname === '/')
+        ? destination
+        : null;
+
+  useEffect(() => {
+    if (redirectTo) router.replace(redirectTo);
+  }, [redirectTo, router]);
+
+  if ((mode === 'loading' && !user) || (mode === 'auth' && redirectTo))
+    return <SessionLoading />;
+  if (mode === 'loading' || redirectTo)
+    return pathname === '/week' || redirectTo?.startsWith('/week') ? (
+      <AppLoading
+        selectedDate={workspaceDate(
+          new URLSearchParams(redirectTo?.split('?')[1] ?? search).get('date'),
+          dayKey(),
+        )}
+      />
+    ) : (
+      <SessionLoading workspace />
+    );
   if (mode === 'error')
     return (
       <main className="mx-auto max-w-lg px-5 py-12" role="alert">
+        <h1 className="mb-3 text-xl font-semibold">
+          Couldn’t load your workspace
+        </h1>
         <p className="mb-4">{bootError}</p>
         <Button onClick={() => void boot()}>Try again</Button>
       </main>

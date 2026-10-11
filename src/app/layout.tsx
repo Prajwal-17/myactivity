@@ -9,8 +9,15 @@ export const metadata: Metadata = {
   description: 'A focused place for your tasks and projects.',
   manifest: '/manifest.webmanifest',
   icons: {
-    icon: '/favicon.svg',
-    apple: '/apple-touch-icon.png',
+    icon: [
+      { url: '/favicon.svg?v=3', type: 'image/svg+xml' },
+      {
+        url: '/favicon.ico?v=3',
+        sizes: '16x16 32x32 48x48',
+        type: 'image/x-icon',
+      },
+    ],
+    apple: '/apple-touch-icon.png?v=3',
   },
   appleWebApp: {
     capable: true,

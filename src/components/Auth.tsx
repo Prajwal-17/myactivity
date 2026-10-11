@@ -1,36 +1,23 @@
-import { cn } from '@/src/lib/utils';
 import { authClient } from '@/lib/auth-client';
 import { GoogleLogo, SpinnerGap } from '@/src/components/ui/icons';
 import { useState } from 'react';
 import { Button } from './ui/button';
 import { ThemeControl } from './ThemeControl';
-
-export function Logo({ small = false }: { small?: boolean }) {
-  return (
-    <span
-      className={cn(
-        'brand inline-flex items-center gap-[11px] text-[29px] font-[680] tracking-[-1px] text-foreground',
-        small
-          ? 'brand-small gap-2 text-[15px] font-[650] tracking-[-0.3px] [&_.brand-mark]:size-5 [&_.brand-mark]:gap-[2px] [&_.brand-mark]:rounded-[6px] [&_.brand-mark]:pl-[5px] [&_.brand-mark]:[transform:none] [&_.brand-mark_i]:h-[1.5px] [&_.brand-mark_i]:w-[10px] [&_.brand-mark_i:nth-child(2)]:w-[7px] [&_.brand-mark_i:nth-child(3)]:w-[5px]'
-          : '',
-      )}
-    >
-      <span className="brand-mark flex h-[31px] w-[31px] rotate-[-3deg] flex-col justify-center gap-1 rounded-[9px] bg-primary pl-2 [&_i]:block [&_i]:h-[2.5px] [&_i]:w-4 [&_i]:rounded-[3px] [&_i]:bg-primary-foreground [&_i:nth-child(2)]:w-3 [&_i:nth-child(3)]:w-2">
-        <i />
-        <i />
-        <i />
-      </span>
-      <span>
-        ToDo
-        <span className="brand-period text-primary-text">.</span>
-      </span>
-    </span>
-  );
-}
+import { useSearchParams } from 'next/navigation';
+import { signInDestination } from '@/src/features/workspace/routes';
+import { Logo } from './Logo';
 
 export function Auth() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const searchParams = useSearchParams();
+  const destination = signInDestination(searchParams.get('next'));
+  const errorCallbackURL =
+    '/sign-in?' +
+    new URLSearchParams({
+      error: 'google',
+      ...(destination !== '/week' ? { next: destination } : {}),
+    }).toString();
 
   async function signIn() {
     setLoading(true);
@@ -38,8 +25,8 @@ export function Auth() {
     try {
       const result = await authClient.signIn.social({
         provider: 'google',
-        callbackURL: '/week',
-        errorCallbackURL: '/week?error=google',
+        callbackURL: destination,
+        errorCallbackURL,
       });
       if (result.error) {
         setError('Google sign-in is unavailable. Please try again.');
@@ -80,9 +67,7 @@ export function Auth() {
             )}
             {loading ? 'Connecting…' : 'Continue with Google'}
           </Button>
-          {(error ||
-            (typeof window !== 'undefined' &&
-              new URLSearchParams(window.location.search).has('error'))) && (
+          {(error || searchParams.has('error')) && (
             <p
               className="mt-4 text-[12px] leading-5 text-destructive-foreground"
               role="alert"

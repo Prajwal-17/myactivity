@@ -1,13 +1,14 @@
-const SHELL_CACHE = 'todo-shell-v2';
-const ASSET_CACHE = 'todo-assets-v2';
+const SHELL_CACHE = 'todo-shell-v3';
+const ASSET_CACHE = 'todo-assets-v3';
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
-  '/favicon.svg',
-  '/apple-touch-icon.png',
-  '/icon-192.png',
-  '/icon-512.png',
-  '/icon-maskable.png',
+  '/favicon.svg?v=3',
+  '/favicon.ico?v=3',
+  '/apple-touch-icon.png?v=3',
+  '/icon-192.png?v=3',
+  '/icon-512.png?v=3',
+  '/icon-maskable.png?v=3',
 ];
 const CACHE_PREFIX = 'todo-';
 const STATIC_DESTINATIONS = new Set([
@@ -67,10 +68,12 @@ self.addEventListener('fetch', (event) => {
         const cache = await caches.open(SHELL_CACHE);
         try {
           const response = await fetch(request);
-          if (response.ok) await cache.put('/', response.clone());
+          // Cache each route separately so an offline deep link never receives
+          // another route's server component payload.
+          if (response.ok) await cache.put(url.pathname, response.clone());
           return response;
         } catch {
-          return (await cache.match('/')) ?? Response.error();
+          return (await cache.match(url.pathname)) ?? Response.error();
         }
       })(),
     );

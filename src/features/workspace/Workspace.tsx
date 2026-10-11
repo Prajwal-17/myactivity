@@ -1,8 +1,6 @@
 'use client';
 import { useWorkspaceShortcuts } from './useWorkspaceShortcuts';
 import { Hash, CalendarDays, Inbox } from '@/src/components/ui/icons';
-import { AppLoading } from '@/src/components/AppLoading';
-import { Auth } from '@/src/components/Auth';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { KanbanBoard } from '@/src/components/KanbanBoard';
 import { MobileNavigation } from '@/src/components/MobileNavigation';
@@ -52,8 +50,6 @@ export default function App() {
   const tasks = useStore((state) => state.tasks);
   const projects = useStore((state) => state.projects);
   const mode = useStore((state) => state.mode);
-  const bootError = useStore((state) => state.bootError);
-  const boot = useStore((state) => state.boot);
   const updateTask = useStore((state) => state.updateTask);
   const removeProject = useStore((state) => state.removeProject);
   const { view, navigate } = useWorkspaceNavigation();
@@ -218,31 +214,6 @@ export default function App() {
     setCreating,
     setShortcuts,
   });
-  if (mode === 'loading') return <AppLoading />;
-  if (mode === 'auth') return <Auth />;
-  if (mode === 'error')
-    return (
-      <main
-        className="flex min-h-[100dvh] items-center justify-center px-6"
-        role="alert"
-      >
-        <div className="flex max-w-[360px] flex-col items-start gap-3">
-          <h1 className="text-[20px] font-semibold tracking-[-0.4px]">
-            Couldn’t load your workspace
-          </h1>
-          <p className="text-[13px] leading-[1.8] text-muted-foreground">
-            {bootError}
-          </p>
-          <Button
-            variant="outline"
-            className="mt-2"
-            onClick={() => void boot()}
-          >
-            Try again
-          </Button>
-        </div>
-      </main>
-    );
   const navigation = (
     <Navigation
       collapsed={false}
