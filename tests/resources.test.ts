@@ -1,8 +1,5 @@
-import { readFile } from 'node:fs/promises';
-import { DatabaseSync } from 'node:sqlite';
-import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { getDb } from '../db/index';
+import { addUser, createDatabase } from './d1';
 import * as resources from '../src/app/api/_lib/resources';
 import { isAllowedUser, ownerEmails } from '../lib/owner';
 import { moveTaskHierarchy } from '../src/lib/task-hierarchy';
@@ -20,100 +17,6 @@ import {
   isPreviewableImageType,
 } from '../src/lib/constants';
 
-const root = process.cwd();
-const migrationPaths = [
-  resolve(root, 'drizzle/0000_yellow_malice.sql'),
-  resolve(root, 'drizzle/0001_cool_pretty_boy.sql'),
-];
-
-class TestStatement {
-  database: DatabaseSync;
-  sql: string;
-  values: unknown[] = [];
-  constructor(database: DatabaseSync, sql: string) {
-    this.database = database;
-    this.sql = sql;
-  }
-
-  bind(...values: unknown[]) {
-    this.values = values;
-    return this;
-  }
-
-  async first() {
-    return this.database.prepare(this.sql).get(...(this.values as any[])) ?? null;
-  }
-
-  async all() {
-    return { results: this.database.prepare(this.sql).all(...(this.values as any[])) };
-  }
-
-  async raw() {
-    return this.database
-      .prepare(this.sql)
-      .all(...(this.values as any[]))
-      .map((row: any) => Object.values(row));
-  }
-
-  async run() {
-    const result = this.database.prepare(this.sql).run(...(this.values as any[]));
-    return { meta: { changes: Number(result.changes) } };
-  }
-
-  get sqlText() {
-    return this.sql;
-  }
-}
-
-class TestD1 {
-  database: DatabaseSync;
-  constructor(database: DatabaseSync) {
-    this.database = database;
-  }
-
-  prepare(sql: string) {
-    return new TestStatement(this.database, sql);
-  }
-
-  async batch(statements: { sql: string; values: unknown[] }[]) {
-    const results = [];
-    this.database.exec('BEGIN');
-    try {
-      for (const statement of statements) {
-        const result = this.database
-          .prepare((statement as any).sql ?? (statement as any).sqlText ?? '')
-          .run(...(((statement as any).values ?? []) as any[]));
-        // Fallback: TestStatement instances carry sql/values
-        results.push({ meta: { changes: Number(result.changes) } });
-      }
-      this.database.exec('COMMIT');
-      return results;
-    } catch (error) {
-      this.database.exec('ROLLBACK');
-      throw error;
-    }
-  }
-}
-
-async function createDatabase() {
-  const database = new DatabaseSync(':memory:');
-  database.exec('PRAGMA foreign_keys = ON');
-  for (const migrationPath of migrationPaths)
-    database.exec(await readFile(migrationPath, 'utf8'));
-  // @ts-expect-error test D1 shim
-  const db = getDb(new TestD1(database));
-  return { database, db };
-}
-
-function addUser(database: DatabaseSync, id: string, email: string) {
-  const now = Date.now();
-  database
-    .prepare(
-      'INSERT INTO user (id, name, email, email_verified, image, created_at, updated_at) VALUES (?, ?, ?, 1, NULL, ?, ?)',
-    )
-    .run(id, id, email, now, now);
-}
-
 function taskData(id: string, overrides: Record<string, unknown> = {}) {
   return {
     id,
@@ -130,17 +33,27 @@ function taskData(id: string, overrides: Record<string, unknown> = {}) {
 }
 
 describe('resources', () => {
-  it('fresh baseline contains only Better Auth and resource tables', async () => {
+  it('additive journal migration preserves Better Auth and existing resources', async () => {
     const { database } = await createDatabase();
     try {
-      const tables = (database
-        .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
-        .all() as any[])
+      const tables = (
+        database
+          .prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
+          .all() as any[]
+      )
         .map(({ name }) => name)
         .sort();
       expect(tables).toEqual([
         'account',
         'attachments',
+        'curiosity_items',
+        'journal_day_notes',
+        'journal_months',
+        'journal_operations',
+        'journal_outcomes',
+        'journal_records',
+        'journal_reviews',
+        'journal_weeks',
         'projects',
         'rate_limit',
         'session',
@@ -150,9 +63,9 @@ describe('resources', () => {
         'weekly_notes',
       ]);
 
-      const taskColumns = (database
-        .prepare('PRAGMA table_info(tasks)')
-        .all() as any[])
+      const taskColumns = (
+        database.prepare('PRAGMA table_info(tasks)').all() as any[]
+      )
         .map(({ name }) => name)
         .sort();
       expect(taskColumns).toEqual([
@@ -203,7 +116,9 @@ describe('resources', () => {
       expect(saved.plan).toBe('# Ship the release');
       expect(saved.review).toBe('- Kept the scope tight');
       expect(
-        await resources.findWeeklyNote(db, 'bob', week).then((note) => note.plan),
+        await resources
+          .findWeeklyNote(db, 'bob', week)
+          .then((note) => note.plan),
       ).toBe('');
     } finally {
       database.close();
@@ -236,7 +151,9 @@ describe('resources', () => {
         configured,
       ),
     ).toBe(false);
-    expect(isAllowedUser({ email: 'first@example.com' } as any, undefined)).toBe(false);
+    expect(
+      isAllowedUser({ email: 'first@example.com' } as any, undefined),
+    ).toBe(false);
   });
 
   it('a sparse task update preserves another client’s intervening edit', async () => {
@@ -283,7 +200,9 @@ describe('resources', () => {
       expect(
         (await resources.listProjects(db, 'alice')).map((item) => item.id),
       ).toEqual(['alice-project']);
-      expect(await resources.findProject(db, 'bob', 'alice-project')).toBe(null);
+      expect(await resources.findProject(db, 'bob', 'alice-project')).toBe(
+        null,
+      );
       expect(await resources.deleteProject(db, 'bob', 'alice-project')).toBe(
         false,
       );
@@ -312,10 +231,15 @@ describe('resources', () => {
       const { id: _taskId, ...aliceTaskPatch } = taskData('alice-task', {
         projectId: 'alice-project',
       });
-      const updatedTask = await resources.updateTask(db, 'alice', 'alice-task', {
-        ...aliceTaskPatch,
-        title: 'Updated task',
-      });
+      const updatedTask = await resources.updateTask(
+        db,
+        'alice',
+        'alice-task',
+        {
+          ...aliceTaskPatch,
+          title: 'Updated task',
+        },
+      );
       expect(updatedTask!.title).toBe('Updated task');
       expect(
         await resources.updateTask(db, 'bob', 'alice-task', {
@@ -345,10 +269,12 @@ describe('resources', () => {
           createdAt: attachment.createdAt,
         },
       ]);
-      expect(await resources.listTaskAttachments(db, 'bob', 'alice-task')).toEqual(
-        [],
+      expect(
+        await resources.listTaskAttachments(db, 'bob', 'alice-task'),
+      ).toEqual([]);
+      expect(await resources.findAttachment(db, 'bob', attachment.id)).toBe(
+        null,
       );
-      expect(await resources.findAttachment(db, 'bob', attachment.id)).toBe(null);
       expect(await resources.deleteAttachment(db, 'bob', attachment.id)).toBe(
         false,
       );
@@ -357,9 +283,9 @@ describe('resources', () => {
           .findAttachment(db, 'alice', attachment.id)
           .then((item) => item?.objectKey),
       ).toBe(attachment.objectKey);
-      expect(
-        await resources.deleteAttachment(db, 'alice', attachment.id),
-      ).toBe(true);
+      expect(await resources.deleteAttachment(db, 'alice', attachment.id)).toBe(
+        true,
+      );
 
       expect(
         await resources
@@ -608,9 +534,9 @@ describe('resources', () => {
     expect(
       uploads.attachmentDisposition('Screenshot_20260923_010105.jpg', true),
     ).toMatch(/^inline;/);
-    expect(uploads.attachmentDisposition('Screenshot_20260923_010105.jpg')).toMatch(
-      /^attachment;/,
-    );
+    expect(
+      uploads.attachmentDisposition('Screenshot_20260923_010105.jpg'),
+    ).toMatch(/^attachment;/);
 
     function bodyOfSize(totalSize: number) {
       let sent = 0;
@@ -650,7 +576,8 @@ describe('resources', () => {
             controller.enqueue(chunk);
           },
           flush() {
-            if (size !== length) throw new RangeError('Unexpected stream length');
+            if (size !== length)
+              throw new RangeError('Unexpected stream length');
           },
         });
       }

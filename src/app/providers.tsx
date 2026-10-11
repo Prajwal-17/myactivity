@@ -1,4 +1,5 @@
 'use client';
+import { SyncStatus } from '@/src/components/SyncStatus';
 import { WorkspaceSession } from '@/src/features/workspace/WorkspaceSession';
 import { useStore } from '@/src/store';
 
@@ -68,7 +69,10 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
       <TooltipProvider>
         <QueryClientProvider client={queryClient}>
           <TaskScheduleProvider>
-            <WorkspaceSession>{children}</WorkspaceSession>
+            <WorkspaceSession>
+              {children}
+              <SyncStatus />
+            </WorkspaceSession>
           </TaskScheduleProvider>
         </QueryClientProvider>
       </TooltipProvider>

@@ -1,4 +1,11 @@
-import { api } from '@/src/store';
+import { api, useStore } from '@/src/store';
+import { queryClient } from '@/src/lib/query';
+import {
+  clearJournalDraft,
+  journalDraft,
+  queueJournalSave,
+  setJournalDraft,
+} from '@/src/features/journal/journal-session';
 import type { WeeklyNote } from '@/src/types';
 import { Eye, FlagBanner, Notebook, Pencil } from '@/src/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
@@ -36,6 +43,8 @@ export function WeeklyNotes({
   weekStart: string;
   weekLabel: string;
 }) {
+  const owner = useStore((state) => state.user?.id);
+  const draftKey = (kind: NoteKind) => `${owner}:earlier:${weekStart}:${kind}`;
   const editorRef = useRef<HTMLTextAreaElement>(null);
   const [note, setNote] = useState(() => emptyNote(weekStart));
   const [loading, setLoading] = useState(true);
@@ -65,29 +74,49 @@ export function WeeklyNotes({
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [weekStart]);
+  }, [weekStart, owner]);
 
   function edit(kind: NoteKind) {
     setOpen(kind);
-    setView(note[kind].trim() ? 'preview' : 'edit');
-    setDraft(note[kind]);
+    const text = journalDraft(draftKey(kind), note[kind]);
+    setView(text.trim() ? 'preview' : 'edit');
+    setDraft(text);
     setSaveError('');
   }
 
+  function updateDraft(text: string) {
+    setDraft(text);
+    if (open) setJournalDraft(draftKey(open), text, text !== note[open]);
+  }
+
   function toggleTaskAt(line: number) {
-    setDraft((current) => toggleMarkdownTask(current, line));
+    updateDraft(toggleMarkdownTask(draft, line));
   }
 
   async function save() {
-    if (!open || saving) return;
+    if (!open || saving || !owner) return;
     const kind = open;
     setSaving(true);
     setSaveError('');
     try {
-      const result = await api<{ weeklyNote: WeeklyNote }>(
-        `/weeks/${encodeURIComponent(weekStart)}`,
-        { method: 'PATCH', body: JSON.stringify({ [kind]: draft }) },
+      const result = await queueJournalSave(
+        owner,
+        `earlier:${weekStart}`,
+        { [kind]: draft },
+        async (_operationId, signal) => {
+          const saved = await api<{ weeklyNote: WeeklyNote }>(
+            `/weeks/${encodeURIComponent(weekStart)}`,
+            {
+              method: 'PATCH',
+              signal,
+              body: JSON.stringify({ [kind]: draft }),
+            },
+          );
+          await queryClient.invalidateQueries({ queryKey: ['journal', owner] });
+          return saved;
+        },
       );
+      clearJournalDraft(draftKey(kind));
       setNote(result.weeklyNote);
       setOpen(null);
     } catch (error) {
@@ -211,7 +240,7 @@ export function WeeklyNotes({
                   ref={editorRef}
                   placeholder={copy[open].placeholder}
                   className="h-full min-h-48 w-full resize-none rounded-none border-0 bg-transparent p-0 text-sm leading-7 shadow-none placeholder:text-muted-foreground focus-visible:ring-0 disabled:opacity-60 max-[760px]:text-base dark:bg-transparent"
-                  onChange={(event) => setDraft(event.target.value)}
+                  onChange={(event) => updateDraft(event.target.value)}
                   onKeyDown={(event) => {
                     if (
                       (event.metaKey || event.ctrlKey) &&
@@ -268,7 +297,10 @@ export function WeeklyNotes({
                   variant="ghost"
                   size="sm"
                   disabled={saving}
-                  onClick={() => setOpen(null)}
+                  onClick={() => {
+                    clearJournalDraft(draftKey(open));
+                    setOpen(null);
+                  }}
                 >
                   Cancel
                 </Button>

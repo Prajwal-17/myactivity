@@ -1,3 +1,8 @@
+import {
+  journalSnapshot,
+  setJournalOwner,
+  waitJournalSaves,
+} from '@/src/features/journal/journal-session';
 import { authClient } from '@/lib/auth-client';
 import { toast } from 'sonner';
 import { create } from 'zustand';
@@ -139,6 +144,9 @@ export const useStore = create<Store>((set, get) => ({
     set({ mode: 'loading', bootError: null });
     try {
       const session = await fetchSession();
+      if (get().user?.id !== session.user.id)
+        queryClient.removeQueries({ queryKey: ['journal'] });
+      setJournalOwner(session.user.id);
       set({ user: session.user, mode: 'loading' });
       const resources = await fetchResources();
       const workspace = {
@@ -159,6 +167,8 @@ export const useStore = create<Store>((set, get) => ({
           ? (error as Error & { status?: number }).status
           : undefined;
       if (status === 401) {
+        setJournalOwner(null);
+        queryClient.removeQueries({ queryKey: ['journal'] });
         set({ ...empty, user: null, mode: 'auth', bootError: null });
       } else {
         set({
@@ -173,7 +183,14 @@ export const useStore = create<Store>((set, get) => ({
   },
   logout: async () => {
     if (get().pendingCount > 0) return;
+    await waitJournalSaves();
+    if (
+      journalSnapshot().dirty &&
+      !window.confirm('Discard unsaved journal drafts and sign out?')
+    )
+      return;
     if (get().mode === 'account') await authClient.signOut();
+    setJournalOwner(null);
     queryClient.clear();
     set({
       ...empty,

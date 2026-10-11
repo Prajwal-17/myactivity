@@ -2,6 +2,7 @@ import { useSyncExternalStore } from 'react';
 import {
   ArrowsInLineVertical,
   CalendarDays,
+  CalendarBlank,
   ChevronLeft,
   ChevronRight,
   FlagBanner,
@@ -207,9 +208,10 @@ export function AppLoading() {
         </div>
         <div
           data-loading-mobile-nav
-          className="fixed inset-x-0 bottom-0 hidden grid-cols-4 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid"
+          className="fixed inset-x-0 bottom-0 hidden grid-cols-5 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid"
         >
           {[
+            { label: 'Calendar', icon: CalendarBlank },
             { label: 'Someday', icon: Inbox },
             { label: `Week ${week}`, icon: CalendarDays },
             { label: 'Projects', icon: Folder },
@@ -218,7 +220,7 @@ export function AppLoading() {
             <div
               key={index}
               data-loading-nav-item
-              className={`flex h-12 flex-col items-center justify-center gap-1 rounded-md text-[11px] font-medium ${index === 1 ? 'bg-accent text-primary-text' : 'text-muted-foreground'}`}
+              className={`flex h-12 flex-col items-center justify-center gap-1 rounded-md text-[11px] font-medium ${index === 2 ? 'bg-accent text-primary-text' : 'text-muted-foreground'}`}
             >
               <Icon size={20} />
               <span>{label}</span>

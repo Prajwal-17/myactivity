@@ -1,6 +1,7 @@
 import {
   Archive,
   CalendarDays,
+  CalendarBlank,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -13,6 +14,7 @@ import {
   PanelLeftOpen,
   Plus,
 } from '@/src/components/ui/icons';
+import { useJournalStatus } from '@/src/features/journal/journal-queries';
 import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
 import { dayKey, shiftDay, weekNumber, weekStart } from '@/src/lib/dates';
 import { projectText } from '@/src/lib/project-colors';
@@ -65,6 +67,7 @@ export function Navigation({
       logout: state.logout,
     })),
   );
+  const journalStatus = useJournalStatus();
   const { view, navigate } = useWorkspaceNavigation();
   const currentWeekStart = weekStart(dayKey());
   const currentWeekEnd = shiftDay(currentWeekStart, 6);
@@ -154,6 +157,16 @@ export function Navigation({
         )}
       </Button>
       <nav className="main-nav flex flex-col gap-[2px]" aria-label="Task lists">
+        <Button
+          variant="ghost"
+          className={`${navItemClass} ${view === 'calendar' ? 'active' : ''}`}
+          onClick={() => navigate('calendar')}
+          aria-label="Calendar"
+          title="Calendar"
+        >
+          <CalendarBlank size={18} />
+          {!compact && <span>Calendar</span>}
+        </Button>
         {(
           [
             { id: 'inbox', name: 'Someday', icon: Inbox, count: count(null) },
@@ -360,7 +373,7 @@ export function Navigation({
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem
-              disabled={pendingCount > 0}
+              disabled={pendingCount + journalStatus.pending > 0}
               onSelect={() => void logout()}
               className="text-[14px]"
             >

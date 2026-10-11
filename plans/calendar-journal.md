@@ -11,7 +11,13 @@
 - **Tradeoff:** less card management and richer context; recording an accomplishment is a deliberate writing action rather than checking a planned work card.
 - **Alternative:** Calendar Board is a spatial board where dated cards are moved and completed directly.
 
-This document is an implementation handoff, not an implementation. Build this option independently of Calendar Board.
+This document records the original implementation plan. Calendar Journal code is now on this branch, independently of Calendar Board.
+
+## Implementation and verification status
+
+The branch now includes the journal schema/additive migration and API, month/week writing, frozen weekly/monthly review revisions, curiosity, selected task imports, shared save/account boundaries, Earlier notes compatibility, responsive layouts, and product documentation. See `src/features/journal/`, `src/features/curiosity/`, and `drizzle/0002_calendar_journal.sql`.
+
+Thirty-two journal repository/date tests and three save/account-isolation tests pass against a real migrated SQLite/D1 fixture, using a Node test-runner fallback because the environment lacks Vitest. `git diff --check` passes. Full `pnpm check`, `pnpm lint`, `pnpm test`, and `pnpm build` remain blocked by missing baseline dependencies (Vitest, Markdown packages, and Geist). `pnpm test:journal` was added with 1440/768/390px light/dark fixtures, but browser execution is blocked by Chromium sandbox restrictions; `pnpm test:week` is also pending. No screenshot verification is claimed. Dependency installation and elevated verification requests were canceled before execution. The PR is published for review with these validation limits recorded.
 
 ## Scope and repository baseline
 

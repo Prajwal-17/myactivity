@@ -212,3 +212,249 @@ export const attachments = sqliteTable(
     check('attachments_file_name_valid', sql.raw('length(file_name) > 0')),
   ],
 );
+
+const journalOwner = () =>
+  text('user_id')
+    .notNull()
+    .references(() => user.id, { onDelete: 'cascade' });
+const journalTimes = () => ({
+  createdAt: text('created_at').notNull(),
+  updatedAt: text('updated_at').notNull(),
+});
+const journalRevision = () => integer('revision').notNull().default(1);
+
+export const journalWeeks = sqliteTable(
+  'journal_weeks',
+  {
+    userId: journalOwner(),
+    weekStart: text('week_start').notNull(),
+    intentionsSetAt: text('intentions_set_at'),
+    originalIntentionsJson: text('original_intentions_json')
+      .notNull()
+      .default('{}'),
+    revision: integer('revision').notNull().default(0),
+    ...journalTimes(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.weekStart] }),
+    check(
+      'journal_weeks_originals_json',
+      sql.raw(
+        'json_valid(original_intentions_json) AND length(original_intentions_json) <= 100000',
+      ),
+    ),
+    check('journal_weeks_revision', sql.raw('revision >= 0')),
+  ],
+);
+
+export const curiosityItems = sqliteTable(
+  'curiosity_items',
+  {
+    id: text('id').primaryKey(),
+    userId: journalOwner(),
+    question: text('question').notNull(),
+    note: text('note').notNull().default(''),
+    position: real('position').notNull().default(0),
+    archivedAt: text('archived_at'),
+    revision: journalRevision(),
+    ...journalTimes(),
+  },
+  (t) => [
+    index('curiosity_owner_position').on(t.userId, t.position),
+    check(
+      'curiosity_question_length',
+      sql.raw('length(trim(question)) BETWEEN 1 AND 300'),
+    ),
+  ],
+);
+
+export const journalOutcomes = sqliteTable(
+  'journal_outcomes',
+  {
+    id: text('id').primaryKey(),
+    userId: journalOwner(),
+    weekStart: text('week_start').notNull(),
+    lineageId: text('lineage_id').notNull(),
+    sourceId: text('source_id'),
+    successorId: text('successor_id'),
+    title: text('title').notNull(),
+    note: text('note').notNull().default(''),
+    position: real('position').notNull().default(0),
+    state: text('state', {
+      enum: ['intended', 'achieved', 'carried', 'dropped'],
+    })
+      .notNull()
+      .default('intended'),
+    sourceCuriosityId: text('source_curiosity_id').references(
+      () => curiosityItems.id,
+      { onDelete: 'set null' },
+    ),
+    sourceQuestion: text('source_question'),
+    revision: journalRevision(),
+    ...journalTimes(),
+  },
+  (t) => [
+    index('journal_outcomes_owner_week').on(t.userId, t.weekStart, t.position),
+    index('journal_outcomes_lineage').on(t.userId, t.lineageId),
+    uniqueIndex('journal_outcomes_source_unique').on(t.userId, t.sourceId),
+    check(
+      'journal_outcomes_state',
+      sql.raw("state IN ('intended', 'achieved', 'carried', 'dropped')"),
+    ),
+    check(
+      'journal_outcomes_title_length',
+      sql.raw('length(trim(title)) BETWEEN 1 AND 300'),
+    ),
+  ],
+);
+
+export const journalDayNotes = sqliteTable(
+  'journal_day_notes',
+  {
+    id: text('id').primaryKey(),
+    userId: journalOwner(),
+    weekStart: text('week_start').notNull(),
+    lineageId: text('lineage_id').notNull(),
+    sourceId: text('source_id'),
+    successorId: text('successor_id'),
+    originalTitle: text('original_title').notNull(),
+    originalDate: text('original_date').notNull(),
+    title: text('title').notNull(),
+    date: text('date').notNull(),
+    body: text('body').notNull().default(''),
+    outcomeId: text('outcome_id').references(() => journalOutcomes.id, {
+      onDelete: 'set null',
+    }),
+    position: real('position').notNull().default(0),
+    state: text('state', { enum: ['open', 'fulfilled', 'carried', 'dropped'] })
+      .notNull()
+      .default('open'),
+    revision: journalRevision(),
+    ...journalTimes(),
+  },
+  (t) => [
+    index('journal_notes_owner_week').on(t.userId, t.weekStart, t.position),
+    index('journal_notes_owner_original_date').on(t.userId, t.originalDate),
+    index('journal_notes_owner_current_date').on(t.userId, t.date),
+    uniqueIndex('journal_notes_source_unique').on(t.userId, t.sourceId),
+    check(
+      'journal_notes_state',
+      sql.raw("state IN ('open', 'fulfilled', 'carried', 'dropped')"),
+    ),
+    check(
+      'journal_notes_title_length',
+      sql.raw('length(trim(title)) BETWEEN 1 AND 300'),
+    ),
+  ],
+);
+
+export const journalRecords = sqliteTable(
+  'journal_records',
+  {
+    id: text('id').primaryKey(),
+    userId: journalOwner(),
+    kind: text('kind', {
+      enum: ['progress', 'accomplishment', 'achievement'],
+    }).notNull(),
+    actualDate: text('actual_date').notNull(),
+    title: text('title').notNull(),
+    detail: text('detail').notNull().default(''),
+    outcomeId: text('outcome_id').references(() => journalOutcomes.id, {
+      onDelete: 'set null',
+    }),
+    dayNoteId: text('day_note_id').references(() => journalDayNotes.id, {
+      onDelete: 'set null',
+    }),
+    sourceTaskId: text('source_task_id').references(() => tasks.id, {
+      onDelete: 'set null',
+    }),
+    sourceKey: text('source_key'),
+    withdrawnAt: text('withdrawn_at'),
+    revision: journalRevision(),
+    ...journalTimes(),
+  },
+  (t) => [
+    index('journal_records_owner_actual_date').on(t.userId, t.actualDate),
+    index('journal_records_owner_outcome').on(t.userId, t.outcomeId),
+    index('journal_records_owner_note').on(t.userId, t.dayNoteId),
+    uniqueIndex('journal_records_source_key_unique').on(t.userId, t.sourceKey),
+    uniqueIndex('journal_records_active_achievement')
+      .on(t.userId, t.outcomeId)
+      .where(sql.raw("kind = 'achievement' AND withdrawn_at IS NULL")),
+    check(
+      'journal_records_kind',
+      sql.raw("kind IN ('progress', 'accomplishment', 'achievement')"),
+    ),
+    check(
+      'journal_records_title_length',
+      sql.raw('length(trim(title)) BETWEEN 1 AND 300'),
+    ),
+  ],
+);
+
+export const journalMonths = sqliteTable(
+  'journal_months',
+  {
+    userId: journalOwner(),
+    month: text('month').notNull(),
+    focus: text('focus').notNull().default(''),
+    note: text('note').notNull().default(''),
+    originalFocus: text('original_focus'),
+    revision: journalRevision(),
+    ...journalTimes(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.month] })],
+);
+
+export const journalReviews = sqliteTable(
+  'journal_reviews',
+  {
+    id: text('id').primaryKey(),
+    userId: journalOwner(),
+    periodType: text('period_type', { enum: ['week', 'month'] }).notNull(),
+    periodStart: text('period_start').notNull(),
+    status: text('status', { enum: ['draft', 'closed'] }).notNull(),
+    revision: journalRevision(),
+    snapshotJson: text('snapshot_json').notNull(),
+    progressed: text('progressed').notNull().default(''),
+    didNot: text('did_not').notNull().default(''),
+    change: text('change').notNull().default(''),
+    savedAt: text('saved_at').notNull(),
+  },
+  (t) => [
+    uniqueIndex('journal_reviews_owner_period_revision').on(
+      t.userId,
+      t.periodType,
+      t.periodStart,
+      t.revision,
+    ),
+    check(
+      'journal_reviews_period',
+      sql.raw("period_type IN ('week', 'month')"),
+    ),
+    check('journal_reviews_status', sql.raw("status IN ('draft', 'closed')")),
+    check(
+      'journal_reviews_snapshot_json',
+      sql.raw('json_valid(snapshot_json) AND length(snapshot_json) <= 1000000'),
+    ),
+  ],
+);
+
+export const journalOperations = sqliteTable(
+  'journal_operations',
+  {
+    userId: journalOwner(),
+    operationId: text('operation_id').notNull(),
+    action: text('action').notNull(),
+    requestJson: text('request_json').notNull(),
+    resultJson: text('result_json').notNull(),
+    createdAt: text('created_at').notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.userId, t.operationId] }),
+    check(
+      'journal_operations_result_json',
+      sql.raw('json_valid(result_json) AND length(result_json) <= 1000000'),
+    ),
+  ],
+);

@@ -1,17 +1,20 @@
+import { useJournalStatus } from '@/src/features/journal/journal-queries';
 import { useEffect } from 'react';
 import { useStore } from '../store';
 import { SpinnerGap } from './ui/icons';
 
 export function SyncStatus() {
-  const count = useStore((state) => state.pendingCount);
+  const tasks = useStore((state) => state.pendingCount);
+  const journal = useJournalStatus();
+  const count = tasks + journal.pending;
   useEffect(() => {
-    if (!count) return;
+    if (!count && !journal.dirty) return;
     const warn = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
-  }, [count]);
+  }, [count, journal.dirty]);
   return (
     <output
       className="pointer-events-none fixed bottom-5 right-5 z-40 text-xs text-muted-foreground max-[760px]:bottom-[calc(76px+env(safe-area-inset-bottom))] max-[760px]:left-4 max-[760px]:right-auto"

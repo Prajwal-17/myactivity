@@ -1,6 +1,7 @@
 import { usePathname, useRouter } from 'next/navigation';
 import {
   CalendarDays,
+  CalendarBlank,
   Folder,
   Inbox,
   Plus,
@@ -35,10 +36,11 @@ export function MobileNavigation({
         </Button>
       )}
       <nav
-        className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-4 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid max-[760px]:[&_button]:flex max-[760px]:[&_button]:h-12 max-[760px]:[&_button]:flex-col max-[760px]:[&_button]:gap-1 max-[760px]:[&_button]:rounded-md max-[760px]:[&_button]:text-[11px] max-[760px]:[&_button]:text-muted-foreground max-[760px]:[&_button.active]:bg-accent max-[760px]:[&_button.active]:text-primary-text"
+        className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-5 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid max-[760px]:[&_button]:flex max-[760px]:[&_button]:h-12 max-[760px]:[&_button]:flex-col max-[760px]:[&_button]:gap-1 max-[760px]:[&_button]:rounded-md max-[760px]:[&_button]:text-[11px] max-[760px]:[&_button]:text-muted-foreground max-[760px]:[&_button.active]:bg-accent max-[760px]:[&_button.active]:text-primary-text"
         aria-label="Mobile navigation"
       >
         {[
+          { id: 'calendar', label: 'Calendar', icon: CalendarBlank },
           { id: 'inbox', label: 'Someday', icon: Inbox },
           {
             id: 'upcoming',
@@ -56,7 +58,7 @@ export function MobileNavigation({
                 ? 'active [&_.nav-count]:text-primary-text'
                 : ''
             }
-            onClick={() => onNavigate(item.id as 'inbox' | 'upcoming')}
+            onClick={() => onNavigate(item.id as View)}
           >
             <item.icon size={20} />
             <span>{item.label}</span>

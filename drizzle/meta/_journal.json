@@ -15,6 +15,13 @@
       "when": 1791231133902,
       "tag": "0001_cool_pretty_boy",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1791698249895,
+      "tag": "0002_calendar_journal",
+      "breakpoints": true
     }
   ]
 }
