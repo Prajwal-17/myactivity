@@ -23,15 +23,20 @@ Someday, Today, Upcoming, projects, list and board layouts, task notes, dates an
 
 ## Local development
 
-Use Node 22.13+ and pnpm. Configure `.dev.vars` with `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `OWNER_EMAILS`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. `OWNER_EMAILS` is a comma-separated allowlist of verified Google account addresses. Register `http://localhost:3000/api/auth/callback/google` as a Google OAuth redirect for local sign-in. The auth URL must include the local origin.
+Use Node 22.13+ and pnpm. For passwordless local development:
 
 ```sh
 pnpm install
-pnpm db:local
-pnpm dev
+pnpm dev:local
 ```
 
-After signing in once locally, `pnpm db:seed-demo` adds a repeatable sample workspace to the first local account. The sample covers unscheduled, overdue, timed, completed, parent/subtask, multi-project, archived-project, and weekly plan/review states. The command always targets Wrangler's local D1 database and never writes to production.
+Open `http://127.0.0.1:3000`, enter any development email, and choose **Open local workspace**. The same email (trimmed and case-insensitive) reopens that email's local workspace; another email gets a separate workspace. No Google setup, password, auth secret, or `.dev.vars` file is needed. This does not open an existing production workspace or copy production records. Use synthetic addresses such as `alice@example.test`.
+
+The command migrates a separate local D1 database and starts the development server on loopback. `dev-local/wrangler.jsonc` contains only dummy/local resource names, with remote bindings disabled. D1 and R2 persist under `.wrangler/local-dev/`; stop the server and remove that directory to reset this development data. Existing `.wrangler/state` data is untouched. Local sign-out revokes the server-side session; its separate HttpOnly, SameSite=Strict cookie expires after 24 hours.
+
+The bypass requires a compile-time gate set only by `vinext dev` with `TODO_LOCAL_DEV=1`, the isolated local config, an explicit development runtime marker, an HTTP loopback hostname, and same-origin sign-in/sign-out requests. Every production build sets the gate to false even if `TODO_LOCAL_DEV=1` is present. Production ignores local cookies, rejects `/api/auth/local`, and continues using the existing Google owner allowlist. Never expose this passwordless development server through a public tunnel or shared host.
+
+For the existing Google OAuth development flow, configure `.dev.vars` with `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `OWNER_EMAILS`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`, then run `pnpm db:local` and `pnpm dev`. `OWNER_EMAILS` is a comma-separated allowlist of verified Google accounts. Register `http://localhost:3000/api/auth/callback/google` as the OAuth redirect and include the local origin in the auth URL. These commands use the original local state, separately from `dev:local`.
 
 The app uses the `DB` D1 binding and a single initial migration in `drizzle/`, generated from `db/schema.ts` with `pnpm db:generate`. The reset intentionally replaces the old D1 schema and data. The resource API exposes `/api/projects`, `/api/tasks`, task attachment routes under `/api/tasks/:id/attachments`, and private attachment routes under `/api/attachments/:id`. OAuth uses `/api/auth/[...path]`.
 
@@ -50,6 +55,19 @@ pnpm test:startup
 ```
 
 Set `BROWSER_BASE_URL` for another local origin. The suite intercepts all API requests with isolated fixtures; it never signs in or changes a real workspace. It checks desktop/mobile editor geometry, scrolling, touch expansion, save/reload, date/time scheduling, failure recovery, attachment actions, page view options, completed-task visibility, and inline subtasks. Screenshots are saved in `outputs/editor-browser/`. Phone coverage uses Chromium touch emulation, not a physical device or its software keyboard.
+
+For real local D1/R2 integration, run `pnpm dev:local` and then `pnpm test:local` and `pnpm test:local-features`. These create synthetic `@example.test` workspaces in the isolated local database. They test same-email persistence, separate-email access, session revocation, project/task workflows, and real file uploads/downloads. `TESTING.md` records the actual coverage and remaining limits.
+
+To verify that production cannot enable local sign-in, deliberately build with the opt-in flag and serve the output locally with hostile runtime flags:
+
+```sh
+TODO_LOCAL_DEV=1 pnpm build
+pnpm exec wrangler dev --config dist/server/wrangler.json --local --ip 127.0.0.1 --port 4173 --persist-to /tmp/todo-production-check --var LOCAL_DEV_MODE:isolated-local --var NODE_ENV:development
+# In another terminal:
+BROWSER_BASE_URL=http://127.0.0.1:4173 pnpm test:production-auth
+```
+
+This checks the generated JavaScript contains neither the local session implementation nor the local sign-in UI, then tries direct requests, forged cookies, resource access, and client tampering. The server above emulates production locally; it does not deploy or access remote resources. Set `BROWSER_EXECUTABLE_PATH` when using a system Chromium installation.
 
 ## Project commands
 

@@ -1,6 +1,5 @@
 import { checkSchedule } from './schedule.browser.ts';
 import { checkResponsiveWorkflows } from './responsive.browser.ts';
-import { checkExtensionWorkflows } from './extension.browser.ts';
 import { checkTaskWorkflows } from './task-workflows.browser.ts';
 // Run against a local dev server: pnpm dev, then pnpm test:browser.
 // All API calls are intercepted. These checks never mutate a real workspace.
@@ -47,7 +46,15 @@ interface EditorState {
   tasks: EditorTask[];
   attachments: EditorAttachment[];
   writes: Array<{ path: string; method: string }>;
-  weeklyNotes: Record<string, { weekStart: string; plan: string; review: string; updatedAt: string | null }>;
+  weeklyNotes: Record<
+    string,
+    {
+      weekStart: string;
+      plan: string;
+      review: string;
+      updatedAt: string | null;
+    }
+  >;
   failNext: boolean;
   [key: string]: unknown;
 }
@@ -58,7 +65,11 @@ interface EditorFixtureOptions {
   signedOut?: boolean;
 }
 
-const task = (id: string, title: string, extra: Partial<EditorTask> = {}): EditorTask => ({
+const task = (
+  id: string,
+  title: string,
+  extra: Partial<EditorTask> = {},
+): EditorTask => ({
   id,
   title,
   notes: '',
@@ -215,7 +226,10 @@ async function settled(page: Page): Promise<void> {
   await page.waitForTimeout(250);
 }
 
-async function openEditor(page: Page, title = 'Review task details'): Promise<void> {
+async function openEditor(
+  page: Page,
+  title = 'Review task details',
+): Promise<void> {
   await page
     .getByRole('button', { name: 'Task: ' + title, exact: true })
     .click();
@@ -231,7 +245,11 @@ interface EditorGeometry {
   footerBottom: number;
   scrollWidth: number;
   clientWidth: number;
-  fields: Array<{ background: string; clientHeight: number; scrollHeight: number }>;
+  fields: Array<{
+    background: string;
+    clientHeight: number;
+    scrollHeight: number;
+  }>;
 }
 
 async function geometry(
@@ -245,9 +263,7 @@ async function geometry(
     const footer = (form as HTMLElement)
       .querySelector('.task-editor-actions')!
       .getBoundingClientRect();
-    const scroll = (form as HTMLElement).querySelector(
-      '.task-editor-scroll',
-    )!;
+    const scroll = (form as HTMLElement).querySelector('.task-editor-scroll')!;
     return {
       width: rect.width,
       top: rect.top,
@@ -257,7 +273,9 @@ async function geometry(
       scrollWidth: scroll.scrollWidth,
       clientWidth: scroll.clientWidth,
       fields: [
-        ...(form as HTMLElement).querySelectorAll('input:not([type=file]),textarea'),
+        ...(form as HTMLElement).querySelectorAll(
+          'input:not([type=file]),textarea',
+        ),
       ].map((el) => ({
         background: getComputedStyle(el as Element).backgroundColor,
         clientHeight: (el as HTMLElement).clientHeight,
@@ -496,7 +514,6 @@ try {
   if (!process.env.EDITOR_ONLY && !process.env.SCHEDULE_ONLY) {
     await checkTaskWorkflows({ fixture, openEditor, geometry, output, png });
     await checkResponsiveWorkflows(browser, baseURL);
-    await checkExtensionWorkflows(browser);
   }
 } finally {
   await browser.close();

@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
 
-export async function checkPalette(page: Page): Promise<Record<string, number>> {
+export async function checkPalette(
+  page: Page,
+): Promise<Record<string, number>> {
   const ratios = await page.evaluate(() => {
     const style = getComputedStyle(document.documentElement);
     const canvas = document.createElement('canvas');
@@ -57,22 +59,49 @@ export async function checkPalette(page: Page): Promise<Record<string, number>> 
   return ratios;
 }
 
+export async function chooseAppearance(
+  page: Page,
+  theme: string,
+): Promise<void> {
+  const dark = theme === 'Dark';
+  if (
+    (await page.evaluate(() =>
+      document.documentElement.classList.contains('dark'),
+    )) === dark
+  )
+    return;
+  const mobile = (page.viewportSize()?.width ?? 1280) <= 760;
+  if (mobile) {
+    await page
+      .getByRole('navigation', { name: 'Mobile navigation' })
+      .getByRole('button', { name: 'Profile', exact: true })
+      .click();
+  } else {
+    const expand = page.getByRole('button', {
+      name: 'Expand sidebar',
+      exact: true,
+    });
+    if (await expand.isVisible()) await expand.click();
+  }
+  await page
+    .getByRole('button', {
+      name: dark ? 'Switch to dark theme' : 'Switch to light theme',
+      exact: true,
+    })
+    .click();
+  if (mobile) {
+    await page.goBack();
+    await page.locator('.app-shell').waitFor();
+  }
+}
+
 export async function checkAppearance(
   page: Page,
   screenshot: (name: string) => Promise<unknown>,
 ): Promise<void> {
   const isDark = (): Promise<boolean> =>
     page.evaluate(() => document.documentElement.classList.contains('dark'));
-  const choose = async (theme: string): Promise<void> => {
-    const targetDark = theme === 'Dark';
-    if ((await isDark()) === targetDark) return;
-    await page
-      .getByRole('button', {
-        name: targetDark ? 'Switch to dark theme' : 'Switch to light theme',
-        exact: true,
-      })
-      .click();
-  };
+  const choose = (theme: string) => chooseAppearance(page, theme);
   const width = page.viewportSize()?.width ?? 1280;
   for (const label of ['Light', 'Dark']) {
     await choose(label);

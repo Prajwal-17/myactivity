@@ -1,3 +1,8 @@
+import {
+  localDevEnabled,
+  localSignIn,
+  localSignOut,
+} from '../../_lib/local-dev';
 import { env } from 'cloudflare:workers';
 import { getAuth } from '../../_lib/auth';
 import { route } from '../../_lib/api';
@@ -6,6 +11,25 @@ import { ApiError, readBytes } from '../../_lib/http';
 const auth = (request: Request) =>
   route(request, async () => {
     const path = new URL(request.url).pathname;
+    if (path === '/api/auth/local') {
+      if (typeof __LOCAL_DEV__ === 'undefined' || !__LOCAL_DEV__)
+        throw new ApiError(404, 'Not found.');
+      if (!localDevEnabled(env, request)) throw new ApiError(404, 'Not found.');
+      if (request.method === 'GET') return Response.json({ enabled: true });
+      return localSignIn(env, request);
+    }
+    if (
+      typeof __LOCAL_DEV__ !== 'undefined' &&
+      __LOCAL_DEV__ &&
+      localDevEnabled(env, request)
+    ) {
+      if (path === '/api/auth/sign-out' && request.method === 'POST')
+        return localSignOut(env, request);
+      throw new ApiError(
+        404,
+        'OAuth is disabled in the isolated local workspace.',
+      );
+    }
     if (['/api/auth/sign-up/email', '/api/auth/sign-in/email'].includes(path))
       return Response.json(
         { message: 'Use Google to sign in.' },

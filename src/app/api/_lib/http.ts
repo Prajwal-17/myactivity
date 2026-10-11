@@ -7,20 +7,10 @@ export class ApiError extends Error {
   }
 }
 
-// The developer-mode extension pins this ID with manifest.key. Keeping the
-// allowlist exact lets its native popup write through the same session without
-// trusting arbitrary browser extensions as API origins.
-const trustedExtensionOrigin =
-  'chrome-extension://hhnnnlneephnomgdpchdpfafcciigcom';
-
 export function verifyRequest(request: Request) {
   if (['GET', 'HEAD'].includes(request.method)) return;
   const origin = request.headers.get('origin');
-  if (
-    origin &&
-    origin !== new URL(request.url).origin &&
-    origin !== trustedExtensionOrigin
-  )
+  if (origin && origin !== new URL(request.url).origin)
     throw new ApiError(403, 'This request came from another site.');
 }
 

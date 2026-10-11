@@ -8,6 +8,8 @@ import { signInDestination } from '@/src/features/workspace/routes';
 import { Logo } from './Logo';
 
 export function Auth() {
+  const local = typeof __LOCAL_DEV__ !== 'undefined' && __LOCAL_DEV__;
+  const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const searchParams = useSearchParams();
@@ -18,6 +20,30 @@ export function Auth() {
       error: 'google',
       ...(destination !== '/week' ? { next: destination } : {}),
     }).toString();
+
+  async function signInLocal() {
+    setLoading(true);
+    setError('');
+    try {
+      const response = await fetch('/api/auth/local', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email }),
+      });
+      if (!response.ok) {
+        const result = (await response.json()) as { error?: string };
+        throw new Error(result.error || 'Local sign-in failed.');
+      }
+      window.location.assign(destination);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : 'Could not connect. Please try again.',
+      );
+      setLoading(false);
+    }
+  }
 
   async function signIn() {
     setLoading(true);
@@ -52,21 +78,50 @@ export function Auth() {
             Sign in to ToDo
           </h1>
           <p className="mt-2 text-[13px] leading-6 text-muted-foreground">
-            Use your Google account to continue.
+            {local
+              ? 'Local development only. Your data stays in this local workspace.'
+              : 'Use your Google account to continue.'}
           </p>
-          <Button
-            variant="outline"
-            className="mt-7 h-11 w-full gap-2.5 bg-card text-[14px] font-medium hover:bg-accent"
-            disabled={loading}
-            onClick={() => void signIn()}
-          >
-            {loading ? (
-              <SpinnerGap className="size-[18px] animate-spin" />
-            ) : (
-              <GoogleLogo className="size-[18px]" weight="bold" />
-            )}
-            {loading ? 'Connecting…' : 'Continue with Google'}
-          </Button>
+          {local ? (
+            <form
+              className="mt-7 space-y-3 text-left"
+              onSubmit={(event) => {
+                event.preventDefault();
+                void signInLocal();
+              }}
+            >
+              <label htmlFor="local-email" className="text-sm">
+                Local workspace email
+              </label>
+              <input
+                id="local-email"
+                type="email"
+                required
+                maxLength={254}
+                autoComplete="email"
+                className="h-11 w-full rounded-md border border-border bg-card px-3 text-sm"
+                value={email}
+                onChange={(event) => setEmail(event.target.value)}
+              />
+              <Button type="submit" disabled={loading} className="w-full">
+                {loading ? 'Opening…' : 'Open local workspace'}
+              </Button>
+            </form>
+          ) : (
+            <Button
+              variant="outline"
+              className="mt-7 h-11 w-full gap-2.5 bg-card text-[14px] font-medium hover:bg-accent"
+              disabled={loading}
+              onClick={() => void signIn()}
+            >
+              {loading ? (
+                <SpinnerGap className="size-[18px] animate-spin" />
+              ) : (
+                <GoogleLogo className="size-[18px]" weight="bold" />
+              )}
+              {loading ? 'Connecting…' : 'Continue with Google'}
+            </Button>
+          )}
           {(error || searchParams.has('error')) && (
             <p
               className="mt-4 text-[12px] leading-5 text-destructive-foreground"
