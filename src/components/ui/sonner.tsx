@@ -13,7 +13,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={preference}
-      className="toaster group font-sans max-[760px]:!left-auto max-[760px]:!right-3 max-[760px]:!w-[min(360px,calc(100vw-24px))] max-[760px]:!max-w-[calc(100vw-24px)] max-[760px]:[&_[data-sonner-toast]]:!w-full max-[760px]:[&_[data-sonner-toast]]:!min-h-12"
+      className="toaster group font-sans max-[760px]:hidden"
       icons={{
         success: <CircleCheckIcon className="size-4" />,
         info: <InfoIcon className="size-4" />,

@@ -1,8 +1,9 @@
+import { CopyTextButton } from './CopyTextButton';
 import { TaskLinkFields } from '@/src/features/tasks/TaskLinkFields';
 import {
   Eye,
   Pencil,
-  Copy,
+  FilePlus,
   ListChecks,
   Plus,
   Trash2,
@@ -200,7 +201,7 @@ export function TaskEditor({
             disabled={saving}
             onClick={() => void duplicate()}
           >
-            <Copy className="size-4" />
+            <FilePlus className="size-4" />
           </Button>
         </TooltipTrigger>
         <TooltipContent>Duplicate task</TooltipContent>
@@ -259,23 +260,31 @@ export function TaskEditor({
             <Label htmlFor="task-title" className="sr-only">
               Task name
             </Label>
-            <Textarea
-              id="task-title"
-              name="todo-task-title"
-              autoComplete="off"
-              autoCapitalize="sentences"
-              spellCheck
-              data-1p-ignore
-              data-lpignore="true"
-              className="min-h-10 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 text-[24px]! font-semibold leading-[1.35] tracking-[-0.5px] shadow-none [field-sizing:content] placeholder:font-[550] placeholder:text-muted-foreground focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[24px]! max-[760px]:leading-[1.3]"
-              ref={titleInput}
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="What needs to be done?"
-              required
-              maxLength={300}
-              rows={1}
-            />
+            <div className="flex items-start gap-2">
+              <Textarea
+                id="task-title"
+                name="todo-task-title"
+                autoComplete="off"
+                autoCapitalize="sentences"
+                spellCheck
+                data-1p-ignore
+                data-lpignore="true"
+                className="min-w-0 flex-1 min-h-10 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 text-[24px]! font-semibold leading-[1.35] tracking-[-0.5px] shadow-none [field-sizing:content] placeholder:font-[550] placeholder:text-muted-foreground focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[24px]! max-[760px]:leading-[1.3]"
+                ref={titleInput}
+                value={title}
+                onChange={(event) => setTitle(event.target.value)}
+                placeholder="What needs to be done?"
+                required
+                maxLength={300}
+                rows={1}
+              />
+
+              <CopyTextButton
+                text={title}
+                label="Copy task"
+                disabled={saving}
+              />
+            </div>
 
             <TaskLinkFields title={title} onChange={setTitle} />
             <fieldset
@@ -489,7 +498,11 @@ export function TaskEditor({
           open={confirmDelete}
           onOpenChange={setConfirmDelete}
           title="Delete this task?"
-          description="This task and its subtasks will be removed. You can undo this immediately afterward."
+          description={
+            mobile
+              ? 'This task and its subtasks will be removed.'
+              : 'This task and its subtasks will be removed. You can undo this immediately afterward.'
+          }
           cancelLabel="Keep task"
           confirmLabel="Delete task"
           busy={false}

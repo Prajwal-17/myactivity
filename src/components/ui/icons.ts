@@ -31,6 +31,7 @@ export {
   DownloadSimpleIcon as Download,
   EyeIcon as Eye,
   FileTextIcon as FileText,
+  FilePlusIcon as FilePlus,
   FlagBannerFoldIcon as FlagBanner,
   FolderIcon as Folder,
   KanbanIcon as FolderKanban,

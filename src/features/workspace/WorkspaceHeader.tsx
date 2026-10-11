@@ -1,4 +1,5 @@
 'use client';
+import { CopyTaskMenuItems } from '@/src/components/CopyTaskMenuItems';
 import { useRouter } from 'next/navigation';
 import { Button } from '@/src/components/ui/button';
 import * as Dropdown from '@/src/components/ui/dropdown-menu';
@@ -30,7 +31,7 @@ import { WeeklyNotes } from '@/src/components/WeeklyNotes';
 import { dayKey, shiftDay, weekNumber } from '@/src/lib/dates';
 import { projectText } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
-import { type Project } from '@/src/types';
+import { type Project, type Task } from '@/src/types';
 import { type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';
@@ -55,6 +56,8 @@ function MenuItem({
 }
 
 type HeaderProps = {
+  copyTasks: Task[];
+  hideCompletedSubtasks: boolean;
   mobile: boolean;
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
@@ -78,6 +81,8 @@ type HeaderProps = {
   setDeleteProject: (project: Project) => void;
 };
 export function WorkspaceHeader({
+  copyTasks,
+  hideCompletedSubtasks,
   mobile,
   sidebarCollapsed,
   toggleSidebar,
@@ -302,6 +307,11 @@ export function WorkspaceHeader({
                 <SquareCheck className="size-4 text-muted-foreground" />
                 <span className="flex-1">Hide completed</span>
               </Dropdown.DropdownMenuCheckboxItem>
+              <Dropdown.DropdownMenuSeparator />
+              <CopyTaskMenuItems
+                tasks={copyTasks}
+                hideCompletedSubtasks={hideCompletedSubtasks}
+              />
               {currentProject && (
                 <>
                   <Dropdown.DropdownMenuSeparator />

@@ -275,6 +275,23 @@ export default function App() {
           <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[840px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px] [&:has(.upcoming-board)]:max-w-[1400px]">
             <>
               <WorkspaceHeader
+                copyTasks={
+                  view === 'upcoming' && pageLayout === 'board'
+                    ? tasks
+                        .filter(
+                          (task) =>
+                            task.date &&
+                            task.date >= selectedWeekStart &&
+                            task.date <= selectedWeekEnd &&
+                            !projects.find(
+                              (project) => project.id === task.projectId,
+                            )?.archived &&
+                            (!hideCompleted || !task.done),
+                        )
+                        .sort((a, b) => a.date!.localeCompare(b.date!))
+                    : filtered
+                }
+                hideCompletedSubtasks={hideCompleted}
                 mobile={mobile}
                 sidebarCollapsed={sidebarCollapsed}
                 toggleSidebar={toggleSidebar}

@@ -1,3 +1,4 @@
+import { CopyTextButton } from './CopyTextButton';
 import { useState } from 'react';
 import type { Task } from '@/src/types';
 import { subtaskDragId } from '@/src/lib/task-hierarchy';
@@ -170,6 +171,14 @@ function Row({
           </div>
         )}
       </div>
+      {editable && (
+        <CopyTextButton
+          text={item.title}
+          label={`Copy subtask: ${item.title}`}
+          disabled={disabled}
+          className="mt-1 opacity-0 group-hover/subtask:opacity-100 group-focus-within/subtask:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
+        />
+      )}
       {onDelete && (
         <Button
           type="button"
