@@ -21,7 +21,9 @@ export default defineConfig(async ({ command, mode }) => {
         ...(localDev
           ? {
               configPath: 'dev-local/wrangler.jsonc',
-              persistState: { path: '.wrangler/local-dev' },
+              persistState: {
+                path: process.env.TODO_LOCAL_STATE ?? '.wrangler/local-dev',
+              },
             }
           : {}),
         viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] },

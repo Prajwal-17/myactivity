@@ -14,21 +14,10 @@
     "format": "oxfmt",
     "test": "vitest run",
     "icons": "node scripts/generate-icons.ts",
-    "test:startup": "node tests/startup.browser.ts",
-    "test:pwa": "node tests/pwa.browser.ts",
-    "test:week": "node tests/week.browser.ts",
-    "test:links": "node tests/task-links.browser.ts",
-    "test:attachments": "node tests/attachments.browser.ts",
-    "test:performance": "node tests/workspace-performance.browser.ts",
-    "test:browser": "node tests/editor.browser.ts",
     "db:local": "wrangler d1 migrations apply DB --local",
     "db:studio": "drizzle-kit studio --config=drizzle.studio.config.ts",
     "db:generate": "drizzle-kit generate",
-    "dev:local": "node scripts/dev-local.ts",
-    "test:production-auth": "node tests/production-auth.browser.ts",
-    "test:local": "node tests/local-dev.browser.ts",
-    "test:local-features": "node tests/local-features.browser.ts",
-    "test:keyboard": "node tests/keyboard.browser.ts"
+    "dev:local": "node scripts/dev-local.ts"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.4",

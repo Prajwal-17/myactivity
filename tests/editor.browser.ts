@@ -1,7 +1,7 @@
 import { checkSchedule } from './schedule.browser.ts';
 import { checkResponsiveWorkflows } from './responsive.browser.ts';
 import { checkTaskWorkflows } from './task-workflows.browser.ts';
-// Run against a local dev server: pnpm dev, then pnpm test:browser.
+// Run by Vitest through tests/browser.test.ts.
 // All API calls are intercepted. These checks never mutate a real workspace.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
