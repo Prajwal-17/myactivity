@@ -407,6 +407,12 @@ Server rendering and hydration show a centered ToDo logo and neutral session-che
 
 Checkboxes use a rich green outline when open and an opaque green fill with a contrasting check when completed, including subtasks and weekly Markdown checklists. Completion uses dedicated tokens independent of the main app accent.
 
+### Search and commands
+
+On desktop (above 760px), ⌘/Ctrl+K and the header search control open a centered, compact command palette. It uses the shared Dialog and cmdk command primitives, graphite/white floating surfaces, quiet section labels, and lime icon feedback for the active command. Search covers active projects, ISO week numbers, Someday, Add task, and keyboard shortcut actions. A bare week number uses the current ISO year; `week 1 2027` or `2027-W01` selects another year. Task content is excluded. Up/Down wraps through results, Enter runs the selection, and Escape restores focus. The palette closes when entering the mobile layout and does not interrupt an existing dialog or popover.
+
+The task editor and inline composer project picker include a search field above the scrollable list. Someday, active projects, and the currently selected archived project retain their labels and selection check. Filtering, Up/Down, Enter, Escape, and pointer selection work on both desktop and mobile. Reopening clears the search while preserving the draft selection.
+
 Lime is tuned by theme: light-mode fills use #94AD00 for more weight, while dark-mode fills use #A6BE18 to avoid glare. Completion uses natural green #168443 with a white check in both themes.
 
 Light-mode canvas uses soft off-white #F6F6F4, with #FAFAF8 cards and popovers to reduce glare while retaining subtle surface separation.

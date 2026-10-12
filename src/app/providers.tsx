@@ -1,5 +1,6 @@
 'use client';
 import { WorkspaceSession } from '@/src/features/workspace/WorkspaceSession';
+import { WorkspaceCommands } from '@/src/features/workspace/WorkspaceCommands';
 import { useStore } from '@/src/store';
 
 import { TaskScheduleProvider } from '@/src/components/TaskSchedule';
@@ -70,7 +71,9 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
         <QueryClientProvider client={queryClient}>
           <TaskScheduleProvider>
             <AccountBoundary>
-              <WorkspaceSession>{children}</WorkspaceSession>
+              <WorkspaceSession>
+                <WorkspaceCommands>{children}</WorkspaceCommands>
+              </WorkspaceSession>
             </AccountBoundary>
           </TaskScheduleProvider>
         </QueryClientProvider>

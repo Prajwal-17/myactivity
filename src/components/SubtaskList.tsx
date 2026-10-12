@@ -96,7 +96,7 @@ function Row({
         </Button>
       )}
       <Checkbox
-        className="task-check relative mt-[2px] h-[18px] w-[18px] min-w-[18px] shrink-[0] rounded-[4px] shadow-[none] [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-5px] [&.is-completing]:opacity-[1] [&.is-completing_svg]:[stroke-dasharray:30] [&.is-completing_svg]:[animation:check-draw_0.16s_ease-out_both] [&_svg]:h-[12px] [&_svg]:w-[12px] [&_svg]:stroke-[2.4]"
+        className="task-check relative mt-[2px] h-[18px] w-[18px] min-w-[18px] shrink-[0] rounded-[4px] shadow-[none] [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-5px] [&.is-completing]:opacity-[1] [&.is-completing_svg]:[stroke-dasharray:30] [&.is-completing_svg]:[animation:check-draw_0.16s_ease-out_both]"
         checked={item.done}
         disabled={disabled}
         aria-label={`${item.done ? 'Reopen' : 'Complete'} subtask: ${item.title}`}
@@ -184,7 +184,7 @@ function Row({
           type="button"
           variant="ghost"
           size="icon"
-          className="size-7 shrink-0 text-muted-foreground/60 opacity-0 hover:text-destructive-foreground group-hover/subtask:opacity-100 focus-visible:opacity-100 max-[760px]:size-8 max-[760px]:opacity-100"
+          className={`shrink-0 text-muted-foreground/60 opacity-0 hover:text-destructive-foreground group-hover/subtask:opacity-100 group-focus-within/subtask:opacity-100 focus-visible:opacity-100 max-[760px]:opacity-100 ${editable ? 'mt-1 size-8 max-[760px]:size-10' : 'size-7 max-[760px]:size-8'}`}
           aria-label={`Delete subtask: ${item.title}`}
           disabled={disabled}
           onClick={onDelete}

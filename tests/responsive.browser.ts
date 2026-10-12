@@ -313,7 +313,7 @@ export async function checkResponsiveWorkflows(
       );
       await page
         .getByRole('dialog', { name: 'Choose project' })
-        .getByRole('button', { name: 'Someday', exact: true })
+        .getByRole('option', { name: 'Someday', exact: true })
         .click();
       await page
         .getByLabel('Notes', { exact: true })

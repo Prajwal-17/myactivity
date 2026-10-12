@@ -217,6 +217,7 @@ describe('production browser', { concurrent: false }, () => {
     'attachments',
     'pwa',
     'keyboard',
+    'commands',
   ]) {
     test(
       suite,

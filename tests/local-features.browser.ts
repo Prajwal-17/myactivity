@@ -101,7 +101,7 @@ try {
       .getByRole('button', { name: 'Move to project', exact: true })
       .click();
     await page
-      .getByRole('button', { name: project + ' edited', exact: true })
+      .getByRole('option', { name: project + ' edited', exact: true })
       .click();
     await page
       .getByRole('button', { name: 'Create task', exact: true })

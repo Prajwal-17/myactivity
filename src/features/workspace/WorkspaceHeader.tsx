@@ -15,6 +15,7 @@ import {
   Hash,
   Inbox,
   List,
+  MagnifyingGlass,
   MoreHorizontal,
   PanelLeftOpen,
   Pencil,
@@ -35,6 +36,8 @@ import { type Project, type Task } from '@/src/types';
 import { type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';
+import { useWorkspaceCommands } from './WorkspaceCommands';
+import { Kbd } from '@/src/components/ui/kbd';
 function MenuItem({
   children,
   onSelect,
@@ -108,6 +111,7 @@ export function WorkspaceHeader({
   const store = useStore();
   const router = useRouter();
   const { view, navigate } = useWorkspaceNavigation();
+  const openCommands = useWorkspaceCommands();
   const ViewIcon = currentProject
     ? Hash
     : view === 'upcoming'
@@ -214,6 +218,24 @@ export function WorkspaceHeader({
           )}
         </div>
         <div className="page-controls flex shrink-0 items-center gap-2 max-[760px]:gap-1">
+          {!mobile && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className="h-8 gap-2 rounded-lg border border-border/60 bg-secondary/50 px-2.5 text-muted-foreground hover:bg-accent hover:text-foreground"
+                  aria-label="Search and commands"
+                  onClick={openCommands}
+                >
+                  <MagnifyingGlass className="size-4" />
+                  <Kbd className="bg-transparent px-0">⌘ / Ctrl K</Kbd>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="bottom">
+                Search projects, weeks, and commands
+              </TooltipContent>
+            </Tooltip>
+          )}
           {showSubtaskToggle && (
             <Tooltip>
               <TooltipTrigger asChild>

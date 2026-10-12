@@ -145,7 +145,7 @@ export const TaskRow = memo(function TaskRow({
           )}
           <Checkbox
             data-no-drag
-            className={`task-check relative mt-[2px] h-[18px] w-[18px] min-w-[18px] shrink-[0] rounded-[4px] shadow-[none] [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-5px] [&.is-completing]:opacity-[1] [&.is-completing_svg]:[stroke-dasharray:30] [&.is-completing_svg]:[animation:check-draw_0.16s_ease-out_both] [&_svg]:h-[12px] [&_svg]:w-[12px] [&_svg]:stroke-[2.4] ${completing ? 'is-completing' : ''}`}
+            className={`task-check relative mt-[2px] h-[18px] w-[18px] min-w-[18px] shrink-[0] rounded-[4px] shadow-[none] [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-5px] [&.is-completing]:opacity-[1] [&.is-completing_svg]:[stroke-dasharray:30] [&.is-completing_svg]:[animation:check-draw_0.16s_ease-out_both] ${completing ? 'is-completing' : ''}`}
             checked={task.done || completing}
             aria-label={`${task.done ? 'Reopen' : 'Complete'} task: ${task.title}`}
             onCheckedChange={() => void handleComplete()}

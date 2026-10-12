@@ -12,6 +12,12 @@ export function ShortcutsDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange} title="Keyboard shortcuts">
       <div className="shortcut-list [&_>_div]:flex [&_>_div]:items-center [&_>_div]:justify-between [&_>_div]:gap-4 [&_>_div]:text-[13px] [&_>_div]:text-secondary-foreground [&_>_div]:p-[13px_0] [&_>_div]:[border-bottom:1px_solid_var(--border)] [&_>_div_>_span:last-child]:flex [&_>_div_>_span:last-child]:gap-[4px]">
+        <div className="max-[760px]:hidden!">
+          <span>Search projects, weeks, and commands</span>
+          <span>
+            <Kbd>⌘ / Ctrl</Kbd> <Kbd>K</Kbd>
+          </span>
+        </div>
         <div>
           <span>Add a task</span>
           <span>
@@ -61,9 +67,9 @@ export function ShortcutsDialog({
         <Keyboard size={18} />
         <p>
           With a task focused, Up/Down moves through tasks and Enter opens one.
-          On Week, Left/Right changes the selected date. To reorder, press
-          Space to pick up a focused task, use the arrow keys, then press Space
-          to drop. Escape cancels.
+          On Week, Left/Right changes the selected date. To reorder, press Space
+          to pick up a focused task, use the arrow keys, then press Space to
+          drop. Escape cancels.
         </p>
       </div>
     </Dialog>
