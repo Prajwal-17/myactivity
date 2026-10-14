@@ -25,7 +25,7 @@ export function ShortcutsDialog({
         <div>
           <span>Toggle sidebar</span>
           <span>
-            <Kbd>Ctrl</Kbd> <Kbd>B</Kbd>
+            <Kbd>⌘ / Ctrl</Kbd> <Kbd>B</Kbd>
           </span>
         </div>
         <div>

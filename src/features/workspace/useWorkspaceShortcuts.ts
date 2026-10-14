@@ -56,9 +56,8 @@ export function useWorkspaceShortcuts({
         !mobile &&
         !event.repeat &&
         event.code === 'KeyB' &&
-        event.ctrlKey &&
+        (event.ctrlKey || event.metaKey) &&
         !event.altKey &&
-        !event.metaKey &&
         !event.shiftKey
       ) {
         event.preventDefault();

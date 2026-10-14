@@ -52,7 +52,7 @@ Open the in-app shortcut reference with `Alt+/`.
 | --- | --- |
 | Add a task | `Alt+N` |
 | Show or hide completed tasks | `H` |
-| Toggle the sidebar | `Ctrl+B` |
+| Toggle the sidebar | `⌘+B` / `Ctrl+B` |
 | Navigate tasks | `↑` / `↓` |
 | Open the selected task | `Enter` |
 | Change the selected date in Week view | `←` / `→` |
