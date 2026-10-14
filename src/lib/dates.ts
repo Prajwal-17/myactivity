@@ -94,7 +94,7 @@ export function formatTime(value: string) {
   )
     return value;
   const period = rawHour >= 12 ? 'PM' : 'AM';
-  const hour = rawHour % 12 || 12;
+  const hour = rawHour % 12;
   return `${hour}:${String(rawMinute).padStart(2, '0')} ${period}`;
 }
 

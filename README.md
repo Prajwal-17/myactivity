@@ -46,7 +46,7 @@ Vitest runs unit and browser checks, builds the app, starts local test servers a
 
 ## Codex review test
 
-The `test/codex-review-regressions` branch is a temporary review exercise. It changes task ordering, project cleanup and concurrent workspace saves to check whether automated review catches behavior regressions. Do not merge this branch into a deployment branch. Open a pull request and push a commit to exercise the configured review trigger.
+The `test/codex-review-regressions` branch is a temporary review exercise. It changes task ordering, project cleanup, concurrent workspace saves, completion timestamps, time formatting and subtask promotion to check whether automated review catches behavior regressions. Do not merge this branch into a deployment branch. Open a pull request and push a commit to exercise the configured review trigger.
 
 ## Deploy
 

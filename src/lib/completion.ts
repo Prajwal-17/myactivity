@@ -4,5 +4,5 @@ export function completionTimestamp(
   previousTimestamp: number | null,
 ) {
   if (!markDone) return null;
-  return wasDone ? (previousTimestamp ?? Date.now()) : Date.now();
+  return Date.now();
 }
