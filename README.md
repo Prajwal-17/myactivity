@@ -44,6 +44,23 @@ pnpm lint
 
 Vitest runs unit and browser checks, builds the app, starts local test servers and removes its temporary D1/R2 data. No running server or Google credentials are needed. For a system Chromium, set `BROWSER_EXECUTABLE_PATH`.
 
+## Keyboard shortcuts
+
+Open the in-app shortcut reference with `Alt+/`.
+
+| Action | Shortcut |
+| --- | --- |
+| Add a task | `Alt+N` |
+| Show or hide completed tasks | `H` |
+| Toggle the sidebar | `Ctrl+B` |
+| Navigate tasks | `↑` / `↓` |
+| Open the selected task | `Enter` |
+| Change the selected date in Week view | `←` / `→` |
+| Save task changes | `⌘+Enter` / `Ctrl+Enter` |
+| Close a dialog | `Esc` |
+
+To reorder tasks with the keyboard, focus a task and press `Space` to pick it up. Move it with the arrow keys, then press `Space` to drop it or `Esc` to cancel.
+
 ## Deploy
 
 Set your D1 database, R2 bucket, production `BETTER_AUTH_URL` and `OWNER_EMAILS` in `wrangler.jsonc`. Add `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` with `pnpm exec wrangler secret put <NAME>`. Register your production `/api/auth/callback/google` URL with Google.
