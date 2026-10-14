@@ -173,6 +173,12 @@ try {
       await duplicate.waitFor();
     } else {
       await page.reload();
+      await page
+        .getByRole('button', {
+          name: 'Task: QA attachment and duplication',
+          exact: true,
+        })
+        .waitFor();
       await duplicate.waitFor({ state: 'hidden' });
     }
     await page.screenshot({
