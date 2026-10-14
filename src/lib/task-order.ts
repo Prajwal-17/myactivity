@@ -13,6 +13,6 @@ export function reorderVisibleTasks(
   if (!active || !tasks.some((task) => task.id === overId)) return tasks;
   const next = tasks.filter((task) => task.id !== activeId);
   const at = next.findIndex((task) => task.id === overId);
-  next.splice(at + Number(from < to), 0, active);
+  next.splice(at + Number(from > to), 0, active);
   return next;
 }

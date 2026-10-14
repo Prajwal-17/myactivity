@@ -346,8 +346,7 @@ function keys(change: WorkspaceChange) {
 
 function conflicts(a: ReturnType<typeof keys>, b: ReturnType<typeof keys>) {
   return (
-    [...a.writes].some((key) => b.writes.has(key) || b.reads.has(key)) ||
-    [...b.writes].some((key) => a.reads.has(key))
+    [...a.writes].some((key) => b.writes.has(key))
   );
 }
 

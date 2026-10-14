@@ -204,7 +204,7 @@ export const useStore = create<Store>((set, get) => ({
       completedAt: data.done ? (data.completedAt ?? Date.now()) : null,
       position:
         data.position ??
-        Math.max(-1024, ...get().tasks.map((task) => task.position)) + 1024,
+        Math.min(0, ...get().tasks.map((task) => task.position)) - 1024,
       subtasks: data.subtasks ?? [],
     };
     return get().commit({
@@ -263,16 +263,6 @@ export const useStore = create<Store>((set, get) => ({
   removeProject: async (id) =>
     get().commit({
       projects: get().projects.filter((project) => project.id !== id),
-      tasks: get().tasks.map((task) => ({
-        ...task,
-        projectId: task.projectId === id ? null : task.projectId,
-        subtasks: task.subtasks.map((subtask) => ({
-          ...subtask,
-          projectId:
-            task.projectId === id
-              ? null
-              : (subtask.projectId ?? task.projectId),
-        })),
-      })),
+      tasks: get().tasks,
     }),
 }));

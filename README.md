@@ -44,6 +44,10 @@ pnpm lint
 
 Vitest runs unit and browser checks, builds the app, starts local test servers and removes its temporary D1/R2 data. No running server or Google credentials are needed. For a system Chromium, set `BROWSER_EXECUTABLE_PATH`.
 
+## Codex review test
+
+The `test/codex-review-regressions` branch is a temporary review exercise. It changes task ordering, project cleanup and concurrent workspace saves to check whether automated review catches behavior regressions. Do not merge this branch into a deployment branch. Open a pull request and push a commit to exercise the configured review trigger.
+
 ## Deploy
 
 Set your D1 database, R2 bucket, production `BETTER_AUTH_URL` and `OWNER_EMAILS` in `wrangler.jsonc`. Add `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` with `pnpm exec wrangler secret put <NAME>`. Register your production `/api/auth/callback/google` URL with Google.
