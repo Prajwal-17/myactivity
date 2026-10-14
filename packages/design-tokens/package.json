@@ -1,0 +1,19 @@
+{
+  "name": "@todo/design-tokens",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts",
+    "./tokens.css": "./tokens.css",
+    "./native.css": "./native.css"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "oxlint src"
+  },
+  "devDependencies": {
+    "@todo/typescript-config": "workspace:*"
+  }
+}

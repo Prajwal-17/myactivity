@@ -56,3 +56,11 @@ wrangler.cloudflare.jsonc
 
 # agent skills lockfile
 skills-lock.json
+
+work/
+.turbo/
+.expo/
+apps/mobile/ios/
+apps/mobile/android/
+**/coverage/
+**/outputs/

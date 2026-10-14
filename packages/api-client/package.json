@@ -1,0 +1,22 @@
+{
+  "name": "@todo/api-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "check": "tsc --noEmit",
+    "lint": "oxlint src",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@todo/typescript-config": "workspace:*"
+  },
+  "dependencies": {
+    "@todo/domain": "workspace:*",
+    "@tanstack/query-core": "^5.103.2"
+  }
+}
