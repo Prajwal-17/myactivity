@@ -1,0 +1,29 @@
+{
+  "name": "@todo/shared",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./domain": "./src/domain/index.ts",
+    "./domain/*": "./src/domain/*.ts",
+    "./api": "./src/api/index.ts",
+    "./api/*": "./src/api/*.ts",
+    "./design-tokens": "./src/design-tokens/index.ts",
+    "./design-tokens/tokens.css": "./src/design-tokens/styles/tokens.css",
+    "./design-tokens/native.css": "./src/design-tokens/styles/native.css"
+  },
+  "scripts": {
+    "check": "node scripts/native-colors.ts --check && tsc --noEmit",
+    "lint": "oxlint src scripts tests",
+    "test": "vitest run",
+    "generate": "node scripts/native-colors.ts"
+  },
+  "dependencies": {
+    "@tanstack/query-core": "^5.103.2",
+    "zod": "^4.6.5"
+  },
+  "devDependencies": {
+    "@todo/typescript-config": "workspace:*",
+    "@types/node": "22.19.19"
+  }
+}

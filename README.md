@@ -1,55 +1,30 @@
 # ToDo
 
-My personal task planner, built with React, Vinext and Cloudflare Workers.
+A personal planner for web, iOS, and Android: tasks, projects, weekly planning, subtasks, Markdown notes, and private attachments.
 
-Projects, weekly planning, list/board views, subtasks, dates, Markdown notes, private attachments and keyboard shortcuts. Works on desktop and mobile, with Google sign-in and offline PWA support.
-
-## Setup
-
-Requires Node 22.13+ and pnpm.
+Use Node 24 and pnpm 12.4.1.
 
 ```sh
-pnpm install
+corepack enable
+pnpm install --frozen-lockfile
 pnpm dev:local
 ```
 
-Open `http://127.0.0.1:3000` and enter a development email. The same email reopens its local workspace; no Google setup or password is needed. D1/R2 data stays in `.wrangler/local-dev/`, separate from production. Delete that directory to reset it. Local sign-in is loopback-only and excluded from production builds.
+Open `http://localhost:3000` and enter a development email. Local workspaces use isolated D1/R2 data in `apps/web/.wrangler/local-dev/`.
 
-## Environment
+- [Web setup and deployment](apps/web/README.md)
+- [Mobile setup and Android APK](apps/mobile/README.md)
+- [Contributor guidance](AGENTS.md)
 
-For Google sign-in locally, copy `.env.example` to `.dev.vars` and fill in `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `OWNER_EMAILS`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. Register `http://localhost:3000/api/auth/callback/google` as the OAuth redirect.
-
-```sh
-pnpm db:local
-pnpm dev
-```
-
-`OWNER_EMAILS` limits sign-in to your verified Google accounts. Passwordless local development needs no environment file.
-
-## Build and run
+The workspace contains `apps/web`, `apps/mobile`, `packages/shared`, and `packages/typescript-config`. Shared code covers domain rules, API transport, and design tokens.
 
 ```sh
+pnpm dev       # Web app with Google authentication
 pnpm build
-pnpm start
-```
-
-## Checks
-
-```sh
-pnpm exec playwright install chromium
-pnpm test
 pnpm check
 pnpm lint
+pnpm test
+pnpm format
 ```
 
-Vitest runs unit and browser checks, builds the app, starts local test servers and removes its temporary D1/R2 data. No running server or Google credentials are needed. For a system Chromium, set `BROWSER_EXECUTABLE_PATH`.
-
-## Deploy
-
-Set your D1 database, R2 bucket, production `BETTER_AUTH_URL` and `OWNER_EMAILS` in `wrangler.jsonc`. Add `BETTER_AUTH_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` with `pnpm exec wrangler secret put <NAME>`. Register your production `/api/auth/callback/google` URL with Google.
-
-```sh
-pnpm exec wrangler d1 migrations apply DB --remote
-pnpm build
-pnpm exec wrangler deploy --config dist/server/wrangler.json
-```
+Run app-specific commands through `pnpm --filter @todo/web` or `pnpm --filter @todo/mobile`.
