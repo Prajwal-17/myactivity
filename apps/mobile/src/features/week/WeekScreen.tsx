@@ -1,25 +1,19 @@
-import { useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import {
+  Platform,
   View,
   Pressable,
   ScrollView,
-  Platform,
   useWindowDimensions,
 } from 'react-native';
 import { useRouter } from 'expo-router';
-import {
-  Flag,
-  NotebookPen,
-  ChevronLeft,
-  ChevronRight,
-} from 'lucide-react-native';
+import { Flag, NotebookPen } from 'lucide-react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
   useReducedMotion,
-  withTiming,
-  Easing,
+  withSpring,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import {
@@ -34,7 +28,11 @@ import { WorkspaceScreen } from '@/components/WorkspaceScreen';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { TaskList } from '@/features/tasks/TaskList';
-import { TaskBoard, ViewOptions } from '@/features/tasks/TaskWorkspace';
+import {
+  TaskBoard,
+  ViewOptions,
+  UndoFeedback,
+} from '@/features/tasks/TaskWorkspace';
 import { useWorkspace } from '@/providers/WorkspaceProvider';
 import { useTheme } from '@/providers/ThemeProvider';
 
@@ -47,7 +45,10 @@ export function WeekScreen() {
   const { colors } = useTheme();
   const router = useRouter();
   const start = weekStart(selected);
-  const days = Array.from({ length: 7 }, (_, index) => shiftDay(start, index));
+  const days = useMemo(
+    () => Array.from({ length: 7 }, (_, index) => shiftDay(start, index)),
+    [start],
+  );
   const tasks = workspace.tasks.filter(
     (task) =>
       !workspace.projects.find((project) => project.id === task.projectId)
@@ -61,19 +62,23 @@ export function WeekScreen() {
   }
   return (
     <WorkspaceScreen
-      title={`Week ${weekNumber(selected)}`}
+      title={'Week ' + weekNumber(selected)}
       date={selected}
       actions={
-        <View className="gap-1">
-          <View className="flex-row flex-wrap items-center justify-between">
-            <View className="flex-row">
+        <View className="flex-row items-center">
+          {Platform.OS !== 'ios' && (
+            <>
               <Button
                 size="icon"
                 variant="ghost"
                 accessibilityLabel="Weekly plan"
                 onPress={() => openNote('plan')}
               >
-                <Flag color={colors.foreground} size={19} />
+                <Flag
+                  color={colors['muted-foreground']}
+                  size={18}
+                  strokeWidth={1.7}
+                />
               </Button>
               <Button
                 size="icon"
@@ -81,44 +86,48 @@ export function WeekScreen() {
                 accessibilityLabel="Weekly review"
                 onPress={() => openNote('review')}
               >
-                <NotebookPen color={colors.foreground} size={19} />
+                <NotebookPen
+                  color={colors['muted-foreground']}
+                  size={18}
+                  strokeWidth={1.7}
+                />
               </Button>
-            </View>
-            <View className="flex-row">
-              <ViewOptions
-                board={board}
-                setBoard={setBoard}
-                hideCompleted={hideCompleted}
-                setHideCompleted={setHideCompleted}
-              />
-            </View>
-          </View>
-          <View className="flex-row items-center justify-between">
-            <Button
-              size="icon"
-              variant="ghost"
-              accessibilityLabel="Previous week"
-              onPress={() => setSelected(shiftDay(selected, -7))}
-            >
-              <ChevronLeft size={18} color={colors.foreground} />
-            </Button>
-            <Button variant="ghost" onPress={() => setSelected(dayKey())}>
-              <Text className="text-sm">
-                {dateLabel(start)} – {dateLabel(days[6])}
-              </Text>
-            </Button>
-            <Button
-              size="icon"
-              variant="ghost"
-              accessibilityLabel="Next week"
-              onPress={() => setSelected(shiftDay(selected, 7))}
-            >
-              <ChevronRight size={18} color={colors.foreground} />
-            </Button>
-          </View>
+            </>
+          )}
+          <ViewOptions
+            board={board}
+            setBoard={setBoard}
+            hideCompleted={hideCompleted}
+            setHideCompleted={setHideCompleted}
+            extraActions={[
+              ...(Platform.OS === 'ios'
+                ? [
+                    { id: 'plan', title: 'Weekly plan' },
+                    { id: 'review', title: 'Weekly review' },
+                  ]
+                : []),
+              { id: 'previous', title: 'Previous week' },
+              { id: 'today', title: 'Go to today' },
+              { id: 'next', title: 'Next week' },
+            ]}
+            onExtraAction={(action) => {
+              if (action === 'plan' || action === 'review') {
+                openNote(action);
+                return;
+              }
+              setSelected(
+                action === 'today'
+                  ? dayKey()
+                  : shiftDay(selected, action === 'previous' ? -7 : 7),
+              );
+            }}
+          />
         </View>
       }
     >
+      <Text className="px-5 pb-3 text-xs text-muted-foreground">
+        {dateLabel(days[0])} – {dateLabel(days[6])}, {days[6].slice(0, 4)}
+      </Text>
       <WeekStrip days={days} selected={selected} select={setSelected} />
       {board ? (
         <TaskBoard
@@ -136,27 +145,23 @@ export function WeekScreen() {
           grouped
           hideCompleted={hideCompleted}
           hideDate
+          emptyTitle="Nothing scheduled"
+          emptyMessage="Add a task for this day, or choose another date."
           onUndo={(action) => setUndo(() => action)}
         />
       )}
       {undo && (
-        <View className="absolute bottom-4 left-4 flex-row items-center rounded-xl bg-secondary pl-4">
-          <Text className="text-sm">Task updated.</Text>
-          <Button
-            variant="link"
-            disabled={!workspace.online}
-            onPress={() => {
-              undo();
-              setUndo(null);
-            }}
-          >
-            <Text>Undo</Text>
-          </Button>
-        </View>
+        <UndoFeedback
+          onUndo={() => {
+            undo();
+            setUndo(null);
+          }}
+        />
       )}
     </WorkspaceScreen>
   );
 }
+
 function WeekStrip({
   days,
   selected,
@@ -166,57 +171,52 @@ function WeekStrip({
   selected: string;
   select: (value: string) => void;
 }) {
-  const { width } = useWindowDimensions();
-  const minimum = Platform.OS === 'android' ? 48 : 44;
-  const scrollDays = width - 32 < minimum * 7;
+  const { width, fontScale } = useWindowDimensions();
+  const scrollDays = width - 32 < 48 * 7 * Math.max(1, fontScale / 1.3);
   const translate = useSharedValue(0);
   const reduced = useReducedMotion();
   const { colors } = useTheme();
-  function changeWeek(direction: number) {
-    select(shiftDay(selected, direction * 7));
-  }
-  const gesture = Gesture.Pan()
-    .enabled(!scrollDays)
-    .activeOffsetX([-18, 18])
-    .failOffsetY([-16, 16])
-    .onUpdate((event) => {
-      translate.set(reduced ? 0 : event.translationX * 0.2);
-    })
-    .onEnd((event) => {
-      if (Math.abs(event.translationX) >= 48 || Math.abs(event.velocityX) > 500)
-        scheduleOnRN(changeWeek, event.translationX < 0 ? 1 : -1);
-      translate.set(
-        withTiming(0, {
-          duration: reduced ? 0 : 180,
-          easing: Easing.bezier(0.23, 1, 0.32, 1),
+  const changeWeek = useCallback(
+    (direction: number) => select(shiftDay(selected, direction * 7)),
+    [selected, select],
+  );
+  const gesture = useMemo(
+    () =>
+      Gesture.Pan()
+        .enabled(!scrollDays)
+        .activeOffsetX([-18, 18])
+        .failOffsetY([-16, 16])
+        .onUpdate((event) => {
+          translate.set(reduced ? 0 : event.translationX * 0.2);
+        })
+        .onEnd((event) => {
+          if (
+            Math.abs(event.translationX) >= 48 ||
+            Math.abs(event.velocityX) > 500
+          )
+            scheduleOnRN(changeWeek, event.translationX < 0 ? 1 : -1);
+          translate.set(
+            withSpring(0, { duration: reduced ? 0 : 300, dampingRatio: 1 }),
+          );
         }),
-      );
-    });
+    [scrollDays, reduced, changeWeek, translate],
+  );
   const style = useAnimatedStyle(() => ({
     transform: [{ translateX: translate.get() }],
   }));
   return (
     <GestureDetector gesture={gesture}>
-      <Animated.View
-        style={style}
-        className="mx-4 mb-3 flex-row border-y border-border py-2"
-        accessibilityRole="tablist"
-      >
+      <Animated.View style={style} className="mx-4 mb-2 border-y border-border">
         <ScrollView
           horizontal
           scrollEnabled={scrollDays}
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={{ flexGrow: 1 }}
+          accessibilityRole="tablist"
         >
           {days.map((date) => (
             <Pressable
               key={date}
-              className="min-h-14 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg py-2"
-              style={{
-                minWidth: minimum,
-                backgroundColor:
-                  selected === date ? colors['primary-soft'] : 'transparent',
-              }}
               accessibilityRole="tab"
               accessibilityState={{ selected: selected === date }}
               accessibilityLabel={new Intl.DateTimeFormat(undefined, {
@@ -224,12 +224,18 @@ function WeekStrip({
                 timeZone: 'Asia/Kolkata',
               }).format(dateObject(date))}
               onPress={() => select(date)}
+              className="min-h-16 min-w-12 flex-1 items-center justify-center gap-1 border-b-2 py-2"
+              style={({ pressed }) => ({
+                borderBottomColor:
+                  selected === date ? colors['primary-text'] : 'transparent',
+                backgroundColor: pressed ? colors.accent : 'transparent',
+              })}
             >
               <Text
-                className="text-xs"
+                className="text-[11px] font-medium"
                 style={{
                   color:
-                    selected === date
+                    selected === date || date === dayKey()
                       ? colors['primary-text']
                       : colors['muted-foreground'],
                 }}
@@ -239,10 +245,10 @@ function WeekStrip({
                   timeZone: 'Asia/Kolkata',
                 })
                   .format(dateObject(date))
-                  .slice(0, 1)}
+                  .toUpperCase()}
               </Text>
               <Text
-                className="font-medium text-lg"
+                className="text-base font-semibold"
                 style={{
                   color:
                     selected === date || date === dayKey()

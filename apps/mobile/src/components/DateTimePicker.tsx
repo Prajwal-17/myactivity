@@ -1,1 +1,1 @@
-export { default } from '@react-native-community/datetimepicker';
+export { default } from '@expo/ui/community/datetime-picker';

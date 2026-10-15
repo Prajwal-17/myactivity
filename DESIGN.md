@@ -25,7 +25,7 @@ colors:
   sidebar-foreground: 'oklch(0.3926 0 0)'
   sidebar-border: 'oklch(0.9079 0 0)'
   project-violet: 'oklch(0.52 0.19 302)'
-  project-blue: 'oklch(0.55 0.13 252)'
+  project-blue: 'oklch(0.547 0.13 252)'
   project-green: 'oklch(0.52 0.12 158)'
   project-orange: 'oklch(0.52 0.11 62)'
   project-rose: 'oklch(0.55 0.16 18)'
@@ -300,7 +300,7 @@ Desktop uses a fixed, non-scrolling sidebar and a centered content region. The s
 
 The main list is capped at (840px), project boards at (1240px), and the Upcoming date board at (1400px). Desktop content starts with (32px) top and (40px) horizontal padding, narrowing to (28px) horizontal padding on smaller desktops. The page heading separates itself from content with (24px) bottom padding.
 
-At (760px) and below, the sidebar gives way to three fixed bottom destinations, a capture button, and a header account control. Content uses (16px) horizontal padding, (20px) top padding, and reserves space below for navigation. The page-heading separation becomes (16px). Projects opens a bottom drawer. Board columns scroll horizontally with snap alignment. Safe-area insets protect pinned controls.
+At (760px) and below, the sidebar gives way to four fixed bottom destinations: Someday, the numbered Week, Projects, and Profile, plus a capture button. Content uses (16px) horizontal padding, (20px) top padding, and reserves space below for navigation. The page-heading separation becomes (16px). Projects opens a bottom drawer. Board columns scroll horizontally with snap alignment. Safe-area insets protect pinned controls.
 
 Task rows have a minimum height of (44px) on desktop with (8px) vertical padding, and (52px) on mobile with (10px) vertical padding. List task titles use 15px Geist at weight 450, 22px line height, and normal tracking; board titles and subtasks use 14px. Subtasks sit on 28px rows (32px on mobile), with no extra inset between their checkbox gap and title. Completion timestamps use 12px tabular text, separated from the title by 8px. Disclosure and softly rounded square completion controls precede the wrapping task name. Desktop metadata sits on the right and yields to the action tray on hover or keyboard focus. Mobile metadata wraps below the task name and the action menu stays visible. Inline subtasks expand in page flow rather than inside a nested scroll region. Task hover uses a restrained neutral wash, separate from the menu accent, and only appears on devices with hover. Completed tasks show their saved India-time completion timestamp inline with the task title in compact `day/month hour:minute am/pm` form. Long titles wrap within the task column without pushing metadata or actions beyond the row.
 
@@ -359,7 +359,7 @@ Ordinary fields use the background ground, input border, control radius, and (40
 
 ### Navigation
 
-Desktop navigation groups capture, smart lists, and projects. Active smart lists and projects use the shared neutral selection ground and foreground; inactive labels use readable sidebar text. Pagination fits projects to available height without sidebar scrolling. Mobile has Someday, the numbered Week destination, and Projects, with safe-area-aware fixed navigation. Mobile task capture uses only the round floating + button opening the task drawer; list footers and date columns omit inline add buttons and composers. Alt+N adds a task, H shows or hides completed tasks, and Ctrl+B toggles the desktop sidebar. With a task focused, Up/Down moves focus through visible tasks; Enter opens the focused task. On Week, Left/Right switches the selected date; a focused desktop day-rail tab also supports Up/Down. The shortcut dialog is available with Alt+/.
+Desktop navigation groups capture, smart lists, and projects. Active smart lists and projects use the shared neutral selection ground and foreground; inactive labels use readable sidebar text. Pagination fits projects to available height without sidebar scrolling. Mobile has Someday, the numbered Week destination, Projects, and Profile, with safe-area-aware fixed navigation. Mobile task capture uses only the round floating + button opening the task drawer; list footers and date columns omit inline add buttons and composers. Alt+N adds a task, H shows or hides completed tasks, and Ctrl+B toggles the desktop sidebar. With a task focused, Up/Down moves focus through visible tasks; Enter opens the focused task. On Week, Left/Right switches the selected date; a focused desktop day-rail tab also supports Up/Down. The shortcut dialog is available with Alt+/.
 
 ### Dialogs, Drawers, and Menus
 
@@ -428,3 +428,31 @@ Task descriptions share the weekly Markdown renderer, with compact Edit/Preview 
 Attachment reads distinguish loading, a persistent inline failure with Retry, and a successfully empty list. A failed read retains the known attachment indicator; successful reads and mutations update only the affected task. Image viewing retains wheel, pinch, and drag while adding 40px zoom, reset, and directional pan buttons. The zoom percentage is a polite live status. Plus/minus, arrow keys (Shift for a larger pan step), and 0/Home operate within the viewer; Escape closes it and restores thumbnail focus. Controls wrap on narrow screens and respect safe-area padding.
 
 Workspace subscriptions select only the values or actions each surface needs. Save acknowledgements retain unchanged task trees and array references. Task-row memoization uses stable task objects, callbacks, drag sensors, and sortable ID lists; drag and actual content changes still update their affected rows.
+
+## Native app addendum · October 2026
+
+This section scopes the incumbent world to `apps/mobile`. The preceding web rules remain the web authority; native platform adaptations do not replace its tokens, components, or browser behavior. The native app keeps Geist, off-white and graphite surfaces, restrained lime actions, independent green completion, small project hues, and flat wrapping task rows. No new visual identity or approved native comp was introduced.
+
+### Colors and typography
+
+Native colors derive from the shared canonical `packages/design-tokens/tokens.css`. `scripts/native-colors.mjs` generates both the native utility palette (`native.css`) and direct-style colors (`src/colors.generated.ts`) as sRGB, resolving aliases and alpha; `--check` detects stale output. Native controls and utilities consume those same generated roles rather than separately maintained palettes. Bundled Geist Regular, Medium, and Semibold provide native workspace headers and task editor titles at (24 logical pixels), editable body text at (16), and wrapping task names at (15) with (22) line height. Supporting labels remain secondary.
+
+System, Light, and Dark are saved native appearance choices. Resolved Uniwind appearance drives utilities and native color props; React Native Appearance mirrors the preference for system controls. Native headers, tabs, menu/picker hosts, keyboard appearance, SystemUI background, status bar, and Android navigation-bar icon style follow the same resolved theme. Validate all these surfaces together when checking a theme.
+
+### Layout and components
+
+**The Native Task First Rule.** A numbered Week opens with the native header, a compact actual month/day range and year, seven dated day choices, and the selected day's tasks. Keep capture singular: Android uses one bottom-right floating Add task action above the tab bar; iOS uses the native header action.
+
+Expo Router supplies four native destinations—Someday, numbered Week, Projects, and Profile—with a native stack per tab. The dated strip keeps (48) minimum-width and (64) minimum-height cells. Narrow screens or larger text enable horizontal day scrolling; page options retain previous/next/today. Task rows have a (56) minimum height; ordinary buttons, fields, and completion hit areas have a (48) minimum. Completion remains a small green square inside its larger hit area.
+
+Task, project, and weekly editors use normal native-stack pushes on Android and full-screen modals on iOS. Keep the header compact, task title and notes borderless, metadata beside related choices, and one central content scroll region. Searchable project and parent-task sheets preserve the current choice, clear search on close, and provide explicit empty results. Save and Cancel remain in the shared footer outside the scroll region, with safe areas and keyboard-controller avoidance accounting for the native header height.
+
+Owned React Native Reusables primitives and the Uniwind-adapted safe-area view supply native layouts; TanStack Query supplies server-data reads. `@expo/ui` supplies native menus, appearance pickers, date/time controls, and switches. Android owns its Compose menu/date/time hosts so popup surfaces, text, and selected states use the shared palette. Android date selection translates Material UTC calendar days to the selected wall-clock day. iOS keeps date/time changes in a local draft until Done; Cancel dismisses without committing. Native tabs use platform symbols and content icons currently use Lucide; this does not redefine the incumbent web Phosphor system.
+
+### Motion and states
+
+Reanimated's native CSS transition API applies (140ms) press feedback to scale (0.98), using the shared exponential ease-out. Gesture Handler and Reanimated track week swipes at (20%) of finger movement; a (48) drag or intentional flick changes one week and returns over (300ms). Reduced motion removes press scaling and spatial tracking while preserving the actions; native-stack transitions use a fade. `motion/react` applies to the web implementation only.
+
+Loading, empty, disconnected, and retry states use the same quiet surfaces and typography. Loaded tasks remain visible during connection failures. Local save feedback preserves drafts and independent work. The shared draft guard commits a disabled native removal guard before approved exits; mounted task/project editors retain cached records through optimistic removal. These navigation behaviors require runtime checks as well as source review.
+
+These native rules describe implemented source, not visual acceptance. The finish review disposition is **recapture**: the native evidence gate remains open, no native source/visual/ship approval occurred, and no native detector ran. See `apps/mobile/UI_REPAIR.md` for verification limits and outstanding native captures.

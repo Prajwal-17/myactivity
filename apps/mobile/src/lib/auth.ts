@@ -8,6 +8,8 @@ WebBrowser.maybeCompleteAuthSession();
 export const authClient = createAuthClient({
   baseURL: backend.origin || 'https://localhost',
   fetchOptions: {
+    timeout: 15_000,
+    retry: 0,
     credentials: Platform.OS === 'web' ? 'include' : 'omit',
     async onRequest(context) {
       if (Platform.OS === 'web') return;

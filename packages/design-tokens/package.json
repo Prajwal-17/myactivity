@@ -10,8 +10,9 @@
     "./native.css": "./native.css"
   },
   "scripts": {
-    "check": "tsc --noEmit",
-    "lint": "oxlint src"
+    "check": "node scripts/native-colors.mjs --check && tsc --noEmit",
+    "lint": "oxlint src",
+    "generate": "node scripts/native-colors.mjs"
   },
   "devDependencies": {
     "@todo/typescript-config": "workspace:*"

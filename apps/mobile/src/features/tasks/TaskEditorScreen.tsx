@@ -2,21 +2,23 @@ import { EditorContainer } from '@/components/EditorContainer';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Alert } from '@/lib/alert';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/components/ui/safe-area';
 import {
   Stack,
   useLocalSearchParams,
   useNavigation,
   useRouter,
 } from 'expo-router';
-import { usePreventRemove } from 'expo-router/react-navigation';
+import { useDraftGuard } from '@/lib/use-draft-guard';
+import { SelectField } from '@/components/ui/select-field';
+import { EditorFooter } from '@/components/EditorFooter';
+import { NativeMenu } from '@/components/ui/native-menu';
 import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Picker } from '@react-native-picker/picker';
 import DateTimePicker from '@/components/DateTimePicker';
 import * as Crypto from 'expo-crypto';
-import { CalendarDays, Clock3, Plus, Trash2, X } from 'lucide-react-native';
+import { CalendarDays, Clock3, Plus, X } from 'lucide-react-native';
 import { taskWriteSchema, type Task } from '@todo/domain';
 import {
   calendarDate,
@@ -125,7 +127,6 @@ function Editor({
   const [preview, setPreview] = useState(false);
   const [picker, setPicker] = useState<'date' | 'time' | null>(null);
   const [feedback, setFeedback] = useState('');
-  const [leaving, setLeaving] = useState(false);
   const mounted = useRef(true);
   useEffect(
     () => () => {
@@ -136,16 +137,7 @@ function Editor({
   const [deleting, setDeleting] = useState(false);
   const busy = form.formState.isSubmitting || deleting;
   const disabled = busy || !workspace.online;
-  usePreventRemove(form.formState.isDirty && !busy && !leaving, ({ data }) => {
-    Alert.alert('Discard unsaved changes?', 'Your draft has not been saved.', [
-      { text: 'Keep editing', style: 'cancel' },
-      {
-        text: 'Discard',
-        style: 'destructive',
-        onPress: () => navigation.dispatch(data.action),
-      },
-    ]);
-  });
+  const { cancel, finish } = useDraftGuard(form.formState.isDirty, busy);
   const selectedDate = form.watch('date');
   const time = form.watch('time');
   const selectedParent = form.watch('parentId');
@@ -166,8 +158,7 @@ function Editor({
       );
       if (saved && mounted.current && navigation.isFocused()) {
         form.reset(values);
-        setLeaving(true);
-        router.back();
+        finish();
       } else if (mounted.current)
         setError(
           'Could not save. Your draft is still here. Reconnect and retry.',
@@ -197,8 +188,7 @@ function Editor({
               .then((saved) => {
                 if (saved && mounted.current && navigation.isFocused()) {
                   form.reset();
-                  setLeaving(true);
-                  router.back();
+                  finish();
                 } else if (mounted.current)
                   setError('Could not delete this task. Please retry.');
               })
@@ -260,88 +250,111 @@ function Editor({
       >
         <Stack.Screen
           options={{
-            title: existing ? 'Task' : 'New task',
-            gestureEnabled: !busy,
+            title: existing ? 'Task details' : 'New task',
+            headerTitleStyle: { fontFamily: 'Geist_500Medium', fontSize: 16 },
+            headerRight: existing
+              ? () => (
+                  <NativeMenu
+                    label="Task actions"
+                    actions={[
+                      { id: 'up', title: 'Move up', attributes: { disabled } },
+                      {
+                        id: 'down',
+                        title: 'Move down',
+                        attributes: { disabled },
+                      },
+                      {
+                        id: 'delete',
+                        title: 'Delete task',
+                        attributes: { destructive: true, disabled },
+                      },
+                    ]}
+                    onAction={(action) => {
+                      if (action === 'delete') remove();
+                      else void move(action === 'up' ? -1 : 1);
+                    }}
+                  />
+                )
+              : undefined,
           }}
         />
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: 24, gap: 16 }}
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={{
+            paddingHorizontal: 20,
+            paddingTop: 20,
+            paddingBottom: 28,
+            gap: 20,
+          }}
         >
           {!workspace.online && (
             <Text className="text-sm text-muted-foreground">
-              Disconnected. Your draft stays here until you leave this editor.
-              Reconnect to save.
+              You’re offline. Reconnect to save this draft.
             </Text>
           )}
-          <Controller
-            control={form.control}
-            name="title"
-            render={({ field }) => (
-              <Input
-                multiline
-                value={field.value}
-                onChangeText={field.onChange}
-                onBlur={field.onBlur}
-                editable={!disabled}
-                accessibilityLabel="Task title"
-                placeholder="What needs doing?"
-                maxLength={300}
-                autoFocus={!existing}
-                scrollEnabled={false}
-                className="border-0 px-0 font-semibold text-2xl leading-8"
-              />
+          <View>
+            <Controller
+              control={form.control}
+              name="title"
+              render={({ field }) => (
+                <Input
+                  multiline
+                  value={field.value}
+                  onChangeText={field.onChange}
+                  onBlur={field.onBlur}
+                  editable={!busy}
+                  accessibilityLabel="Task title"
+                  placeholder="What needs to be done?"
+                  maxLength={300}
+                  autoFocus={!existing}
+                  scrollEnabled={false}
+                  className="min-h-10 border-0 bg-transparent px-0 py-0 font-semibold text-2xl leading-8"
+                />
+              )}
+            />
+            {form.formState.errors.title && (
+              <InlineError message={form.formState.errors.title.message!} />
             )}
-          />
-          {form.formState.errors.title && (
-            <InlineError message={form.formState.errors.title.message!} />
-          )}
-          <View className="gap-1">
-            <Text className="text-sm text-muted-foreground">Project</Text>
+          </View>
+          <View className="flex-row flex-wrap items-center gap-2">
             <Controller
               control={form.control}
               name="projectId"
               render={({ field }) => (
-                <Picker
-                  enabled={!disabled && !selectedParent}
-                  selectedValue={field.value ?? ''}
-                  onValueChange={(value) => field.onChange(value || null)}
-                  accessibilityLabel="Project"
-                  style={{
-                    color: colors.foreground,
-                    backgroundColor: colors.background,
-                  }}
-                  dropdownIconColor={colors.foreground}
-                >
-                  <Picker.Item
-                    label="Someday"
-                    value=""
-                    color={colors.foreground}
-                  />
-                  {workspace.projects
-                    .filter(
-                      (project) =>
-                        !project.archived || project.id === field.value,
-                    )
-                    .map((project) => (
-                      <Picker.Item
-                        key={project.id}
-                        label={project.name}
-                        value={project.id}
-                        color={colors.foreground}
-                      />
-                    ))}
-                </Picker>
+                <SelectField
+                  label="Project"
+                  value={field.value ?? ''}
+                  disabled={disabled || !!selectedParent}
+                  onChange={(value) => field.onChange(value || null)}
+                  options={[
+                    { value: '', label: 'Someday' },
+                    ...workspace.projects
+                      .filter(
+                        (project) =>
+                          !project.archived || project.id === field.value,
+                      )
+                      .map((project) => ({
+                        value: project.id,
+                        label: project.name,
+                        color:
+                          colors[
+                            ('project-' + project.color) as keyof typeof colors
+                          ],
+                      })),
+                  ]}
+                />
               )}
             />
-          </View>
-          <View className="flex-row flex-wrap items-center gap-2">
             <Button
               variant="secondary"
+              size="sm"
               disabled={disabled}
               onPress={() => setPicker('date')}
+              className="border border-border px-3"
+              accessibilityLabel="Schedule task"
             >
-              <CalendarDays size={17} color={colors.foreground} />
+              <CalendarDays size={16} color={colors['muted-foreground']} />
               <Text>
                 {selectedDate ? taskDateLabel(selectedDate) : 'Schedule'}
               </Text>
@@ -350,10 +363,13 @@ function Editor({
               <>
                 <Button
                   variant="secondary"
+                  size="sm"
                   disabled={disabled}
                   onPress={() => setPicker('time')}
+                  className="border border-border px-3"
+                  accessibilityLabel="Set task time"
                 >
-                  <Clock3 size={17} color={colors.foreground} />
+                  <Clock3 size={16} color={colors['muted-foreground']} />
                   <Text>{time ? formatTime(time) : 'Add time'}</Text>
                 </Button>
                 <Button
@@ -366,7 +382,7 @@ function Editor({
                     form.setValue('time', null, { shouldDirty: true });
                   }}
                 >
-                  <X size={18} color={colors.foreground} />
+                  <X size={17} color={colors['muted-foreground']} />
                 </Button>
               </>
             )}
@@ -374,6 +390,7 @@ function Editor({
           {picker && (
             <View>
               <DateTimePicker
+                accentColor={colors['primary-text']}
                 value={dateValue}
                 mode={picker}
                 themeVariant={dark ? 'dark' : 'light'}
@@ -387,7 +404,9 @@ function Editor({
                   else
                     form.setValue(
                       'time',
-                      `${String(value.getHours()).padStart(2, '0')}:${String(value.getMinutes()).padStart(2, '0')}`,
+                      String(value.getHours()).padStart(2, '0') +
+                        ':' +
+                        String(value.getMinutes()).padStart(2, '0'),
                       { shouldDirty: true },
                     );
                 }}
@@ -405,11 +424,6 @@ function Editor({
               )}
             </View>
           )}
-          {selectedDate && (
-            <Text className="text-xs text-muted-foreground">
-              Dates and times follow your web workspace: Asia/Kolkata.
-            </Text>
-          )}
           {form.formState.errors.time && (
             <InlineError message={form.formState.errors.time.message!} />
           )}
@@ -418,35 +432,37 @@ function Editor({
             name="notes"
             render={({ field }) => (
               <MarkdownEditor
-                label="Notes"
+                label="Description"
                 value={field.value}
                 onChange={field.onChange}
                 preview={preview}
                 setPreview={setPreview}
-                disabled={disabled}
+                disabled={busy}
               />
             )}
           />
           <TaskLinks title={form.watch('title')} notify={setFeedback} />
-          {feedback ? (
+          {!!feedback && (
             <Text
               accessibilityLiveRegion="polite"
               className="text-sm text-muted-foreground"
             >
               {feedback}
             </Text>
-          ) : null}
-          <View>
-            <Text className="text-sm text-muted-foreground">Parent task</Text>
+          )}
+          <View className="gap-2">
+            <Text className="text-xs font-medium text-muted-foreground">
+              Parent task
+            </Text>
             <Controller
               control={form.control}
               name="parentId"
               render={({ field }) => (
-                <Picker
-                  enabled={!disabled}
-                  accessibilityLabel="Parent task"
-                  selectedValue={field.value ?? ''}
-                  onValueChange={(value) => {
+                <SelectField
+                  label="Parent task"
+                  value={field.value ?? ''}
+                  disabled={disabled || !!existing?.subtasks.length}
+                  onChange={(value) => {
                     field.onChange(value || null);
                     const parent = workspace.tasks.find(
                       (task) => task.id === value,
@@ -456,25 +472,13 @@ function Editor({
                         shouldDirty: true,
                       });
                   }}
-                  style={{ color: colors.foreground }}
-                  dropdownIconColor={colors.foreground}
-                >
-                  <Picker.Item
-                    label="Top-level task"
-                    value=""
-                    color={colors.foreground}
-                  />
-                  {workspace.tasks
-                    .filter((task) => task.id !== existing?.id)
-                    .map((task) => (
-                      <Picker.Item
-                        key={task.id}
-                        label={task.title}
-                        value={task.id}
-                        color={colors.foreground}
-                      />
-                    ))}
-                </Picker>
+                  options={[
+                    { value: '', label: 'None' },
+                    ...workspace.tasks
+                      .filter((task) => task.id !== existing?.id)
+                      .map((task) => ({ value: task.id, label: task.title })),
+                  ]}
+                />
               )}
             />
           </View>
@@ -495,16 +499,17 @@ function Editor({
                     />
                   )}
                 />
-                <Text>Completed</Text>
+                <Text className="text-sm">Completed</Text>
               </View>
               {!existing.parentId && (
-                <View className="gap-2">
+                <View className="gap-1">
                   <View className="flex-row items-center justify-between">
-                    <Text className="font-medium text-sm text-muted-foreground">
+                    <Text className="font-medium text-xs text-muted-foreground">
                       Subtasks
                     </Text>
                     <Button
                       variant="ghost"
+                      size="sm"
                       disabled={disabled || form.formState.isDirty}
                       onPress={() =>
                         router.push({
@@ -513,15 +518,15 @@ function Editor({
                         })
                       }
                     >
-                      <Plus size={18} color={colors.foreground} />
+                      <Plus size={17} color={colors['muted-foreground']} />
                       <Text>Add</Text>
                     </Button>
                   </View>
                   {current?.subtasks.map((child) => (
-                    <View key={child.id} className="flex-row items-center">
+                    <View key={child.id} className="flex-row items-start">
                       <Checkbox
                         checked={child.done}
-                        accessibilityLabel={`Complete ${child.title}`}
+                        accessibilityLabel={'Complete ' + child.title}
                         disabled={disabled}
                         onCheckedChange={() =>
                           void workspace.commit((previous) =>
@@ -531,8 +536,8 @@ function Editor({
                       />
                       <Button
                         variant="ghost"
-                        className="min-w-0 flex-1 justify-start"
-                        disabled={busy}
+                        className="min-w-0 flex-1 justify-start px-0"
+                        disabled={busy || form.formState.isDirty}
                         onPress={() =>
                           router.push({
                             pathname: '/task/[id]',
@@ -540,45 +545,32 @@ function Editor({
                           })
                         }
                       >
-                        <Text>{child.title}</Text>
+                        <Text
+                          className={
+                            'text-sm text-left ' +
+                            (child.done
+                              ? 'line-through text-muted-foreground'
+                              : '')
+                          }
+                        >
+                          {child.title}
+                        </Text>
                       </Button>
                     </View>
                   ))}
                   {form.formState.isDirty && (
                     <Text className="text-xs text-muted-foreground">
-                      Save this draft before adding a subtask.
+                      Save your changes before opening or adding a subtask.
                     </Text>
                   )}
                 </View>
               )}
               <Attachments taskId={existing.id} />
-              <View className="flex-row flex-wrap gap-2">
-                <Button
-                  variant="secondary"
-                  disabled={disabled}
-                  onPress={() => void move(-1)}
-                >
-                  <Text>Move up</Text>
-                </Button>
-                <Button
-                  variant="secondary"
-                  disabled={disabled}
-                  onPress={() => void move(1)}
-                >
-                  <Text>Move down</Text>
-                </Button>
-                <Button variant="ghost" disabled={disabled} onPress={remove}>
-                  <Trash2 size={17} color={colors['destructive-foreground']} />
-                  <Text className="text-destructive-foreground">
-                    Delete task
-                  </Text>
-                </Button>
-              </View>
             </>
           )}
           {!existing && (
-            <Text className="text-sm text-muted-foreground">
-              Save your task to add subtasks and private attachments.
+            <Text className="text-xs text-muted-foreground">
+              Save to add subtasks and files.
             </Text>
           )}
           {error && (
@@ -588,22 +580,13 @@ function Editor({
             />
           )}
         </ScrollView>
-        <View className="flex-row gap-3 border-t border-border px-6 py-3">
-          <Button
-            variant="ghost"
-            className="flex-1"
-            onPress={() => router.back()}
-          >
-            <Text>Cancel</Text>
-          </Button>
-          <Button
-            className="flex-1"
-            disabled={disabled}
-            onPress={() => void form.handleSubmit(save)()}
-          >
-            <Text>{busy ? 'Saving…' : 'Save task'}</Text>
-          </Button>
-        </View>
+        <EditorFooter
+          onCancel={cancel}
+          onSave={() => void form.handleSubmit(save)()}
+          busy={busy}
+          disabled={disabled}
+          label={existing ? 'Save changes' : 'Create task'}
+        />
       </SafeAreaView>
     </EditorContainer>
   );

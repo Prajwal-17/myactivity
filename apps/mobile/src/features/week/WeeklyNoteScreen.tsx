@@ -1,11 +1,12 @@
 import { EditorContainer } from '@/components/EditorContainer';
 import { useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView } from '@/components/ui/safe-area';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { usePreventRemove } from 'expo-router/react-navigation';
-import { Alert } from '@/lib/alert';
-import { useNavigation } from 'expo-router';
+import { useDraftGuard } from '@/lib/use-draft-guard';
+import { EditorFooter } from '@/components/EditorFooter';
+import { Eye, Pencil } from 'lucide-react-native';
+import { useTheme } from '@/providers/ThemeProvider';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { resourceQueries } from '@todo/api-client';
 import type { WeeklyNote } from '@todo/domain';
@@ -27,7 +28,7 @@ export function WeeklyNoteScreen() {
   const { api, user } = useAuth();
   const workspace = useWorkspace();
   const client = useQueryClient();
-  const navigation = useNavigation();
+  const { colors } = useTheme();
   const valid =
     /^\d{4}-\d{2}-\d{2}$/.test(weekStart) &&
     startOfWeek(weekStart) === weekStart;
@@ -43,24 +44,11 @@ export function WeeklyNoteScreen() {
       const text = query.data.weeklyNote[field];
       saved.current = text;
       setDraft(text);
+      setPreview(!!text.trim());
     }
   }, [query.data, draft, field]);
   const dirty = draft !== null && draft !== saved.current;
-  usePreventRemove(dirty && !busy, ({ data }) => {
-    if (busy) return;
-    Alert.alert(
-      'Discard unsaved notes?',
-      'Your saved weekly note will stay unchanged.',
-      [
-        { text: 'Keep editing', style: 'cancel' },
-        {
-          text: 'Discard',
-          style: 'destructive',
-          onPress: () => navigation.dispatch(data.action),
-        },
-      ],
-    );
-  });
+  const { cancel } = useDraftGuard(dirty, busy);
   async function save() {
     const parsed = weeklyNotePatchSchema.safeParse({ [field]: draft });
     if (!parsed.success) {
@@ -114,37 +102,90 @@ export function WeeklyNoteScreen() {
       >
         <Stack.Screen
           options={{
-            title: `${field === 'plan' ? 'Plan' : 'Review'} · Week ${weekNumber(weekStart)}`,
+            title:
+              (field === 'plan' ? 'Weekly plan' : 'Weekly review') +
+              ' · Week ' +
+              weekNumber(weekStart),
+            headerTitleStyle: { fontFamily: 'Geist_500Medium', fontSize: 15 },
+            headerRight: () => (
+              <View className="flex-row">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  accessibilityLabel="Edit note"
+                  accessibilityState={{ selected: !preview }}
+                  onPress={() => setPreview(false)}
+                >
+                  <Pencil
+                    size={18}
+                    color={
+                      preview ? colors['muted-foreground'] : colors.foreground
+                    }
+                  />
+                </Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  accessibilityLabel="Preview note"
+                  accessibilityState={{ selected: preview }}
+                  onPress={() => setPreview(true)}
+                >
+                  <Eye
+                    size={18}
+                    color={
+                      preview ? colors.foreground : colors['muted-foreground']
+                    }
+                  />
+                </Button>
+              </View>
+            ),
           }}
         />
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: 24 }}
+          keyboardDismissMode="on-drag"
+          contentContainerStyle={{
+            flexGrow: 1,
+            paddingHorizontal: 20,
+            paddingTop: 16,
+            paddingBottom: 24,
+          }}
         >
+          {!workspace.online && (
+            <Text className="mb-3 text-sm text-muted-foreground">
+              You’re offline. Reconnect to save these notes.
+            </Text>
+          )}
+          {query.error && (
+            <InlineError
+              message="Could not refresh. Your draft is still here."
+              retry={() => void query.refetch()}
+            />
+          )}
           <MarkdownEditor
             label={field === 'plan' ? 'Weekly plan' : 'Weekly review'}
             value={draft}
             onChange={setDraft}
             preview={preview}
             setPreview={setPreview}
-            disabled={busy || !workspace.online}
+            disabled={busy}
+            showHeader={false}
+            fill
+            placeholder={
+              field === 'plan'
+                ? 'What matters most this week?'
+                : 'What went well? What will you carry into next week?'
+            }
           />
           {error && <InlineError message={error} retry={() => void save()} />}
         </ScrollView>
-        <View className="flex-row items-center justify-between border-t border-border px-6 py-3">
-          <Text
-            className="text-sm text-muted-foreground"
-            accessibilityLiveRegion="polite"
-          >
-            {busy ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}
-          </Text>
-          <Button
-            disabled={busy || !workspace.online || !dirty}
-            onPress={() => void save()}
-          >
-            <Text>Save {field}</Text>
-          </Button>
-        </View>
+        <EditorFooter
+          onCancel={cancel}
+          onSave={() => void save()}
+          busy={busy}
+          disabled={busy || !workspace.online || !dirty}
+          status={busy ? undefined : dirty ? 'Unsaved' : 'Saved'}
+        />
       </SafeAreaView>
     </EditorContainer>
   );

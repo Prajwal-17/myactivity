@@ -5,6 +5,7 @@ type Props = {
   value: Date;
   mode?: 'date' | 'time';
   themeVariant?: 'dark' | 'light';
+  accentColor?: string;
   onValueChange?: (event: DateTimePickerChangeEvent, value: Date) => void;
   onDismiss?: () => void;
 };

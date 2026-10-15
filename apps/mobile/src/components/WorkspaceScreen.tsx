@@ -1,11 +1,11 @@
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { useRouter } from 'expo-router';
-import { Plus, UserRound } from 'lucide-react-native';
+import { Platform, View } from 'react-native';
+import { Stack, useRouter } from 'expo-router';
+import { Plus } from 'lucide-react-native';
 import { useWorkspace } from '@/providers/WorkspaceProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { useTheme } from '@/providers/ThemeProvider';
+import { SafeAreaView } from './ui/safe-area';
 import { Text } from './ui/text';
 import { Button } from './ui/button';
 import { InlineError, Status } from './ui/feedback';
@@ -17,7 +17,6 @@ export function WorkspaceScreen({
   date,
   projectId,
   capture = true,
-  topInset = true,
 }: {
   title: string;
   children: ReactNode;
@@ -25,76 +24,100 @@ export function WorkspaceScreen({
   date?: string;
   projectId?: string;
   capture?: boolean;
-  topInset?: boolean;
 }) {
   const workspace = useWorkspace();
   const auth = useAuth();
   const router = useRouter();
   const { colors } = useTheme();
+  const add = () =>
+    router.push({
+      pathname: '/task/[id]',
+      params: {
+        id: 'new',
+        ...(date ? { date } : {}),
+        ...(projectId ? { projectId } : {}),
+      },
+    });
+  const header = (
+    <Stack.Screen
+      options={{
+        title,
+        headerTitleStyle: { fontFamily: 'Geist_600SemiBold', fontSize: 24 },
+        headerRight: () => (
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            {actions}
+            {capture && Platform.OS === 'ios' && (
+              <Button
+                variant="ghost"
+                size="icon"
+                accessibilityLabel="Add task"
+                onPress={add}
+                disabled={!workspace.online}
+              >
+                <Plus size={23} color={colors['primary-text']} />
+              </Button>
+            )}
+          </View>
+        ),
+      }}
+    />
+  );
   if (!workspace.ready)
     return (
-      <SafeAreaView edges={['top']} className="flex-1 bg-background">
+      <>
+        {header}
         <Status
           title={
             workspace.error
               ? 'Could not load your workspace'
               : workspace.online
-                ? 'Loading your workspace'
-                : 'You’re disconnected'
+                ? 'Loading your tasks'
+                : 'You’re offline'
           }
           message={
-            workspace.error ??
-            (!workspace.online
-              ? 'Reconnect to load your tasks. No task data is stored on this device between launches.'
-              : undefined)
+            workspace.error
+              ? 'Check your connection and try again.'
+              : !workspace.online
+                ? 'Connect to load your workspace.'
+                : undefined
           }
           busy={workspace.loading && workspace.online}
-          retry={() => void workspace.refresh()}
+          retry={
+            workspace.error || !workspace.online
+              ? () => void workspace.refresh()
+              : undefined
+          }
         />
-      </SafeAreaView>
+      </>
     );
   return (
     <SafeAreaView
-      edges={topInset ? ['top', 'left', 'right'] : ['left', 'right']}
-      className="flex-1 bg-background"
+      edges={['left', 'right']}
+      style={{ flex: 1, backgroundColor: colors.background }}
     >
-      <View className="flex-row items-center justify-between gap-3 px-5 pb-2 pt-3">
-        <Text
-          className="min-w-0 flex-1 font-semibold text-[25px] tracking-[-0.5px]"
-          role="heading"
-        >
-          {title}
-        </Text>
-        <Button
-          variant="ghost"
-          size="icon"
-          accessibilityLabel="Open profile"
-          onPress={() => router.push('/profile')}
-        >
-          <UserRound size={21} color={colors.foreground} />
-        </Button>
-      </View>
-      {actions && <View className="px-4 pb-3">{actions}</View>}
+      {header}
       {!workspace.online && (
         <View
-          className="bg-secondary px-5 py-3"
+          className="border-b border-border px-5 py-3"
           accessibilityLiveRegion="polite"
         >
-          <Text className="text-sm">
-            Disconnected. Loaded tasks remain readable. Reconnect to save
-            changes or load files.
+          <Text className="text-sm text-muted-foreground">
+            You’re offline. Your loaded tasks are still here. Reconnect to save.
           </Text>
         </View>
       )}
       {auth.error && (
         <View className="px-5">
-          <InlineError message={auth.error} retry={() => void auth.restore()} />
+          <InlineError
+            message="Could not refresh your session."
+            retry={() => void auth.restore()}
+          />
         </View>
       )}
       {workspace.error && (
         <View className="px-5">
           <InlineError
-            message={workspace.error}
+            message="Could not refresh. Showing your loaded tasks."
             retry={() => void workspace.refresh()}
           />
         </View>
@@ -102,42 +125,33 @@ export function WorkspaceScreen({
       {workspace.failures.map((failure) => (
         <View className="px-5" key={failure.id}>
           <InlineError
-            message={failure.message + ' Your other changes were kept.'}
+            message={failure.message}
             retry={() => void workspace.retry(failure)}
           />
         </View>
       ))}
-      <View className="min-h-0 flex-1">{children}</View>
+      <View style={{ flex: 1, minHeight: 0 }}>{children}</View>
       {workspace.pending > 0 && (
         <View
-          className="absolute bottom-4 left-5 rounded-xl bg-secondary px-4 py-3"
+          pointerEvents="none"
+          className="absolute bottom-4 left-5 rounded-lg border border-border bg-popover px-3 py-2"
           accessibilityLiveRegion="polite"
         >
-          <Text className="text-sm">
-            Saving{' '}
-            {workspace.pending > 1
-              ? `${workspace.pending} changes…`
-              : 'change…'}
-          </Text>
+          <Text className="text-xs text-muted-foreground">Saving…</Text>
         </View>
       )}
-      {capture && (
+      {capture && Platform.OS !== 'ios' && (
         <Button
-          className="absolute bottom-5 right-5 size-14 rounded-full"
-          disabled={!workspace.online}
           accessibilityLabel="Add task"
-          onPress={() =>
-            router.push({
-              pathname: '/task/[id]',
-              params: {
-                id: 'new',
-                ...(date ? { date } : {}),
-                ...(projectId ? { projectId } : {}),
-              },
-            })
-          }
+          disabled={!workspace.online}
+          onPress={add}
+          className="absolute bottom-4 right-4 size-14 rounded-full"
         >
-          <Plus size={25} color={colors['primary-foreground']} />
+          <Plus
+            size={25}
+            color={colors['primary-foreground']}
+            strokeWidth={1.8}
+          />
         </Button>
       )}
     </SafeAreaView>

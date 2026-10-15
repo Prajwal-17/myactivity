@@ -15,7 +15,7 @@ export function TaskTitle({
 }) {
   return (
     <Text
-      className={`text-base leading-6 ${done ? 'text-muted-foreground line-through' : ''}`}
+      className={`text-[15px] leading-[22px] ${done ? 'text-muted-foreground line-through' : ''}`}
     >
       {taskTitleParts(title).map((part, index) =>
         part.url ? (

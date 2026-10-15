@@ -13,6 +13,7 @@ import * as Linking from 'expo-linking';
 import { ApiError, createApiClient, type ApiClient } from '@todo/api-client';
 import type { User } from '@todo/domain';
 import { backend } from '@/lib/config';
+import { sessionDeadline } from '@/lib/session-deadline';
 import { authClient } from '@/lib/auth';
 import { nativeAuthStore, nativeSessionHeaders } from '@/lib/native-session';
 import {
@@ -155,17 +156,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     try {
-      // Native uses its persisted signed token; web uses browser cookies.
-      const result = await authClient.getSession({
-        query: { disableCookieCache: true },
+      const user = await sessionDeadline(async (signal) => {
+        const result = await authClient.getSession({
+          query: { disableCookieCache: true },
+          fetchOptions: { signal },
+        });
+        if (result.error)
+          throw new ApiError(
+            result.error.status,
+            result.error.message ?? 'Could not restore your session.',
+          );
+        if (!result.data?.user) throw new ApiError(401, 'Please sign in.');
+        return (await sessionApi.session(signal)).user;
       });
-      if (result.error)
-        throw new ApiError(
-          result.error.status,
-          result.error.message ?? 'Could not restore your session.',
-        );
-      if (!result.data?.user) throw new ApiError(401, 'Please sign in.');
-      const { user } = await sessionApi.session();
       if (current === epoch.current) {
         if (account.current !== user.id) generation.current++;
         account.current = user.id;

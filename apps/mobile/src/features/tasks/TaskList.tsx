@@ -32,12 +32,16 @@ export function TaskList({
   hideCompleted = false,
   hideDate = false,
   onUndo,
+  emptyTitle = 'No tasks yet',
+  emptyMessage = 'Use Add task to capture something for later.',
 }: {
   tasks: Task[];
   grouped?: boolean;
   hideCompleted?: boolean;
   hideDate?: boolean;
   onUndo?: (action: () => void) => void;
+  emptyTitle?: string;
+  emptyMessage?: string;
 }) {
   const workspace = useWorkspace();
   const { colors } = useTheme();
@@ -87,11 +91,13 @@ export function TaskList({
   }
   return (
     <DraggableFlatList
+      containerStyle={{ flex: 1 }}
+      style={{ flex: 1 }}
       data={rows}
       keyExtractor={(task) => task.id}
       renderItem={render}
       activationDistance={10}
-      contentContainerStyle={{ paddingBottom: 100 }}
+      contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 96 }}
       onDragBegin={() => {
         void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(
           () => {},
@@ -120,9 +126,13 @@ export function TaskList({
       }}
       ListEmptyComponent={
         <View className="gap-2 px-4 py-10">
-          <Text className="font-medium text-lg">Room for what’s next.</Text>
+          <Text className="font-medium">
+            {hideCompleted && tasks.length ? 'All caught up' : emptyTitle}
+          </Text>
           <Text className="text-muted-foreground">
-            Use the add button to capture a task.
+            {hideCompleted && tasks.length
+              ? 'Completed tasks are hidden. Change page options to show them.'
+              : emptyMessage}
           </Text>
         </View>
       }

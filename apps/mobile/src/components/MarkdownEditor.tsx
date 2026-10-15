@@ -16,6 +16,9 @@ export function MarkdownEditor({
   setPreview,
   label,
   disabled = false,
+  showHeader = true,
+  fill = false,
+  placeholder = 'Add a description…',
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -23,6 +26,9 @@ export function MarkdownEditor({
   setPreview: (value: boolean) => void;
   label: string;
   disabled?: boolean;
+  showHeader?: boolean;
+  fill?: boolean;
+  placeholder?: string;
 }) {
   const { colors } = useTheme();
   const style = {
@@ -62,24 +68,26 @@ export function MarkdownEditor({
     </Markdown>
   );
   return (
-    <View className="gap-2">
-      <View className="flex-row items-center justify-between">
-        <Text className="font-medium text-sm text-muted-foreground">
-          {label}
-        </Text>
-        <Button
-          variant="ghost"
-          size="icon"
-          accessibilityLabel={preview ? `Edit ${label}` : `Preview ${label}`}
-          onPress={() => setPreview(!preview)}
-        >
-          {preview ? (
-            <Pencil size={18} color={colors.foreground} />
-          ) : (
-            <Eye size={18} color={colors.foreground} />
-          )}
-        </Button>
-      </View>
+    <View className={fill ? 'min-h-0 flex-1 gap-2' : 'gap-2'}>
+      {showHeader && (
+        <View className="flex-row items-center justify-between">
+          <Text className="font-medium text-sm text-muted-foreground">
+            {label}
+          </Text>
+          <Button
+            variant="ghost"
+            size="icon"
+            accessibilityLabel={preview ? `Edit ${label}` : `Preview ${label}`}
+            onPress={() => setPreview(!preview)}
+          >
+            {preview ? (
+              <Pencil size={18} color={colors.foreground} />
+            ) : (
+              <Eye size={18} color={colors.foreground} />
+            )}
+          </Button>
+        </View>
+      )}
       {preview ? (
         <View>
           {value ? (
@@ -108,12 +116,16 @@ export function MarkdownEditor({
         <Input
           multiline
           textAlignVertical="top"
-          className="min-h-48 border-0 bg-transparent px-0 py-2 text-base leading-6"
+          className={
+            fill
+              ? 'min-h-64 flex-1 border-0 bg-transparent px-0 py-2 text-base leading-6'
+              : 'min-h-24 border-0 bg-transparent px-0 py-2 text-base leading-6'
+          }
           value={value}
           onChangeText={onChange}
           editable={!disabled}
           accessibilityLabel={label}
-          placeholder="Write in Markdown…"
+          placeholder={placeholder}
           maxLength={10000}
           scrollEnabled={false}
         />

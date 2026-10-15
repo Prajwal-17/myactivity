@@ -1,2 +1,4 @@
-import { ProfileScreen } from '@/features/profile/ProfileScreen';
-export default ProfileScreen;
+import { Redirect } from 'expo-router';
+export default function ProfileRedirect() {
+  return <Redirect href="/(tabs)/profile" />;
+}

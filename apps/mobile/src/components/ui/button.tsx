@@ -50,7 +50,7 @@ const buttonVariants = cva(
       },
       size: {
         default: cn(
-          'min-h-12 px-4 py-3',
+          'min-h-12 px-4 py-2.5',
           Platform.select({ web: 'has-[>svg]:px-3' }),
         ),
         sm: cn(

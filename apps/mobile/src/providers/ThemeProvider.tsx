@@ -5,50 +5,67 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { Uniwind } from 'uniwind';
+import { Uniwind, useUniwind } from 'uniwind';
+import * as SystemUI from 'expo-system-ui';
 import { dark, light } from '@todo/design-tokens';
 
 type Preference = 'system' | 'light' | 'dark';
 const ThemeContext = createContext({
   colors: light as Record<keyof typeof light, string>,
   dark: false,
+  ready: false,
   preference: 'system' as Preference,
   setPreference: (_value: Preference) => {},
 });
 export const useTheme = () => useContext(ThemeContext);
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const system = useColorScheme();
+  const { theme } = useUniwind();
   const [preference, set] = useState<Preference>('system');
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
+    let active = true;
     void AsyncStorage.getItem('todo.theme')
       .then((value) => {
-        if (value === 'light' || value === 'dark') set(value);
+        if (!active) return;
+        const next = value === 'light' || value === 'dark' ? value : 'system';
+        Appearance.setColorScheme(next === 'system' ? 'unspecified' : next);
+        Uniwind.setTheme(next);
+        set(next);
       })
       .catch(() => {})
-      .finally(() => setLoaded(true));
+      .finally(() => {
+        if (active) setLoaded(true);
+      });
+    return () => {
+      active = false;
+    };
   }, []);
-  const isDark =
-    preference === 'dark' || (preference === 'system' && system === 'dark');
+  const isDark = theme === 'dark';
+  const colors = isDark ? dark : light;
   useEffect(() => {
-    Uniwind.setTheme(preference);
-  }, [preference]);
+    void SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
+  }, [colors.background]);
   function setPreference(value: Preference) {
+    Appearance.setColorScheme(value === 'system' ? 'unspecified' : value);
+    Uniwind.setTheme(value);
     set(value);
     void AsyncStorage.setItem('todo.theme', value).catch(() => {});
   }
   return (
     <ThemeContext.Provider
       value={{
-        colors: isDark ? dark : light,
+        colors,
         dark: isDark,
+        ready: loaded,
         preference,
         setPreference,
       }}
     >
-      {loaded ? children : null}
+      <View style={{ flex: 1, backgroundColor: colors.background }}>
+        {loaded ? children : null}
+      </View>
     </ThemeContext.Provider>
   );
 }

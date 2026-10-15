@@ -148,9 +148,11 @@ export function Attachments({ taskId }: { taskId: string }) {
           <Text>Add file</Text>
         </Button>
       </View>
-      {query.isPending && (
+      {query.data === undefined && !query.error && (
         <Text className="text-sm text-muted-foreground">
-          Loading attachments…
+          {workspace.online
+            ? 'Loading attachments…'
+            : 'Reconnect to load files.'}
         </Text>
       )}
       {query.error && (

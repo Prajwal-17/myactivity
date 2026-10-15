@@ -15,6 +15,7 @@ import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { NavigationBar } from 'expo-navigation-bar';
 import { useReducedMotion } from 'react-native-reanimated';
 import { ThemeProvider, useTheme } from '@/providers/ThemeProvider';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
@@ -28,9 +29,6 @@ export default function RootLayout() {
     Geist_500Medium: require('@expo-google-fonts/geist/500Medium/Geist_500Medium.ttf'),
     Geist_600SemiBold: require('@expo-google-fonts/geist/600SemiBold/Geist_600SemiBold.ttf'),
   });
-  useEffect(() => {
-    if (fonts || error) void SplashScreen.hideAsync();
-  }, [fonts, error]);
   if (!fonts && !error) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
@@ -58,6 +56,9 @@ function Navigation() {
       router.replace('/(tabs)/week');
   }, [auth.status, segments, router]);
   const navigationTheme = dark ? DarkTheme : DefaultTheme;
+  useEffect(() => {
+    void SplashScreen.hideAsync();
+  }, []);
   return (
     <NavigationThemeProvider
       value={{
@@ -73,6 +74,9 @@ function Navigation() {
       }}
     >
       <StatusBar style={dark ? 'light' : 'dark'} />
+      {Platform.OS === 'android' && (
+        <NavigationBar style={dark ? 'light' : 'dark'} />
+      )}
       <WorkspaceBoundary>
         <Stack
           screenOptions={{
@@ -80,6 +84,7 @@ function Navigation() {
             headerTintColor: colors.foreground,
             headerTitleStyle: { fontFamily: 'Geist_600SemiBold' },
             headerBackButtonMenuEnabled: false,
+            headerShadowVisible: false,
             contentStyle: { backgroundColor: colors.background },
             animation: reduced ? 'fade' : 'default',
           }}
@@ -95,26 +100,31 @@ function Navigation() {
               name="task/[id]"
               options={{
                 title: 'Task',
-                // Android form-sheet gestures can dismiss natively before
-                // usePreventRemove has a chance to preserve an unsaved draft.
+                // A full-height editor keeps IME layout and draft guards in
+                // the normal stack lifecycle; native form-sheet dismissal
+                // can race usePreventRemove on Android.
                 ...Platform.select({
-                  android: { presentation: 'modal' as const },
-                  default: {
-                    presentation: 'formSheet' as const,
-                    sheetAllowedDetents: [0.85, 1],
-                    sheetGrabberVisible: true,
-                  },
+                  android: { presentation: 'card' as const },
+                  default: { presentation: 'fullScreenModal' as const },
                 }),
               }}
             />
             <Stack.Screen name="project/[id]" options={{ title: 'Project' }} />
             <Stack.Screen
               name="project/edit"
-              options={{ title: 'Edit project', presentation: 'modal' }}
+              options={{
+                title: 'Edit project',
+                presentation:
+                  Platform.OS === 'ios' ? 'fullScreenModal' : 'card',
+              }}
             />
             <Stack.Screen
               name="week/[weekStart]"
-              options={{ title: 'Weekly notes', presentation: 'modal' }}
+              options={{
+                title: 'Weekly notes',
+                presentation:
+                  Platform.OS === 'ios' ? 'fullScreenModal' : 'card',
+              }}
             />
             <Stack.Screen name="profile" options={{ title: 'Profile' }} />
           </Stack.Protected>

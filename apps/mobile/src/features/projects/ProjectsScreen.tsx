@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { FlatList, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { ChevronRight, Plus } from 'lucide-react-native';
+import { Archive, ChevronRight, Hash, Plus } from 'lucide-react-native';
 import { WorkspaceScreen } from '@/components/WorkspaceScreen';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
@@ -15,40 +15,41 @@ export function ProjectsScreen() {
   const [archived, setArchived] = useState(false);
   return (
     <WorkspaceScreen
-      title="Projects"
+      title={archived ? 'Archived projects' : 'Projects'}
       capture={false}
       actions={
-        <View className="flex-row flex-wrap items-center justify-between gap-2">
-          <Button
-            variant="ghost"
-            onPress={() => setArchived(!archived)}
-            accessibilityState={{ selected: archived }}
-          >
-            <Text>{archived ? 'Show active' : 'Show archived'}</Text>
-          </Button>
-          <Button
-            variant="secondary"
-            disabled={!workspace.online}
-            onPress={() => router.push('/project/edit')}
-          >
-            <Plus size={18} color={colors.foreground} />
-            <Text>New project</Text>
-          </Button>
-        </View>
+        <Button
+          variant="ghost"
+          size="icon"
+          disabled={!workspace.online}
+          accessibilityLabel="Add project"
+          onPress={() => router.push('/project/edit')}
+        >
+          <Plus size={22} color={colors['primary-text']} />
+        </Button>
       }
     >
       <FlatList
+        style={{ flex: 1 }}
         data={workspace.projects.filter(
           (project) => !!project.archived === archived,
         )}
         keyExtractor={(project) => project.id}
-        contentContainerStyle={{ paddingHorizontal: 16, paddingBottom: 24 }}
+        contentContainerStyle={{
+          paddingHorizontal: 16,
+          paddingTop: 12,
+          paddingBottom: 28,
+        }}
         refreshing={workspace.loading}
         onRefresh={() => void workspace.refresh()}
         renderItem={({ item }) => (
-          <Button
-            variant="ghost"
-            className="min-h-16 flex-row justify-between gap-3 px-3"
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={'Open project ' + item.name}
+            className="min-h-14 flex-row items-center gap-3 rounded-lg px-2 py-3"
+            style={({ pressed }) => ({
+              backgroundColor: pressed ? colors.accent : 'transparent',
+            })}
             onPress={() =>
               router.push({
                 pathname: '/project/[id]',
@@ -56,26 +57,52 @@ export function ProjectsScreen() {
               })
             }
           >
-            <Text
-              className="min-w-0 flex-1"
-              style={{ color: colors[`project-${item.color}`] }}
-            >
-              # {item.name}
+            <Hash
+              size={18}
+              color={colors[('project-' + item.color) as keyof typeof colors]}
+              strokeWidth={1.6}
+            />
+            <Text className="min-w-0 flex-1 text-base">{item.name}</Text>
+            <Text className="text-xs text-muted-foreground">
+              {workspace.tasks.filter(
+                (task) => task.projectId === item.id && !task.done,
+              ).length || ''}
             </Text>
-            <ChevronRight size={19} color={colors['muted-foreground']} />
-          </Button>
+            <ChevronRight size={16} color={colors['muted-foreground']} />
+          </Pressable>
         )}
         ListEmptyComponent={
-          <View className="gap-2 px-4 py-10">
-            <Text className="font-medium text-lg">
-              {archived ? 'No archived projects.' : 'Make space for a project.'}
+          <View className="gap-2 px-2 py-8">
+            <Text className="font-medium">
+              {archived ? 'No archived projects' : 'Create your first project'}
             </Text>
-            <Text className="text-muted-foreground">
+            <Text className="text-sm text-muted-foreground">
               {archived
-                ? 'Archived projects stay available here.'
-                : 'Group related tasks and keep their context together.'}
+                ? 'Projects you archive will appear here.'
+                : 'Group related tasks and keep them together.'}
             </Text>
+            {!archived && (
+              <Button
+                className="mt-2 self-start"
+                disabled={!workspace.online}
+                onPress={() => router.push('/project/edit')}
+              >
+                <Text>Add project</Text>
+              </Button>
+            )}
           </View>
+        }
+        ListFooterComponent={
+          <Button
+            variant="ghost"
+            className="mt-6 justify-start gap-3 border-t border-border px-2"
+            onPress={() => setArchived(!archived)}
+          >
+            <Archive size={17} color={colors['muted-foreground']} />
+            <Text className="text-sm text-muted-foreground">
+              {archived ? 'Back to active projects' : 'Archived projects'}
+            </Text>
+          </Button>
         }
       />
     </WorkspaceScreen>

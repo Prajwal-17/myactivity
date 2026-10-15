@@ -1,5 +1,12 @@
-import { Modal, View, useWindowDimensions } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import {
+  ActivityIndicator,
+  Modal,
+  View,
+  useWindowDimensions,
+} from 'react-native';
+import { useState } from 'react';
+import { InlineError } from '@/components/ui/feedback';
+import { SafeAreaView } from '@/components/ui/safe-area';
 import {
   Gesture,
   GestureDetector,
@@ -33,6 +40,9 @@ export function ImageViewer({
   const { colors } = useTheme();
   const { width, height } = useWindowDimensions();
   const reduced = useReducedMotion();
+  const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const pinch = Gesture.Pinch()
     .onStart(() => {
       previousScale.set(scale.get());
@@ -76,6 +86,9 @@ export function ImageViewer({
   }
   return (
     <Modal
+      statusBarTranslucent
+      navigationBarTranslucent
+      supportedOrientations={['portrait', 'landscape']}
       animationType={reduced ? 'none' : 'fade'}
       onRequestClose={close}
       visible
@@ -83,7 +96,9 @@ export function ImageViewer({
       <GestureHandlerRootView style={{ flex: 1 }}>
         <SafeAreaView className="flex-1 bg-background">
           <View className="flex-row items-center px-4">
-            <Text className="min-w-0 flex-1 font-medium">{name}</Text>
+            <Text className="min-w-0 flex-1 font-medium" numberOfLines={2}>
+              {name}
+            </Text>
             <Button
               size="icon"
               variant="ghost"
@@ -96,12 +111,41 @@ export function ImageViewer({
           <View className="min-h-0 flex-1 overflow-hidden">
             <GestureDetector gesture={Gesture.Simultaneous(pinch, pan)}>
               <Animated.Image
+                key={attempt}
                 source={{ uri }}
+                onLoad={() => setLoaded(true)}
+                onError={() => {
+                  setLoaded(true);
+                  setFailed(true);
+                }}
                 style={[{ width: '100%', height: '100%' }, style]}
                 resizeMode="contain"
                 accessibilityLabel={name}
               />
             </GestureDetector>
+            {!loaded && (
+              <ActivityIndicator
+                style={{
+                  position: 'absolute',
+                  alignSelf: 'center',
+                  top: '50%',
+                }}
+                color={colors['primary-text']}
+                accessibilityLabel="Loading image"
+              />
+            )}
+            {failed && (
+              <View className="absolute inset-5 justify-center">
+                <InlineError
+                  message="This image could not be opened."
+                  retry={() => {
+                    setFailed(false);
+                    setLoaded(false);
+                    setAttempt((value) => value + 1);
+                  }}
+                />
+              </View>
+            )}
           </View>
           <View className="flex-row justify-center gap-3 p-4">
             <Button
