@@ -2,7 +2,8 @@ import { saveProject } from './project-actions';
 import { EditorContainer } from '@/components/EditorContainer';
 import { useEffect, useRef, useState } from 'react';
 import { usePreventRemove } from 'expo-router/react-navigation';
-import { Alert, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Stack,

@@ -1,6 +1,7 @@
 import { EditorContainer } from '@/components/EditorContainer';
 import { useEffect, useRef, useState } from 'react';
-import { Alert, ScrollView, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
+import { Alert } from '@/lib/alert';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Stack,
@@ -13,7 +14,7 @@ import { Controller, useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Picker } from '@react-native-picker/picker';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimePicker from '@/components/DateTimePicker';
 import * as Crypto from 'expo-crypto';
 import { CalendarDays, Clock3, Plus, Trash2, X } from 'lucide-react-native';
 import { taskWriteSchema, type Task } from '@todo/domain';
@@ -376,9 +377,9 @@ function Editor({
                 value={dateValue}
                 mode={picker}
                 themeVariant={dark ? 'dark' : 'light'}
-                onChange={(event, value) => {
+                onDismiss={() => setPicker(null)}
+                onValueChange={(_event, value) => {
                   setPicker(null);
-                  if (event.type === 'dismissed' || !value) return;
                   if (picker === 'date')
                     form.setValue('date', calendarDayKey(value), {
                       shouldDirty: true,

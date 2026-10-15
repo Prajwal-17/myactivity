@@ -4,9 +4,56 @@
 
 Install dependencies at the repository root with Node 24 and pnpm 12.4.1. Copy `apps/mobile/.env.example` to `apps/mobile/.env` and set `EXPO_PUBLIC_API_URL` to an HTTPS origin serving this repository's authenticated backend. Do not include `/api`. This value is public and bundled into the app; never put OAuth secrets in an `EXPO_PUBLIC_` variable.
 
-Deploy the Expo-enabled Better Auth backend first. It preserves Google authentication, the verified account allowlist, database session expiry, request origin checks, and per-user authorization on tasks, projects, notes, and attachments. Only the explicit `prajwal-todo://` scheme is added to production trusted origins. Keep the existing Google web OAuth client and backend callback URL; a separate Google native client is not needed for this browser-based flow.
+Start or deploy the updated Better Auth backend first. It preserves Google authentication, the verified account allowlist, database session expiry, request origin checks, and per-user authorization on tasks, projects, notes, and attachments. Production app returns use the fixed `prajwal-todo://auth-callback` address. Keep the existing Google web OAuth client and backend callback URL; a separate Google native client is not needed for this browser-based flow.
 
-Run `pnpm ios` on macOS or `pnpm android` with the Android SDK to create a development build, then `pnpm dev:mobile`. Use a development build or an EAS preview for OAuth; Expo Go does not own this app's custom callback scheme. Devices must reach the HTTPS backend. The web-only loopback development session does not authenticate a phone. Production account credentials are not included in the repository.
+For Expo Go, run `pnpm dev:go` and scan its QR code on the same Wi-Fi. No native build is needed for the browser-based Google flow. Installed development builds remain available with `pnpm android` / `pnpm ios`, followed by `pnpm dev:mobile`. Devices must reach the HTTPS backend. The web-only loopback development session does not authenticate a phone. Production account credentials are not included in the repository.
+
+### Local development with the existing tunnel
+
+The setup follows the same separation as Voxtype: a local Metro server and a backend exposed through the existing named Cloudflare tunnel. Expo Go uses its current project link for the final app handoff; installed builds use their registered scheme.
+
+- Web and backend: `http://localhost:3000` (`pnpm dev`).
+- Public web, API, and authentication: `https://todo-dev-tunnel.prajwal.sh`.
+- Mobile API origin: `EXPO_PUBLIC_API_URL=https://todo-dev-tunnel.prajwal.sh` in `apps/mobile/.env`.
+- Backend auth origin: `BETTER_AUTH_URL=https://todo-dev-tunnel.prajwal.sh` in `apps/web/.dev.vars`.
+- Local Metro: port 8081 (`pnpm dev:go` for Expo Go, `pnpm dev:mobile` for an installed development client).
+- Google OAuth authorized redirect: `https://todo-dev-tunnel.prajwal.sh/api/auth/callback/google`.
+- Installed app return: `prajwal-todo://auth-callback`.
+- Expo Go return: the current Metro project link, e.g. `exp://<computer-IP>:8081/--/auth-callback`. This is the final app handoff, not the Google Console redirect.
+
+The ToDo entry in `~/.cloudflared/config.yml` points every path to the backend. Preserve the other hostnames and the final catch-all:
+
+```yaml
+- hostname: todo-dev-tunnel.prajwal.sh
+  service: http://localhost:3000
+```
+
+Run from the repository root:
+
+```sh
+pnpm db:local   # First setup: apply local backend migrations.
+pnpm dev        # Start web + backend on port 3000.
+# Separate terminal: start the existing named tunnel.
+cloudflared tunnel --config ~/.cloudflared/config.yml run 2b80c704-55a2-43ae-8f6a-f7b66e56533f
+# Expo Go, no native build:
+pnpm dev:go
+# Alternatively, with the Android SDK and a USB debugging device available:
+pnpm android    # Build/install the ToDo development app and start Metro.
+# For subsequent sessions with the development app already installed:
+pnpm dev:mobile
+```
+
+Metro stays local. Use the same Wi-Fi, or connect the phone over USB and run `adb reverse tcp:8081 tcp:8081`. Open the QR code in Expo Go when using `pnpm dev:go`; open the installed **ToDo** app for `pnpm dev:mobile`. Google always returns to the existing HTTPS tunnel callback. Like Voxtype, the browser then visits `/api/mobile-auth/callback`, which sends a two-minute, single-use grant to the app. Expo Go returns are enabled only in authenticated development mode, for this computer’s Metro addresses on port 8081 or the `prajwal-17` Expo account’s `*-prajwal-17-8081.exp.direct` project links. Restart the backend if its IP changes. No new public domain is needed.
+
+Use `pnpm dev` for authenticated phone development; `pnpm dev:local` is the separate loopback-only email sign-in mode. Check `https://todo-dev-tunnel.prajwal.sh/health` for `{"status":"ok"}`. This checks backend reachability, not Google account authorization.
+
+### Expo web browser checks
+
+Run `pnpm --filter @todo/mobile exec expo start --web --lan` and open `http://localhost:8081` on this computer. The local browser preview uses `http://localhost:3000` for API and authentication, with Google's already-authorized redirect `http://localhost:3000/api/auth/callback/google`. It returns to `http://localhost:8081/auth-callback`. Keeping both local sites on localhost lets the browser retain OAuth state and session cookies when third-party cookies are blocked. Native apps, including Expo Go, continue to use `EXPO_PUBLIC_API_URL` and the tunnel callback listed above.
+
+Expo web uses browser cookies, confirmation dialogs, online/offline events, and date/time controls. Native retains SecureStore and native controls. Production web bundles use the configured API origin.
+
+The authenticated development backend allows browser API requests from Metro on port 8081 at localhost and this computer's network addresses. Vinext's development origin check, API request checks, Better Auth, and credentialed CORS use that explicit list. Restart the backend if the computer's IP changes. Production builds and isolated local mode receive no additional client origins. HTTPS development cookies allow cross-site requests from the explicit Expo origins; the localhost preview above also works with third-party cookies blocked.
 
 ## Architecture and compatibility
 
@@ -24,7 +71,7 @@ The shared optimistic sync engine orders dependent writes, allows independent sa
 
 `DESIGN.md` remains the visual authority. The native app extends the same task workflows with the shared off-white/graphite surfaces, restrained lime actions, independent green completion, chromatic project labels, and flat task rows. `packages/design-tokens` supplies native sRGB equivalents of the web palette and the shared spacing and motion values. Bundled Geist Regular, Medium, and Semibold preserve the task-first hierarchy; workspace headings use 25 logical pixels, task editor titles 24, and ordinary editable text 16.
 
-Expo Router stacks and the Someday, Week, and Projects tabs provide native navigation. Task editing uses an expandable form sheet; project and weekly-note editing use focused modals. System project and date/time pickers, alerts, document pickers, and share sheets handle platform interactions. Appearance offers System, Light, and Dark with a saved preference. The current native icon implementation uses Lucide; `DESIGN.md` specifies Phosphor, so this remains a disclosed implementation difference rather than a change to the design authority.
+Expo Router stacks and the Someday, Week, and Projects tabs provide native navigation. Task editing uses a modal on Android and an expandable form sheet on iOS; project and weekly-note editing use focused modals. Android avoids native form-sheet dismissal, which can bypass the unsaved-draft guard and leave native and JavaScript navigation state out of sync. System project and date/time pickers, alerts, document pickers, and share sheets handle platform interactions. Appearance offers System, Light, and Dark with a saved preference. The current native icon implementation uses Lucide; `DESIGN.md` specifies Phosphor, so this remains a disclosed implementation difference rather than a change to the design authority.
 
 Shared buttons, fields, and checkbox hit areas are at least 48 logical pixels; flat task rows have a 56-pixel minimum. Week cells retain minimum widths of 44 on iOS and 48 on Android, with horizontal scrolling when seven cells cannot fit. Editors keep Save and Cancel outside the central content scroll region, respect safe areas, and use native keyboard avoidance with Android window resizing. Save progress and Retry stay local to the affected operation; drafts and unrelated changes are preserved after failure.
 
@@ -34,7 +81,7 @@ These adaptations were checked in source, including tokens, navigation, native p
 
 ## Session and disconnected behavior
 
-Better Auth's Expo client stores session cookies in SecureStore, with storage namespaced by backend. Session restoration refreshes Better Auth cookies and calls `/api/me` to enforce authorization. A server 401 removes the account boundary; a connection error shows Retry and does not masquerade as sign-out. Private query keys include the verified user ID. Each account mounts a fresh QueryClient and sync controller; leaving the account cancels queries, clears memory, and removes downloaded private files. Delayed writes are guarded against a changed account.
+Native sign-in follows Voxtype’s grant handoff: `/api/mobile-auth/start` begins Google OAuth in the browser, the existing `/api/auth/callback/google` finishes it on the same backend, and `/api/mobile-auth/callback` returns a short-lived grant and device state. The grant is hashed at rest, expires after two minutes, and can be exchanged once at `/api/auth/one-time-token/verify`. The browser return, root URL listener, and callback route share one exchange, including cold app starts and late Android redirects. SecureStore persists the pending device state and the exchanged signed session token in a backend-specific namespace. Native API calls and file transfers send that token as a Bearer credential. Browser preview authentication continues to use browser cookies. Session restoration verifies the session and calls `/api/me` to enforce authorization. A server 401 removes the account boundary; a connection error shows Retry and does not masquerade as sign-out. Private query keys include the verified user ID. Each account mounts a fresh QueryClient and sync controller; leaving the account cancels queries, clears memory, and removes downloaded private files. Delayed writes are guarded against a changed account.
 
 No task database or mutation queue is persisted to disk. While disconnected, previously loaded data stays readable in the current app process; writes, new fetches, uploads, and downloads are disabled. Unsaved editor drafts stay in memory while the editor remains open and require explicit Save after reconnecting. The app never silently replays an offline write. Sign-out requires connectivity so the backend session can be revoked. Failed saves retain the draft or expose Retry, and unrelated optimistic changes remain intact.
 

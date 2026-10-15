@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { ListChecks } from 'lucide-react-native';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
@@ -44,7 +44,10 @@ export function SignInScreen() {
         <ListChecks
           size={40}
           color={colors['primary-text']}
-          accessibilityElementsHidden
+          {...Platform.select({
+            web: { 'aria-hidden': true as const },
+            native: { accessibilityElementsHidden: true },
+          })}
         />
         <Text className="font-semibold text-3xl" role="heading">
           A little room to focus.

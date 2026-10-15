@@ -30,7 +30,7 @@ Open `http://127.0.0.1:3000` and enter a development email. The same email reope
 
 ## Web authentication and deployment
 
-Copy `apps/web/.env.example` to `apps/web/.dev.vars` for authenticated development. Fill in `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `OWNER_EMAILS`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. Register `http://localhost:3000/api/auth/callback/google` in Google OAuth.
+Copy `apps/web/.env.example` to `apps/web/.dev.vars` for authenticated development. Fill in `BETTER_AUTH_SECRET`, `BETTER_AUTH_URL`, `OWNER_EMAILS`, `GOOGLE_CLIENT_ID`, and `GOOGLE_CLIENT_SECRET`. The development origin is `https://todo-dev-tunnel.prajwal.sh`; register `https://todo-dev-tunnel.prajwal.sh/api/auth/callback/google` in Google OAuth and route the Cloudflare tunnel to `http://localhost:3000`.
 
 ```sh
 pnpm db:local
@@ -55,13 +55,13 @@ See [MOBILE.md](MOBILE.md) for setup, release builds, compatibility decisions, b
 
 ```sh
 cp apps/mobile/.env.example apps/mobile/.env
-# Point EXPO_PUBLIC_API_URL at the same authenticated backend as the web app.
-pnpm dev:mobile
+# The example points API/auth to https://todo-dev-tunnel.prajwal.sh.
+pnpm dev:go     # Expo Go; use pnpm dev:mobile for an installed development app.
 pnpm ios      # macOS + Xcode
 pnpm android  # Android SDK + emulator/device
 ```
 
-The native app uses Google sign-in through Better Auth's Expo integration and SecureStore. Deploy the updated web backend before testing native OAuth. Its `prajwal-todo://auth-callback` is a native callback; Google still redirects to the backend's existing HTTPS `/api/auth/callback/google` endpoint. The isolated email-only local development sign-in is intentionally unavailable to native devices.
+The native app follows Voxtype’s Google sign-in flow: the HTTPS backend returns a short-lived, single-use grant, and the app exchanges it for a signed session token saved in SecureStore. Both the browser return and callback screen complete the same exchange. Expo Go uses its current project link; installed builds use `prajwal-todo://auth-callback`. Google still redirects to the backend’s existing HTTPS `/api/auth/callback/google` endpoint. Run the updated web backend before testing native OAuth. The isolated email-only local development sign-in is intentionally unavailable to native devices.
 
 ## Commands and checks
 
@@ -69,6 +69,7 @@ The native app uses Google sign-in through Better Auth's Expo integration and Se
 | --- | --- |
 | `pnpm dev` / `pnpm dev:local` | Web Google auth / isolated local auth |
 | `pnpm dev:mobile` | Expo development client |
+| `pnpm dev:go` | Expo Go on the local network; backend uses the existing tunnel |
 | `pnpm build` / `pnpm build:web` | Production web build through Turbo |
 | `pnpm check` | Shared, web, and mobile TypeScript |
 | `pnpm lint` | Shared, web, and mobile lint |

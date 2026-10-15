@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Appearance, useColorScheme } from 'react-native';
+import { useColorScheme } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Uniwind } from 'uniwind';
 import { dark, light } from '@todo/design-tokens';
@@ -34,9 +34,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     preference === 'dark' || (preference === 'system' && system === 'dark');
   useEffect(() => {
     Uniwind.setTheme(preference);
-    Appearance.setColorScheme(
-      preference === 'system' ? 'unspecified' : preference,
-    );
   }, [preference]);
   function setPreference(value: Preference) {
     set(value);

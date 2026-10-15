@@ -1,11 +1,16 @@
 // Adapted from React Native Reusables (MIT); see NOTICE.md.
 import { TextClassContext } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
+import { motion } from '@todo/design-tokens';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Platform, Pressable } from 'react-native';
 import { useState } from 'react';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import Animated, {
+  cubicBezier,
+  useReducedMotion,
+} from 'react-native-reanimated';
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
+const pressEasing = cubicBezier(...motion.easeOut);
 
 const buttonVariants = cva(
   cn(
@@ -136,8 +141,8 @@ function Button({
           {
             transform: [{ scale: pressed && !reduced ? 0.98 : 1 }],
             transitionProperty: 'transform',
-            transitionDuration: reduced ? 0 : 140,
-            transitionTimingFunction: 'cubic-bezier(0.23, 1, 0.32, 1)',
+            transitionDuration: reduced ? 0 : motion.feedback,
+            transitionTimingFunction: pressEasing,
           },
         ]}
         className={cn(

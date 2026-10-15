@@ -1,3 +1,5 @@
+import { isDevClientOrigin } from '@/lib/dev-origins';
+
 export class ApiError extends Error {
   constructor(
     public status: number,
@@ -10,7 +12,11 @@ export class ApiError extends Error {
 export function verifyRequest(request: Request) {
   if (['GET', 'HEAD'].includes(request.method)) return;
   const origin = request.headers.get('origin');
-  if (origin && origin !== new URL(request.url).origin)
+  if (
+    origin &&
+    origin !== new URL(request.url).origin &&
+    !isDevClientOrigin(origin)
+  )
     throw new ApiError(403, 'This request came from another site.');
 }
 

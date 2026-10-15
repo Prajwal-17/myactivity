@@ -1,11 +1,12 @@
 import { authOrigins, resolveTrustedOrigins } from '@/lib/auth-origins';
+import { devClientOrigins } from '@/lib/dev-origins';
+import { mobileAuthPlugins } from '@/lib/mobile-auth-plugins';
 import { isAllowedUser, ownerEmails } from '@/lib/owner';
 import { getDb } from '@/db';
 import { betterAuth } from 'better-auth';
 import { eq } from 'drizzle-orm';
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import * as schema from '@/db/schema';
-import { expo } from '@better-auth/expo';
 export type Bindings = Cloudflare.Env;
 export function getAuth(env: Bindings, request: Request) {
   if (
@@ -28,14 +29,30 @@ export function getAuth(env: Bindings, request: Request) {
     secret: env.BETTER_AUTH_SECRET,
     // This auth instance belongs to this request, including server-side getSession calls.
     baseURL,
-    trustedOrigins: [...trustedOrigins, 'prajwal-todo://'],
-    plugins: [expo()],
+    trustedOrigins: [
+      ...trustedOrigins,
+      'prajwal-todo://',
+      ...devClientOrigins(),
+    ],
+    plugins: mobileAuthPlugins(),
     database: drizzleAdapter(db, {
       provider: 'sqlite',
       schema,
       transaction: false,
     }),
-    advanced: { ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] } },
+    advanced: {
+      ipAddress: { ipAddressHeaders: ['cf-connecting-ip'] },
+      // Local Expo web and the HTTPS tunnel are different sites. Keep its
+      // browser cookies usable only in the explicitly enabled dev server.
+      ...(devClientOrigins().length > 0 && baseURL?.startsWith('https:')
+        ? {
+            defaultCookieAttributes: {
+              sameSite: 'none' as const,
+              secure: true,
+            },
+          }
+        : {}),
+    },
     emailAndPassword: { enabled: false },
     socialProviders: {
       google: {

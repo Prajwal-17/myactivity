@@ -1,18 +1,20 @@
 import { createAuthClient } from 'better-auth/react';
-import { expoClient } from '@better-auth/expo/client';
-import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
 import * as WebBrowser from 'expo-web-browser';
 import { backend } from './config';
+import { nativeSessionHeaders } from './native-session';
 
 WebBrowser.maybeCompleteAuthSession();
 export const authClient = createAuthClient({
   baseURL: backend.origin || 'https://localhost',
-  plugins: [
-    expoClient({
-      scheme: 'prajwal-todo',
-      storagePrefix: `todo-${backend.origin.replace(/[^a-zA-Z0-9.-]/g, '_')}`,
-      storage: SecureStore,
-      disableCache: true,
-    }),
-  ],
+  fetchOptions: {
+    credentials: Platform.OS === 'web' ? 'include' : 'omit',
+    async onRequest(context) {
+      if (Platform.OS === 'web') return;
+      const headers = await nativeSessionHeaders();
+      if (headers.Authorization)
+        context.headers.set('Authorization', headers.Authorization);
+      context.headers.set('Origin', backend.origin);
+    },
+  },
 });

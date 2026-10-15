@@ -1,13 +1,13 @@
 export type AccountSession = {
   userId: string;
   assertActive: () => void;
-  headers: () => Promise<{ Cookie: string }>;
+  headers: () => Promise<Record<string, string>>;
 };
 
 /** A secure-store read can span an account switch; validate on both sides. */
 export function createAccountSession(
   userId: string,
-  readCookie: () => Promise<string>,
+  readHeaders: () => Promise<Record<string, string>>,
   isCurrent: () => boolean,
 ): AccountSession {
   function assertActive() {
@@ -19,9 +19,9 @@ export function createAccountSession(
     assertActive,
     headers: async () => {
       assertActive();
-      const Cookie = await readCookie();
+      const headers = await readHeaders();
       assertActive();
-      return { Cookie };
+      return headers;
     },
   };
 }

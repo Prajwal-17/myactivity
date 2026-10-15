@@ -1,6 +1,7 @@
 import tailwindcss from '@tailwindcss/postcss';
 import vinext from 'vinext';
-import { defineConfig } from 'vite';
+import { defineConfig, type ViteDevServer } from 'vite';
+import { expoDevOrigins } from './scripts/expo-dev-origins.ts';
 
 export default defineConfig(async ({ command, mode }) => {
   const localDev =
@@ -9,13 +10,58 @@ export default defineConfig(async ({ command, mode }) => {
     process.env.NODE_ENV !== 'production' &&
     process.env.TODO_LOCAL_DEV === '1';
   const { cloudflare } = await import('@cloudflare/vite-plugin');
+  const devOrigins =
+    command === 'serve' &&
+    mode === 'development' &&
+    !localDev &&
+    process.env.NODE_ENV !== 'production'
+      ? expoDevOrigins()
+      : [];
   return {
-    define: { __LOCAL_DEV__: JSON.stringify(localDev) },
+    define: {
+      __LOCAL_DEV__: JSON.stringify(localDev),
+      __DEV_CLIENT_ORIGINS__: JSON.stringify(devOrigins),
+    },
     css: { postcss: { plugins: [tailwindcss()] } },
     server: localDev
       ? { host: '127.0.0.1', allowedHosts: ['localhost', '127.0.0.1'] }
-      : { allowedHosts: ['daycare-reliant-entity.ngrok-free.dev'] },
+      : { allowedHosts: ['todo-dev-tunnel.prajwal.sh'] },
     plugins: [
+      {
+        name: 'todo-expo-dev-cors',
+        apply: 'serve',
+        configureServer(server: ViteDevServer) {
+          // Vinext supplies its own CORS defaults. Handle only the explicit
+          // local Expo API origins here, including credentialed preflights.
+          server.middlewares.use((request, response, next) => {
+            const origin = request.headers.origin;
+            if (
+              !request.url?.startsWith('/api/') ||
+              !origin ||
+              !devOrigins.includes(origin)
+            )
+              return next();
+            response.setHeader('Access-Control-Allow-Origin', origin);
+            response.setHeader('Access-Control-Allow-Credentials', 'true');
+            response.setHeader('Vary', 'Origin');
+            if (request.method === 'OPTIONS') {
+              response.setHeader(
+                'Access-Control-Allow-Methods',
+                'GET, HEAD, POST, PUT, PATCH, DELETE, OPTIONS',
+              );
+              response.setHeader(
+                'Access-Control-Allow-Headers',
+                'Content-Type',
+              );
+              response.setHeader('Cache-Control', 'no-store');
+              response.statusCode = 204;
+              response.end();
+              return;
+            }
+            next();
+          });
+        },
+      },
       vinext(),
       cloudflare({
         ...(localDev

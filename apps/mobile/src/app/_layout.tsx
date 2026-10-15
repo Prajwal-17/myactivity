@@ -1,5 +1,6 @@
 import '../global.css';
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
+import { Platform } from 'react-native';
 import {
   Stack,
   useRouter,
@@ -18,7 +19,6 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { ThemeProvider, useTheme } from '@/providers/ThemeProvider';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { AccountProvider } from '@/providers/WorkspaceProvider';
-import { SignInScreen } from '@/features/auth/SignInScreen';
 
 export { ErrorBoundary } from 'expo-router';
 void SplashScreen.preventAutoHideAsync();
@@ -52,6 +52,7 @@ function Navigation() {
   const reduced = useReducedMotion();
   const router = useRouter();
   const segments = useSegments();
+  const signedIn = auth.status === 'ready' && !!auth.user;
   useEffect(() => {
     if (auth.status === 'ready' && segments[0] === 'auth-callback')
       router.replace('/(tabs)/week');
@@ -72,28 +73,38 @@ function Navigation() {
       }}
     >
       <StatusBar style={dark ? 'light' : 'dark'} />
-      {auth.status !== 'ready' || !auth.user ? (
-        <SignInScreen />
-      ) : (
-        <AccountProvider key={auth.user.id}>
-          <Stack
-            screenOptions={{
-              headerStyle: { backgroundColor: colors.background },
-              headerTintColor: colors.foreground,
-              headerTitleStyle: { fontFamily: 'Geist_600SemiBold' },
-              contentStyle: { backgroundColor: colors.background },
-              animation: reduced ? 'fade' : 'default',
-            }}
-          >
+      <WorkspaceBoundary>
+        <Stack
+          screenOptions={{
+            headerStyle: { backgroundColor: colors.background },
+            headerTintColor: colors.foreground,
+            headerTitleStyle: { fontFamily: 'Geist_600SemiBold' },
+            headerBackButtonMenuEnabled: false,
+            contentStyle: { backgroundColor: colors.background },
+            animation: reduced ? 'fade' : 'default',
+          }}
+        >
+          <Stack.Protected guard={!signedIn}>
+            <Stack.Screen name="sign-in" options={{ headerShown: false }} />
+          </Stack.Protected>
+          <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
+          <Stack.Protected guard={signedIn}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
             <Stack.Screen name="index" options={{ headerShown: false }} />
             <Stack.Screen
               name="task/[id]"
               options={{
                 title: 'Task',
-                presentation: 'formSheet',
-                sheetAllowedDetents: [0.85, 1],
-                sheetGrabberVisible: true,
+                // Android form-sheet gestures can dismiss natively before
+                // usePreventRemove has a chance to preserve an unsaved draft.
+                ...Platform.select({
+                  android: { presentation: 'modal' as const },
+                  default: {
+                    presentation: 'formSheet' as const,
+                    sheetAllowedDetents: [0.85, 1],
+                    sheetGrabberVisible: true,
+                  },
+                }),
               }}
             />
             <Stack.Screen name="project/[id]" options={{ title: 'Project' }} />
@@ -105,14 +116,19 @@ function Navigation() {
               name="week/[weekStart]"
               options={{ title: 'Weekly notes', presentation: 'modal' }}
             />
-            <Stack.Screen
-              name="auth-callback"
-              options={{ headerShown: false }}
-            />
             <Stack.Screen name="profile" options={{ title: 'Profile' }} />
-          </Stack>
-        </AccountProvider>
-      )}
+          </Stack.Protected>
+        </Stack>
+      </WorkspaceBoundary>
     </NavigationThemeProvider>
+  );
+}
+
+function WorkspaceBoundary({ children }: { children: ReactNode }) {
+  const auth = useAuth();
+  return auth.status === 'ready' && auth.user ? (
+    <AccountProvider key={auth.user.id}>{children}</AccountProvider>
+  ) : (
+    children
   );
 }

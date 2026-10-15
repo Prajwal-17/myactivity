@@ -7,7 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { AppState } from 'react-native';
+import { AppState, Platform } from 'react-native';
 import NetInfo from '@react-native-community/netinfo';
 import {
   QueryClient,
@@ -103,16 +103,27 @@ function WorkspaceProvider({
   const [online, setOnline] = useState(true);
   const [hasAttachments, setFlags] = useState<Record<string, boolean>>({});
   const sequence = useRef(0);
-  useEffect(
-    () =>
-      NetInfo.addEventListener((state) => {
-        const connected =
-          state.isConnected !== false && state.isInternetReachable !== false;
-        setOnline(connected);
-        onlineManager.setOnline(connected);
-      }),
-    [],
-  );
+  useEffect(() => {
+    const update = (connected: boolean) => {
+      setOnline(connected);
+      onlineManager.setOnline(connected);
+    };
+    if (Platform.OS === 'web') {
+      const refresh = () => update(navigator.onLine);
+      refresh();
+      window.addEventListener('online', refresh);
+      window.addEventListener('offline', refresh);
+      return () => {
+        window.removeEventListener('online', refresh);
+        window.removeEventListener('offline', refresh);
+      };
+    }
+    return NetInfo.addEventListener((state) => {
+      const connected =
+        state.isConnected !== false && state.isInternetReachable !== false;
+      update(connected);
+    });
+  }, []);
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (state) => {
       focusManager.setFocused(state === 'active');

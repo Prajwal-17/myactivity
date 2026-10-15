@@ -7,7 +7,10 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "environment": "development"
+      "environment": "development",
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://todo-dev-tunnel.prajwal.sh"
+      }
     },
     "preview": {
       "distribution": "internal",

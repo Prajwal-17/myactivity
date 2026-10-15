@@ -10,6 +10,7 @@
     "dev": "turbo run dev --filter=@todo/web",
     "dev:local": "pnpm --filter @todo/web dev:local",
     "dev:mobile": "pnpm --filter @todo/mobile dev",
+    "dev:go": "pnpm --filter @todo/mobile dev:go",
     "android": "pnpm --filter @todo/mobile android",
     "ios": "pnpm --filter @todo/mobile ios",
     "build": "turbo run build",
