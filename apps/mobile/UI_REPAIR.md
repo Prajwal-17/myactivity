@@ -29,23 +29,26 @@ node packages/design-tokens/scripts/native-colors.mjs --check
 
 The light project-blue token keeps its established hue/chroma and changes OKLCH lightness from 0.55 to 0.547 to clear the tested 4.5:1 small-text contrast threshold in generated sRGB. The matching light token in `DESIGN.md` records this correction; all other incumbent web tokens remain unchanged. Mobile contrast tests cover the implemented theme combinations. This is a token-level check, not rendered accessibility acceptance. The pre-existing missing `.impeccable/design.json` sidecar was not created for this extension of the incumbent world.
 
-## Verification completed
+## Verification and limits
 
 | Check | Result and limit |
 | --- | --- |
-| Repository TypeScript and lint | `pnpm exec turbo run check lint`: passed, 10 tasks. Includes native token freshness. Host pnpm was 11.19.0; the repository's 12.4.1 pin was not verified. |
-| Unit tests | `pnpm test:unit`: passed, 107 cases total — 69 web, 6 API-client, 32 mobile in 9 mobile files. Covers existing workflow/auth tests plus native contrast and session-deadline cases; these are not device interaction tests. |
+| Toolchain and frozen install | GitHub CI run 38796120430 on commit `8e682fa` passed `pnpm install --frozen-lockfile` using the repository-pinned pnpm 12.4.1. The local host uses 11.19.0; local results alone do not verify the pin. |
+| Repository TypeScript and lint | `pnpm exec turbo run check lint`: passed, 10 tasks before the SDK patch followup; root check/lint also passed CI at `8e682fa`. Includes native token freshness. All 10 post-patch root tasks also passed locally. |
+| Unit and browser tests | `pnpm test:unit`: 107 local cases passed before the SDK patch — 69 web, 6 API-client, 32 mobile in 9 mobile files. CI at `8e682fa` passed full `pnpm test`, including the web browser suite. After the patch, all 32 mobile cases pass. These results do not establish native device interaction or production authentication. |
 | Production web build | `pnpm build:web`: passed. Build success does not establish production-account behavior. |
-| iOS and Android export | `pnpm mobile:export`: Metro/Hermes exports passed for both platforms, including the cached-project ref, Android date/time host, and week-range refinements. iOS bundle 8 MB; Android 8.1 MB. No signed binary was built. |
-| Expo compatibility | `EXPO_OFFLINE=1 pnpm --filter @todo/mobile exec expo install --check` reported dependencies up to date using the installed SDK map; remote directory metadata was unavailable. |
+| iOS and Android export | `pnpm mobile:export`: Metro/Hermes exports passed for both platforms after the SDK patch, including the cached-project ref, Android date/time host, and week-range refinements. No signed binary was built. |
+| Expo compatibility | CI's online `pnpm --filter @todo/mobile exec expo install --check` failed at `8e682fa` because the official map expected Expo 57.0.30, Router 57.0.28, and `@expo/ui` 57.0.25. Those patches are now installed. The post-patch `EXPO_OFFLINE=1` installed-map check passes; online compatibility and the complete CI rerun remain pending. |
 | Local web reference | Audited the actual local web UI with a synthetic two-project/six-task account at 390 and 1440 pixels in both themes: 13 captures in the session's `web-audit` directory. This records incumbent identity only, not authenticated production or native rendering. |
 | Prebuild | Not rerun in this UI pass. Earlier branch documentation refers to the original implementation's prebuild checks. |
+
+The SDK followup updates only compatible official dependency patches and their lockfile resolution, including pnpm's version-specific release-age exemptions for related Expo patches. It adds no new visual authority. CI run 38796120430 verifies the pinned install, root checks, and full test suite at `8e682fa`; its failed online compatibility step means the overall workflow was not green. Do not treat the installed-map pass as a successful online rerun.
 
 ## Evidence gate remains open
 
 The Impeccable finish reviewer returned **recapture** (`pr23-finish-review.md` in the session work directory). Valid native captures were absent, so its evidence gate stopped the review before source, fidelity, craft, or ship approval. **Native visual acceptance and signoff have not passed.** No native design detector ran.
 
-The API 36 Android emulator encountered SystemUI ANRs. The API 30 software emulator is device-online while system-server boot/package scanning continues; its package service is not ready and no valid native screenshots exist yet. iOS Simulator is unavailable on this Linux host. Compile checks, exports, source descriptions, local web screenshots, and broken/blank emulator output cannot substitute for native evidence. Physical devices, production Google OAuth, EAS builds/signing, and store delivery remain unverified.
+Both API 36 and API 30 Android software-emulator attempts encountered SystemUI ANRs. API 30 booted and installed Expo Go after slow dex compilation without KVM; launching the project timed out at the Android launcher. There is no usable app capture or app JavaScript runtime validation. iOS Simulator is unavailable on this Linux host. Compile checks, exports, source descriptions, local web screenshots, and broken/blank emulator output cannot substitute for native evidence. Physical devices, production Google OAuth, EAS builds/signing, and store delivery remain unverified.
 
 ## Manual validation still required
 
