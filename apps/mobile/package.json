@@ -9,7 +9,8 @@
     "android": "expo run:android",
     "ios": "expo run:ios",
     "check": "tsc --noEmit",
-    "lint": "oxlint src --deny correctness",
+    "lint": "oxlint src tests --deny correctness",
+    "test": "vitest run",
     "export": "expo export --platform ios --platform android",
     "doctor": "npx expo-doctor"
   },

@@ -1,14 +1,15 @@
 import '../global.css';
-import { useEffect } from 'react';
-import { Stack } from 'expo-router';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
+import { KeyboardProvider } from 'react-native-keyboard-controller';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
-import { StatusBar } from 'expo-status-bar';
 import { ThemeProvider } from '@/providers/ThemeProvider';
+import { AuthProvider } from '@/providers/AuthProvider';
+import { RootNavigator } from '@/navigation/RootNavigator';
 
 export { ErrorBoundary } from 'expo-router';
+export const unstable_settings = { initialRouteName: '(tabs)' };
 void SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const [fonts, error] = useFonts({
@@ -16,17 +17,17 @@ export default function RootLayout() {
     Geist_500Medium: require('@expo-google-fonts/geist/500Medium/Geist_500Medium.ttf'),
     Geist_600SemiBold: require('@expo-google-fonts/geist/600SemiBold/Geist_600SemiBold.ttf'),
   });
-  useEffect(() => {
-    if (fonts || error) void SplashScreen.hideAsync();
-  }, [fonts, error]);
   if (!fonts && !error) return null;
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
-        <ThemeProvider>
-          <StatusBar style="auto" />
-          <Stack screenOptions={{ headerShown: false }} />
-        </ThemeProvider>
+        <KeyboardProvider>
+          <ThemeProvider>
+            <AuthProvider>
+              <RootNavigator />
+            </AuthProvider>
+          </ThemeProvider>
+        </KeyboardProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );

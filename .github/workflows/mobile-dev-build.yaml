@@ -1,0 +1,66 @@
+name: Android Development Build
+run-name: ToDo Dev APK · ${{ github.ref_name }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      api_url:
+        description: HTTPS backend origin for this standalone test build
+        default: https://todo-dev-tunnel.prajwal.sh
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-dev-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      APP_VARIANT: development
+      EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: pnpm-lock.yaml
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - name: Validate backend URL
+        run: node -e 'const u = new URL(process.env.EXPO_PUBLIC_API_URL); if (u.protocol !== "https:" || u.username || u.password || u.search || u.hash || u.pathname !== "/") throw new Error("Use an HTTPS API origin without a path or credentials");'
+      - run: pnpm install --frozen-lockfile
+      - name: Generate ToDo Dev Android project
+        run: pnpm --dir apps/mobile exec expo prebuild --platform android --clean --no-install
+      - name: Build standalone Dev APK with bundled JavaScript
+        working-directory: apps/mobile/android
+        run: >-
+          ./gradlew --no-daemon --max-workers=2 --no-parallel
+          '-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8'
+          :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Stage APK
+        run: |
+          mkdir -p artifacts
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "artifacts/todo--dev-${GITHUB_SHA:0:7}.apk"
+      - name: Upload APK directly
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          path: artifacts/*.apk
+          archive: false
+          if-no-files-found: error
+          retention-days: 7
