@@ -1,6 +1,8 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
+  // The original Worker was renamed in place, preserving its deployment history.
   "name": "myactivity",
+  "routes": [{ "pattern": "myactivity.prajwal.sh", "custom_domain": true }],
   "main": "vinext/server/fetch-handler",
   "compatibility_date": "2026-05-15",
   "compatibility_flags": ["nodejs_compat"],
@@ -28,10 +30,7 @@
     },
   },
   "vars": {
-    "BETTER_AUTH_URL": [
-      "https://myactivity.prajwal.sh",
-      "https://myactivity.prajwalreddy-dev.workers.dev",
-    ],
+    "BETTER_AUTH_URL": "https://myactivity.prajwal.sh",
     "OWNER_EMAILS": "prajwalreddy.dev@gmail.com",
   },
 }
