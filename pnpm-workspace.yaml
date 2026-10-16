@@ -37,3 +37,6 @@ packageExtensions:
   'markdown-it@10.0.0':
     dependencies:
       punycode: ^2.3.1
+
+patchedDependencies:
+  react-native-draggable-flatlist@4.0.3: patches/react-native-draggable-flatlist@4.0.3.patch
