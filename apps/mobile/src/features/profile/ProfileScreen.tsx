@@ -11,8 +11,10 @@ import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/feedback';
 import { AppearanceSettings } from './AppearanceSettings';
+import { useWorkspaceBack } from '@/navigation/use-workspace-back';
 
 export function ProfileScreen() {
+  useWorkspaceBack();
   const auth = useAuth();
   const confirm = useConfirm();
   const theme = useTheme();

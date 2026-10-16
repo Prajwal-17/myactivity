@@ -29,6 +29,7 @@ export function EditorFooter({
       )}
       <View className="flex-row items-center gap-3">
         <Button
+          size="sm"
           className="flex-1"
           variant="secondary"
           disabled={busy}
@@ -37,6 +38,7 @@ export function EditorFooter({
           <Text>Cancel</Text>
         </Button>
         <Button
+          size="sm"
           variant={disabled ? 'secondary' : 'default'}
           disabled={disabled}
           accessibilityState={{ busy }}

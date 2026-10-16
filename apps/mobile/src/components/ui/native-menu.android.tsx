@@ -54,7 +54,7 @@ export function NativeMenu({
               })}
             >
               <Icon
-                size={21}
+                size={20}
                 color={colors['muted-foreground']}
                 strokeWidth={1.7}
               />
@@ -108,7 +108,7 @@ export function NativeMenu({
                           }}
                         >
                           <ActionIcon
-                            size={19}
+                            size={18}
                             color={
                               action.attributes?.destructive
                                 ? colors['destructive-foreground']
@@ -121,7 +121,9 @@ export function NativeMenu({
                     </DropdownMenuItem.LeadingIcon>
                   )}
                   <DropdownMenuItem.Text>
-                    <NativeText>{action.title}</NativeText>
+                    <NativeText style={{ fontSize: 14 }}>
+                      {action.title}
+                    </NativeText>
                   </DropdownMenuItem.Text>
                   {action.state === 'on' && (
                     <DropdownMenuItem.TrailingIcon>

@@ -29,7 +29,7 @@ export function ProjectEditor({ existing }: { existing?: Project }) {
         <Stack.Screen
           options={{
             title: existing ? 'Edit project' : 'New project',
-            headerTitleStyle: { fontFamily: 'Geist_500Medium', fontSize: 16 },
+            headerTitleStyle: { fontFamily: 'Geist_500Medium', fontSize: 15 },
             headerRight: existing
               ? () => (
                   <NativeMenu

@@ -37,12 +37,12 @@ export function MarkdownEditor({
     body: {
       color: colors.foreground,
       fontFamily: 'Geist_400Regular',
-      fontSize: 16,
-      lineHeight: 25,
+      fontSize: 15,
+      lineHeight: 22,
     },
     link: { color: colors['primary-text'] },
-    heading1: { fontSize: 22, fontFamily: 'Geist_600SemiBold' },
-    heading2: { fontSize: 19, fontFamily: 'Geist_600SemiBold' },
+    heading1: { fontSize: 20, fontFamily: 'Geist_600SemiBold' },
+    heading2: { fontSize: 18, fontFamily: 'Geist_600SemiBold' },
     code_inline: {
       backgroundColor: colors.secondary,
       color: colors.foreground,

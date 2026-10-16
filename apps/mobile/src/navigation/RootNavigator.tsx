@@ -60,7 +60,7 @@ export function RootNavigator() {
                 : (props) => <ScreenHeader {...props} />,
             headerStyle: { backgroundColor: colors.background },
             headerTintColor: colors.foreground,
-            headerTitleStyle: { fontFamily: 'Geist_600SemiBold' },
+            headerTitleStyle: { fontFamily: 'Geist_600SemiBold', fontSize: 18 },
             headerBackButtonMenuEnabled: false,
             headerShadowVisible: false,
             contentStyle: { backgroundColor: colors.background },

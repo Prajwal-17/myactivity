@@ -25,7 +25,7 @@ export function AppearanceSettings() {
               accessibilityState={{ checked: selected }}
               aria-checked={selected}
               onPress={() => setPreference(value)}
-              className="min-h-16 flex-row items-center gap-3 rounded-lg px-3 py-2"
+              className="min-h-14 flex-row items-center gap-3 rounded-lg px-3 py-2"
               style={({ pressed }) => ({
                 backgroundColor: pressed ? colors.accent : 'transparent',
               })}

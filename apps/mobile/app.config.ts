@@ -29,7 +29,9 @@ const config: ExpoConfig = {
   },
   android: {
     package: development ? 'com.prajwal.todo.dev' : 'com.prajwal.todo',
-    predictiveBackGestureEnabled: true,
+    // Keep system Back on React Navigation's dismissal/unsaved-draft path.
+    // Predictive activity dismissal can otherwise bypass it on Android.
+    predictiveBackGestureEnabled: false,
     softwareKeyboardLayoutMode: 'resize',
   },
   plugins: [

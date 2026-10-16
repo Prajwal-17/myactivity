@@ -33,7 +33,7 @@ export function ScreenHeader({
             onPress={navigation.goBack}
           >
             <ChevronLeft
-              size={24}
+              size={22}
               color={colors.foreground}
               strokeWidth={1.8}
             />

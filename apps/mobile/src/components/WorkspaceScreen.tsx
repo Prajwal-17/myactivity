@@ -8,6 +8,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { SafeAreaView } from './ui/safe-area';
 import { Text } from './ui/text';
 import { InlineError, Status } from './ui/feedback';
+import { useWorkspaceBack } from '@/navigation/use-workspace-back';
 
 export function WorkspaceScreen({
   title,
@@ -28,6 +29,7 @@ export function WorkspaceScreen({
   const auth = useAuth();
   const router = useRouter();
   const { colors } = useTheme();
+  useWorkspaceBack();
   const add = () =>
     router.push({
       pathname: '/task/[id]',
@@ -41,7 +43,7 @@ export function WorkspaceScreen({
     <Stack.Screen
       options={{
         title,
-        headerTitleStyle: { fontFamily: 'Geist_600SemiBold', fontSize: 20 },
+        headerTitleStyle: { fontFamily: 'Geist_600SemiBold', fontSize: 18 },
         headerRight: () => (
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             {actions}

@@ -10,6 +10,7 @@ export function WorkspaceTabs() {
   return (
     <Tabs
       initialRouteName="week"
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors['primary-text'],

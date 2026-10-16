@@ -22,7 +22,7 @@ export function TaskEditorHeader({
     <Stack.Screen
       options={{
         title: existing ? 'Task details' : 'New task',
-        headerTitleStyle: { fontFamily: 'Geist_500Medium', fontSize: 16 },
+        headerTitleStyle: { fontFamily: 'Geist_500Medium', fontSize: 15 },
         headerRight: existing
           ? () => (
               <NativeMenu

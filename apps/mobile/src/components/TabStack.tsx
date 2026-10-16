@@ -14,7 +14,7 @@ export function TabStack() {
             : (props) => <ScreenHeader {...props} />,
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.foreground,
-        headerTitleStyle: { fontFamily: 'Geist_600SemiBold', fontSize: 20 },
+        headerTitleStyle: { fontFamily: 'Geist_600SemiBold', fontSize: 18 },
         headerShadowVisible: false,
         contentStyle: { backgroundColor: colors.background },
       }}

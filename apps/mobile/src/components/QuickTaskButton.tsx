@@ -29,7 +29,7 @@ export function QuickTaskButton({ onPress }: { onPress: () => void }) {
         onPress();
       }}
     >
-      <Plus size={25} strokeWidth={1.8} color={colors['primary-foreground']} />
+      <Plus size={24} strokeWidth={1.8} color={colors['primary-foreground']} />
     </Button>
   );
 }

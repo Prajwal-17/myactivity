@@ -6,6 +6,7 @@ export function WorkspaceTabs() {
   const { colors } = useTheme();
   return (
     <NativeTabs
+      backBehavior="history"
       backgroundColor={colors.sidebar}
       tintColor={colors['primary-text']}
       iconColor={{
