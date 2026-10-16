@@ -1,9 +1,9 @@
 import { request } from './query';
-import { persistWorkspaceChange as persist } from '@todo/shared/api/persistence';
+import { persistWorkspaceChange as persist } from '@myactivity/shared/api/persistence';
 import type {
   WorkspaceChange,
   SyncWriter,
-} from '@todo/shared/domain/workspace-sync';
+} from '@myactivity/shared/domain/workspace-sync';
 export const persistWorkspaceChange = (
   change: WorkspaceChange,
   saved: Parameters<SyncWriter>[1],

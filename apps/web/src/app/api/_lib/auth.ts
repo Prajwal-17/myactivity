@@ -25,13 +25,16 @@ export function getAuth(env: Bindings, request: Request) {
   const baseURL = trustedOrigins.includes(origin) ? origin : origins[0];
   const db = getDb(env.DB);
   return betterAuth({
-    appName: 'ToDo',
+    appName: 'MyActivity',
     secret: env.BETTER_AUTH_SECRET,
     // This auth instance belongs to this request, including server-side getSession calls.
     baseURL,
     trustedOrigins: [
       ...trustedOrigins,
+      'prajwal-myactivity://',
+      'prajwal-myactivity-dev://',
       'prajwal-todo://',
+      'prajwal-todo-dev://',
       ...devClientOrigins(),
     ],
     plugins: mobileAuthPlugins(),

@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 @import 'uniwind';
-@import '@todo/shared/design-tokens/native.css';
+@import '@myactivity/shared/design-tokens/native.css';
 @source './';
 
 /* Mobile hierarchy: readable content, quieter headings. Small labels retain

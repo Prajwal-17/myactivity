@@ -21,16 +21,18 @@ Android Back follows stack and visited-tab history. Screens opened without histo
 
 Use shared design tokens, safe areas, accessible labels, scalable text, reduced motion, and keyboard-reachable form actions. Keep native navigation/platform controls and use web fallbacks only where needed. Preserve the owned primitive license notice in `NOTICE.md`.
 
+EAS Update uses fingerprint runtimes and separate development, preview, and production channels. Build and publish with the matching EAS environment. Development clients must never use a preview/production channel. Preserve cached startup, automatic recovery, and explicit saves; do not force-reload an editor to apply an update.
+
 ## Checks
 
 From the repository root:
 
 ```sh
-pnpm --filter @todo/mobile check
-pnpm --filter @todo/mobile lint
-pnpm --filter @todo/mobile test
-pnpm --filter @todo/mobile exec expo install --check
-pnpm --filter @todo/mobile export
+pnpm --filter @myactivity/mobile check
+pnpm --filter @myactivity/mobile lint
+pnpm --filter @myactivity/mobile test
+pnpm --filter @myactivity/mobile exec expo install --check
+pnpm --filter @myactivity/mobile export
 ```
 
 Keep mobile tests limited to important auth and task behavior. Verify changed interactions in the running app when possible; exports alone do not verify physical-device gestures, keyboards, or iOS behavior. Keep screenshots and test output untracked. Do not add Python harnesses or dependency patches to this app.

@@ -32,6 +32,8 @@ try {
       'link[rel="manifest"]',
     )!;
     const manifest = (await (await fetch(manifestLink.href)).json()) as {
+      name: string;
+      short_name: string;
       icons: { src: string; sizes: string; purpose: string }[];
     };
     const logo = document.querySelector<HTMLImageElement>('.brand-mark')!;
@@ -52,8 +54,12 @@ try {
       'link[rel="apple-touch-icon"]',
     )!.href;
     await apple.decode();
-    const cache = await caches.open('todo-shell-v3');
+    const cache = await caches.open('myactivity-shell-v1');
     return {
+      name: manifest.name,
+      shortName: manifest.short_name,
+      title: document.title,
+      wordmark: document.querySelector('.brand')?.textContent?.trim(),
       icons,
       logo: new URL(logo.src).pathname + new URL(logo.src).search,
       svg: Array.from(
@@ -69,6 +75,10 @@ try {
       ),
     };
   });
+  assert.equal(branding.name, 'MyActivity');
+  assert.equal(branding.shortName, 'MyActivity');
+  assert.equal(branding.title, 'MyActivity');
+  assert.equal(branding.wordmark, 'MyActivity.');
   assert.equal(branding.logo, '/favicon.svg?v=3');
   assert(
     branding.svg?.endsWith(branding.logo),
@@ -92,10 +102,12 @@ try {
   await page.goto(base + '/projects');
   await page.waitForURL((url) => url.pathname === '/sign-in');
   await page.waitForFunction(async () =>
-    Boolean(await (await caches.open('todo-shell-v3')).match('/projects')),
+    Boolean(
+      await (await caches.open('myactivity-shell-v1')).match('/projects'),
+    ),
   );
   await page.evaluate(async () => {
-    const cache = await caches.open('todo-shell-v3');
+    const cache = await caches.open('myactivity-shell-v1');
     // Give each cached route a distinct shell to prove the worker uses the URL.
     await cache.put(
       '/projects',

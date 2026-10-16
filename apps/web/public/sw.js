@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'todo-shell-v3';
-const ASSET_CACHE = 'todo-assets-v3';
+const SHELL_CACHE = 'myactivity-shell-v1';
+const ASSET_CACHE = 'myactivity-assets-v1';
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -10,7 +10,7 @@ const SHELL_URLS = [
   '/icon-512.png?v=3',
   '/icon-maskable.png?v=3',
 ];
-const CACHE_PREFIX = 'todo-';
+const CACHE_PREFIXES = ['myactivity-', 'todo-'];
 const STATIC_DESTINATIONS = new Set([
   'font',
   'image',
@@ -38,7 +38,7 @@ self.addEventListener('activate', (event) => {
           keys
             .filter(
               (key) =>
-                key.startsWith(CACHE_PREFIX) &&
+                CACHE_PREFIXES.some((prefix) => key.startsWith(prefix)) &&
                 key !== SHELL_CACHE &&
                 key !== ASSET_CACHE,
             )

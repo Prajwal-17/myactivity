@@ -18,7 +18,7 @@ export function Logo({ small = false }: { small?: boolean }) {
         className={cn('brand-mark shrink-0', small ? 'size-5' : 'size-[31px]')}
       />
       <span>
-        ToDo<span className="brand-period text-primary-text">.</span>
+        MyActivity<span className="brand-period text-primary-text">.</span>
       </span>
     </span>
   );

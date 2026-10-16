@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
-import type { ApiClient } from '@todo/shared/api';
-import type { User } from '@todo/shared/domain';
+import type { ApiClient } from '@myactivity/shared/api';
+import type { User } from '@myactivity/shared/domain';
 import type { AccountSession } from '@/features/auth/session/account-session';
 
 export type AuthState = {

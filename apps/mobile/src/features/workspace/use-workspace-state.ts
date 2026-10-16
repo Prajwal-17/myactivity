@@ -7,16 +7,16 @@ import {
   useQuery,
   type QueryClient,
 } from '@tanstack/react-query';
-import { resourceQueries } from '@todo/shared/api';
-import { persistWorkspaceChange } from '@todo/shared/api/persistence';
-import { nestTasks } from '@todo/shared/domain/task-resources';
+import { resourceQueries } from '@myactivity/shared/api';
+import { persistWorkspaceChange } from '@myactivity/shared/api/persistence';
+import { nestTasks } from '@myactivity/shared/domain/task-resources';
 import {
   applyWorkspaceChange,
   normalizeOrder,
   workspaceChange,
   WorkspaceSync,
-} from '@todo/shared/domain/workspace-sync';
-import type { Workspace } from '@todo/shared/domain';
+} from '@myactivity/shared/domain/workspace-sync';
+import type { Workspace } from '@myactivity/shared/domain';
 import { useAuth } from '@/features/auth/auth-context';
 import type { Failure, WorkspaceValue } from './workspace-context';
 

@@ -1,6 +1,6 @@
 import { Tabs } from 'expo-router';
 import { CalendarDays, Folder, Inbox, UserCircle } from 'lucide-react-native';
-import { dayKey, weekNumber } from '@todo/shared/domain/dates';
+import { dayKey, weekNumber } from '@myactivity/shared/domain/dates';
 import { useTheme } from '@/providers/ThemeProvider';
 
 // NativeTabs' web fallback is a floating text strip, which obscures screen

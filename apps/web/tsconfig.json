@@ -28,5 +28,5 @@
     "**/*.mts"
   ],
   "exclude": ["node_modules"],
-  "extends": "@todo/typescript-config/base.json"
+  "extends": "@myactivity/typescript-config/base.json"
 }

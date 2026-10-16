@@ -8,7 +8,7 @@ import {
   dayKey,
   formatTime,
   taskDateLabel,
-} from '@todo/shared/domain/dates';
+} from '@myactivity/shared/domain/dates';
 import DateTimePicker from '@/components/DateTimePicker';
 import { SelectField } from '@/components/ui/select-field';
 import { InlineError } from '@/components/ui/feedback';

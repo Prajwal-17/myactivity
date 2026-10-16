@@ -7,8 +7,8 @@ import {
   UserRound,
 } from '@/src/components/ui/icons';
 import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
-import { dayKey, weekNumber } from '@todo/shared/domain/dates';
-import type { View } from '@todo/shared/domain';
+import { dayKey, weekNumber } from '@myactivity/shared/domain/dates';
+import type { View } from '@myactivity/shared/domain';
 import { Button } from './ui/button';
 export function MobileNavigation({
   onAdd,

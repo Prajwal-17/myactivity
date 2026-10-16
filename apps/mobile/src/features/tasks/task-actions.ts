@@ -1,5 +1,5 @@
-import type { Task, TaskSubtask, Workspace } from '@todo/shared/domain';
-import { completionTimestamp } from '@todo/shared/domain/completion';
+import type { Task, TaskSubtask, Workspace } from '@myactivity/shared/domain';
+import { completionTimestamp } from '@myactivity/shared/domain/completion';
 
 export function editTask(
   workspace: Workspace,

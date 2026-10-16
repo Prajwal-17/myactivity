@@ -6,7 +6,7 @@ if (process.env.NODE_ENV === 'production') {
 }
 const env = {
   ...process.env,
-  TODO_LOCAL_DEV: '1',
+  MYACTIVITY_LOCAL_DEV: '1',
   NODE_ENV: 'development' as const,
 };
 const migration = spawnSync(

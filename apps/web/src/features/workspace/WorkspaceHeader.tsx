@@ -29,10 +29,10 @@ import {
   TooltipTrigger,
 } from '@/src/components/ui/tooltip';
 import { WeeklyNotes } from '@/src/components/WeeklyNotes';
-import { dayKey, shiftDay, weekNumber } from '@todo/shared/domain/dates';
+import { dayKey, shiftDay, weekNumber } from '@myactivity/shared/domain/dates';
 import { projectText } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
-import { type Project, type Task } from '@todo/shared/domain';
+import { type Project, type Task } from '@myactivity/shared/domain';
 import { type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';

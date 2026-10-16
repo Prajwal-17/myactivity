@@ -4,6 +4,7 @@ import { createNativeAuthStore } from '@/features/auth/session/native-auth-store
 
 export const nativeAuthStore = createNativeAuthStore(
   SecureStore,
+  // Storage keys are stable across branding changes.
   `todo-native-${backend.origin.replace(/[^a-zA-Z0-9.-]/g, '_')}`,
 );
 

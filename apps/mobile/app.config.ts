@@ -1,6 +1,17 @@
 import type { ExpoConfig } from 'expo/config';
 
 const development = process.env.APP_VARIANT === 'development';
+const projectId = '4c272ae4-bcbb-48d9-8e23-3376abd6b167';
+const channel =
+  process.env.MYACTIVITY_UPDATE_CHANNEL ??
+  (development ? 'development' : 'production');
+
+if (!['development', 'preview', 'production'].includes(channel))
+  throw new Error('Use a development, preview, or production update channel.');
+if (development !== (channel === 'development'))
+  throw new Error(
+    'Development clients must use the development update channel.',
+  );
 
 if (process.env.EAS_BUILD_PROFILE === 'production') {
   const origin = process.env.EXPO_PUBLIC_API_URL;
@@ -11,16 +22,26 @@ if (process.env.EAS_BUILD_PROFILE === 'production') {
 }
 
 const config: ExpoConfig = {
-  name: development ? 'ToDo Dev' : 'ToDo',
-  slug: 'todo',
+  name: development ? 'MyActivity Dev' : 'MyActivity',
+  slug: 'myactivity',
+  owner: 'prajwal-17',
   version: '1.0.0',
-  scheme: development ? 'prajwal-todo-dev' : 'prajwal-todo',
-  extra: { developmentBuild: development },
+  scheme: development ? 'prajwal-myactivity-dev' : 'prajwal-myactivity',
+  extra: { developmentBuild: development, eas: { projectId } },
+  runtimeVersion: { policy: 'fingerprint' },
+  updates: {
+    url: `https://u.expo.dev/${projectId}`,
+    requestHeaders: { 'expo-channel-name': channel },
+    checkAutomatically: 'ON_LOAD',
+    fallbackToCacheTimeout: 0,
+  },
   orientation: 'default',
   userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',
   ios: {
-    bundleIdentifier: development ? 'com.prajwal.todo.dev' : 'com.prajwal.todo',
+    bundleIdentifier: development
+      ? 'com.prajwal.myactivity.dev'
+      : 'com.prajwal.myactivity',
     supportsTablet: false,
     infoPlist: {
       CADisableMinimumFrameDurationOnPhone: true,
@@ -28,7 +49,9 @@ const config: ExpoConfig = {
     },
   },
   android: {
-    package: development ? 'com.prajwal.todo.dev' : 'com.prajwal.todo',
+    package: development
+      ? 'com.prajwal.myactivity.dev'
+      : 'com.prajwal.myactivity',
     // Keep system Back on React Navigation's dismissal/unsaved-draft path.
     // Predictive activity dismissal can otherwise bypass it on Android.
     predictiveBackGestureEnabled: false,
@@ -40,6 +63,7 @@ const config: ExpoConfig = {
     'expo-secure-store',
     'expo-font',
     'expo-web-browser',
+    'expo-updates',
     [
       'expo-splash-screen',
       {

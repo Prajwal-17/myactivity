@@ -1,4 +1,4 @@
-import type { Attachment } from '@todo/shared/domain';
+import type { Attachment } from '@myactivity/shared/domain';
 const extensionTypes: Record<string, string> = {
   avif: 'image/avif',
   csv: 'text/csv',

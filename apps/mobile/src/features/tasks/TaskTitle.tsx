@@ -1,7 +1,7 @@
 import { Linking, View } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Copy } from 'lucide-react-native';
-import { taskTitleParts } from '@todo/shared/domain/task-links';
+import { taskTitleParts } from '@myactivity/shared/domain/task-links';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
 import { useTheme } from '@/providers/ThemeProvider';

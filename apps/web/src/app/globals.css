@@ -1,6 +1,6 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import '@todo/shared/design-tokens/tokens.css';
+@import '@myactivity/shared/design-tokens/tokens.css';
 @custom-variant dark (&:is(.dark *));
 
 /* Electric lime brand signal with independent green completion on graphite surfaces; chromatic project hues. */

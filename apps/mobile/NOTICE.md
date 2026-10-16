@@ -1,4 +1,4 @@
-The owned `src/components/ui/{button,text,input,checkbox}.tsx` components are adapted from the Uniwind registry of [React Native Reusables](https://github.com/founded-labs/react-native-reusables), retrieved October 2026. Local changes apply ToDo tokens, touch targets, scalable typography, independent green completion, and reduced-motion press feedback.
+The owned `src/components/ui/{button,text,input,checkbox}.tsx` components are adapted from the Uniwind registry of [React Native Reusables](https://github.com/founded-labs/react-native-reusables), retrieved October 2026. Local changes apply MyActivity tokens, touch targets, scalable typography, independent green completion, and reduced-motion press feedback.
 
 MIT License
 

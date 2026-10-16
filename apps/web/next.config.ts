@@ -4,7 +4,7 @@ import { expoDevOrigins } from './scripts/expo-dev-origins.ts';
 const nextConfig: NextConfig = {
   allowedDevOrigins: [
     'todo-dev-tunnel.prajwal.sh',
-    ...(process.env.TODO_LOCAL_DEV === '1' ? [] : expoDevOrigins()).map(
+    ...(process.env.MYACTIVITY_LOCAL_DEV === '1' ? [] : expoDevOrigins()).map(
       (origin) => new URL(origin).hostname,
     ),
   ],

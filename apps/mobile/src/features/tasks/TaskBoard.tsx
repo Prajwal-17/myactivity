@@ -1,5 +1,5 @@
 import { ScrollView, View, useWindowDimensions } from 'react-native';
-import type { Task } from '@todo/shared/domain';
+import type { Task } from '@myactivity/shared/domain';
 import { Text } from '@/components/ui/text';
 import { TaskList } from './TaskList';
 

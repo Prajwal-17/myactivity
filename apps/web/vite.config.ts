@@ -2,14 +2,14 @@ import tailwindcss from '@tailwindcss/postcss';
 import vinext from 'vinext';
 import { defineConfig, type ViteDevServer } from 'vite';
 import { expoDevOrigins } from './scripts/expo-dev-origins.ts';
-import { developmentApiOrigin } from '@todo/shared/api/development';
+import { developmentApiOrigin } from '@myactivity/shared/api/development';
 
 export default defineConfig(async ({ command, mode }) => {
   const localDev =
     command === 'serve' &&
     mode === 'development' &&
     process.env.NODE_ENV !== 'production' &&
-    process.env.TODO_LOCAL_DEV === '1';
+    process.env.MYACTIVITY_LOCAL_DEV === '1';
   const { cloudflare } = await import('@cloudflare/vite-plugin');
   const devOrigins =
     command === 'serve' &&
@@ -42,7 +42,7 @@ export default defineConfig(async ({ command, mode }) => {
       : { allowedHosts: ['todo-dev-tunnel.prajwal.sh'] },
     plugins: [
       {
-        name: 'todo-expo-dev-cors',
+        name: 'myactivity-expo-dev-cors',
         apply: 'serve',
         configureServer(server: ViteDevServer) {
           // Vinext supplies its own CORS defaults. Handle only the explicit
@@ -82,7 +82,8 @@ export default defineConfig(async ({ command, mode }) => {
           ? {
               configPath: 'dev-local/wrangler.jsonc',
               persistState: {
-                path: process.env.TODO_LOCAL_STATE ?? '.wrangler/local-dev',
+                path:
+                  process.env.MYACTIVITY_LOCAL_STATE ?? '.wrangler/local-dev',
               },
             }
           : {}),

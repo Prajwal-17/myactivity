@@ -11,9 +11,9 @@ import {
   dayKey,
   shiftDay,
   weekStart,
-} from '@todo/shared/domain/dates';
+} from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
-import type { Task } from '@todo/shared/domain';
+import type { Task } from '@myactivity/shared/domain';
 import {
   createContext,
   useContext,

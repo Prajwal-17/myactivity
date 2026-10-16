@@ -18,10 +18,10 @@ import {
 import {
   isPreviewableImageType,
   MAX_ATTACHMENT_SIZE,
-} from '@todo/shared/domain/constants';
+} from '@myactivity/shared/domain/constants';
 import { request } from '@/src/lib/query';
 import { useStore } from '@/src/store';
-import type { Attachment } from '@todo/shared/domain';
+import type { Attachment } from '@myactivity/shared/domain';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from './ConfirmDialog';

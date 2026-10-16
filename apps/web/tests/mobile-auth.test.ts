@@ -168,9 +168,15 @@ test('cancelled, missing, and disallowed browser sessions return errors without 
 
 test('Expo returns are constrained to development; production uses the fixed app scheme', () => {
   vi.stubGlobal('__DEV_CLIENT_ORIGINS__', []);
-  expect(mobileAuthReturn('prajwal-todo://auth-callback')).toBe(
-    'prajwal-todo://auth-callback',
-  );
+  for (const scheme of [
+    'prajwal-myactivity',
+    'prajwal-myactivity-dev',
+    'prajwal-todo',
+    'prajwal-todo-dev',
+  ])
+    expect(mobileAuthReturn(`${scheme}://auth-callback`)).toBe(
+      `${scheme}://auth-callback`,
+    );
   expect(() => mobileAuthReturn(returnTo)).toThrow();
   vi.stubGlobal('__DEV_CLIENT_ORIGINS__', ['http://192.168.31.224:8081']);
   expect(mobileAuthReturn(returnTo)).toBe(returnTo);
@@ -179,6 +185,9 @@ test('Expo returns are constrained to development; production uses the fixed app
   );
   for (const url of [
     'https://evil.test',
+    'prajwal-myactivity://evil',
+    'prajwal-myactivity://auth-callback?redirect=evil',
+    'prajwal-myactivity-evil://auth-callback',
     'exp://evil.test/--/auth-callback',
     'exp://example-other-owner-8081.exp.direct/--/auth-callback',
     returnTo + '?token=bad',

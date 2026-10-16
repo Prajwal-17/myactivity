@@ -1,5 +1,5 @@
 'use client';
-import type { View } from '@todo/shared/domain';
+import type { View } from '@myactivity/shared/domain';
 import { usePathname, useRouter } from 'next/navigation';
 import { useCallback } from 'react';
 

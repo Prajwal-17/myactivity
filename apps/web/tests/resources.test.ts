@@ -5,20 +5,20 @@ import { describe, expect, it } from 'vitest';
 import { getDb } from '../db/index';
 import * as resources from '../src/app/api/_lib/resources';
 import { isAllowedUser, ownerEmails } from '../lib/owner';
-import { moveTaskHierarchy } from '@todo/shared/domain/task-hierarchy';
+import { moveTaskHierarchy } from '@myactivity/shared/domain/task-hierarchy';
 import {
   APP_TIME_ZONE,
   dayKey,
   formatTime,
   scheduledInstant,
   taskDateLabel,
-} from '@todo/shared/domain/dates';
-import { projectWriteSchema, taskWriteSchema } from '@todo/shared/domain';
+} from '@myactivity/shared/domain/dates';
+import { projectWriteSchema, taskWriteSchema } from '@myactivity/shared/domain';
 import * as uploads from '../src/app/api/_lib/uploads';
 import {
   MAX_ATTACHMENT_SIZE,
   isPreviewableImageType,
-} from '@todo/shared/domain/constants';
+} from '@myactivity/shared/domain/constants';
 
 const root = process.cwd();
 const migrationPaths = [

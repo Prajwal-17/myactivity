@@ -1,7 +1,7 @@
 import { TaskLinkFields } from '@/src/features/tasks/TaskLinkFields';
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { AlignLeft, ListChecks, Plus, X } from '@/src/components/ui/icons';
-import type { Task } from '@todo/shared/domain';
+import type { Task } from '@myactivity/shared/domain';
 import { toast } from 'sonner';
 import { useStore } from '../store';
 import { DatePicker } from './DatePicker';
@@ -83,7 +83,7 @@ export function TaskComposer({
       </label>
       <Input
         id={`${formId}-title`}
-        name="todo-new-task-title"
+        name="myactivity-new-task-title"
         type="text"
         inputMode="text"
         autoComplete="off"
@@ -110,7 +110,7 @@ export function TaskComposer({
           </label>
           <Textarea
             id={`${formId}-notes`}
-            name="todo-new-task-description"
+            name="myactivity-new-task-description"
             autoComplete="off"
             autoCapitalize="sentences"
             spellCheck

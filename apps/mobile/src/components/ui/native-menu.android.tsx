@@ -16,7 +16,7 @@ import { menuIcons } from './menu-icons';
 import { menuSections } from './menu-sections';
 
 // The community wrapper does not expose its Compose host's seed or popup
-// surface. Use the same native menu directly so it shares ToDo's palette.
+// surface. Use the same native menu directly so it shares MyActivity's palette.
 export function NativeMenu({
   actions,
   onAction,

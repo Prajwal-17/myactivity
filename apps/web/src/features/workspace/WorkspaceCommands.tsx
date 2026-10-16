@@ -36,7 +36,7 @@ import {
 import { Kbd } from '@/src/components/ui/kbd';
 import { TaskEditor } from '@/src/components/TaskEditor';
 import { projectText } from '@/src/lib/project-colors';
-import { dayKey, weekNumber } from '@todo/shared/domain/dates';
+import { dayKey, weekNumber } from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { workspaceUrl } from './routes';

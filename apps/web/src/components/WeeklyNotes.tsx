@@ -1,5 +1,5 @@
 import { api } from '@/src/store';
-import type { WeeklyNote } from '@todo/shared/domain';
+import type { WeeklyNote } from '@myactivity/shared/domain';
 import { Eye, FlagBanner, Notebook, Pencil } from '@/src/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { AppDialog } from './AppDialog';

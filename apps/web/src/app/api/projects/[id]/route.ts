@@ -7,7 +7,7 @@ import {
   findProject,
   updateProject,
 } from '@/src/app/api/_lib/resources';
-import { projectWriteSchema } from '@todo/shared/domain';
+import { projectWriteSchema } from '@myactivity/shared/domain';
 import type { ProjectParams } from '@/src/app/api/_lib/route-types';
 
 const projectPatchSchema = projectWriteSchema

@@ -24,7 +24,7 @@ function MarkdownTaskCheckbox({
     />
   );
 }
-export { toggleMarkdownTask } from '@todo/shared/domain/markdown';
+export { toggleMarkdownTask } from '@myactivity/shared/domain/markdown';
 export function MarkdownPreview({
   text,
   onToggleTask,

@@ -4,7 +4,7 @@ import { identity, route } from '@/src/app/api/_lib/api';
 import { ApiError } from '@/src/app/api/_lib/http';
 import { attachmentDisposition } from '@/src/app/api/_lib/uploads';
 import { findAttachment } from '@/src/app/api/_lib/resources';
-import { isPreviewableImageType } from '@todo/shared/domain/constants';
+import { isPreviewableImageType } from '@myactivity/shared/domain/constants';
 import type { AttachmentParams } from '@/src/app/api/_lib/route-types';
 
 export const GET = (request: Request, { params }: AttachmentParams) =>

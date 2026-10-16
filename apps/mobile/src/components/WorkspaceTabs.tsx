@@ -1,5 +1,5 @@
 import { NativeTabs } from 'expo-router/unstable-native-tabs';
-import { dayKey, weekNumber } from '@todo/shared/domain/dates';
+import { dayKey, weekNumber } from '@myactivity/shared/domain/dates';
 import { useTheme } from '@/providers/ThemeProvider';
 
 export function WorkspaceTabs() {

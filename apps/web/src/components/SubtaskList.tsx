@@ -1,7 +1,7 @@
 import { CopyTextButton } from './CopyTextButton';
 import { useState } from 'react';
-import type { Task } from '@todo/shared/domain';
-import { subtaskDragId } from '@todo/shared/domain/task-hierarchy';
+import type { Task } from '@myactivity/shared/domain';
+import { subtaskDragId } from '@myactivity/shared/domain/task-hierarchy';
 import {
   closestCenter,
   DndContext,
@@ -25,7 +25,7 @@ import { Checkbox } from './ui/checkbox';
 import { Input } from './ui/input';
 import { TaskTitle } from '@/src/features/tasks/TaskTitle';
 import { TaskLinkFields } from '@/src/features/tasks/TaskLinkFields';
-import { taskTitleParts } from '@todo/shared/domain/task-links';
+import { taskTitleParts } from '@myactivity/shared/domain/task-links';
 type Sub = Task['subtasks'][number];
 function Row({
   item,

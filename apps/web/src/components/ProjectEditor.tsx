@@ -2,7 +2,7 @@ import { Check, Shuffle } from '@/src/components/ui/icons';
 import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
 import { projectColorNames, projectFill } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
-import { colors, type Project } from '@todo/shared/domain';
+import { colors, type Project } from '@myactivity/shared/domain';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { toast } from 'sonner';
 import { AppDialog } from './AppDialog';

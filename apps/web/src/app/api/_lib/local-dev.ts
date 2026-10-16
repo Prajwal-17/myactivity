@@ -6,7 +6,7 @@ import { ApiError, readJson } from './http';
 import {
   developmentApiOrigin,
   isDevelopmentApiOrigin,
-} from '@todo/shared/api/development';
+} from '@myactivity/shared/api/development';
 
 // Vite replaces this with false for EVERY build, irrespective of env flags.
 // It is true only for the explicitly selected local development server.

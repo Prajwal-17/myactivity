@@ -7,9 +7,9 @@ import Animated, {
   cubicBezier,
   useReducedMotion,
 } from 'react-native-reanimated';
-import { motion } from '@todo/shared/design-tokens';
-import type { Task, TaskSubtask } from '@todo/shared/domain';
-import { compactCompletionTime } from '@todo/shared/domain/dates';
+import { motion } from '@myactivity/shared/design-tokens';
+import type { Task, TaskSubtask } from '@myactivity/shared/domain';
+import { compactCompletionTime } from '@myactivity/shared/domain/dates';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';

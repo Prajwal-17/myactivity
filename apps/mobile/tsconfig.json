@@ -1,5 +1,5 @@
 {
-  "extends": ["expo/tsconfig.base", "@todo/typescript-config/base.json"],
+  "extends": ["expo/tsconfig.base", "@myactivity/typescript-config/base.json"],
   "compilerOptions": {
     "strict": true,
     "noEmit": true,

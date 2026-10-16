@@ -1,4 +1,4 @@
-import { taskTitleParts } from '@todo/shared/domain/task-links';
+import { taskTitleParts } from '@myactivity/shared/domain/task-links';
 import { TaskTitle } from '@/src/features/tasks/TaskTitle';
 import { SubtaskComposer } from '@/src/features/tasks/SubtaskComposer';
 import { TaskSchedule } from './TaskSchedule';
@@ -9,11 +9,11 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/src/components/ui/collapsible';
-import { formatTime, taskDateLabel } from '@todo/shared/domain/dates';
+import { formatTime, taskDateLabel } from '@myactivity/shared/domain/dates';
 import { projectText } from '@/src/lib/project-colors';
-import type { HierarchyTarget } from '@todo/shared/domain/task-hierarchy';
+import type { HierarchyTarget } from '@myactivity/shared/domain/task-hierarchy';
 import { useStore } from '@/src/store';
-import type { Task } from '@todo/shared/domain';
+import type { Task } from '@myactivity/shared/domain';
 import { useSortable } from '@dnd-kit/sortable';
 import { motion } from 'motion/react';
 import {

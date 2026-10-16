@@ -1,7 +1,7 @@
 import type { Database } from '@/db';
 import { and, asc, eq, max, or } from 'drizzle-orm';
 import { attachments, projects, tasks, weeklyNotes } from '@/db/schema';
-import type { TaskResource, WeeklyNote } from '@todo/shared/domain';
+import type { TaskResource, WeeklyNote } from '@myactivity/shared/domain';
 import { ApiError } from './http';
 
 export type ProjectResource = {

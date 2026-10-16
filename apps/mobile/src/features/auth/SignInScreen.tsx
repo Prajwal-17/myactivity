@@ -64,7 +64,7 @@ export function SignInScreen() {
                 role="heading"
                 className="text-center font-semibold text-xl"
               >
-                Sign in to ToDo
+                Sign in to MyActivity
               </Text>
               <Text className="text-center text-sm text-muted-foreground">
                 {auth.localDev

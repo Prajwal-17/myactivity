@@ -4,7 +4,7 @@ import {
   TimePickerDialog,
 } from '@expo/ui/jetpack-compose';
 import type { DateTimePickerProps } from '@expo/ui/community/datetime-picker';
-import { calendarDayKey } from '@todo/shared/domain/dates';
+import { calendarDayKey } from '@myactivity/shared/domain/dates';
 import { useTheme } from '@/providers/ThemeProvider';
 
 // Own the host so Material's dialog, clock and selection share the app theme.

@@ -1,6 +1,6 @@
 'use client';
 
-import { dayKey } from '@todo/shared/domain/dates';
+import { dayKey } from '@myactivity/shared/domain/dates';
 import { usePathname, useSearchParams } from 'next/navigation';
 import { workspaceDate } from './routes';
 import {

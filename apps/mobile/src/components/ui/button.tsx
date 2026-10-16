@@ -1,7 +1,7 @@
 // Adapted from React Native Reusables (MIT); see NOTICE.md.
 import { TextClassContext } from '@/components/ui/text';
 import { cn } from '@/lib/utils';
-import { motion } from '@todo/shared/design-tokens';
+import { motion } from '@myactivity/shared/design-tokens';
 import { cva, type VariantProps } from 'class-variance-authority';
 import { Platform, Pressable } from 'react-native';
 import { useState } from 'react';

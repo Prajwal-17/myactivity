@@ -1,6 +1,9 @@
 import { Pressable, View } from 'react-native';
 import { Check } from 'lucide-react-native';
-import { colors as projectColors, type Project } from '@todo/shared/domain';
+import {
+  colors as projectColors,
+  type Project,
+} from '@myactivity/shared/domain';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/providers/ThemeProvider';

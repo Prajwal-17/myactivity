@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { shiftDay } from '@todo/shared/domain/dates';
+import { shiftDay } from '@myactivity/shared/domain/dates';
 import { useWorkspaceNavigation } from './navigation';
 import { useWorkspaceSession } from './WorkspaceSession';
 

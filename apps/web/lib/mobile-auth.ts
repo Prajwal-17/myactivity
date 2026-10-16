@@ -12,6 +12,9 @@ type Auth = {
 
 export function mobileAuthReturn(value: string | null): string {
   if (
+    value === 'prajwal-myactivity://auth-callback' ||
+    value === 'prajwal-myactivity-dev://auth-callback' ||
+    // Keep installed ToDo clients working while users move to MyActivity.
     value === 'prajwal-todo://auth-callback' ||
     value === 'prajwal-todo-dev://auth-callback'
   )

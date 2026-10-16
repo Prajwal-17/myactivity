@@ -7,8 +7,8 @@ import Animated, {
 import Sortable, {
   type SortableGridRenderItemInfo,
 } from 'react-native-sortables';
-import type { Task } from '@todo/shared/domain';
-import { reorderVisibleTasks } from '@todo/shared/domain/task-order';
+import type { Task } from '@myactivity/shared/domain';
+import { reorderVisibleTasks } from '@myactivity/shared/domain/task-order';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWorkspace } from '@/features/workspace/workspace-context';

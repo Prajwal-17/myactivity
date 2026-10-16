@@ -6,7 +6,7 @@ import { AppLoading } from '@/src/components/AppLoading';
 import { SessionLoading } from '@/src/components/SessionLoading';
 import { Button } from '@/src/components/ui/button';
 import { signInDestination, signInHref, workspaceDate } from './routes';
-import { dayKey } from '@todo/shared/domain/dates';
+import { dayKey } from '@myactivity/shared/domain/dates';
 
 export function AccountBoundary({ children }: { children: ReactNode }) {
   const mode = useStore((state) => state.mode);

@@ -61,7 +61,7 @@ function readPalette(selector: string): Palette {
 const light = readPalette(':root');
 const dark = { ...light, ...readPalette('\\.dark') };
 const generated =
-  '// Generated from styles/tokens.css. Run pnpm --filter @todo/shared generate.\n';
+  '// Generated from styles/tokens.css. Run pnpm --filter @myactivity/shared generate.\n';
 const declaration = (name: string, palette: Palette): string =>
   'export const ' +
   name +

@@ -21,7 +21,7 @@ import {
   shiftDay,
   weekNumber,
   weekStart,
-} from '@todo/shared/domain/dates';
+} from '@myactivity/shared/domain/dates';
 import { cn } from '@/src/lib/utils';
 
 const rowWidths = [

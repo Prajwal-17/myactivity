@@ -21,6 +21,7 @@ jobs:
       CI: '1'
       EXPO_NO_TELEMETRY: '1'
       APP_VARIANT: production
+      MYACTIVITY_UPDATE_CHANNEL: production
       EXPO_PUBLIC_API_URL: https://todo.prajwal.sh
     steps:
       - uses: actions/checkout@v4
@@ -46,7 +47,7 @@ jobs:
             echo "Release tag must match app.config.ts version: mobile-v$version" >&2
             exit 1
           fi
-          echo "TODO_VERSION=$version" >> "$GITHUB_ENV"
+          echo "MOBILE_VERSION=$version" >> "$GITHUB_ENV"
       - name: Generate Android project
         run: pnpm --dir apps/mobile exec expo prebuild --platform android --clean --no-install
       - name: Build release APK
@@ -58,7 +59,7 @@ jobs:
       - name: Stage APK
         run: |
           mkdir -p release
-          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "release/ToDo-mobile-$TODO_VERSION.apk"
+          cp apps/mobile/android/app/build/outputs/apk/release/app-release.apk "release/MyActivity-mobile-$MOBILE_VERSION.apk"
       - name: Create release and upload APK
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}

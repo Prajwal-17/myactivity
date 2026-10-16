@@ -1,6 +1,6 @@
 import { createContext, useContext } from 'react';
-import type { Workspace } from '@todo/shared/domain';
-import type { WorkspaceChange } from '@todo/shared/domain/workspace-sync';
+import type { Workspace } from '@myactivity/shared/domain';
+import type { WorkspaceChange } from '@myactivity/shared/domain/workspace-sync';
 
 export type Failure = { id: number; message: string; change: WorkspaceChange };
 export type WorkspaceValue = Workspace & {

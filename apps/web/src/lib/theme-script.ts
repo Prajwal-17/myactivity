@@ -1,3 +1,4 @@
+// Retain the storage key so existing installations keep their appearance.
 export const themeStorageKey = 'todo-theme';
 
 // Apply the saved appearance before paint; dark preserves the original workspace default.

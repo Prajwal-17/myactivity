@@ -2,7 +2,7 @@ export function validateApiOrigin(value: string | undefined) {
   if (!value)
     return {
       error:
-        'Set EXPO_PUBLIC_API_URL in apps/mobile/.env to your authenticated ToDo backend.',
+        'Set EXPO_PUBLIC_API_URL in apps/mobile/.env to your authenticated MyActivity backend.',
       origin: '',
     };
   try {

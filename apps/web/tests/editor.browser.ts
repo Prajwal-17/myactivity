@@ -390,7 +390,7 @@ try {
     if (width === 1440 || width === 390) {
       await page.evaluate(() => {
         localStorage.setItem('todo-theme', 'light');
-        window.dispatchEvent(new Event('todo-theme-change'));
+        window.dispatchEvent(new Event('myactivity-theme-change'));
       });
       await settled(page);
       await page.screenshot({
@@ -399,7 +399,7 @@ try {
       });
       await page.evaluate(() => {
         localStorage.setItem('todo-theme', 'dark');
-        window.dispatchEvent(new Event('todo-theme-change'));
+        window.dispatchEvent(new Event('myactivity-theme-change'));
       });
     }
     const longNotes = Array.from(

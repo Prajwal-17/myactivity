@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
 import { persistWorkspaceChange } from '../src/api/persistence';
-import type { Project } from '@todo/shared/domain';
+import type { Project } from '@myactivity/shared/domain';
 
 const project: Project = {
   id: 'project',

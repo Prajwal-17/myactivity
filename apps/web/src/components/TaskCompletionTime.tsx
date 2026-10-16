@@ -1,7 +1,7 @@
 import {
   APP_TIME_ZONE,
   compactCompletionTime,
-} from '@todo/shared/domain/dates';
+} from '@myactivity/shared/domain/dates';
 
 const accessibleFormatter = new Intl.DateTimeFormat('en-IN', {
   timeZone: APP_TIME_ZONE,

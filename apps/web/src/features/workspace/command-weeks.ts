@@ -5,7 +5,7 @@ import {
   shiftDay,
   weekNumber,
   weekStart,
-} from '@todo/shared/domain/dates';
+} from '@myactivity/shared/domain/dates';
 
 export function isoWeekYear(date: string) {
   return Number(shiftDay(weekStart(date), 3).slice(0, 4));

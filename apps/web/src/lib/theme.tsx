@@ -11,7 +11,7 @@ import { themeStorageKey as storageKey } from './theme-script';
 
 export type ThemePreference = 'light' | 'dark';
 let memoryPreference: ThemePreference = 'dark';
-const changeEvent = 'todo-theme-change';
+const changeEvent = 'myactivity-theme-change';
 
 function getPreference(): ThemePreference {
   try {

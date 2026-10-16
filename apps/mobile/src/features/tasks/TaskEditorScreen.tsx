@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import type { Task } from '@todo/shared/domain';
+import type { Task } from '@myactivity/shared/domain';
 import { Status } from '@/components/ui/feedback';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { findTask } from './task-actions';

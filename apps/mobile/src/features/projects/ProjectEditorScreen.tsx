@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { useLocalSearchParams } from 'expo-router';
-import type { Project } from '@todo/shared/domain';
+import type { Project } from '@myactivity/shared/domain';
 import { Status } from '@/components/ui/feedback';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { ProjectEditor } from './editor/ProjectEditor';

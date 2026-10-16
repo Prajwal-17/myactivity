@@ -3,7 +3,7 @@ import { useNavigation, useRouter } from 'expo-router';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Crypto from 'expo-crypto';
-import { projectWriteSchema, type Project } from '@todo/shared/domain';
+import { projectWriteSchema, type Project } from '@myactivity/shared/domain';
 import { useConfirm } from '@/providers/ConfirmDialogProvider';
 import { useDraftGuard } from '@/lib/use-draft-guard';
 import { useWorkspace } from '@/features/workspace/workspace-context';

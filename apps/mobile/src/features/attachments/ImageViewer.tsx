@@ -21,7 +21,7 @@ import { Minus, Plus, RotateCcw, X } from 'lucide-react-native';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/providers/ThemeProvider';
-import type { Attachment } from '@todo/shared/domain';
+import type { Attachment } from '@myactivity/shared/domain';
 import { useAttachmentImage } from './use-attachment-image';
 
 export function ImageViewer({

@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MarkdownPreview } from '../src/components/MarkdownPreview';
-import { toggleMarkdownTask } from '@todo/shared/domain/markdown';
+import { toggleMarkdownTask } from '@myactivity/shared/domain/markdown';
 
 const handlers = vi.hoisted(() => [] as (() => void)[]);
 vi.mock('../src/components/ui/checkbox', () => ({

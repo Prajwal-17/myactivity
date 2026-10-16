@@ -12,7 +12,7 @@ const browser = await chromium.launch({
 const stamp = '2026-10-12T08:00:00Z';
 const projects = [
   { id: 'grill-me', name: 'Grill Me', color: 'green' },
-  { id: 'todo', name: 'Todo', color: 'violet' },
+  { id: 'todo', name: 'MyActivity', color: 'violet' },
   { id: 'voxtype', name: 'Voxtype', color: 'green' },
   { id: 'ai-engg', name: 'AI Engg', color: 'orange' },
   { id: 'relay', name: 'Relay', color: 'orange' },

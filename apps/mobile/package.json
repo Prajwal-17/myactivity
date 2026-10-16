@@ -1,5 +1,5 @@
 {
-  "name": "@todo/mobile",
+  "name": "@myactivity/mobile",
   "version": "1.0.0",
   "private": true,
   "main": "expo-router/entry",
@@ -27,7 +27,7 @@
     "@rn-primitives/dropdown-menu": "^1.5.2",
     "@rn-primitives/slot": "^1.2.0",
     "@tanstack/react-query": "^5.103.2",
-    "@todo/shared": "workspace:*",
+    "@myactivity/shared": "workspace:*",
     "better-auth": "1.7.8",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
@@ -49,6 +49,7 @@
     "expo-splash-screen": "~57.0.10",
     "expo-status-bar": "~57.0.1",
     "expo-system-ui": "~57.0.4",
+    "expo-updates": "~57.0.26",
     "expo-web-browser": "~57.0.3",
     "lucide-react-native": "^0.577.0",
     "react": "19.2.3",
@@ -70,7 +71,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@todo/typescript-config": "workspace:*",
+    "@myactivity/typescript-config": "workspace:*",
     "@types/react": "~19.2.14",
     "tailwindcss": "4.3.3",
     "typescript": "6.0.3",

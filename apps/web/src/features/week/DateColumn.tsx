@@ -7,9 +7,9 @@ import {
   dateObject,
   dayKey,
   shiftDay,
-} from '@todo/shared/domain/dates';
-import type { HierarchyTarget } from '@todo/shared/domain/task-hierarchy';
-import type { Task } from '@todo/shared/domain';
+} from '@myactivity/shared/domain/dates';
+import type { HierarchyTarget } from '@myactivity/shared/domain/task-hierarchy';
+import type { Task } from '@myactivity/shared/domain';
 import { useDroppable } from '@dnd-kit/core';
 import {
   SortableContext,

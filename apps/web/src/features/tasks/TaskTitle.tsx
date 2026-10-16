@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Copy } from '@/src/components/ui/icons';
 import { SiteIcon } from './SiteIcon';
-import { taskTitleParts } from '@todo/shared/domain/task-links';
+import { taskTitleParts } from '@myactivity/shared/domain/task-links';
 import {
   Tooltip,
   TooltipContent,

@@ -1,4 +1,4 @@
-import { MAX_ATTACHMENT_SIZE } from '@todo/shared/domain/constants';
+import { MAX_ATTACHMENT_SIZE } from '@myactivity/shared/domain/constants';
 import { ApiError } from './http';
 
 const allowedContentTypes = new Set([

@@ -1,4 +1,4 @@
-import { taskTitleParts } from '@todo/shared/domain/task-links';
+import { taskTitleParts } from '@myactivity/shared/domain/task-links';
 import { Input } from '@/src/components/ui/input';
 
 export function TaskLinkFields({

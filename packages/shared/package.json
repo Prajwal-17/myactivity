@@ -1,5 +1,5 @@
 {
-  "name": "@todo/shared",
+  "name": "@myactivity/shared",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -23,7 +23,7 @@
     "zod": "^4.6.5"
   },
   "devDependencies": {
-    "@todo/typescript-config": "workspace:*",
+    "@myactivity/typescript-config": "workspace:*",
     "@types/node": "22.19.19"
   }
 }

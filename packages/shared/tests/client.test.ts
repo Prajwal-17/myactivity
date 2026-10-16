@@ -6,7 +6,7 @@ describe('authenticated transport', () => {
     let cookie = 'session=first';
     const send = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}'));
     const api = createApiClient({
-      baseURL: 'https://todo.test/api',
+      baseURL: 'https://myactivity.test/api',
       fetch: send,
       credentials: 'omit',
       headers: () => ({ Cookie: cookie }),
@@ -51,7 +51,7 @@ describe('authenticated transport', () => {
   test('private transport stays on the configured backend', async () => {
     const send = vi.fn<typeof fetch>();
     const api = createApiClient({
-      baseURL: 'https://todo.test/api',
+      baseURL: 'https://myactivity.test/api',
       fetch: send,
     });
     for (const path of ['https://elsewhere.test', '//elsewhere.test'])

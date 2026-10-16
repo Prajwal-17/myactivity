@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { taskDropPlacement } from '../src/features/workspace/drop-placement';
-import { moveTaskHierarchy } from '@todo/shared/domain/task-hierarchy';
-import type { Task } from '@todo/shared/domain';
+import { moveTaskHierarchy } from '@myactivity/shared/domain/task-hierarchy';
+import type { Task } from '@myactivity/shared/domain';
 
 const rect = { top: 100, left: 20, width: 700, height: 44 };
 const task = (id: string): Task => ({

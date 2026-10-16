@@ -8,7 +8,7 @@ import {
   shiftDay,
   weekNumber,
   weekStart,
-} from '@todo/shared/domain/dates';
+} from '@myactivity/shared/domain/dates';
 import { WorkspaceScreen } from '@/components/WorkspaceScreen';
 import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';

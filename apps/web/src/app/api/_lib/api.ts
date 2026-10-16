@@ -14,7 +14,7 @@ export async function route(request: Request, action: () => Promise<Response>) {
     return response;
   } catch (error) {
     if (!(error instanceof ApiError)) {
-      console.error('ToDo API error', {
+      console.error('MyActivity API error', {
         method: request.method,
         path: new URL(request.url).pathname,
         message:

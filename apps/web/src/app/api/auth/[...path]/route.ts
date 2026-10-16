@@ -56,7 +56,7 @@ const auth = (request: Request) =>
       return await getAuth(env, bounded).handler(bounded);
     } catch (error) {
       if (error instanceof ApiError) throw error;
-      console.error('ToDo auth error', {
+      console.error('MyActivity auth error', {
         method: bounded.method,
         path: new URL(bounded.url).pathname,
         message:

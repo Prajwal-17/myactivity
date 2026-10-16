@@ -1,4 +1,4 @@
-import type { View } from '@todo/shared/domain';
+import type { View } from '@myactivity/shared/domain';
 
 /** Only allow return destinations that are pages inside this app. */
 export function signInDestination(next: string | null): string {

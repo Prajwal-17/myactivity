@@ -6,9 +6,9 @@ import {
   APP_TIME_ZONE,
   dateLabel,
   dateObject,
-} from '@todo/shared/domain/dates';
-import type { HierarchyTarget } from '@todo/shared/domain/task-hierarchy';
-import type { Project, Task } from '@todo/shared/domain';
+} from '@myactivity/shared/domain/dates';
+import type { HierarchyTarget } from '@myactivity/shared/domain/task-hierarchy';
+import type { Project, Task } from '@myactivity/shared/domain';
 import { useDroppable } from '@dnd-kit/core';
 import { useState } from 'react';
 

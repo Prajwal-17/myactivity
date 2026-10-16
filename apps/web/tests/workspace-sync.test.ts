@@ -4,9 +4,9 @@ import {
   normalizeOrder,
   workspaceChange,
   WorkspaceSync,
-} from '@todo/shared/domain/workspace-sync';
+} from '@myactivity/shared/domain/workspace-sync';
 import { persistWorkspaceChange } from '../src/lib/workspace-persistence';
-import type { Workspace } from '@todo/shared/domain';
+import type { Workspace } from '@myactivity/shared/domain';
 
 const task = (
   id: string,

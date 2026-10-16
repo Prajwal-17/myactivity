@@ -75,7 +75,7 @@ export function Auth() {
         </div>
         <div className="mt-10 border-t border-border pt-8 text-center">
           <h1 className="text-[22px] font-[620] tracking-[-0.45px]">
-            Sign in to ToDo
+            Sign in to MyActivity
           </h1>
           <p className="mt-2 text-[13px] leading-6 text-muted-foreground">
             {local

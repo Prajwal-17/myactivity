@@ -1,5 +1,5 @@
-import type { Task } from '@todo/shared/domain';
-import type { HierarchyTarget } from '@todo/shared/domain/task-hierarchy';
+import type { Task } from '@myactivity/shared/domain';
+import type { HierarchyTarget } from '@myactivity/shared/domain/task-hierarchy';
 import { useDroppable } from '@dnd-kit/core';
 import {
   SortableContext,

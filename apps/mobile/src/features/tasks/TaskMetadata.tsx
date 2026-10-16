@@ -1,11 +1,11 @@
 import { View } from 'react-native';
 import { Paperclip } from 'lucide-react-native';
-import type { Task } from '@todo/shared/domain';
+import type { Task } from '@myactivity/shared/domain';
 import {
   compactCompletionTime,
   formatTime,
   taskDateLabel,
-} from '@todo/shared/domain/dates';
+} from '@myactivity/shared/domain/dates';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWorkspace } from '@/features/workspace/workspace-context';

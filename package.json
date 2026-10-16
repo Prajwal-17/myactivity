@@ -1,5 +1,5 @@
 {
-  "name": "todo",
+  "name": "myactivity",
   "private": true,
   "type": "module",
   "packageManager": "pnpm@12.4.1",
@@ -7,8 +7,8 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "turbo run dev --filter=@todo/web",
-    "dev:local": "pnpm --filter @todo/web dev:local",
+    "dev": "turbo run dev --filter=@myactivity/web",
+    "dev:local": "pnpm --filter @myactivity/web dev:local",
     "build": "turbo run build",
     "check": "turbo run check",
     "lint": "turbo run lint",

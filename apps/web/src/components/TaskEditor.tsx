@@ -15,7 +15,7 @@ import { Textarea } from '@/src/components/ui/textarea';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { toast } from 'sonner';
 import { useStore } from '../store';
-import type { Task } from '@todo/shared/domain';
+import type { Task } from '@myactivity/shared/domain';
 import { AppDialog as Dialog } from './AppDialog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DatePicker } from './DatePicker';
@@ -263,7 +263,7 @@ export function TaskEditor({
             <div className="flex items-start gap-2">
               <Textarea
                 id="task-title"
-                name="todo-task-title"
+                name="myactivity-task-title"
                 autoComplete="off"
                 autoCapitalize="sentences"
                 spellCheck
@@ -360,7 +360,7 @@ export function TaskEditor({
                 <Textarea
                   id="task-notes"
                   aria-label="Notes"
-                  name="todo-task-description"
+                  name="myactivity-task-description"
                   autoComplete="off"
                   autoCapitalize="sentences"
                   spellCheck
@@ -431,7 +431,7 @@ export function TaskEditor({
                     <Plus className="size-4" />
                   </span>
                   <Input
-                    name="todo-new-subtask"
+                    name="myactivity-new-subtask"
                     type="text"
                     inputMode="text"
                     autoComplete="off"

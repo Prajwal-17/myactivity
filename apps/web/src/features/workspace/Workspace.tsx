@@ -24,9 +24,9 @@ import {
   shiftDay,
   weekNumber,
   weekStart,
-} from '@todo/shared/domain/dates';
+} from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
-import { type Project, type Task } from '@todo/shared/domain';
+import { type Project, type Task } from '@myactivity/shared/domain';
 import { DndContext, DragOverlay, type Modifier } from '@dnd-kit/core';
 import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';

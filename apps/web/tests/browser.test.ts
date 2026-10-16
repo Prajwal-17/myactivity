@@ -161,12 +161,12 @@ beforeAll(async () => {
 
 describe('production browser', { concurrent: false }, () => {
   beforeAll(async () => {
-    state = await mkdtemp(path.join(tmpdir(), 'todo-production-tests-'));
+    state = await mkdtemp(path.join(tmpdir(), 'myactivity-production-tests-'));
     const listenPort = await port();
     base = `http://127.0.0.1:${listenPort}`;
     // The opt-in must be disabled by every production build.
     await run('build', 'pnpm', ['build'], {
-      TODO_LOCAL_DEV: '1',
+      MYACTIVITY_LOCAL_DEV: '1',
       NODE_ENV: 'production',
     });
     const config = JSON.parse(
@@ -179,13 +179,13 @@ describe('production browser', { concurrent: false }, () => {
     config.d1_databases = [
       {
         binding: 'DB',
-        database_name: 'todo-test',
+        database_name: 'myactivity-test',
         database_id: '00000000-0000-0000-0000-000000000000',
         remote: false,
       },
     ];
     config.r2_buckets = [
-      { binding: 'FILES', bucket_name: 'todo-test', remote: false },
+      { binding: 'FILES', bucket_name: 'myactivity-test', remote: false },
     ];
     config.vars = {
       BETTER_AUTH_URL: base,
@@ -252,12 +252,12 @@ describe('production browser', { concurrent: false }, () => {
 
 describe('local browser', { concurrent: false }, () => {
   beforeAll(async () => {
-    state = await mkdtemp(path.join(tmpdir(), 'todo-local-tests-'));
+    state = await mkdtemp(path.join(tmpdir(), 'myactivity-local-tests-'));
     const listenPort = await port();
     base = `http://127.0.0.1:${listenPort}`;
     const localEnv = {
-      TODO_LOCAL_DEV: '1',
-      TODO_LOCAL_STATE: state,
+      MYACTIVITY_LOCAL_DEV: '1',
+      MYACTIVITY_LOCAL_STATE: state,
       NODE_ENV: 'development',
     };
     await run(

@@ -398,7 +398,7 @@ try {
     for (const theme of ['light', 'dark']) {
       await page.evaluate((theme) => {
         localStorage.setItem('todo-theme', theme);
-        window.dispatchEvent(new Event('todo-theme-change'));
+        window.dispatchEvent(new Event('myactivity-theme-change'));
       }, theme);
       await page.waitForTimeout(200);
       await checkPalette(page);

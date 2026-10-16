@@ -1,6 +1,10 @@
 import { Platform } from 'react-native';
-import { ApiError, createApiClient, type ApiClient } from '@todo/shared/api';
-import { isDevelopmentApiOrigin } from '@todo/shared/api/development';
+import {
+  ApiError,
+  createApiClient,
+  type ApiClient,
+} from '@myactivity/shared/api';
+import { isDevelopmentApiOrigin } from '@myactivity/shared/api/development';
 import { backend } from '@/lib/config';
 import { developmentClient } from '@/lib/development-client';
 import { authClient } from '@/features/auth/session/auth';

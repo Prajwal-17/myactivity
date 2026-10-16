@@ -1,7 +1,7 @@
 import { Linking, View } from 'react-native';
 import Markdown from 'react-native-markdown-display';
 import { Eye, Pencil } from 'lucide-react-native';
-import { toggleMarkdownTask } from '@todo/shared/domain/markdown';
+import { toggleMarkdownTask } from '@myactivity/shared/domain/markdown';
 import { markdownSegments } from '@/lib/markdown';
 import { Text } from './ui/text';
 import { Input } from './ui/input';

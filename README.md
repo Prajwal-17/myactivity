@@ -1,4 +1,4 @@
-# ToDo
+# MyActivity
 
 A personal planner for web, iOS, and Android: tasks, projects, weekly planning, subtasks, Markdown notes, and private attachments.
 
@@ -27,4 +27,4 @@ pnpm test
 pnpm format
 ```
 
-Run app-specific commands through `pnpm --filter @todo/web` or `pnpm --filter @todo/mobile`.
+Run app-specific commands through `pnpm --filter @myactivity/web` or `pnpm --filter @myactivity/mobile`.

@@ -8,13 +8,13 @@ import { EditorFooter } from '@/components/EditorFooter';
 import { Eye, Pencil } from 'lucide-react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { resourceQueries } from '@todo/shared/api';
-import type { WeeklyNote } from '@todo/shared/domain';
+import { resourceQueries } from '@myactivity/shared/api';
+import type { WeeklyNote } from '@myactivity/shared/domain';
 import {
   weekNumber,
   weekStart as startOfWeek,
-} from '@todo/shared/domain/dates';
-import { weeklyNotePatchSchema } from '@todo/shared/domain';
+} from '@myactivity/shared/domain/dates';
+import { weeklyNotePatchSchema } from '@myactivity/shared/domain';
 import { MarkdownEditor } from '@/components/MarkdownEditor';
 import { InlineError, Status } from '@/components/ui/feedback';
 import { Text } from '@/components/ui/text';

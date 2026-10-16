@@ -5,24 +5,45 @@
   },
   "build": {
     "development": {
+      "channel": "development",
       "developmentClient": true,
       "distribution": "internal",
       "environment": "development",
       "env": {
         "APP_VARIANT": "development",
+        "MYACTIVITY_UPDATE_CHANNEL": "development",
         "EXPO_PUBLIC_API_URL": "https://todo-dev-tunnel.prajwal.sh"
       }
     },
+    "development-apk": {
+      "extends": "development",
+      "developmentClient": false,
+      "android": {
+        "buildType": "apk"
+      }
+    },
     "preview": {
+      "channel": "preview",
       "distribution": "internal",
       "android": {
         "buildType": "apk"
       },
-      "environment": "preview"
+      "environment": "preview",
+      "env": {
+        "APP_VARIANT": "production",
+        "MYACTIVITY_UPDATE_CHANNEL": "preview",
+        "EXPO_PUBLIC_API_URL": "https://todo.prajwal.sh"
+      }
     },
     "production": {
+      "channel": "production",
       "autoIncrement": true,
-      "environment": "production"
+      "environment": "production",
+      "env": {
+        "APP_VARIANT": "production",
+        "MYACTIVITY_UPDATE_CHANNEL": "production",
+        "EXPO_PUBLIC_API_URL": "https://todo.prajwal.sh"
+      }
     }
   },
   "submit": {

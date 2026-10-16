@@ -1,7 +1,7 @@
 import { Hash, Inbox } from '@/src/components/ui/icons';
 import { projectText } from '@/src/lib/project-colors';
-import type { HierarchyTarget } from '@todo/shared/domain/task-hierarchy';
-import type { Project, Task } from '@todo/shared/domain';
+import type { HierarchyTarget } from '@myactivity/shared/domain/task-hierarchy';
+import type { Project, Task } from '@myactivity/shared/domain';
 import {
   SortableContext,
   verticalListSortingStrategy,

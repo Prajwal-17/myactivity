@@ -1,15 +1,15 @@
 import { taskDropPlacement } from './drop-placement';
 import type { DragStartEvent } from '@dnd-kit/core';
-import { completionTimestamp } from '@todo/shared/domain/completion';
-import { dateLabel } from '@todo/shared/domain/dates';
+import { completionTimestamp } from '@myactivity/shared/domain/completion';
+import { dateLabel } from '@myactivity/shared/domain/dates';
 import {
   moveTaskHierarchy,
   type HierarchySource,
   type HierarchyTarget,
-} from '@todo/shared/domain/task-hierarchy';
+} from '@myactivity/shared/domain/task-hierarchy';
 import { useStore } from '@/src/store';
 import { useShallow } from 'zustand/react/shallow';
-import { type Task } from '@todo/shared/domain';
+import { type Task } from '@myactivity/shared/domain';
 import {
   closestCenter,
   KeyboardCode,
@@ -27,7 +27,7 @@ import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
-import type { View } from '@todo/shared/domain';
+import type { View } from '@myactivity/shared/domain';
 const mouseSensorOptions = { activationConstraint: { distance: 6 } };
 const touchSensorOptions = {
   activationConstraint: { delay: 250, tolerance: 8 },

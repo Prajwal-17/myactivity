@@ -1,6 +1,6 @@
 import { ActivityIndicator, View } from 'react-native';
 import { File, Paperclip } from 'lucide-react-native';
-import { isPreviewableImageType } from '@todo/shared/domain/constants';
+import { isPreviewableImageType } from '@myactivity/shared/domain/constants';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/feedback';

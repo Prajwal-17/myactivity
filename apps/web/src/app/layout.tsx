@@ -5,7 +5,7 @@ import './globals.css';
 import { themeScript } from '@/src/lib/theme-script';
 
 export const metadata: Metadata = {
-  title: 'ToDo',
+  title: 'MyActivity',
   description: 'A focused place for your tasks and projects.',
   manifest: '/manifest.webmanifest',
   icons: {
@@ -21,7 +21,7 @@ export const metadata: Metadata = {
   },
   appleWebApp: {
     capable: true,
-    title: 'ToDo',
+    title: 'MyActivity',
     statusBarStyle: 'black-translucent',
   },
 };

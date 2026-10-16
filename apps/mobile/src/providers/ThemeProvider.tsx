@@ -9,7 +9,7 @@ import { Appearance, Platform, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Uniwind, useUniwind } from 'uniwind';
 import * as SystemUI from 'expo-system-ui';
-import { dark, light } from '@todo/shared/design-tokens';
+import { dark, light } from '@myactivity/shared/design-tokens';
 
 type Preference = 'system' | 'light' | 'dark';
 const ThemeContext = createContext({

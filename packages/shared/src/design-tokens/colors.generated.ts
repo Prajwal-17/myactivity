@@ -1,4 +1,4 @@
-// Generated from styles/tokens.css. Run pnpm --filter @todo/shared generate.
+// Generated from styles/tokens.css. Run pnpm --filter @myactivity/shared generate.
 export const light = {
   background: '#f6f6f4',
   foreground: '#272727',

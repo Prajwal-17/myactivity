@@ -5,8 +5,8 @@ import type {
   AccountSession,
   OperationLifetime,
 } from '@/features/auth/session/account-session';
-import { MAX_ATTACHMENT_SIZE } from '@todo/shared/domain/constants';
-import type { Attachment } from '@todo/shared/domain';
+import { MAX_ATTACHMENT_SIZE } from '@myactivity/shared/domain/constants';
+import type { Attachment } from '@myactivity/shared/domain';
 
 export const accountFileDirectory = (userId: string) =>
   `${FileSystem.cacheDirectory}todo-${encodeURIComponent(userId)}/`;

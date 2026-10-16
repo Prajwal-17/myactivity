@@ -19,11 +19,11 @@ import {
   shiftDay,
   weekNumber,
   weekStart,
-} from '@todo/shared/domain/dates';
+} from '@myactivity/shared/domain/dates';
 import { projectText } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { useShallow } from 'zustand/react/shallow';
-import type { Project } from '@todo/shared/domain';
+import type { Project } from '@myactivity/shared/domain';
 import { useEffect, useRef, useState } from 'react';
 import { ArchivedProjects } from './ArchivedProjects';
 import { Logo } from './Logo';

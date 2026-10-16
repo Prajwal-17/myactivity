@@ -1,5 +1,5 @@
 import { Clock, X } from '@/src/components/ui/icons';
-import { formatTime } from '@todo/shared/domain/dates';
+import { formatTime } from '@myactivity/shared/domain/dates';
 import { cn } from '@/src/lib/utils';
 import { Button } from './ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';

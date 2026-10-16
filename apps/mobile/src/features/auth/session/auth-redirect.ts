@@ -7,6 +7,6 @@ export function nativeAuthCallback(): string {
   return isRunningInExpoGo()
     ? Linking.createURL('auth-callback')
     : Constants.expoConfig?.extra?.developmentBuild === true
-      ? 'prajwal-todo-dev://auth-callback'
-      : 'prajwal-todo://auth-callback';
+      ? 'prajwal-myactivity-dev://auth-callback'
+      : 'prajwal-myactivity://auth-callback';
 }

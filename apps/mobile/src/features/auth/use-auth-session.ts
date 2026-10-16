@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { Platform } from 'react-native';
-import { ApiError } from '@todo/shared/api';
+import { ApiError } from '@myactivity/shared/api';
 import { backend } from '@/lib/config';
 import { developmentClient } from '@/lib/development-client';
 import { sessionDeadline } from '@/features/auth/session/session-deadline';

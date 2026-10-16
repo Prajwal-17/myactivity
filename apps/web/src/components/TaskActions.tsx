@@ -1,6 +1,6 @@
 import { CalendarPlus, Pencil, Plus, Trash2 } from '@/src/components/ui/icons';
 import { useStore } from '@/src/store';
-import type { Task } from '@todo/shared/domain';
+import type { Task } from '@myactivity/shared/domain';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from './ConfirmDialog';

@@ -8,7 +8,7 @@ import {
   findTask,
   updateTask,
 } from '@/src/app/api/_lib/resources';
-import { taskPatchSchema, taskWriteSchema } from '@todo/shared/domain';
+import { taskPatchSchema, taskWriteSchema } from '@myactivity/shared/domain';
 import type { TaskParams } from '@/src/app/api/_lib/route-types';
 
 export const GET = (request: Request, { params }: TaskParams) =>

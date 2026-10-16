@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { taskClipboardText } from '@todo/shared/domain/task-copy';
+import { taskClipboardText } from '@myactivity/shared/domain/task-copy';
 
 const tasks = [
   {

@@ -4,8 +4,8 @@ import { identity, route } from '@/src/app/api/_lib/api';
 import { ApiError, readJson } from '@/src/app/api/_lib/http';
 import { findWeeklyNote, updateWeeklyNote } from '@/src/app/api/_lib/resources';
 import type { WeekParams } from '@/src/app/api/_lib/route-types';
-import { weekStart as startOfWeek } from '@todo/shared/domain/dates';
-import { weeklyNotePatchSchema } from '@todo/shared/domain';
+import { weekStart as startOfWeek } from '@myactivity/shared/domain/dates';
+import { weeklyNotePatchSchema } from '@myactivity/shared/domain';
 
 function validWeekStart(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) && startOfWeek(value) === value;

@@ -1,4 +1,4 @@
-import { nestTasks } from '@todo/shared/domain/task-resources';
+import { nestTasks } from '@myactivity/shared/domain/task-resources';
 import { authClient } from '@/lib/auth-client';
 import { toast } from 'sonner';
 import { create } from 'zustand';
@@ -8,15 +8,15 @@ import {
   queryClient,
   request,
 } from './lib/query';
-import { reorderVisibleTasks } from '@todo/shared/domain/task-order';
+import { reorderVisibleTasks } from '@myactivity/shared/domain/task-order';
 import { persistWorkspaceChange } from './lib/workspace-persistence';
 import {
   applyWorkspaceChange,
   normalizeOrder,
   workspaceChange,
   WorkspaceSync,
-} from '@todo/shared/domain/workspace-sync';
-import type { Project, Task, User, Workspace } from '@todo/shared/domain';
+} from '@myactivity/shared/domain/workspace-sync';
+import type { Project, Task, User, Workspace } from '@myactivity/shared/domain';
 
 const empty: Workspace = { tasks: [], projects: [] };
 export const api = request;

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   taskClipboardText,
   type CopyableTask,
-} from '@todo/shared/domain/task-copy';
+} from '@myactivity/shared/domain/task-copy';
 import { DropdownMenuItem } from './ui/dropdown-menu';
 import { Check, Copy, ListChecks } from './ui/icons';
 

@@ -1,5 +1,5 @@
-import type { Task, Workspace } from '@todo/shared/domain';
-import { moveTaskHierarchy } from '@todo/shared/domain/task-hierarchy';
+import type { Task, Workspace } from '@myactivity/shared/domain';
+import { moveTaskHierarchy } from '@myactivity/shared/domain/task-hierarchy';
 import { editTask, findTask } from './task-actions';
 
 // Keep stable draft IDs across failures so retrying saves the same children.

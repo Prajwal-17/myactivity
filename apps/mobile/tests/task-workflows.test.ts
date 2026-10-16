@@ -1,20 +1,20 @@
 import { describe, expect, test } from 'vitest';
-import type { Task, Workspace } from '@todo/shared/domain';
-import { taskWriteSchema } from '@todo/shared/domain';
+import type { Task, Workspace } from '@myactivity/shared/domain';
+import { taskWriteSchema } from '@myactivity/shared/domain';
 import {
   prepareDraftSubtasks,
   saveTask,
 } from '../src/features/tasks/save-task';
-import { persistWorkspaceChange } from '@todo/shared/api/persistence';
+import { persistWorkspaceChange } from '@myactivity/shared/api/persistence';
 import { removeTask, toggleTask } from '../src/features/tasks/task-actions';
 import {
   normalizeOrder,
   workspaceChange,
   WorkspaceSync,
-} from '@todo/shared/domain/workspace-sync';
+} from '@myactivity/shared/domain/workspace-sync';
 import { markdownSegments } from '../src/lib/markdown';
 import { validateApiOrigin } from '../src/lib/config';
-import { isDevelopmentApiOrigin } from '@todo/shared/api/development';
+import { isDevelopmentApiOrigin } from '@myactivity/shared/api/development';
 
 const task = (id: string, patch: Partial<Task> = {}): Task => ({
   id,

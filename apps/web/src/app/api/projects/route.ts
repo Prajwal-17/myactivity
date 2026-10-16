@@ -3,7 +3,7 @@ import { getDb } from '@/db';
 import { identity, route } from '@/src/app/api/_lib/api';
 import { ApiError, readJson } from '@/src/app/api/_lib/http';
 import { createProject, listProjects } from '@/src/app/api/_lib/resources';
-import { projectWriteSchema } from '@todo/shared/domain';
+import { projectWriteSchema } from '@myactivity/shared/domain';
 
 export const GET = (request: Request) =>
   route(request, async () => {

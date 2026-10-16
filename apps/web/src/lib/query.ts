@@ -1,5 +1,5 @@
 import { QueryClient } from '@tanstack/react-query';
-import { createApiClient } from '@todo/shared/api';
+import { createApiClient } from '@myactivity/shared/api';
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: { retry: false, refetchOnWindowFocus: false },

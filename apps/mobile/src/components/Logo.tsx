@@ -5,7 +5,10 @@ import { Text } from './ui/text';
 export function Logo({ small = false }: { small?: boolean }) {
   const size = small ? 24 : 32;
   return (
-    <View className="flex-row items-center gap-2.5" accessibilityLabel="ToDo">
+    <View
+      className="flex-row items-center gap-2.5"
+      accessibilityLabel="MyActivity"
+    >
       <Svg width={size} height={size} viewBox="0 0 40 40" aria-hidden>
         <Rect width={40} height={40} rx={12} fill="#a6be18" />
         <Path
@@ -19,7 +22,7 @@ export function Logo({ small = false }: { small?: boolean }) {
       <Text
         className={small ? 'font-semibold text-xl' : 'font-semibold text-3xl'}
       >
-        ToDo<Text className="text-primary-text">.</Text>
+        MyActivity<Text className="text-primary-text">.</Text>
       </Text>
     </View>
   );

@@ -5,9 +5,9 @@ import {
   shiftDay,
   weekNumber,
   weekStart,
-} from '@todo/shared/domain/dates';
-import type { HierarchyTarget } from '@todo/shared/domain/task-hierarchy';
-import type { Project, Task } from '@todo/shared/domain';
+} from '@myactivity/shared/domain/dates';
+import type { HierarchyTarget } from '@myactivity/shared/domain/task-hierarchy';
+import type { Project, Task } from '@myactivity/shared/domain';
 import { motion, useReducedMotion, type PanInfo } from 'motion/react';
 import type { RefObject } from 'react';
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';

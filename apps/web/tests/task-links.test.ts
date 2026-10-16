@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { taskTitleParts } from '@todo/shared/domain/task-links';
+import { taskTitleParts } from '@myactivity/shared/domain/task-links';
 
 describe('task title links', () => {
   it('shortens pasted URLs without discarding their paths or query parameters', () => {

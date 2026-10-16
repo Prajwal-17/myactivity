@@ -4,11 +4,11 @@ import {
   workspaceChange,
   applyWorkspaceChange,
   WorkspaceSync,
-} from '@todo/shared/domain/workspace-sync';
-import { moveTaskHierarchy } from '@todo/shared/domain/task-hierarchy';
-import { reorderVisibleTasks } from '@todo/shared/domain/task-order';
+} from '@myactivity/shared/domain/workspace-sync';
+import { moveTaskHierarchy } from '@myactivity/shared/domain/task-hierarchy';
+import { reorderVisibleTasks } from '@myactivity/shared/domain/task-order';
 import { persistWorkspaceChange } from '../src/lib/workspace-persistence';
-import type { Task, Workspace } from '@todo/shared/domain';
+import type { Task, Workspace } from '@myactivity/shared/domain';
 
 const task = (i: number): Task => ({
   id: `task-${i}`,

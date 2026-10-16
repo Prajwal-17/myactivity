@@ -8,7 +8,7 @@ import Animated, {
   withSpring,
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
-import { dayKey, dateObject, shiftDay } from '@todo/shared/domain/dates';
+import { dayKey, dateObject, shiftDay } from '@myactivity/shared/domain/dates';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/providers/ThemeProvider';
 

@@ -2,7 +2,7 @@ import { ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { Host, Switch } from '@expo/ui';
 import { Controller } from 'react-hook-form';
-import type { Project } from '@todo/shared/domain';
+import type { Project } from '@myactivity/shared/domain';
 import { EditorContainer } from '@/components/EditorContainer';
 import { EditorFooter } from '@/components/EditorFooter';
 import { Input } from '@/components/ui/input';

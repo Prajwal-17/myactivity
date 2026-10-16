@@ -3,18 +3,18 @@
 Follow the root `AGENTS.md`. This app uses Vinext, React, Cloudflare Workers, Drizzle/D1, and R2.
 
 - Keep API routes in `src/app/api`, backend helpers in `lib` and `src/app/api/_lib`, schema in `db`, and migrations in `drizzle`.
-- Put feature compositions in `src/features` and reusable UI in `src/components`. Import cross-platform rules directly from `@todo/shared/domain` and transport from `@todo/shared/api`.
+- Put feature compositions in `src/features` and reusable UI in `src/components`. Import cross-platform rules directly from `@myactivity/shared/domain` and transport from `@myactivity/shared/api`.
 - Keep server secrets and bindings out of client code. Preserve verified-owner checks, per-resource authorization, mutation origin checks, and private attachment access.
 - Preserve the PWA assets and existing web behavior when changing shared code. Use the shared CSS palette rather than copying token definitions.
 
 From the repository root:
 
 ```sh
-pnpm --filter @todo/web dev:local
-pnpm --filter @todo/web check
-pnpm --filter @todo/web lint
-pnpm --filter @todo/web test:unit
-pnpm --filter @todo/web build
+pnpm --filter @myactivity/web dev:local
+pnpm --filter @myactivity/web check
+pnpm --filter @myactivity/web lint
+pnpm --filter @myactivity/web test:unit
+pnpm --filter @myactivity/web build
 ```
 
-`pnpm --filter @todo/web test` also runs the isolated browser suite, which requires Chromium. Test data stays local; do not commit screenshots or runner output. Deployment commands live in this app and must use `apps/web/wrangler.jsonc` or the generated `dist/server/wrangler.json` as appropriate.
+`pnpm --filter @myactivity/web test` also runs the isolated browser suite, which requires Chromium. Test data stays local; do not commit screenshots or runner output. Deployment commands live in this app and must use `apps/web/wrangler.jsonc` or the generated `dist/server/wrangler.json` as appropriate.
