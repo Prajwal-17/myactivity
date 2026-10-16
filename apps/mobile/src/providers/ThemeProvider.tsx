@@ -5,7 +5,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { Appearance, View } from 'react-native';
+import { Appearance, Platform, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Uniwind, useUniwind } from 'uniwind';
 import * as SystemUI from 'expo-system-ui';
@@ -30,7 +30,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       .then((value) => {
         if (!active) return;
         const next = value === 'light' || value === 'dark' ? value : 'system';
-        Appearance.setColorScheme(next === 'system' ? 'unspecified' : next);
+        if (Platform.OS !== 'web')
+          Appearance.setColorScheme(next === 'system' ? 'unspecified' : next);
         Uniwind.setTheme(next);
         set(next);
       })
@@ -48,7 +49,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     void SystemUI.setBackgroundColorAsync(colors.background).catch(() => {});
   }, [colors.background]);
   function setPreference(value: Preference) {
-    Appearance.setColorScheme(value === 'system' ? 'unspecified' : value);
+    if (Platform.OS !== 'web')
+      Appearance.setColorScheme(value === 'system' ? 'unspecified' : value);
     Uniwind.setTheme(value);
     set(value);
     void AsyncStorage.setItem('todo.theme', value).catch(() => {});

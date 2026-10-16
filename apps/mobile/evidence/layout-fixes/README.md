@@ -1,0 +1,18 @@
+# Mobile layout repair evidence
+
+Captured October 16, 2026 from the actual `apps/mobile` Expo web app in Chromium 151 on Linux. All account, project, task, and note content is synthetic and supplied only through an isolated Playwright context. No product authentication bypass or production data is involved.
+
+Dark captures use 393 × 852 CSS pixels; light captures use 360 × 852. Each `*-dark.png` / `*-light.png` pair covers Week, expanded Someday, Profile, weekly review, populated Projects, empty Projects, empty archive, or task editor. `before-*-web.png` records the same web runtime at base commit `a5432f8`, at 393 × 852 in dark appearance.
+
+| Before                                                                      | After                                                         | Why                                                                          |
+| --------------------------------------------------------------------------- | ------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| Android nested toolbar/inset ownership; web fallback tabs overlay the title | One measured Android/web app bar; web icon tabs at the bottom | Keep the first task viewport compact and navigation reachable                |
+| Profile appearance uses an intrinsically wide read-only text field          | Three explicit, checked System/Light/Dark choices             | Fit narrow screens and avoid using a text-selection control for a preference |
+| Parent rows reserve a larger leading disclosure column                      | Checkbox and title starts align; disclosure follows the title | Make the task list scan consistently                                         |
+| Disabled Save fades the lime fill and text together                         | Opaque neutral surface with readable muted text               | Keep the saved state legible                                                 |
+
+[`results.json`](results.json) records 69 passing browser checks: header/tab/day-target geometry, row alignment and expansion, completion/Undo, List/Board menus, Enter/ArrowDown/Escape and focus return, appearance changes and persistence, failed note save/Retry with retained draft, project creation, and editor-footer bounds at a reduced 480-pixel viewport height. Expected synthetic HTTP 503 responses are excluded from the console-error assertion; no other warnings or errors occurred. The 480-pixel check tests available browser space, not a native keyboard.
+
+Run `pnpm --filter @todo/mobile exec playwright install chromium`, then `pnpm --filter @todo/mobile test:browser`. The runner starts Expo itself and shuts it down afterward. For an existing Expo server, set `EXPO_WEB_TEST_URL=http://localhost:8081`; for system Chromium, set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium`. Screenshots and diagnostics are written to ignored `apps/mobile/outputs/layout-tests`; `EXPO_WEB_TEST_OUTPUT` can override that directory. CI runs this suite and retains diagnostics on failure.
+
+The independent Impeccable finish review returned **ship within the user-authorized Expo web validation scope**; see [`review.md`](review.md). Existing mobile tests (32), repository TypeScript/lint checks, and iOS/Android Hermes exports pass. This evidence does not establish native OS selection-toolbar dismissal, hardware safe-area/system-bar behavior, native IME reachability, production OAuth, or iOS runtime acceptance. The floating Tools gear in the supplied device images was not present in this source or browser app, so no removal is claimed. The earlier native-device evidence gate remains open as recorded in [`UI_REPAIR.md`](../../UI_REPAIR.md).

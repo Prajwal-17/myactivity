@@ -181,25 +181,6 @@ function TaskRow({
   return (
     <View className="py-1">
       <View className="min-h-14 flex-row items-start">
-        {task.subtasks.length > 0 ? (
-          <Button
-            variant="ghost"
-            size="icon"
-            accessibilityLabel={
-              expanded ? 'Collapse subtasks' : 'Expand subtasks'
-            }
-            accessibilityState={{ expanded }}
-            onPress={() => setExpanded(!expanded)}
-          >
-            {expanded ? (
-              <ChevronDown size={17} color={colors['muted-foreground']} />
-            ) : (
-              <ChevronRight size={17} color={colors['muted-foreground']} />
-            )}
-          </Button>
-        ) : (
-          <View className="w-3" />
-        )}
         <Checkbox
           checked={task.done}
           disabled={!workspace.online}
@@ -253,6 +234,23 @@ function TaskRow({
             )}
           </View>
         </Pressable>
+        {task.subtasks.length > 0 && (
+          <Button
+            variant="ghost"
+            size="icon"
+            accessibilityLabel={
+              (expanded ? 'Collapse' : 'Expand') + ' subtasks for ' + task.title
+            }
+            accessibilityState={{ expanded }}
+            onPress={() => setExpanded(!expanded)}
+          >
+            {expanded ? (
+              <ChevronDown size={17} color={colors['muted-foreground']} />
+            ) : (
+              <ChevronRight size={17} color={colors['muted-foreground']} />
+            )}
+          </Button>
+        )}
         <Pressable
           className="size-12 items-center justify-center"
           accessibilityRole="button"
@@ -277,7 +275,7 @@ function TaskRow({
                 onCheckedChange={() => void toggle(child)}
               />
               <Pressable
-                className="min-h-12 flex-1 justify-center py-2 pr-4"
+                className="min-h-12 min-w-0 flex-1 justify-center py-2 pr-4"
                 accessibilityRole="button"
                 accessibilityLabel={`Edit ${child.title}`}
                 onPress={() => open(child.id)}

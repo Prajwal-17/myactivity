@@ -33,12 +33,15 @@ export function EditorFooter({
         )}
       </View>
       <Button
+        variant={disabled ? 'secondary' : 'default'}
         disabled={disabled}
         accessibilityState={{ busy }}
         onPress={onSave}
-        className="min-w-24"
+        className={'min-w-24' + (disabled ? ' opacity-100' : '')}
       >
-        <Text>{busy ? 'Saving…' : label}</Text>
+        <Text className={disabled ? 'text-muted-foreground' : undefined}>
+          {busy ? 'Saving…' : label}
+        </Text>
       </Button>
     </View>
   );

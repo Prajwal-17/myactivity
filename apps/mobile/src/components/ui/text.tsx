@@ -9,7 +9,7 @@ const textVariants = cva(
   cn(
     'text-foreground text-base',
     Platform.select({
-      web: 'select-text',
+      web: 'select-none',
     }),
   ),
   {
@@ -76,6 +76,7 @@ function Text({
   asChild = false,
   variant = 'default',
   style,
+  selectable = false,
   ...props
 }: React.ComponentProps<typeof RNText> &
   React.RefAttributes<typeof RNText> &
@@ -96,8 +97,14 @@ function Text({
         },
         style,
       ]}
-      className={cn(textVariants({ variant }), textClass, className)}
+      className={cn(
+        textVariants({ variant }),
+        textClass,
+        selectable && 'web:select-text',
+        className,
+      )}
       role={variant ? ROLE[variant] : undefined}
+      selectable={selectable}
       aria-level={variant ? ARIA_LEVEL[variant] : undefined}
       {...props}
     />

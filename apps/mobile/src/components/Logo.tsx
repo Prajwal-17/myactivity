@@ -6,12 +6,7 @@ export function Logo({ small = false }: { small?: boolean }) {
   const size = small ? 24 : 32;
   return (
     <View className="flex-row items-center gap-2.5" accessibilityLabel="ToDo">
-      <Svg
-        width={size}
-        height={size}
-        viewBox="0 0 40 40"
-        accessibilityElementsHidden
-      >
+      <Svg width={size} height={size} viewBox="0 0 40 40" aria-hidden>
         <Rect width={40} height={40} rx={12} fill="#a6be18" />
         <Path
           d="M11 13h18M11 20h13M11 27h8"

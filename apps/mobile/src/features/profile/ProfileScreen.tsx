@@ -1,7 +1,6 @@
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { Host, Picker } from '@expo/ui';
 import { LogOut, UserCircle } from 'lucide-react-native';
 import { SafeAreaView } from '@/components/ui/safe-area';
 import { Alert } from '@/lib/alert';
@@ -56,25 +55,47 @@ export function ProfileScreen() {
             </Text>
           </View>
         </View>
-        <View className="flex-row items-center justify-between gap-4 border-t border-border py-3">
+        <View className="gap-3 border-t border-border py-5">
           <Text className="text-sm font-medium">Appearance</Text>
-          <Host
-            matchContents
-            colorScheme={theme.dark ? 'dark' : 'light'}
-            seedColor={theme.colors['primary-text']}
+          <View
+            accessibilityRole="radiogroup"
+            accessibilityLabel="Appearance"
+            className="flex-row flex-wrap gap-1 rounded-lg border border-border bg-secondary p-1"
           >
-            <Picker
-              selectedValue={theme.preference}
-              testID="Appearance"
-              onValueChange={theme.setPreference}
-            >
-              <Picker.Item label="System" value="system" />
-              <Picker.Item label="Light" value="light" />
-              <Picker.Item label="Dark" value="dark" />
-            </Picker>
-          </Host>
+            {(['system', 'light', 'dark'] as const).map((value) => (
+              <Pressable
+                key={value}
+                accessibilityRole="radio"
+                accessibilityLabel={value[0].toUpperCase() + value.slice(1)}
+                accessibilityState={{ checked: theme.preference === value }}
+                aria-checked={theme.preference === value}
+                onPress={() => theme.setPreference(value)}
+                className="min-h-12 min-w-20 flex-1 items-center justify-center rounded-md px-3 py-2"
+                style={({ pressed }) => ({
+                  backgroundColor:
+                    theme.preference === value
+                      ? theme.colors['primary-soft']
+                      : pressed
+                        ? theme.colors.accent
+                        : 'transparent',
+                })}
+              >
+                <Text
+                  className="text-sm font-medium"
+                  style={{
+                    color:
+                      theme.preference === value
+                        ? theme.colors['primary-text']
+                        : theme.colors['muted-foreground'],
+                  }}
+                >
+                  {value[0].toUpperCase() + value.slice(1)}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
         </View>
-        <View className="flex-row items-center justify-between gap-4 border-t border-border py-6">
+        <View className="flex-row flex-wrap items-center justify-between gap-4 border-t border-border py-5">
           <Text className="text-sm">Time zone</Text>
           <Text className="text-sm text-muted-foreground">Asia/Kolkata</Text>
         </View>

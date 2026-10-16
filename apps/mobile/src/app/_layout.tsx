@@ -20,6 +20,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { ThemeProvider, useTheme } from '@/providers/ThemeProvider';
 import { AuthProvider, useAuth } from '@/providers/AuthProvider';
 import { AccountProvider } from '@/providers/WorkspaceProvider';
+import { ScreenHeader } from '@/components/ScreenHeader';
 
 export { ErrorBoundary } from 'expo-router';
 void SplashScreen.preventAutoHideAsync();
@@ -80,6 +81,10 @@ function Navigation() {
       <WorkspaceBoundary>
         <Stack
           screenOptions={{
+            header:
+              Platform.OS === 'ios'
+                ? undefined
+                : (props) => <ScreenHeader {...props} />,
             headerStyle: { backgroundColor: colors.background },
             headerTintColor: colors.foreground,
             headerTitleStyle: { fontFamily: 'Geist_600SemiBold' },
