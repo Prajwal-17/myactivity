@@ -67,3 +67,7 @@ apps/mobile/android/
 
 # Runtime captures and test artifacts stay local.
 **/evidence/
+
+# Private Android release signing keys
+*.jks
+*.keystore

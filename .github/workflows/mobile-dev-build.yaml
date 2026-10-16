@@ -24,6 +24,7 @@ jobs:
     env:
       CI: '1'
       EXPO_NO_TELEMETRY: '1'
+      MYACTIVITY_NATIVE_BUILD: '1'
       APP_VARIANT: development
       MYACTIVITY_UPDATE_CHANNEL: development
       EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}

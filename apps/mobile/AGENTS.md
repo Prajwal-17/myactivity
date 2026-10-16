@@ -21,7 +21,7 @@ Android Back follows stack and visited-tab history. Screens opened without histo
 
 Use shared design tokens, safe areas, accessible labels, scalable text, reduced motion, and keyboard-reachable form actions. Keep native navigation/platform controls and use web fallbacks only where needed. Preserve the owned primitive license notice in `NOTICE.md`.
 
-EAS Update uses fingerprint runtimes and separate development, preview, and production channels. Build and publish with the matching EAS environment. Development clients must never use a preview/production channel. Preserve cached startup, automatic recovery, and explicit saves; do not force-reload an editor to apply an update.
+EAS Update uses fingerprint runtimes and separate development, preview, and production channels. Build APKs with Gradle in GitHub Actions and distribute through GitHub Releases; Expo hosts OTA updates only. Publish OTA with the matching EAS Update environment. Keep one permanent production signing key in GitHub secrets; never use a debug key for production releases. Development clients must never use a preview/production channel. Preserve cached startup, automatic recovery, and explicit saves; do not force-reload an editor to apply an update.
 
 ## Checks
 

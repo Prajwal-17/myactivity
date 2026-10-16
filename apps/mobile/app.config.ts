@@ -3,15 +3,11 @@ import type { ExpoConfig } from 'expo/config';
 const development = process.env.APP_VARIANT === 'development';
 const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
 if (
-  process.env.EAS_BUILD_PLATFORM &&
+  process.env.MYACTIVITY_NATIVE_BUILD === '1' &&
   !process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID
 )
   throw new Error(
     'Set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID before creating a native build.',
-  );
-if (process.env.EAS_BUILD_PLATFORM === 'ios' && !googleIosClientId)
-  throw new Error(
-    'Set EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID before creating an iOS build.',
   );
 const projectId = '4c272ae4-bcbb-48d9-8e23-3376abd6b167';
 const channel =
@@ -25,11 +21,19 @@ if (development !== (channel === 'development'))
     'Development clients must use the development update channel.',
   );
 
-if (process.env.EAS_BUILD_PROFILE === 'production') {
-  const origin = process.env.EXPO_PUBLIC_API_URL;
-  if (!origin || !/^https:\/\/[^/]+\/?$/.test(origin))
+if (process.env.MYACTIVITY_NATIVE_BUILD === '1' && !development) {
+  const origin = URL.parse(process.env.EXPO_PUBLIC_API_URL ?? '');
+  if (
+    !origin ||
+    origin.protocol !== 'https:' ||
+    origin.username ||
+    origin.password ||
+    origin.pathname !== '/' ||
+    origin.search ||
+    origin.hash
+  )
     throw new Error(
-      'Set EXPO_PUBLIC_API_URL to the HTTPS backend origin in the EAS production environment.',
+      'Set EXPO_PUBLIC_API_URL to the HTTPS backend origin before creating a production native build.',
     );
 }
 
@@ -61,6 +65,7 @@ const config: ExpoConfig = {
     },
   },
   android: {
+    versionCode: 1,
     package: development
       ? 'com.prajwal.myactivity.dev'
       : 'com.prajwal.myactivity',

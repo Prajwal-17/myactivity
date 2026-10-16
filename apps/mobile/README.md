@@ -38,20 +38,37 @@ Run the [Android development workflow](../../.github/workflows/mobile-dev-build.
 
 For direct email entry on your phone, run `pnpm dev:local` and forward the dev tunnel to port 3000. Enter an email and choose **Continue with email**. Matching emails restore the same isolated workspace; other emails use separate workspaces. Native sessions stay in SecureStore. This requires both a development client and the isolated backend, and cannot authenticate to production. Run `pnpm dev` behind the tunnel instead when testing Google sign-in.
 
-The [release workflow](../../.github/workflows/release-mobile.yml) builds the production app against `https://myactivity.prajwal.sh` and attaches `MyActivity-mobile-<version>.apk` to a GitHub release when a `mobile-v<version>` tag is pushed. The tag must match `version` in `app.config.ts`. APK signing follows Expo's generated Android configuration; store distribution requires your release signing credentials.
+The [release workflow](../../.github/workflows/release-mobile.yml) builds a standalone production APK with Gradle on GitHub runners against `https://myactivity.prajwal.sh`. Pushing `mobile-v<version>` attaches `MyActivity-mobile-<version>.apk` to a GitHub Release for direct download and installation. The tag must match `version` in `app.config.ts` and `package.json`. Increment `android.versionCode` in `app.config.ts` for each new APK release. There is no Play Store submission or EAS Build dependency.
 
-EAS build profiles are in `eas.json`, linked to [@prajwal-17/myactivity](https://expo.dev/accounts/prajwal-17/projects/myactivity). The `development`, `preview`, and `production` profiles use matching OTA channels and EAS environments. Development uses the tunnel and permits isolated email entry; preview and production use the existing production backend.
+Before the first production release, create a permanent Android signing keystore and back it up privately. Configure these GitHub repository Actions secrets:
 
-Install EAS CLI and run these commands from `apps/mobile`:
+- `ANDROID_KEYSTORE_BASE64`: base64-encoded keystore file.
+- `ANDROID_KEYSTORE_PASSWORD`: keystore password.
+- `ANDROID_KEY_ALIAS`: signing key alias.
+- `ANDROID_KEY_PASSWORD`: signing key password.
+
+The workflow signs and verifies the APK before uploading it. Keep the same key for every release so Android can update the installed app without uninstalling it. If you already distributed a production APK, reuse its signing key. Register this certificate's SHA-1 in the production Android Google OAuth client. Development APKs use Expo's generated debug signing certificate and the separate `.dev` OAuth client. No Play Console or Expo build credentials are needed. See [Android app signing](https://developer.android.com/studio/publish/app-signing) for keystore creation and certificate inspection.
+
+Expo is used only for OTA hosting through [@prajwal-17/myactivity](https://expo.dev/accounts/prajwal-17/projects/myactivity). The update URL, fingerprint runtime, and channel header are configured directly in `app.config.ts`, which also supports [builds outside EAS Build](https://docs.expo.dev/eas-update/getting-started/). No `eas.json` build/submit profiles are needed.
+
+Install EAS CLI and run from `apps/mobile`:
 
 ```sh
-eas build --platform android --profile development-apk
-eas update --channel development --environment development --message "Describe the update"
+eas update --platform android --channel development --environment development --message "Describe the update"
 # After testing:
-eas update --channel production --environment production --message "Describe the update"
+eas update --platform android --channel production --environment production --message "Describe the update"
 ```
 
-`development-apk` builds a standalone APK against the dev tunnel, so you can test uncommitted changes and OTA without pushing to GitHub. `development` builds a Metro development client instead. Use `preview` for an internal APK on the production backend and preview OTA channel. The matching EAS environment supplies the app variant, backend URL, and update channel; EAS Update does not read build-profile `env` values.
+Set the public values in each EAS Update environment to match the GitHub APK's configuration:
+
+| Variable                           | Development                   | Production                      |
+| ---------------------------------- | ----------------------------- | ------------------------------- |
+| `APP_VARIANT`                      | `development`                 | `production`                    |
+| `MYACTIVITY_UPDATE_CHANNEL`        | `development`                 | `production`                    |
+| `EXPO_PUBLIC_API_URL`              | The workflow's `api_url`      | `https://myactivity.prajwal.sh` |
+| `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID` | GitHub `GOOGLE_WEB_CLIENT_ID` | GitHub `GOOGLE_WEB_CLIENT_ID`   |
+
+Development uses the tunnel and permits isolated email entry. Production uses the production backend. If a dev APK uses a custom URL, match it when publishing that APK's OTA update. Keep native configuration and public OAuth IDs identical between the binary and its updates so their fingerprints match. The reserved preview channel is available for future testing but has no build workflow.
 
 OTA checks run at launch without delaying the cached app. Downloaded JavaScript/assets apply on a later launch; an open editor is never force-reloaded. Fingerprint runtime versions prevent updates from loading against incompatible native code. Native dependency/configuration changes require a new binary.
 
