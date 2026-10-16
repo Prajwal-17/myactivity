@@ -1,0 +1,105 @@
+name: Release mobile
+
+on:
+  push:
+    tags:
+      - 'mobile-v*'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: mobile-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      CI: '1'
+      EXPO_NO_TELEMETRY: '1'
+      MYACTIVITY_NATIVE_BUILD: '1'
+      APP_VARIANT: production
+      MYACTIVITY_UPDATE_CHANNEL: production
+      EXPO_PUBLIC_API_URL: https://myactivity.prajwal.sh
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate release signing credentials
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "Missing GitHub release signing secret: $name" >&2
+              exit 1
+            fi
+          done
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: gradle
+          cache-dependency-path: pnpm-lock.yaml
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+      - run: pnpm install --frozen-lockfile
+      - name: Validate Google client
+        run: node -e 'if (!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.endsWith(".apps.googleusercontent.com")) throw new Error("Set the GOOGLE_WEB_CLIENT_ID repository variable before building");'
+      - name: Check release version
+        run: |
+          version="$(node --input-type=module -e 'import config from "./apps/mobile/app.config.ts"; console.log(config.version)')"
+          package_version="$(node -p 'require("./apps/mobile/package.json").version')"
+          if [[ "$package_version" != "$version" ]]; then
+            echo "Mobile package.json and app.config.ts versions must match" >&2
+            exit 1
+          fi
+          if [[ "$GITHUB_REF_NAME" != "mobile-v$version" ]]; then
+            echo "Release tag must match app.config.ts version: mobile-v$version" >&2
+            exit 1
+          fi
+          echo "MOBILE_VERSION=$version" >> "$GITHUB_ENV"
+      - name: Generate Android project
+        run: pnpm --dir apps/mobile exec expo prebuild --platform android --clean --no-install
+      - name: Build release APK
+        working-directory: apps/mobile/android
+        run: >-
+          ./gradlew --no-daemon --max-workers=2 --no-parallel
+          '-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=1536m -Dfile.encoding=UTF-8'
+          :app:assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a
+      - name: Sign and verify release APK
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          keystore="$RUNNER_TEMP/myactivity-release.jks"
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          chmod 600 "$keystore"
+          build_tools="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)"
+          mkdir -p release
+          "$build_tools/zipalign" -f -P 16 4 apps/mobile/android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/aligned.apk"
+          "$build_tools/apksigner" sign --ks "$keystore" --ks-key-alias "$ANDROID_KEY_ALIAS" \
+            --ks-pass env:ANDROID_KEYSTORE_PASSWORD --key-pass env:ANDROID_KEY_PASSWORD \
+            --out "release/MyActivity-mobile-$MOBILE_VERSION.apk" "$RUNNER_TEMP/aligned.apk"
+          "$build_tools/apksigner" verify --verbose "release/MyActivity-mobile-$MOBILE_VERSION.apk"
+      - name: Create release and upload APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >-
+          gh release create "$GITHUB_REF_NAME" "release/MyActivity-mobile-$MOBILE_VERSION.apk"
+          --verify-tag --title "Mobile ${GITHUB_REF_NAME#mobile-}"
+          --notes "" --repo "$GITHUB_REPOSITORY"

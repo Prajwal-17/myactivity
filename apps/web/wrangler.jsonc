@@ -1,0 +1,37 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "myactivity",
+  "main": "vinext/server/fetch-handler",
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      // Existing database and bucket retain their resource names and data.
+      "database_name": "todo",
+      "database_id": "8d5ca889-b575-498c-aa1a-0e3a9475d0ee",
+      "migrations_dir": "drizzle",
+      "remote": false,
+    },
+  ],
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "todo-images",
+    },
+  ],
+  "observability": {
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true,
+    },
+  },
+  "vars": {
+    "BETTER_AUTH_URL": [
+      "https://myactivity.prajwal.sh",
+      "https://myactivity.prajwalreddy-dev.workers.dev",
+    ],
+    "OWNER_EMAILS": "prajwalreddy.dev@gmail.com",
+  },
+}
