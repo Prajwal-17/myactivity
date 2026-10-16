@@ -37,7 +37,7 @@ const config: ExpoConfig = {
   name: development ? 'MyActivity Dev' : 'MyActivity',
   slug: 'myactivity',
   owner: 'prajwal-17',
-  version: '1.0.0',
+  version: '0.1.0',
   scheme: development ? 'prajwal-myactivity-dev' : 'prajwal-myactivity',
   extra: { developmentBuild: development, eas: { projectId } },
   runtimeVersion: { policy: 'fingerprint' },
