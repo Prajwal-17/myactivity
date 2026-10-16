@@ -6,7 +6,6 @@ import { developmentClient } from '@/lib/development-client';
 import { sessionDeadline } from '@/features/auth/session/session-deadline';
 import { createAccountSession } from '@/features/auth/session/account-session';
 import { nativeSessionHeaders } from '@/features/auth/session/native-session';
-import { completeNativeAuth } from '@/features/auth/session/native-auth';
 import type { AuthContextValue, AuthState } from './auth-context';
 import {
   createAccountClient,
@@ -19,6 +18,7 @@ import {
   webCallbackError,
 } from './session-client';
 import { useAuthEvents } from './use-auth-events';
+import { cachedUser, rememberUser } from './session/cached-user';
 
 export function useAuthSession(): AuthContextValue {
   const [state, set] = useState<AuthState>({
@@ -56,6 +56,7 @@ export function useAuthSession(): AuthContextValue {
     generation.current++;
   }, []);
   const clearAccount = useCallback(() => {
+    void rememberUser(null).catch(() => {});
     invalidate();
     set({
       generation: generation.current,
@@ -80,14 +81,30 @@ export function useAuthSession(): AuthContextValue {
       return;
     }
     try {
+      if (!account.current) {
+        const cached = await cachedUser();
+        if (current !== epoch.current) return;
+        if (cached) {
+          account.current = cached.id;
+          generation.current++;
+          set({
+            generation: generation.current,
+            user: cached,
+            status: 'ready',
+            error: null,
+          });
+        }
+      }
       const user = await sessionDeadline(async (signal) => {
         if (localChecked.current === null) {
           localChecked.current = await detectLocalWorkspace(signal);
           setLocalDev(localChecked.current);
         }
-        return restoreUser(sessionApi, localChecked.current, signal);
+        return restoreUser(sessionApi, signal);
       });
       if (current === epoch.current) {
+        await rememberUser(user);
+        if (current !== epoch.current) return;
         if (account.current !== user.id) generation.current++;
         account.current = user.id;
         set({
@@ -108,6 +125,7 @@ export function useAuthSession(): AuthContextValue {
           status: 'signed-out',
           error: callbackError.current,
         });
+        await rememberUser(null).catch(() => {});
       } else
         set((previous) => ({
           ...previous,
@@ -119,23 +137,7 @@ export function useAuthSession(): AuthContextValue {
         }));
     }
   }, [sessionApi]);
-  const completeSignIn = useCallback(
-    async (state?: string, token?: string, error?: string) => {
-      try {
-        await completeNativeAuth(state, token, error);
-        callbackError.current = null;
-        await restore();
-      } catch (failure) {
-        callbackError.current =
-          failure instanceof Error
-            ? failure.message
-            : 'Google sign-in could not finish.';
-        throw failure;
-      }
-    },
-    [restore],
-  );
-  useAuthEvents(restore, callbackError, set, invalidate);
+  useAuthEvents(restore, invalidate);
   async function signIn() {
     epoch.current++;
     set((previous) => ({ ...previous, error: null }));
@@ -161,7 +163,6 @@ export function useAuthSession(): AuthContextValue {
     signIn,
     localDev,
     signInLocal,
-    completeSignIn,
     signOut,
   };
 }

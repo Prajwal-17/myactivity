@@ -114,7 +114,7 @@ export async function checkAppearance(
       'PASS ' + label.toLowerCase() + ' palette: ' + JSON.stringify(ratios),
     );
     assert.equal(
-      await page.evaluate(() => localStorage.getItem('todo-theme')),
+      await page.evaluate(() => localStorage.getItem('myactivity-theme')),
       label.toLowerCase(),
     );
     assert.equal(

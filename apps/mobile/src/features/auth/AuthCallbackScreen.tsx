@@ -9,7 +9,7 @@ function first(value: string | string[] | undefined) {
 }
 
 export function AuthCallbackScreen() {
-  const { completeSignIn, restore, status, error: sessionError } = useAuth();
+  const { restore, status, error: sessionError } = useAuth();
   const params = useLocalSearchParams<{
     state?: string;
     token?: string;
@@ -23,9 +23,12 @@ export function AuthCallbackScreen() {
   const [finished, setFinished] = useState(false);
   useEffect(() => {
     let active = true;
-    if (Platform.OS !== 'web' && !state && !token && !error) return;
     const completing =
-      Platform.OS === 'web' ? restore() : completeSignIn(state, token, error);
+      Platform.OS === 'web'
+        ? restore()
+        : Promise.reject(
+            new Error('Use the Google sign-in button in the app.'),
+          );
     void completing.then(
       () => {
         if (active) setFinished(true);
@@ -42,7 +45,7 @@ export function AuthCallbackScreen() {
     return () => {
       active = false;
     };
-  }, [state, token, error, completeSignIn, restore]);
+  }, [state, token, error, restore]);
   const message =
     failure ??
     ((status === 'signed-out' || status === 'error') &&

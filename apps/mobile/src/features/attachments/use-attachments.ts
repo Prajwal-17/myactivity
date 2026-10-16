@@ -18,7 +18,8 @@ export function useAttachments(taskId: string) {
   const workspace = useWorkspace();
   const client = useQueryClient();
   const options = resourceQueries(api, user!.id).attachments(taskId);
-  const query = useQuery(options);
+  const synced = workspace.remoteTaskIds.includes(taskId);
+  const query = useQuery({ ...options, enabled: synced && workspace.online });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -50,7 +51,8 @@ export function useAttachments(taskId: string) {
   }, [query.data, taskId]);
   async function perform(action: (scope: OperationLifetime) => Promise<void>) {
     const scope = active.current;
-    if (!workspace.online || locked.current || !scope?.isActive()) return;
+    if (!workspace.online || !synced || locked.current || !scope?.isActive())
+      return;
     locked.current = true;
     lastAction.current = action;
     setBusy(true);
@@ -142,6 +144,7 @@ export function useAttachments(taskId: string) {
     openingId,
     setImage,
     online: workspace.online,
+    synced,
     upload,
     open,
     remove,

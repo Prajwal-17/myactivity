@@ -12,7 +12,7 @@
       "env": {
         "APP_VARIANT": "development",
         "MYACTIVITY_UPDATE_CHANNEL": "development",
-        "EXPO_PUBLIC_API_URL": "https://todo-dev-tunnel.prajwal.sh"
+        "EXPO_PUBLIC_API_URL": "https://myactivity-dev-tunnel.prajwal.sh"
       }
     },
     "development-apk": {
@@ -32,7 +32,7 @@
       "env": {
         "APP_VARIANT": "production",
         "MYACTIVITY_UPDATE_CHANNEL": "preview",
-        "EXPO_PUBLIC_API_URL": "https://todo.prajwal.sh"
+        "EXPO_PUBLIC_API_URL": "https://myactivity.prajwal.sh"
       }
     },
     "production": {
@@ -42,7 +42,7 @@
       "env": {
         "APP_VARIANT": "production",
         "MYACTIVITY_UPDATE_CHANNEL": "production",
-        "EXPO_PUBLIC_API_URL": "https://todo.prajwal.sh"
+        "EXPO_PUBLIC_API_URL": "https://myactivity.prajwal.sh"
       }
     }
   },

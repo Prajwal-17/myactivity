@@ -1,3 +1,8 @@
+import { persistWorkspaceChange } from '@myactivity/shared/api/persistence';
+import {
+  normalizeOrder,
+  workspaceChange,
+} from '@myactivity/shared/domain/workspace-sync';
 import { describe, expect, test } from 'vitest';
 import type { Task, Workspace } from '@myactivity/shared/domain';
 import { taskWriteSchema } from '@myactivity/shared/domain';
@@ -5,13 +10,7 @@ import {
   prepareDraftSubtasks,
   saveTask,
 } from '../src/features/tasks/save-task';
-import { persistWorkspaceChange } from '@myactivity/shared/api/persistence';
 import { removeTask, toggleTask } from '../src/features/tasks/task-actions';
-import {
-  normalizeOrder,
-  workspaceChange,
-  WorkspaceSync,
-} from '@myactivity/shared/domain/workspace-sync';
 import { markdownSegments } from '../src/lib/markdown';
 import { validateApiOrigin } from '../src/lib/config';
 import { isDevelopmentApiOrigin } from '@myactivity/shared/api/development';
@@ -154,51 +153,6 @@ describe('native task workflows use shared hierarchy and sync rules', () => {
     expect(completed.tasks[0].subtasks[0].done).toBe(true);
     expect(removeTask(completed, 'child').tasks[0].subtasks).toEqual([]);
   });
-  test('retrying a partially saved parent keeps its children without duplicate creations', async () => {
-    const previous: Workspace = { projects: [], tasks: [] };
-    const parent = task('parent', {
-      subtasks: prepareDraftSubtasks(
-        [
-          { id: 'first', title: 'First', done: false },
-          { id: 'last', title: 'Last', done: false },
-        ],
-        'parent',
-        null,
-      ),
-    });
-    let rendered = previous;
-    let offline = true;
-    const created: string[] = [];
-    const sync = new WorkspaceSync(
-      previous,
-      (change, saved) =>
-        persistWorkspaceChange(change, saved, async (_path, options) => {
-          if (options.method === 'GET')
-            throw Object.assign(new Error('Not saved'), { status: 404 });
-          const payload = JSON.parse(String(options.body));
-          if (payload.id === 'last' && offline)
-            throw Object.assign(new Error('Connection lost'), { status: 503 });
-          if (options.method === 'POST') created.push(payload.id);
-        }),
-      (value) => {
-        rendered = value;
-      },
-      () => {},
-    );
-    const firstAttempt = normalizeOrder(previous, saveTask(previous, parent));
-    expect(await sync.enqueue(workspaceChange(previous, firstAttempt))).toBe(
-      false,
-    );
-    expect(rendered.tasks[0].subtasks.map((row) => row.id)).toEqual(['first']);
-    offline = false;
-    const retry = normalizeOrder(rendered, saveTask(rendered, parent));
-    expect(await sync.enqueue(workspaceChange(rendered, retry))).toBe(true);
-    expect(rendered.tasks[0].subtasks.map((row) => row.id)).toEqual([
-      'first',
-      'last',
-    ]);
-    expect(created).toEqual(['parent', 'first', 'last']);
-  });
   test('a time cannot survive removal of its date', () => {
     const {
       createdAt: _created,
@@ -236,15 +190,15 @@ test('backend configuration rejects insecure remote hosts and credential URLs', 
   expect(validateApiOrigin('http://127.0.0.1:3000').error).toBeNull();
 });
 test('email entry only probes the isolated loopback backend or exact development tunnel', () => {
-  expect(isDevelopmentApiOrigin('https://todo-dev-tunnel.prajwal.sh')).toBe(
-    true,
-  );
+  expect(
+    isDevelopmentApiOrigin('https://myactivity-dev-tunnel.prajwal.sh'),
+  ).toBe(true);
   expect(isDevelopmentApiOrigin('http://127.0.0.1:3000')).toBe(true);
   for (const origin of [
-    'https://todo.prajwal.sh',
-    'https://todo-dev-tunnel.prajwal.sh.evil.test',
-    'https://user@todo-dev-tunnel.prajwal.sh',
-    'http://todo-dev-tunnel.prajwal.sh',
+    'https://myactivity.prajwal.sh',
+    'https://myactivity-dev-tunnel.prajwal.sh.evil.test',
+    'https://user@myactivity-dev-tunnel.prajwal.sh',
+    'http://myactivity-dev-tunnel.prajwal.sh',
   ])
     expect(isDevelopmentApiOrigin(origin)).toBe(false);
 });

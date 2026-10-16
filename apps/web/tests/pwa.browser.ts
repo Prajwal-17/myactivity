@@ -54,7 +54,7 @@ try {
       'link[rel="apple-touch-icon"]',
     )!.href;
     await apple.decode();
-    const cache = await caches.open('myactivity-shell-v1');
+    const cache = await caches.open('myactivity-shell-v2');
     return {
       name: manifest.name,
       shortName: manifest.short_name,
@@ -103,11 +103,11 @@ try {
   await page.waitForURL((url) => url.pathname === '/sign-in');
   await page.waitForFunction(async () =>
     Boolean(
-      await (await caches.open('myactivity-shell-v1')).match('/projects'),
+      await (await caches.open('myactivity-shell-v2')).match('/projects'),
     ),
   );
   await page.evaluate(async () => {
-    const cache = await caches.open('myactivity-shell-v1');
+    const cache = await caches.open('myactivity-shell-v2');
     // Give each cached route a distinct shell to prove the worker uses the URL.
     await cache.put(
       '/projects',

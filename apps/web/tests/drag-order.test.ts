@@ -3,11 +3,10 @@ import {
   normalizeOrder,
   workspaceChange,
   applyWorkspaceChange,
-  WorkspaceSync,
 } from '@myactivity/shared/domain/workspace-sync';
 import { moveTaskHierarchy } from '@myactivity/shared/domain/task-hierarchy';
 import { reorderVisibleTasks } from '@myactivity/shared/domain/task-order';
-import { persistWorkspaceChange } from '../src/lib/workspace-persistence';
+import { persistWorkspaceChange } from '@myactivity/shared/api/persistence';
 import type { Task, Workspace } from '@myactivity/shared/domain';
 
 const task = (i: number): Task => ({
@@ -170,59 +169,5 @@ describe('drag order persistence', () => {
       { kind: 'task', taskId: 'task-1', placement: 'before' },
     )!;
     expect(changes(before, next, 'task-0').tasks).toEqual([]);
-  });
-
-  it('rapid drags of the same task save in order, including after the first save fails', async () => {
-    const before = fixture(5);
-    let current = before;
-    const pending: { save: () => void; fail: () => void }[] = [];
-    const sync = new WorkspaceSync(
-      before,
-      (change, saved) =>
-        new Promise((resolve, reject) =>
-          pending.push({
-            save: () => {
-              saved(change);
-              resolve();
-            },
-            fail: () => reject(new Error('offline')),
-          }),
-        ),
-      (next) => {
-        current = next;
-      },
-      () => {},
-    );
-    const first = sync.enqueue(
-      changes(
-        current,
-        [
-          current.tasks[1],
-          current.tasks[2],
-          current.tasks[0],
-          current.tasks[3],
-          current.tasks[4],
-        ],
-        'task-0',
-      ),
-    );
-    const secondTasks = [
-      ...current.tasks.filter((row) => row.id !== 'task-0'),
-      current.tasks.find((row) => row.id === 'task-0')!,
-    ];
-    const second = sync.enqueue(changes(current, secondTasks, 'task-0'));
-    expect(pending).toHaveLength(1);
-    pending[0].fail();
-    expect(await first).toBe(false);
-    expect(pending).toHaveLength(2);
-    pending[1].save();
-    expect(await second).toBe(true);
-    expect(current.tasks.map((row) => row.id)).toEqual([
-      'task-1',
-      'task-2',
-      'task-3',
-      'task-4',
-      'task-0',
-    ]);
   });
 });

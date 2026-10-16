@@ -26,7 +26,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     let active = true;
-    void AsyncStorage.getItem('todo.theme')
+    void AsyncStorage.getItem('myactivity.theme')
+      .then((value) => value ?? AsyncStorage.getItem('todo.theme'))
       .then((value) => {
         if (!active) return;
         const next = value === 'light' || value === 'dark' ? value : 'system';
@@ -53,7 +54,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
       Appearance.setColorScheme(value === 'system' ? 'unspecified' : value);
     Uniwind.setTheme(value);
     set(value);
-    void AsyncStorage.setItem('todo.theme', value).catch(() => {});
+    void AsyncStorage.setItem('myactivity.theme', value).catch(() => {});
   }
   return (
     <ThemeContext.Provider

@@ -10,7 +10,7 @@ for (const root of ['dist/server', 'dist/client']) {
     if (!file.endsWith('.js')) continue;
     const source = await readFile(`${root}/${file}`, 'utf8');
     assert(
-      !source.includes('todo-local-session'),
+      !source.includes('myactivity-local-session'),
       `Local session implementation leaked into ${file}`,
     );
     assert(
@@ -25,7 +25,7 @@ const browser = await chromium.launch({
 try {
   const context = await browser.newContext();
   await context.addCookies([
-    { name: 'todo-local-session', value: 'forged', url: base },
+    { name: 'myactivity-local-session', value: 'forged', url: base },
   ]);
   for (const method of ['GET', 'POST']) {
     const response = await context.request.fetch(base + '/api/auth/local', {

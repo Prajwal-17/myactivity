@@ -71,7 +71,7 @@ export function ProjectEditor({ existing }: { existing?: Project }) {
         >
           {!workspace.online && (
             <Text className="text-sm text-muted-foreground">
-              You’re offline. Reconnect to save this project.
+              You’re offline. Changes save here and sync when you reconnect.
             </Text>
           )}
           <View className="gap-2">

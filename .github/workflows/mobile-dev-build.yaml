@@ -6,7 +6,7 @@ on:
     inputs:
       api_url:
         description: HTTPS backend origin for this standalone test build
-        default: https://todo-dev-tunnel.prajwal.sh
+        default: https://myactivity-dev-tunnel.prajwal.sh
         type: string
         required: true
 
@@ -27,6 +27,7 @@ jobs:
       APP_VARIANT: development
       MYACTIVITY_UPDATE_CHANNEL: development
       EXPO_PUBLIC_API_URL: ${{ inputs.api_url }}
+      EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -46,6 +47,8 @@ jobs:
       - name: Validate backend URL
         run: node -e 'const u = new URL(process.env.EXPO_PUBLIC_API_URL); if (u.protocol !== "https:" || u.username || u.password || u.search || u.hash || u.pathname !== "/") throw new Error("Use an HTTPS API origin without a path or credentials");'
       - run: pnpm install --frozen-lockfile
+      - name: Validate Google client
+        run: node -e 'if (!process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID?.endsWith(".apps.googleusercontent.com")) throw new Error("Set the GOOGLE_WEB_CLIENT_ID repository variable before building");'
       - name: Generate MyActivity Dev Android project
         run: pnpm --dir apps/mobile exec expo prebuild --platform android --clean --no-install
       - name: Build standalone Dev APK with bundled JavaScript

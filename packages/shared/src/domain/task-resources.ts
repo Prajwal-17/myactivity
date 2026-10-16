@@ -6,10 +6,11 @@ function timestamp(value: string | null) {
 }
 
 function taskView(record: TaskResource): Task {
+  const { updatedAt: _updatedAt, ...fields } = record;
   const completedAt = timestamp(record.completedAt);
   const createdAt = Date.parse(record.createdAt);
   return {
-    ...record,
+    ...fields,
     createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
     completedAt,
     done: completedAt !== null,

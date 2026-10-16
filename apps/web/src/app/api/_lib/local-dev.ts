@@ -26,7 +26,7 @@ export function localDevEnabled(
   );
 }
 
-const cookieName = 'todo-local-session';
+const cookieName = 'myactivity-local-session';
 function token(request: Request) {
   const bearer = request.headers.get('authorization');
   if (bearer?.startsWith('Bearer ')) return bearer.slice(7);

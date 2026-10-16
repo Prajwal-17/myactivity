@@ -76,7 +76,15 @@ export function createApiClient(config: {
         }>('/tasks', { signal }),
       ]);
       return {
-        projects: projects.projects,
+        projects: projects.projects.map(
+          ({ id, name, color, archived, position }) => ({
+            id,
+            name,
+            color,
+            archived,
+            position,
+          }),
+        ),
         tasks: tasks.tasks,
         hasAttachments: tasks.hasAttachments ?? {},
       };

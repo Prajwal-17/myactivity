@@ -20,7 +20,7 @@ import {
   MAX_ATTACHMENT_SIZE,
 } from '@myactivity/shared/domain/constants';
 import { request } from '@/src/lib/query';
-import { useStore } from '@/src/store';
+import { getLocalWorkspace, useStore } from '@/src/store';
 import type { Attachment } from '@myactivity/shared/domain';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -35,11 +35,9 @@ import {
 } from '@/src/features/attachments/files';
 import { ZoomableAttachmentImage } from '@/src/features/attachments/ZoomableAttachmentImage';
 function setAttachmentPresence(taskId: string, present: boolean) {
-  useStore.setState((state) =>
-    state.hasAttachments[taskId] === present
-      ? state
-      : { hasAttachments: { ...state.hasAttachments, [taskId]: present } },
-  );
+  void getLocalWorkspace()
+    .setAttachmentFlag(taskId, present)
+    .catch(() => {});
 }
 
 export function TaskAttachments(props: { taskId: string; disabled?: boolean }) {
@@ -54,6 +52,8 @@ function TaskAttachmentPanel({
   disabled?: boolean;
 }) {
   const input = useRef<HTMLInputElement>(null);
+  const synced = useStore((state) => state.remoteTaskIds.includes(taskId));
+  const online = useStore((state) => state.online);
   const viewerTrigger = useRef<HTMLButtonElement>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
   const [loading, setLoading] = useState(true);
@@ -72,6 +72,7 @@ function TaskAttachmentPanel({
   );
 
   useEffect(() => {
+    if (!synced || !online) return;
     let active = true;
     const controller = new AbortController();
     void request<{ attachments: Attachment[] }>(
@@ -99,7 +100,7 @@ function TaskAttachmentPanel({
       active = false;
       controller.abort();
     };
-  }, [taskId, loadAttempt]);
+  }, [taskId, loadAttempt, synced, online]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -107,7 +108,7 @@ function TaskAttachmentPanel({
   }, [attachments.length, loaded, taskId]);
 
   async function upload(files: FileList | null) {
-    if (!files?.length) return;
+    if (!files?.length || !synced || !online) return;
     setUploading(true);
     try {
       for (const file of Array.from(files)) {
@@ -181,6 +182,12 @@ function TaskAttachmentPanel({
     }
   }
 
+  if (!synced)
+    return (
+      <p className="text-xs text-muted-foreground">
+        Files can be added after this task syncs.
+      </p>
+    );
   return (
     <>
       <section
@@ -201,7 +208,7 @@ function TaskAttachmentPanel({
             className="sr-only"
             type="file"
             multiple
-            disabled={disabled || uploading || loading}
+            disabled={disabled || uploading || loading || !online}
             accept=".avif,.csv,.docx,.gif,.jpeg,.jpg,.pdf,.png,.pptx,.txt,.webp,.xls,.xlsx,.zip,image/avif,image/gif,image/jpeg,image/png,image/webp,application/pdf,text/csv,text/plain"
             aria-label="Choose task attachments"
             onChange={(event) => void upload(event.currentTarget.files)}
@@ -211,7 +218,7 @@ function TaskAttachmentPanel({
             size="sm"
             variant="ghost"
             className="h-8 text-xs text-muted-foreground hover:text-foreground"
-            disabled={disabled || uploading || loading}
+            disabled={disabled || uploading || loading || !online}
             onClick={() => input.current?.click()}
           >
             {uploading ? (
@@ -223,10 +230,15 @@ function TaskAttachmentPanel({
           </Button>
         </div>
 
-        {loading && (
+        {loading && online && (
           <output className="block text-xs text-muted-foreground">
             Loading files…
           </output>
+        )}
+        {!online && (
+          <p className="text-xs text-muted-foreground">
+            Reconnect to add or download files.
+          </p>
         )}
 
         {loadError && (

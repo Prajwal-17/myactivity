@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'myactivity-shell-v1';
-const ASSET_CACHE = 'myactivity-assets-v1';
+const SHELL_CACHE = 'myactivity-shell-v2';
+const ASSET_CACHE = 'myactivity-assets-v2';
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -18,7 +18,6 @@ const STATIC_DESTINATIONS = new Set([
   'script',
   'style',
 ]);
-const NETWORK_FIRST_DESTINATIONS = new Set(['script', 'style']);
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -63,20 +62,16 @@ self.addEventListener('fetch', (event) => {
   }
 
   if (request.mode === 'navigate') {
-    event.respondWith(
-      (async () => {
-        const cache = await caches.open(SHELL_CACHE);
-        try {
-          const response = await fetch(request);
-          // Cache each route separately so an offline deep link never receives
-          // another route's server component payload.
-          if (response.ok) await cache.put(url.pathname, response.clone());
-          return response;
-        } catch {
-          return (await cache.match(url.pathname)) ?? Response.error();
-        }
-      })(),
-    );
+    const cache = caches.open(SHELL_CACHE);
+    const cached = cache.then((value) => value.match(url.pathname));
+    const fresh = fetch(request).then(async (response) => {
+      // Routes retain their own server component payload; account data stays in
+      // the account-scoped client store, never in this shell cache.
+      if (response.ok) await (await cache).put(url.pathname, response.clone());
+      return response;
+    });
+    event.waitUntil(fresh.then(() => undefined).catch(() => undefined));
+    event.respondWith(cached.then((response) => response ?? fresh));
     return;
   }
 
@@ -95,8 +90,9 @@ self.addEventListener('fetch', (event) => {
         if (precached) return precached;
 
         const cached = await assetCache.match(request);
-        if (cached && !NETWORK_FIRST_DESTINATIONS.has(request.destination))
-          return cached;
+        // Production script/style URLs are content hashed. A cached shell can
+        // start immediately while its next version downloads in the background.
+        if (cached) return cached;
 
         const response = await fetch(request);
         if (response.ok && response.type === 'basic') {

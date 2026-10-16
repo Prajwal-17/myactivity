@@ -9,6 +9,17 @@ export class ApiError extends Error {
   }
 }
 
+/** A queued write must never follow a browser cookie into another account. */
+export function verifyAccount<T extends { id: string }>(
+  request: Request,
+  user: T,
+): T {
+  const expected = request.headers.get('X-MyActivity-Account');
+  if (expected && expected !== user.id)
+    throw new ApiError(401, 'The account changed. Please sign in again.');
+  return user;
+}
+
 export function verifyRequest(request: Request) {
   if (['GET', 'HEAD'].includes(request.method)) return;
   const origin = request.headers.get('origin');

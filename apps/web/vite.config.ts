@@ -39,7 +39,7 @@ export default defineConfig(async ({ command, mode }) => {
             new URL(developmentApiOrigin).hostname,
           ],
         }
-      : { allowedHosts: ['todo-dev-tunnel.prajwal.sh'] },
+      : { allowedHosts: ['myactivity-dev-tunnel.prajwal.sh'] },
     plugins: [
       {
         name: 'myactivity-expo-dev-cors',
@@ -65,7 +65,7 @@ export default defineConfig(async ({ command, mode }) => {
               );
               response.setHeader(
                 'Access-Control-Allow-Headers',
-                'Content-Type, Authorization',
+                'Content-Type, Authorization, X-MyActivity-Account',
               );
               response.setHeader('Cache-Control', 'no-store');
               response.statusCode = 204;

@@ -34,7 +34,7 @@ export function useProjectEditor(existing?: Project) {
     },
   });
   const busy = form.formState.isSubmitting || deleting;
-  const disabled = busy || !workspace.online;
+  const disabled = busy || !workspace.ready;
   const { cancel, finish } = useDraftGuard(form.formState.isDirty, busy);
   async function save(value: Project) {
     setError(null);

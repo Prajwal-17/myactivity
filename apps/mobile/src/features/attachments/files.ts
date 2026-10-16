@@ -9,7 +9,7 @@ import { MAX_ATTACHMENT_SIZE } from '@myactivity/shared/domain/constants';
 import type { Attachment } from '@myactivity/shared/domain';
 
 export const accountFileDirectory = (userId: string) =>
-  `${FileSystem.cacheDirectory}todo-${encodeURIComponent(userId)}/`;
+  `${FileSystem.cacheDirectory}myactivity-${encodeURIComponent(userId)}/`;
 export async function clearAccountFiles(userId: string) {
   await FileSystem.deleteAsync(accountFileDirectory(userId), {
     idempotent: true,

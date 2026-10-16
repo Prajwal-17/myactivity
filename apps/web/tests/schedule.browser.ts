@@ -68,7 +68,7 @@ export async function checkSchedule({
     });
     for (const theme of ['light', 'dark']) {
       await page.evaluate((theme) => {
-        localStorage.setItem('todo-theme', theme);
+        localStorage.setItem('myactivity-theme', theme);
         window.dispatchEvent(new Event('myactivity-theme-change'));
       }, theme);
       await page.waitForTimeout(250);

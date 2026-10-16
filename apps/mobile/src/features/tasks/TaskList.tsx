@@ -96,7 +96,7 @@ export function TaskList({
         renderItem={render}
         columns={1}
         customHandle
-        sortEnabled={workspace.online}
+        sortEnabled={workspace.ready}
         scrollableRef={scrollRef}
         dragActivationDelay={250}
         activeItemScale={1}

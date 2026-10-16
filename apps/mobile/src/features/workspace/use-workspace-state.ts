@@ -1,138 +1,134 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppState, Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
+import * as Crypto from 'expo-crypto';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import {
-  focusManager,
-  onlineManager,
-  useQuery,
-  type QueryClient,
-} from '@tanstack/react-query';
-import { resourceQueries } from '@myactivity/shared/api';
-import { persistWorkspaceChange } from '@myactivity/shared/api/persistence';
-import { nestTasks } from '@myactivity/shared/domain/task-resources';
-import {
-  applyWorkspaceChange,
-  normalizeOrder,
-  workspaceChange,
-  WorkspaceSync,
-} from '@myactivity/shared/domain/workspace-sync';
-import type { Workspace } from '@myactivity/shared/domain';
+  LocalWorkspace,
+  emptyWeek,
+} from '@myactivity/shared/api/local-workspace';
+import { createSyncSchedule } from '@myactivity/shared/api/sync-schedule';
+import { backend } from '@/lib/config';
 import { useAuth } from '@/features/auth/auth-context';
-import type { Failure, WorkspaceValue } from './workspace-context';
+import type { WorkspaceValue } from './workspace-context';
 
-const empty: Workspace = { tasks: [], projects: [] };
-
-export function useWorkspaceState(client: QueryClient): WorkspaceValue {
+export function useWorkspaceState(): WorkspaceValue {
   const { api, user } = useAuth();
-  const query = useQuery(resourceQueries(api, user!.id).workspace());
-  const [workspace, setWorkspace] = useState(empty);
-  const current = useRef(empty);
-  const sync = useRef<WorkspaceSync | null>(null);
-  const pendingRef = useRef(0);
-  const [pending, setPending] = useState(0);
-  const [failures, setFailures] = useState<Failure[]>([]);
+  const [state, setState] = useState<LocalWorkspace['state']>({
+    tasks: [],
+    projects: [],
+    ready: false,
+    weeks: {},
+    remoteTaskIds: [],
+    hasAttachments: {},
+    pending: 0,
+    failures: [],
+    error: null,
+    loading: true,
+  });
+  const cache = useRef<LocalWorkspace | null>(null);
   const [online, setOnline] = useState(true);
-  const [hasAttachments, setFlags] = useState<Record<string, boolean>>({});
-  const sequence = useRef(0);
   useEffect(() => {
-    const update = (connected: boolean) => {
-      setOnline(connected);
+    const key = `myactivity.workspace:${backend.origin}:${user!.id}`;
+    const local = new LocalWorkspace(
+      user!,
+      {
+        get: () => AsyncStorage.getItem(key),
+        set: (value) => AsyncStorage.setItem(key, value),
+      },
+      api,
+      Crypto.randomUUID,
+    );
+    cache.current = local;
+    const unsubscribe = local.subscribe(() => setState(local.state));
+    let active =
+      Platform.OS === 'web'
+        ? document.visibilityState !== 'hidden'
+        : AppState.currentState === 'active';
+    let connected = Platform.OS === 'web' ? navigator.onLine : true;
+    let restored = false;
+    const schedule = createSyncSchedule(() => local.sync());
+    local.onChange = () => schedule.request();
+    const update = () => {
+      focusManager.setFocused(active);
       onlineManager.setOnline(connected);
+      setOnline(connected);
+      if (restored) schedule.setState(active, connected);
+    };
+    void local
+      .restore()
+      .then(() => {
+        restored = true;
+        update();
+      })
+      .catch((error) =>
+        setState((previous) => ({
+          ...previous,
+          loading: false,
+          error:
+            error instanceof Error
+              ? error.message
+              : 'Could not read your saved workspace.',
+        })),
+      );
+    const app = AppState.addEventListener('change', (value) => {
+      active = value === 'active';
+      update();
+    });
+    const network = NetInfo.addEventListener((value) => {
+      connected =
+        value.isConnected !== false && value.isInternetReachable !== false;
+      update();
+    });
+    const visibility = () => {
+      active = document.visibilityState !== 'hidden';
+      connected = navigator.onLine;
+      update();
     };
     if (Platform.OS === 'web') {
-      const refresh = () => update(navigator.onLine);
-      refresh();
-      window.addEventListener('online', refresh);
-      window.addEventListener('offline', refresh);
-      return () => {
-        window.removeEventListener('online', refresh);
-        window.removeEventListener('offline', refresh);
-      };
+      document.addEventListener('visibilitychange', visibility);
+      window.addEventListener('online', visibility);
+      window.addEventListener('offline', visibility);
     }
-    return NetInfo.addEventListener((state) => {
-      const connected =
-        state.isConnected !== false && state.isInternetReachable !== false;
-      update(connected);
-    });
-  }, []);
-  useEffect(() => {
-    const subscription = AppState.addEventListener('change', (state) => {
-      focusManager.setFocused(state === 'active');
-      if (state === 'active' && pendingRef.current === 0) void query.refetch();
-    });
-    return () => subscription.remove();
-  }, [query.refetch]);
-  useEffect(() => {
-    if (!query.data || pendingRef.current > 0) return;
-    const next = {
-      projects: query.data.projects,
-      tasks: nestTasks(query.data.tasks),
+    return () => {
+      cache.current = null;
+      schedule.stop();
+      local.dispose();
+      unsubscribe();
+      app.remove();
+      network();
+      if (Platform.OS === 'web') {
+        document.removeEventListener('visibilitychange', visibility);
+        window.removeEventListener('online', visibility);
+        window.removeEventListener('offline', visibility);
+      }
     };
-    current.current = next;
-    setWorkspace(next);
-    setFlags(query.data.hasAttachments);
-    sync.current = new WorkspaceSync(
-      next,
-      (change, saved) => persistWorkspaceChange(change, saved, api.request),
-      (value, count) => {
-        current.current = value;
-        pendingRef.current = count;
-        setWorkspace(value);
-        setPending(count);
-      },
-      (error, change) =>
-        setFailures((previous) => [
-          ...previous,
-          {
-            id: ++sequence.current,
-            message:
-              error instanceof Error
-                ? error.message
-                : 'Could not save. Please retry.',
-            change,
-          },
-        ]),
-    );
-  }, [query.data, api]);
-  const commit = useCallback(
-    async (transform: (value: Workspace) => Workspace, movedId?: string) => {
-      if (!online || !sync.current) return false;
-      await client.cancelQueries({
-        queryKey: resourceQueries(api, user!.id).workspace().queryKey,
-      });
-      const before = current.current;
-      const next = normalizeOrder(before, transform(before), movedId);
-      return sync.current.enqueue(workspaceChange(before, next));
-    },
-    [online, client, api, user],
-  );
-  async function retry(failure: Failure) {
-    if (!online) return false;
-    setFailures((previous) =>
-      previous.filter((item) => item.id !== failure.id),
-    );
-    return commit((value) => applyWorkspaceChange(value, failure.change));
-  }
-  async function refresh() {
-    if (pendingRef.current === 0 && online) await query.refetch();
-  }
-  useEffect(() => {
-    if (online && sync.current && pendingRef.current === 0)
-      void query.refetch();
-  }, [online]);
+  }, [api, user?.id]);
   return {
-    ...workspace,
-    ready: !!sync.current,
-    loading: query.isFetching,
-    error: query.error?.message ?? null,
+    ...state,
     online,
-    pending,
-    failures,
-    hasAttachments,
-    commit,
-    retry,
-    refresh,
-    setAttachmentFlag: (id, value) =>
-      setFlags((previous) => ({ ...previous, [id]: value })),
+    commit: async (transform, movedId) => {
+      if (!cache.current) return false;
+      return cache.current.commit(transform, movedId);
+    },
+    retry: async (failure) =>
+      cache.current ? cache.current.retry(failure) : false,
+    refresh: async () => {
+      if (online) await cache.current?.sync();
+    },
+    setAttachmentFlag: (id, value) => {
+      void cache.current?.setAttachmentFlag(id, value);
+    },
+    saveWeek: async (week, patch) => {
+      if (!cache.current) throw new Error('Workspace is not ready.');
+      return cache.current.saveWeek(week, patch);
+    },
+    refreshWeek: async (week) => {
+      if (!cache.current) throw new Error('Workspace is not ready.');
+      if (!online) return state.weeks[week] ?? emptyWeek(week);
+      return cache.current.refreshWeek(week);
+    },
+    watchWeek: (week) => cache.current?.watchWeek(week) ?? (() => {}),
   };
 }

@@ -1,33 +1,53 @@
-import { nestTasks } from '@myactivity/shared/domain/task-resources';
 import { authClient } from '@/lib/auth-client';
 import { toast } from 'sonner';
 import { create } from 'zustand';
 import {
-  fetchResources,
+  apiClient,
   fetchSession,
   queryClient,
   request,
+  setRequestAccount,
+  setUnauthorizedHandler,
 } from './lib/query';
 import { reorderVisibleTasks } from '@myactivity/shared/domain/task-order';
-import { persistWorkspaceChange } from './lib/workspace-persistence';
+import {
+  LocalWorkspace,
+  type SyncFailure,
+} from '@myactivity/shared/api/local-workspace';
+import { createSyncSchedule } from '@myactivity/shared/api/sync-schedule';
+import {
+  cachedAccount,
+  rememberAccount,
+  workspaceStorage,
+  accountStorageKey,
+} from './lib/local-cache';
 import {
   applyWorkspaceChange,
-  normalizeOrder,
   workspaceChange,
-  WorkspaceSync,
 } from '@myactivity/shared/domain/workspace-sync';
-import type { Project, Task, User, Workspace } from '@myactivity/shared/domain';
+import type {
+  Project,
+  Task,
+  User,
+  Workspace,
+  WeeklyNote,
+} from '@myactivity/shared/domain';
 
 const empty: Workspace = { tasks: [], projects: [] };
 export const api = request;
-
 type Store = Workspace & {
+  weeks: Record<string, WeeklyNote>;
+  remoteTaskIds: string[];
   hasAttachments: Record<string, boolean>;
   user: User | null;
   mode: 'loading' | 'auth' | 'account' | 'error';
   bootError: string | null;
+  syncError: string | null;
   pendingCount: number;
+  online: boolean;
+  failures: SyncFailure[];
   boot: () => Promise<void>;
+  refresh: () => Promise<void>;
   logout: () => Promise<void>;
   commit: (next: Workspace, movedId?: string) => Promise<boolean>;
   addTask: (data: Partial<Task> & { title: string }) => Promise<boolean>;
@@ -41,95 +61,212 @@ type Store = Workspace & {
   saveProject: (project: Project) => Promise<boolean>;
   removeProject: (id: string) => Promise<boolean>;
 };
-
-let sync: WorkspaceSync;
-function createSync(workspace: Workspace) {
-  return new WorkspaceSync(
-    workspace,
-    persistWorkspaceChange,
-    (next, count) => {
-      useStore.setState({ ...next, pendingCount: count });
-    },
-    (error, remaining) => {
-      toast.error(
-        error instanceof Error ? error.message : 'Unable to save your change.',
-        {
-          description: 'Your other changes were kept.',
+let local: LocalWorkspace | null = null;
+let schedule: ReturnType<typeof createSyncSchedule> | null = null;
+let booting: Promise<void> | null = null;
+let epoch = 0;
+function stop() {
+  schedule?.stop();
+  schedule = null;
+  local?.dispose();
+  local = null;
+}
+function expire() {
+  epoch++;
+  stop();
+  setRequestAccount(null);
+  rememberAccount(null);
+  queryClient.clear();
+  useStore.setState({
+    ...empty,
+    weeks: {},
+    remoteTaskIds: [],
+    hasAttachments: {},
+    user: null,
+    mode: 'auth',
+    pendingCount: 0,
+    failures: [],
+    syncError: null,
+  });
+}
+setUnauthorizedHandler(expire);
+async function openWorkspace(user: User) {
+  stop();
+  setRequestAccount(user.id);
+  const cache = new LocalWorkspace(
+    user,
+    workspaceStorage(user.id),
+    apiClient,
+    () => crypto.randomUUID(),
+  );
+  local = cache;
+  const shown = new Set<string>();
+  cache.subscribe(() => {
+    if (local !== cache) return;
+    const state = cache.state;
+    useStore.setState({
+      projects: state.projects,
+      tasks: state.tasks,
+      weeks: state.weeks,
+      remoteTaskIds: state.remoteTaskIds,
+      hasAttachments: state.hasAttachments,
+      pendingCount: state.pending,
+      failures: state.failures,
+      syncError: state.error,
+      mode: state.ready ? 'account' : state.error ? 'error' : 'loading',
+      bootError: state.error,
+      user,
+    });
+    for (const failure of state.failures)
+      if (!shown.has(failure.id)) {
+        shown.add(failure.id);
+        toast.error(failure.message, {
+          description:
+            'This change was rolled back. Your other changes were kept.',
           duration: 10000,
           action: {
             label: 'Retry',
             onClick: () => {
-              const current = useStore.getState();
-              void current.commit(applyWorkspaceChange(current, remaining));
+              void cache.retry(failure);
             },
           },
-        },
-      );
-    },
-  );
+        });
+      }
+  });
+  await cache.restore();
+  if (local !== cache) return;
+  schedule = createSyncSchedule(async () => {
+    await cache.sync();
+  });
+  cache.onChange = () => schedule?.request();
+  schedule.setState(document.visibilityState !== 'hidden', navigator.onLine);
 }
-
+export function startWorkspaceEvents() {
+  const update = () => {
+    useStore.setState({ online: navigator.onLine });
+    schedule?.setState(document.visibilityState !== 'hidden', navigator.onLine);
+  };
+  const storage = (event: StorageEvent) => {
+    if (event.key === accountStorageKey) {
+      epoch++;
+      const previousBoot = booting;
+      stop();
+      queryClient.clear();
+      useStore.setState({
+        ...empty,
+        user: null,
+        weeks: {},
+        remoteTaskIds: [],
+        hasAttachments: {},
+        pendingCount: 0,
+        failures: [],
+        mode: 'loading',
+      });
+      if (previousBoot)
+        void previousBoot.finally(() => useStore.getState().boot());
+      else void useStore.getState().boot();
+    }
+  };
+  window.addEventListener('online', update);
+  window.addEventListener('offline', update);
+  window.addEventListener('focus', update);
+  document.addEventListener('visibilitychange', update);
+  window.addEventListener('storage', storage);
+  update();
+  return () => {
+    window.removeEventListener('online', update);
+    window.removeEventListener('offline', update);
+    window.removeEventListener('focus', update);
+    document.removeEventListener('visibilitychange', update);
+    window.removeEventListener('storage', storage);
+    stop();
+  };
+}
+export const getLocalWorkspace = () => {
+  if (!local) throw new Error('The workspace is unavailable.');
+  return local;
+};
 export const useStore = create<Store>((set, get) => ({
   ...empty,
+  weeks: {},
+  remoteTaskIds: [],
   hasAttachments: {},
   user: null,
   mode: 'loading',
   bootError: null,
+  syncError: null,
   pendingCount: 0,
-  boot: async () => {
-    set({ user: null, mode: 'loading', bootError: null });
-    try {
-      const session = await fetchSession();
-      set({ user: session.user, mode: 'loading' });
-      const resources = await fetchResources();
-      const workspace = {
-        projects: resources.projects,
-        tasks: nestTasks(resources.tasks),
-      };
-      sync = createSync(workspace);
-      set({
-        ...workspace,
-        hasAttachments: resources.hasAttachments,
-        user: session.user,
-        mode: 'account',
-        bootError: null,
-      });
-    } catch (error) {
-      const status =
-        error instanceof Error
-          ? (error as Error & { status?: number }).status
-          : undefined;
-      if (status === 401) {
-        set({ ...empty, user: null, mode: 'auth', bootError: null });
-      } else {
-        set({
-          mode: 'error',
-          bootError:
-            error instanceof Error
-              ? error.message
-              : 'Could not load your tasks. Check your connection and try again.',
-        });
+  failures: [],
+  online: true,
+  boot: () => {
+    if (booting) return booting;
+    const current = ++epoch;
+    booting = (async () => {
+      try {
+        const cached = cachedAccount();
+        if (cached) await openWorkspace(cached);
+        const { user } = await fetchSession();
+        if (current !== epoch) return;
+        if (local?.user.id !== user.id) {
+          queryClient.clear();
+          set({ ...empty, user, mode: 'loading' });
+          await openWorkspace(user);
+        }
+        rememberAccount(user);
+      } catch (error) {
+        if (current !== epoch) return;
+        const status =
+          error && typeof error === 'object' && 'status' in error
+            ? Number(error.status)
+            : 0;
+        if (status === 401) expire();
+        else
+          set({
+            mode: local?.state.ready ? 'account' : 'error',
+            bootError:
+              error instanceof Error
+                ? error.message
+                : 'Could not load your workspace.',
+          });
       }
-    }
+    })().finally(() => {
+      booting = null;
+    });
+    return booting;
+  },
+  refresh: async () => {
+    if (local) await local.sync();
   },
   logout: async () => {
-    if (get().pendingCount > 0) return;
-    if (get().mode === 'account') await authClient.signOut();
-    queryClient.clear();
-    set({
-      ...empty,
-      hasAttachments: {},
-      user: null,
-      mode: 'auth',
-      bootError: null,
-    });
+    if (get().pendingCount > 0) {
+      toast.error('Let your pending changes sync before signing out.');
+      return;
+    }
+    const result = await authClient.signOut();
+    if (result.error) {
+      toast.error(
+        result.error.message ?? 'Could not sign out. Reconnect and retry.',
+      );
+      return;
+    }
+    expire();
   },
   commit: async (next, movedId) => {
-    const previous = { projects: get().projects, tasks: get().tasks };
-    sync ??= createSync(previous);
-    return sync.enqueue(
-      workspaceChange(previous, normalizeOrder(previous, next, movedId)),
-    );
+    if (!local) return false;
+    try {
+      const change = workspaceChange(get(), next);
+      return await local.commit(
+        (current) => applyWorkspaceChange(current, change),
+        movedId,
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : 'Could not save on this device.',
+      );
+      return false;
+    }
   },
   addTask: async (data) => {
     const newTask: Task = {

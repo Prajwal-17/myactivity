@@ -40,6 +40,7 @@ export function TaskComposer({
     requestAnimationFrame(() => subtaskInputs.current.get(id)?.focus());
   }
   const titleInput = useRef<HTMLInputElement>(null);
+  const submitting = useRef(false);
 
   useEffect(() => {
     titleInput.current?.focus();
@@ -47,29 +48,35 @@ export function TaskComposer({
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim()) return;
-    const submittedTitle = title.trim();
-    const pending = addTask({
-      title: submittedTitle,
-      notes,
-      subtasks: subtasks
-        .filter((item) => item.title.trim())
-        .map((item) => ({ ...item, title: item.title.trim() })),
-      projectId: project,
-      date: date || null,
-      time: date ? time || null : null,
-    });
-    if (continueAfterAdd) {
-      setTitle('');
-      setNotes('');
-      setSubtasks([]);
-      setTime('');
-      setShowDetails(false);
-      requestAnimationFrame(() => titleInput.current?.focus());
-    } else {
-      onClose();
+    if (!title.trim() || submitting.current) return;
+    submitting.current = true;
+    try {
+      const submittedTitle = title.trim();
+      const saved = await addTask({
+        title: submittedTitle,
+        notes,
+        subtasks: subtasks
+          .filter((item) => item.title.trim())
+          .map((item) => ({ ...item, title: item.title.trim() })),
+        projectId: project,
+        date: date || null,
+        time: date ? time || null : null,
+      });
+      if (!saved) return;
+      if (continueAfterAdd) {
+        setTitle('');
+        setNotes('');
+        setSubtasks([]);
+        setTime('');
+        setShowDetails(false);
+        requestAnimationFrame(() => titleInput.current?.focus());
+      } else {
+        onClose();
+      }
+      toast.success('Task added');
+    } finally {
+      submitting.current = false;
     }
-    if (await pending) toast.success('Task added');
   }
 
   return (

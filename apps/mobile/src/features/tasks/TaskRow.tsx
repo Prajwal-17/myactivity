@@ -40,7 +40,7 @@ export function TaskRow({
   const [expanded, setExpanded] = useState(false);
   const [adding, setAdding] = useState(false);
   async function toggle(item: Task | TaskSubtask) {
-    if (!workspace.online) return;
+    if (!workspace.ready) return;
     const saved = await workspace.commit((previous) =>
       toggleTask(previous, item),
     );
@@ -58,13 +58,13 @@ export function TaskRow({
       <View className="min-h-12 flex-row items-start">
         <Checkbox
           checked={task.done}
-          disabled={!workspace.online}
+          disabled={!workspace.ready}
           accessibilityLabel={`Complete ${task.title}`}
           onCheckedChange={() => void toggle(task)}
         />
         <Sortable.Handle
           style={{ flex: 1, minWidth: 0 }}
-          mode={workspace.online ? 'draggable' : 'non-draggable'}
+          mode={workspace.ready ? 'draggable' : 'non-draggable'}
         >
           <Pressable
             className="min-h-12 min-w-0 flex-1 justify-center gap-1 py-2 pr-1"
@@ -112,7 +112,7 @@ export function TaskRow({
             variant="ghost"
             size="icon"
             accessibilityLabel={'Add subtask for ' + task.title}
-            disabled={!workspace.online}
+            disabled={!workspace.ready}
             onPress={() => {
               setExpanded(true);
               setAdding(true);
@@ -130,7 +130,7 @@ export function TaskRow({
               <Checkbox
                 checked={child.done}
                 accessibilityLabel={`Complete ${child.title}`}
-                disabled={!workspace.online}
+                disabled={!workspace.ready}
                 onCheckedChange={() => void toggle(child)}
               />
               <Pressable
@@ -163,7 +163,7 @@ export function TaskRow({
             <Button
               variant="ghost"
               className="self-start gap-2 px-3"
-              disabled={!workspace.online}
+              disabled={!workspace.ready}
               accessibilityLabel={'Add subtask for ' + task.title}
               onPress={() => setAdding(true)}
             >

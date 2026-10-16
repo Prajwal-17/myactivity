@@ -6,7 +6,23 @@ export const queryClient = new QueryClient({
     mutations: { retry: false },
   },
 });
-const api = createApiClient({ baseURL: '/api' });
+let account: string | null = null;
+let unauthorized = () => {};
+export const setUnauthorizedHandler = (handler: () => void) => {
+  unauthorized = handler;
+};
+export const setRequestAccount = (id: string | null) => {
+  account = id;
+};
+export const apiClient = createApiClient({
+  baseURL: '/api',
+  headers: (): HeadersInit =>
+    account ? { 'X-MyActivity-Account': account } : {},
+  onUnauthorized: (headers) => {
+    if (headers.get('X-MyActivity-Account') === account) unauthorized();
+  },
+});
+const api = apiClient;
 export const request = api.request;
 export const fetchResources = api.resources;
-export const fetchSession = api.session;
+export const fetchSession = createApiClient({ baseURL: '/api' }).session;

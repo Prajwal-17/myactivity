@@ -30,8 +30,24 @@ function taskWrite(
 export const persistWorkspaceChange = async (
   change: WorkspaceChange,
   saved: Parameters<SyncWriter>[1],
-  send: (path: string, options: RequestInit) => Promise<unknown>,
+  request: (path: string, options: RequestInit) => Promise<unknown>,
 ) => {
+  // A process can close after the server deletes a row but before its local ack.
+  const send = async (path: string, options: RequestInit) => {
+    try {
+      return await request(path, options);
+    } catch (error) {
+      if (
+        options.method === 'DELETE' &&
+        error &&
+        typeof error === 'object' &&
+        'status' in error &&
+        error.status === 404
+      )
+        return;
+      throw error;
+    }
+  };
   async function create(
     path: '/tasks' | '/projects',
     payload: object & { id: string },

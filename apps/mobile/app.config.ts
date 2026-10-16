@@ -1,6 +1,18 @@
 import type { ExpoConfig } from 'expo/config';
 
 const development = process.env.APP_VARIANT === 'development';
+const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
+if (
+  process.env.EAS_BUILD_PLATFORM &&
+  !process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID
+)
+  throw new Error(
+    'Set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID before creating a native build.',
+  );
+if (process.env.EAS_BUILD_PLATFORM === 'ios' && !googleIosClientId)
+  throw new Error(
+    'Set EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID before creating an iOS build.',
+  );
 const projectId = '4c272ae4-bcbb-48d9-8e23-3376abd6b167';
 const channel =
   process.env.MYACTIVITY_UPDATE_CHANNEL ??
@@ -62,8 +74,17 @@ const config: ExpoConfig = {
     'expo-router',
     'expo-secure-store',
     'expo-font',
-    'expo-web-browser',
     'expo-updates',
+    ['expo-build-properties', { ios: { enableSceneSupport: true } }],
+    ...(googleIosClientId
+      ? [
+          [
+            'react-native-nitro-google-signin',
+            { iosUrlScheme: googleIosClientId.split('.').reverse().join('.') },
+          ] as [string, { iosUrlScheme: string }],
+        ]
+      : []),
+    ...(googleIosClientId ? ['./plugins/with-google-auth.cjs'] : []),
     [
       'expo-splash-screen',
       {

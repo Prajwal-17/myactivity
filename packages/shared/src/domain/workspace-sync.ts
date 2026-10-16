@@ -286,7 +286,10 @@ function sameFields(a: object, b: object, except?: string) {
 }
 
 /** Save acknowledgements must not invalidate unchanged task trees. */
-function reuseWorkspace(previous: Workspace, next: Workspace): Workspace {
+export function reuseWorkspace(
+  previous: Workspace,
+  next: Workspace,
+): Workspace {
   const oldTasks = new Map(previous.tasks.map((task) => [task.id, task]));
   const tasks = next.tasks.map((task) => {
     const old = oldTasks.get(task.id);
@@ -330,124 +333,7 @@ export function applyWorkspaceChange(
   return workspace(applyModel(model(current), change));
 }
 
-function keys(change: WorkspaceChange) {
-  const writes = new Set([
-    ...change.tasks.map((x) => 'task:' + x.id),
-    ...change.projects.map((x) => 'project:' + x.id),
-  ]);
-  const reads = new Set<string>();
-  for (const task of change.tasks)
-    for (const row of [task.before, task.after]) {
-      if (row?.parentId) reads.add('task:' + row.parentId);
-      if (row?.projectId) reads.add('project:' + row.projectId);
-    }
-  return { writes, reads };
-}
-
-function conflicts(a: ReturnType<typeof keys>, b: ReturnType<typeof keys>) {
-  return (
-    [...a.writes].some((key) => b.writes.has(key) || b.reads.has(key)) ||
-    [...b.writes].some((key) => a.reads.has(key))
-  );
-}
-
-type Pending = {
-  change: WorkspaceChange;
-  remaining: WorkspaceChange;
-  keys: ReturnType<typeof keys>;
-  running: boolean;
-  resolve: (saved: boolean) => void;
-};
-
 export type SyncWriter = (
   change: WorkspaceChange,
   saved: (part: WorkspaceChange) => void,
 ) => Promise<void>;
-
-/** Independent resources save concurrently; related edits retain their click order. */
-export class WorkspaceSync {
-  private confirmed: Model;
-  private rendered: Workspace;
-  private pending: Pending[] = [];
-  constructor(
-    initial: Workspace,
-    private write: SyncWriter,
-    private publish: (workspace: Workspace, count: number) => void,
-    private failed: (error: unknown, remaining: WorkspaceChange) => void,
-  ) {
-    this.confirmed = model(initial);
-    this.rendered = initial;
-  }
-
-  enqueue(change: WorkspaceChange): Promise<boolean> {
-    if (!change.tasks.length && !change.projects.length)
-      return Promise.resolve(true);
-    const promise = new Promise<boolean>((resolve) =>
-      this.pending.push({
-        change,
-        remaining: change,
-        keys: keys(change),
-        running: false,
-        resolve,
-      }),
-    );
-    this.render();
-    this.pump();
-    return promise;
-  }
-
-  private render() {
-    this.rendered = reuseWorkspace(
-      this.rendered,
-      workspace(
-        this.pending.reduce(
-          (current, item) => applyModel(current, item.change),
-          this.confirmed,
-        ),
-      ),
-    );
-    this.publish(this.rendered, this.pending.length);
-  }
-
-  private pump() {
-    let active = this.pending.filter((item) => item.running).length;
-    for (const [index, item] of this.pending.entries()) {
-      if (active >= 4) break;
-      if (
-        item.running ||
-        this.pending
-          .slice(0, index)
-          .some((earlier) => conflicts(earlier.keys, item.keys))
-      )
-        continue;
-      item.running = true;
-      active++;
-      void this.run(item);
-    }
-  }
-
-  private async run(item: Pending) {
-    let success = false;
-    try {
-      await this.write(item.change, (part) => {
-        this.confirmed = applyModel(this.confirmed, part);
-        item.remaining = {
-          tasks: item.remaining.tasks.filter(
-            (x) => !part.tasks.some((y) => y.id === x.id),
-          ),
-          projects: item.remaining.projects.filter(
-            (x) => !part.projects.some((y) => y.id === x.id),
-          ),
-        };
-      });
-      success = true;
-    } catch (error) {
-      this.failed(error, item.remaining);
-    } finally {
-      this.pending = this.pending.filter((entry) => entry !== item);
-      this.render();
-      item.resolve(success);
-      this.pump();
-    }
-  }
-}

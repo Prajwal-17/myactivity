@@ -45,12 +45,18 @@ export const PATCH = (request: Request, { params }: ProjectParams) =>
     });
     if (!merged.success) throw new ApiError(400, 'Invalid project update.');
     const project = merged.data;
-    const saved = await updateProject(db, user.id, id, {
-      name: project.name,
-      color: project.color,
-      archived: project.archived,
-      position: project.position ?? current.position,
-    });
+    const saved = await updateProject(
+      db,
+      user.id,
+      id,
+      {
+        name: project.name,
+        color: project.color,
+        archived: project.archived,
+        position: project.position ?? current.position,
+      },
+      Object.keys(parsed.data),
+    );
     if (!saved) throw new ApiError(500, 'Project could not be saved.');
     return Response.json({
       project: saved,

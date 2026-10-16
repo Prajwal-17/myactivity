@@ -39,7 +39,7 @@ try {
     const title = `Isolated task ${run}-${width}`;
     await signIn(page, email);
     const originalCookie = (await context.cookies()).find(
-      (c) => c.name === 'todo-local-session',
+      (c) => c.name === 'myactivity-local-session',
     );
     assert(originalCookie?.httpOnly && originalCookie.sameSite === 'Strict');
     // Cancel a fresh editor before creating; repeat opening via keyboard/FAB.
@@ -93,7 +93,7 @@ try {
     });
     await signOut(page);
     const revoked = await context.request.get(base + '/api/me', {
-      headers: { Cookie: `todo-local-session=${originalCookie.value}` },
+      headers: { Cookie: `myactivity-local-session=${originalCookie.value}` },
     });
     assert.equal(revoked.status(), 401);
     await signIn(page, `  ${email.toUpperCase()}  `);

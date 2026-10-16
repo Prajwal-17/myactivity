@@ -16,7 +16,7 @@ Open `http://localhost:3000` and enter a development email. Local workspaces use
 - [Mobile setup and Android APK](apps/mobile/README.md)
 - [Contributor guidance](AGENTS.md)
 
-The workspace contains `apps/web`, `apps/mobile`, `packages/shared`, and `packages/typescript-config`. Shared code covers domain rules, API transport, and design tokens.
+The workspace contains `apps/web`, `apps/mobile`, `packages/shared`, and `packages/typescript-config`. Shared code covers domain rules, API transport, local persistence/sync, and design tokens. Both apps open cached workspaces immediately, save task/project/note edits on the device, and sync while active and connected. Files require a connection.
 
 ```sh
 pnpm dev       # Web app with Google authentication

@@ -21,6 +21,7 @@ export function Attachments({ taskId }: { taskId: string }) {
     openingId,
     setImage,
     online,
+    synced,
     upload,
     open,
     remove,
@@ -35,7 +36,7 @@ export function Attachments({ taskId }: { taskId: string }) {
         <Button
           variant="ghost"
           size="sm"
-          disabled={busy || !online}
+          disabled={busy || !online || !synced}
           onPress={() => void upload()}
         >
           <Paperclip size={16} color={colors['muted-foreground']} />
@@ -44,7 +45,11 @@ export function Attachments({ taskId }: { taskId: string }) {
       </View>
       {query.data === undefined && !query.error && (
         <Text className="text-sm text-muted-foreground">
-          {online ? 'Loading attachments…' : 'Reconnect to load files.'}
+          {!synced
+            ? 'Files can be added after this task syncs.'
+            : online
+              ? 'Loading attachments…'
+              : 'Reconnect to load files.'}
         </Text>
       )}
       {query.error && (

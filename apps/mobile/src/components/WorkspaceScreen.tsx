@@ -92,7 +92,7 @@ export function WorkspaceScreen({
           accessibilityLiveRegion="polite"
         >
           <Text className="text-sm text-muted-foreground">
-            You’re offline. Your loaded tasks are still here. Reconnect to save.
+            You’re offline. Changes save here and sync when you reconnect.
           </Text>
         </View>
       )}
@@ -121,14 +121,16 @@ export function WorkspaceScreen({
         </View>
       ))}
       <View style={{ flex: 1, minHeight: 0 }}>{children}</View>
-      {capture && workspace.online && <QuickTaskButton onPress={add} />}
+      {capture && workspace.ready && <QuickTaskButton onPress={add} />}
       {workspace.pending > 0 && (
         <View
           pointerEvents="none"
           className="absolute bottom-4 left-5 rounded-lg border border-border bg-popover px-3 py-2"
           accessibilityLiveRegion="polite"
         >
-          <Text className="text-xs text-muted-foreground">Saving…</Text>
+          <Text className="text-xs text-muted-foreground">
+            {workspace.online ? 'Syncing…' : 'Saved on device'}
+          </Text>
         </View>
       )}
     </SafeAreaView>

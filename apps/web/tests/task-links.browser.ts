@@ -8,11 +8,11 @@ const baseURL = process.env.BROWSER_BASE_URL || 'http://localhost:3000';
 const output = 'outputs/task-links';
 const stamp = '2026-10-09T10:00:00Z';
 const parentTitle =
-  'Prepare release [Pull request](https://github.com/Prajwal-17/todo/pull/7) https://vercel.com/docs/deployments';
+  'Prepare release [Pull request](https://github.com/Prajwal-17/myactivity/pull/7) https://vercel.com/docs/deployments';
 const longChildTitle =
   'Review the complete deployment checklist and document every unresolved accessibility issue before publishing the next release to customers';
 const childTitle =
-  'Review [React docs](https://react.dev/reference/react) https://github.com/Prajwal-17/todo/issues/12 https://linear.app/docs';
+  'Review [React docs](https://react.dev/reference/react) https://github.com/Prajwal-17/myactivity/issues/12 https://linear.app/docs';
 const task = (
   id: string,
   title: string,
@@ -234,7 +234,7 @@ try {
       await tooltip.waitFor();
       assert.equal(
         await tooltip.innerText(),
-        'https://github.com/Prajwal-17/todo/pull/7',
+        'https://github.com/Prajwal-17/myactivity/pull/7',
       );
       assert.equal(await tooltip.getByRole('button').count(), 0);
       await page.mouse.move(20, 20, { steps: 10 });
@@ -330,7 +330,7 @@ try {
       );
       assert(
         savedTitle.includes(
-          '[Issue #12](https://github.com/Prajwal-17/todo/issues/12)',
+          '[Issue #12](https://github.com/Prajwal-17/myactivity/issues/12)',
         ),
       );
       assert(savedTitle.includes('https://linear.app/docs'));
@@ -350,7 +350,7 @@ try {
             exact: true,
           })
           .getAttribute('href'),
-        'https://github.com/Prajwal-17/todo/issues/12',
+        'https://github.com/Prajwal-17/myactivity/issues/12',
       );
 
       await child

@@ -28,7 +28,7 @@ Run app-specific commands with `pnpm --filter @myactivity/web <command>` or `pnp
 
 Keep routes and providers small. Organize mobile code by feature; extract stateful workflows into hooks and cohesive UI sections into named components. Use PascalCase for components and kebab-case for utilities and hooks. Avoid wrapper modules that only re-export another module.
 
-Preserve task hierarchy, ordering, explicit saves, optimistic rollback/retry, and account isolation. Native sessions belong in SecureStore; browser sessions use cookies. Keep email entry gated to development clients and the isolated development backend, served only on loopback or the explicit `todo-dev-tunnel.prajwal.sh` tunnel. Production builds must exclude the backend bypass. Never commit credentials or change production bindings/data as part of routine cleanup.
+Preserve task hierarchy, ordering, explicit saves, local-first rendering, durable queued writes, optimistic rollback/retry, and account isolation. Keep sync paused while backgrounded/offline and never store credentials in workspace caches. Native sessions belong in SecureStore; browser sessions use cookies. Keep email entry gated to development clients and the isolated development backend, served only on loopback or the explicit `myactivity-dev-tunnel.prajwal.sh` tunnel. Production builds must exclude the backend bypass. Never commit credentials or change production bindings/data as part of routine cleanup.
 
 The visual identity uses Geist, off-white/graphite surfaces, restrained lime actions, green completion, colored project labels, and flat task rows. Author colors in `packages/shared/src/design-tokens/styles/tokens.css`, then run `pnpm --filter @myactivity/shared generate`; do not edit generated palettes directly.
 

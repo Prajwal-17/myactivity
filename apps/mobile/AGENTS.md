@@ -6,7 +6,7 @@ Follow the root `AGENTS.md`. This app uses Expo SDK 57, Expo Router, React Nativ
 
 - `src/app`: thin Expo Router routes and root provider composition.
 - `src/navigation`: root navigation and authenticated route guards.
-- `src/features/<feature>`: screens, feature components, and hooks. Task/project editor modules live in their feature's `editor` folder; auth credentials and grants live in `features/auth/session`.
+- `src/features/<feature>`: screens, feature components, and hooks. Task/project editor modules live in their feature's `editor` folder; native Google sign-in and credentials live in `features/auth/session`.
 - `src/components`: reusable app components; `src/components/ui` holds owned primitives.
 - `src/providers`: context/provider composition and appearance.
 - `src/lib`: platform configuration and general utilities.
@@ -15,7 +15,7 @@ Keep screen composition separate from persistence and lifecycle logic. Extract c
 
 ## Behavior
 
-Preserve Someday, numbered Week, Projects, and Profile. Keep one bottom-right floating task capture action on task screens, a trailing subtask count/disclosure only on parents, long-press reordering, and repeatable inline subtasks. New tasks and their draft subtasks save together. Forms save explicitly, retain failed drafts, and guard dismissal. Native credentials use SecureStore; account changes clear queries and cached private files.
+Preserve Someday, numbered Week, Projects, and Profile. Keep one bottom-right floating task capture action on task screens, a trailing subtask count/disclosure only on parents, long-press reordering, and repeatable inline subtasks. New tasks and their draft subtasks save together. Forms save explicitly, retain failed drafts, and guard dismissal. Native Google uses Credential Manager/iOS Google SDK and a Better Auth ID-token exchange; workspace data uses account/backend-scoped AsyncStorage. Native credentials use SecureStore; account changes clear queries and cached private files.
 
 Android Back follows stack and visited-tab history. Screens opened without history return to their workspace; only the Week root without history may exit. Keep system Back on the guarded navigation path. Typography uses a mobile hierarchy, with readable task text and smaller secondary labels; adjust visible control density independently of touch targets and system font scaling.
 

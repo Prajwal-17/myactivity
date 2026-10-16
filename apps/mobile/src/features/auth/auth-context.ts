@@ -16,11 +16,6 @@ export type AuthContextValue = AuthState & {
   signIn: () => Promise<void>;
   localDev: boolean;
   signInLocal: (email: string) => Promise<void>;
-  completeSignIn: (
-    state?: string,
-    token?: string,
-    error?: string,
-  ) => Promise<void>;
   signOut: () => Promise<void>;
 };
 export const AuthContext = createContext<AuthContextValue | null>(null);

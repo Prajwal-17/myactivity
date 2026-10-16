@@ -1,7 +1,7 @@
 'use client';
 import { WorkspaceSession } from '@/src/features/workspace/WorkspaceSession';
 import { WorkspaceCommands } from '@/src/features/workspace/WorkspaceCommands';
-import { useStore } from '@/src/store';
+import { startWorkspaceEvents, useStore } from '@/src/store';
 
 import { TaskScheduleProvider } from '@/src/components/TaskSchedule';
 
@@ -21,7 +21,9 @@ const serverSnapshot = () => false;
 
 export function AppProviders({ children }: { children: React.ReactNode }) {
   useEffect(() => {
+    const stop = startWorkspaceEvents();
     void useStore.getState().boot();
+    return stop;
   }, []);
   useEffect(() => {
     if (
@@ -30,28 +32,12 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
     )
       return;
 
-    const hadController = Boolean(navigator.serviceWorker.controller);
-    const reloadForUpdatedWorker = () => {
-      if (hadController) window.location.reload();
-    };
-    navigator.serviceWorker.addEventListener(
-      'controllerchange',
-      reloadForUpdatedWorker,
-    );
-
     void navigator.serviceWorker
       .register('/sw.js', { scope: '/', updateViaCache: 'none' })
       .then((registration) => registration.update())
       .catch(() => {
         // The app remains usable if service workers are unavailable.
       });
-
-    return () => {
-      navigator.serviceWorker.removeEventListener(
-        'controllerchange',
-        reloadForUpdatedWorker,
-      );
-    };
   }, []);
 
   const mounted = useSyncExternalStore(

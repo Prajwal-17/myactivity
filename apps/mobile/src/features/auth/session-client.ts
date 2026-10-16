@@ -13,9 +13,9 @@ import {
   nativeSessionHeaders,
 } from '@/features/auth/session/native-session';
 import {
-  cancelNativeSignIn,
-  startNativeSignIn,
-} from '@/features/auth/session/native-auth';
+  signInNativeGoogle,
+  signOutNativeGoogle,
+} from '@/features/auth/session/native-google';
 import type { AccountSession } from '@/features/auth/session/account-session';
 
 export function webCallbackError() {
@@ -48,7 +48,10 @@ export function createAccountClient(
     headers: async (): Promise<HeadersInit> => {
       if (!session) throw new Error('Please sign in.');
       session.assertActive();
-      return Platform.OS === 'web' ? {} : session.headers();
+      return {
+        ...(Platform.OS === 'web' ? {} : await session.headers()),
+        'X-MyActivity-Account': session.userId,
+      };
     },
     onUnauthorized: async (headers) => {
       if (!session) return;
@@ -94,29 +97,13 @@ export async function detectLocalWorkspace(
   return response.ok && (await response.json()).enabled === true;
 }
 
-export async function restoreUser(
-  api: ApiClient,
-  local: boolean,
-  signal: AbortSignal,
-) {
-  if (!local) {
-    const result = await authClient.getSession({
-      query: { disableCookieCache: true },
-      fetchOptions: { signal },
-    });
-    if (result.error)
-      throw new ApiError(
-        result.error.status,
-        result.error.message ?? 'Could not restore your session.',
-      );
-    if (!result.data?.user) throw new ApiError(401, 'Please sign in.');
-  }
+export async function restoreUser(api: ApiClient, signal: AbortSignal) {
   return (await api.session(signal)).user;
 }
 
 export async function signInGoogle() {
   if (Platform.OS !== 'web') {
-    await startNativeSignIn();
+    await signInNativeGoogle();
     return;
   }
   const callbackURL = `${window.location.origin}/auth-callback`;
@@ -166,11 +153,12 @@ export async function signInLocalWorkspace(email: string) {
 export async function signOutSession() {
   const nativeSession =
     Platform.OS !== 'web' ? await nativeAuthStore.session() : null;
-  if (Platform.OS !== 'web') await cancelNativeSignIn();
+  if (Platform.OS !== 'web') await nativeAuthStore.cancel();
   const result = await authClient.signOut();
   if (result.error)
     throw new Error(
       result.error.message ?? 'Could not sign out. Reconnect and retry.',
     );
   if (nativeSession) await nativeAuthStore.clear(nativeSession.token);
+  if (Platform.OS !== 'web') await signOutNativeGoogle().catch(() => {});
 }

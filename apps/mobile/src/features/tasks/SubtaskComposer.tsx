@@ -57,7 +57,7 @@ export function SubtaskComposer({
 
   async function add() {
     if (pending.current || disabled || !title.trim()) return;
-    if (!workspace.online) {
+    if (!workspace.ready) {
       setError('Reconnect to add this subtask. Your draft is still here.');
       return;
     }
@@ -65,8 +65,10 @@ export function SubtaskComposer({
     setBusy(true);
     setError(null);
     try {
-      const failed = workspace.failures.find((failure) =>
-        failure.change.tasks.some((task) => task.id === id.current),
+      const failed = workspace.failures.find(
+        (failure) =>
+          failure.write.kind === 'workspace' &&
+          failure.write.change.tasks.some((task) => task.id === id.current),
       );
       const saved = failed
         ? await workspace.retry(failed)
@@ -141,7 +143,7 @@ export function SubtaskComposer({
         <Button
           variant="ghost"
           size="icon"
-          disabled={busy || disabled || !title.trim() || !workspace.online}
+          disabled={busy || disabled || !title.trim() || !workspace.ready}
           accessibilityLabel={busy ? 'Adding subtask' : 'Add subtask'}
           accessibilityState={{ busy }}
           onPress={() => void add()}

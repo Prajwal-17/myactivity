@@ -1,15 +1,15 @@
 import { EditorContainer } from '@/components/EditorContainer';
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { SafeAreaView } from '@/components/ui/safe-area';
-import { Stack, useLocalSearchParams } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { useDraftGuard } from '@/lib/use-draft-guard';
 import { EditorFooter } from '@/components/EditorFooter';
 import { Eye, Pencil } from 'lucide-react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { resourceQueries } from '@myactivity/shared/api';
-import type { WeeklyNote } from '@myactivity/shared/domain';
+import { emptyWeek } from '@myactivity/shared/api/local-workspace';
 import {
   weekNumber,
   weekStart as startOfWeek,
@@ -36,20 +36,41 @@ export function WeeklyNoteScreen() {
     /^\d{4}-\d{2}-\d{2}$/.test(weekStart) &&
     startOfWeek(weekStart) === weekStart;
   const options = resourceQueries(api, user!.id).week(weekStart);
-  const query = useQuery({ ...options, enabled: valid });
+  const query = useQuery({
+    ...options,
+    queryFn: async () => ({
+      weeklyNote: await workspace.refreshWeek(weekStart),
+    }),
+    enabled: valid && workspace.ready && workspace.online,
+    initialData: {
+      weeklyNote: workspace.weeks[weekStart] ?? emptyWeek(weekStart),
+    },
+  });
+  useFocusEffect(
+    useCallback(
+      () => workspace.watchWeek(weekStart),
+      [weekStart, workspace.ready],
+    ),
+  );
+  const note = workspace.weeks[weekStart] ?? query.data?.weeklyNote;
+  const syncFailures = workspace.failures.filter(
+    (failure) =>
+      failure.write.kind === 'week' && failure.write.week === weekStart,
+  );
+  const syncFailed = syncFailures.length > 0;
   const [draft, setDraft] = useState<string | null>(null);
   const [preview, setPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const saved = useRef('');
   useEffect(() => {
-    if (query.data && draft === null) {
-      const text = query.data.weeklyNote[field];
+    if (!syncFailed && note && (draft === null || draft === saved.current)) {
+      const text = note[field];
       saved.current = text;
       setDraft(text);
       setPreview(!!text.trim());
     }
-  }, [query.data, draft, field]);
+  }, [note, draft, field, syncFailed]);
   const dirty = draft !== null && draft !== saved.current;
   const { cancel } = useDraftGuard(dirty, busy);
   async function save() {
@@ -58,17 +79,12 @@ export function WeeklyNoteScreen() {
       setError('Notes may contain up to 10,000 characters.');
       return;
     }
-    if (!workspace.online) {
-      setError('Reconnect to save. Your draft is still here.');
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
-      const result = await api.request<{ weeklyNote: WeeklyNote }>(
-        `/weeks/${weekStart}`,
-        { method: 'PATCH', body: JSON.stringify(parsed.data) },
-      );
+      const result = {
+        weeklyNote: await workspace.saveWeek(weekStart, parsed.data),
+      };
       saved.current = draft!;
       client.setQueryData(options.queryKey, result);
     } catch (error) {
@@ -156,7 +172,7 @@ export function WeeklyNoteScreen() {
         >
           {!workspace.online && (
             <Text className="mb-3 text-sm text-muted-foreground">
-              You’re offline. Reconnect to save these notes.
+              You’re offline. Notes save here and sync when you reconnect.
             </Text>
           )}
           {query.error && (
@@ -181,13 +197,30 @@ export function WeeklyNoteScreen() {
             }
           />
           {error && <InlineError message={error} retry={() => void save()} />}
+          {syncFailures.map((failure) => (
+            <InlineError
+              key={failure.id}
+              message={failure.message}
+              retry={() => void workspace.retry(failure)}
+            />
+          ))}
         </ScrollView>
         <EditorFooter
           onCancel={cancel}
           onSave={() => void save()}
           busy={busy}
-          disabled={busy || !workspace.online || !dirty}
-          status={busy ? undefined : dirty ? 'Unsaved' : 'Saved'}
+          disabled={busy || !workspace.ready || !dirty}
+          status={
+            busy
+              ? undefined
+              : syncFailed
+                ? 'Sync failed'
+                : dirty
+                  ? 'Unsaved'
+                  : workspace.pending
+                    ? 'Saved on device'
+                    : 'Saved'
+          }
         />
       </SafeAreaView>
     </EditorContainer>

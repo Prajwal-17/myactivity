@@ -1,13 +1,13 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { createNativeAuthStore } from '@/features/auth/session/native-auth-store';
-
 const mocks = vi.hoisted(() => ({
   storage: new Map<string, string>(),
-  open: vi.fn(),
-  origin: 'https://todo-dev-tunnel.prajwal.sh',
-  state: 'bd53439d-d661-43cb-9a9b-fc72419bac40',
-  returnTo: 'exp://example-prajwal-17-8081.exp.direct/--/auth-callback',
+  signIn: vi.fn(),
+  configure: vi.fn(),
+  play: vi.fn(),
+  state: 'attempt-one',
 }));
+vi.mock('react-native', () => ({ Platform: { OS: 'android' } }));
 vi.mock('expo-secure-store', () => ({
   getItemAsync: async (key: string) => mocks.storage.get(key) ?? null,
   setItemAsync: async (key: string, value: string) => {
@@ -18,153 +18,99 @@ vi.mock('expo-secure-store', () => ({
   },
 }));
 vi.mock('expo-crypto', () => ({ randomUUID: () => mocks.state }));
-vi.mock('expo-web-browser', () => ({ openAuthSessionAsync: mocks.open }));
-vi.mock('../src/lib/config', () => ({
-  backend: { origin: mocks.origin, error: null },
+vi.mock('@/lib/config', () => ({
+  backend: { origin: 'https://myactivity.prajwal.sh', error: null },
 }));
-vi.mock('@/features/auth/session/auth-redirect', () => ({
-  nativeAuthCallback: () => mocks.returnTo,
+vi.mock('react-native-nitro-google-signin', () => ({
+  GoogleOneTapSignIn: {
+    configure: mocks.configure,
+    checkPlayServices: mocks.play,
+    presentExplicitSignIn: mocks.signIn,
+  },
+  isSuccessResponse: (value: { type: string }) => value.type === 'success',
 }));
-
-const callback = (state = mocks.state, token = 'one-time-grant') =>
-  `${mocks.returnTo}?${new URLSearchParams({ state, token })}`;
-const verified = () =>
-  Response.json(
-    { user: { id: 'owner-id' } },
-    { headers: { 'set-auth-token': 'signed-session.signature' } },
-  );
 beforeEach(() => {
   vi.resetModules();
   mocks.storage.clear();
-  mocks.open.mockReset();
+  mocks.configure.mockReset();
+  mocks.signIn.mockReset();
+  mocks.play.mockReset();
+  vi.stubEnv(
+    'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID',
+    'web.apps.googleusercontent.com',
+  );
+  mocks.signIn.mockResolvedValue({
+    type: 'success',
+    data: { idToken: 'google-id-token' },
+  });
 });
 afterEach(() => {
   vi.unstubAllGlobals();
-  vi.useRealTimers();
+  vi.unstubAllEnvs();
 });
+const verified = () =>
+  Response.json(
+    { user: { id: 'owner' } },
+    { headers: { 'set-auth-token': 'signed-session.signature' } },
+  );
 
-test('normal browser return uses the existing tunnel and persists a signed native session', async () => {
+test('native sign-in exchanges the Google token once and stores only a signed app session', async () => {
   const fetch = vi.fn().mockResolvedValue(verified());
   vi.stubGlobal('fetch', fetch);
-  mocks.open.mockResolvedValue({ type: 'success', url: callback() });
-  const auth = await import('@/features/auth/session/native-auth');
-  await auth.startNativeSignIn();
-  const url = new URL(mocks.open.mock.calls[0][0]);
-  expect(url.origin + url.pathname).toBe(
-    `${mocks.origin}/api/mobile-auth/start`,
-  );
-  expect(url.searchParams.get('returnTo')).toBe(mocks.returnTo);
+  const { signInNativeGoogle } =
+    await import('@/features/auth/session/native-google');
+  await signInNativeGoogle();
   expect(fetch).toHaveBeenCalledOnce();
-  const { nativeAuthStore, nativeSessionHeaders } =
+  expect(fetch.mock.calls[0][0]).toBe(
+    'https://myactivity.prajwal.sh/api/auth/sign-in/social',
+  );
+  expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({
+    provider: 'google',
+    idToken: { token: 'google-id-token' },
+  });
+  const { nativeAuthStore } =
     await import('@/features/auth/session/native-session');
-  expect(await nativeSessionHeaders('owner-id')).toEqual({
-    Authorization: 'Bearer signed-session.signature',
+  expect(await nativeAuthStore.session()).toEqual({
+    token: 'signed-session.signature',
+    userId: 'owner',
   });
   expect(await nativeAuthStore.pending()).toBeNull();
-  // A late callback screen sees the same completion, without reusing the grant.
-  await auth.completeNativeAuth(mocks.state, 'one-time-grant');
-  expect(fetch).toHaveBeenCalledOnce();
+  expect([...mocks.storage.values()].join('')).not.toContain('google-id-token');
 });
 
-test('standalone production clients cannot enable development email entry', async () => {
-  vi.stubGlobal('__DEV__', false);
-  vi.doMock('expo-constants', () => ({
-    default: { expoConfig: { extra: { developmentBuild: false } } },
-  }));
-  try {
-    const production = await import('@/lib/development-client');
-    expect(production.developmentClient).toBe(false);
-    vi.resetModules();
-    vi.doMock('expo-constants', () => ({
-      default: { expoConfig: { extra: { developmentBuild: true } } },
-    }));
-    const development = await import('@/lib/development-client');
-    expect(development.developmentClient).toBe(true);
-  } finally {
-    vi.doUnmock('expo-constants');
-  }
-});
-
-test('Android dismiss followed by a late route and URL listener completes one exchange', async () => {
-  vi.useFakeTimers();
-  const fetch = vi.fn().mockResolvedValue(verified());
-  vi.stubGlobal('fetch', fetch);
-  mocks.open.mockResolvedValue({ type: 'dismiss' });
-  const auth = await import('@/features/auth/session/native-auth');
-  const starting = auth.startNativeSignIn();
-  await vi.advanceTimersByTimeAsync(100);
-  await Promise.all([
-    auth.completeNativeAuthURL(callback()),
-    auth.completeNativeAuth(mocks.state, 'one-time-grant'),
-  ]);
-  await starting;
-  expect(fetch).toHaveBeenCalledOnce();
-  expect(auth.nativeAuthBusy()).toBe(false);
-});
-
-test('a fresh runtime completes a cold-start callback from persisted sign-in state', async () => {
-  const { nativeAuthStore } =
-    await import('@/features/auth/session/native-session');
-  await nativeAuthStore.begin({
-    state: mocks.state,
-    returnTo: mocks.returnTo,
-    createdAt: Date.now(),
-  });
-  vi.resetModules();
-  const fetch = vi.fn().mockResolvedValue(verified());
-  vi.stubGlobal('fetch', fetch);
-  const auth = await import('@/features/auth/session/native-auth');
-  expect(await auth.completeNativeAuthURL(callback())).toBe(true);
-  expect(fetch).toHaveBeenCalledOnce();
-  const restored = await import('@/features/auth/session/native-session');
-  expect((await restored.nativeAuthStore.session())?.userId).toBe('owner-id');
-  expect(mocks.open).not.toHaveBeenCalled();
-});
-
-test('wrong state, wrong return address, and Google denial cannot create a native session', async () => {
+test('cancelled native sign-in never contacts the server or creates a session', async () => {
   const fetch = vi.fn();
   vi.stubGlobal('fetch', fetch);
+  mocks.signIn.mockResolvedValue({ type: 'cancelled' });
+  const { signInNativeGoogle } =
+    await import('@/features/auth/session/native-google');
+  await expect(signInNativeGoogle()).rejects.toThrow('cancelled');
+  expect(fetch).not.toHaveBeenCalled();
+  expect(mocks.storage.size).toBe(0);
+});
+
+test('missing configuration and unsigned or rejected exchanges cannot authenticate', async () => {
+  const fetch = vi
+    .fn()
+    .mockResolvedValue(Response.json({ user: { id: 'owner' } }));
+  vi.stubGlobal('fetch', fetch);
+  const { signInNativeGoogle } =
+    await import('@/features/auth/session/native-google');
+  vi.stubEnv('EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID', '');
+  await expect(signInNativeGoogle()).rejects.toThrow('not configured');
+  expect(fetch).not.toHaveBeenCalled();
+  vi.stubEnv(
+    'EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID',
+    'web.apps.googleusercontent.com',
+  );
+  await expect(signInNativeGoogle()).rejects.toThrow('could not be completed');
   const { nativeAuthStore } =
     await import('@/features/auth/session/native-session');
-  await nativeAuthStore.begin({
-    state: mocks.state,
-    returnTo: mocks.returnTo,
-    createdAt: Date.now(),
-  });
-  const auth = await import('@/features/auth/session/native-auth');
-  expect(
-    await auth.completeNativeAuthURL(
-      callback().replace('example-prajwal-17', 'another'),
-    ),
-  ).toBe(false);
-  await expect(auth.completeNativeAuthURL(callback('wrong'))).rejects.toThrow(
-    'verified',
-  );
-  await expect(
-    auth.completeNativeAuth(mocks.state, undefined, 'access_denied'),
-  ).rejects.toThrow('cancelled');
-  expect(fetch).not.toHaveBeenCalled();
   expect(await nativeAuthStore.session()).toBeNull();
 });
 
-test('browser cancellation ends with an error instead of a successful-looking sign-in', async () => {
-  vi.useFakeTimers();
-  vi.stubGlobal('fetch', vi.fn());
-  mocks.open.mockResolvedValue({ type: 'dismiss' });
-  const auth = await import('@/features/auth/session/native-auth');
-  const starting = expect(auth.startNativeSignIn()).rejects.toThrow(
-    'not completed',
-  );
-  await vi.advanceTimersByTimeAsync(2100);
-  await starting;
-  expect(auth.nativeAuthBusy()).toBe(false);
-  const { nativeAuthStore } =
-    await import('@/features/auth/session/native-session');
-  expect(await nativeAuthStore.pending()).toBeNull();
-});
-
-test('sign-out while a grant is exchanging prevents a late response from restoring the account', async () => {
-  let finish!: (response: Response) => void;
+test('cancelling an in-flight native exchange prevents its late response restoring an account', async () => {
+  let finish!: (value: Response) => void;
   vi.stubGlobal(
     'fetch',
     vi.fn(
@@ -174,50 +120,16 @@ test('sign-out while a grant is exchanging prevents a late response from restori
         }),
     ),
   );
+  const { signInNativeGoogle } =
+    await import('@/features/auth/session/native-google');
+  const starting = signInNativeGoogle();
+  const rejected = expect(starting).rejects.toThrow('attempt changed');
+  await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
   const { nativeAuthStore } =
     await import('@/features/auth/session/native-session');
-  await nativeAuthStore.begin({
-    state: mocks.state,
-    returnTo: mocks.returnTo,
-    createdAt: Date.now(),
-  });
-  const auth = await import('@/features/auth/session/native-auth');
-  const exchanging = auth.completeNativeAuth(mocks.state, 'one-time-grant');
-  const rejected = expect(exchanging).rejects.toThrow('attempt changed');
-  await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
-  await auth.cancelNativeSignIn();
+  await nativeAuthStore.cancel();
   finish(verified());
   await rejected;
-  expect(await nativeAuthStore.session()).toBeNull();
-});
-
-test('expired pending state and failed token exchange leave storage unauthenticated', async () => {
-  const fetch = vi
-    .fn()
-    .mockResolvedValue(
-      Response.json({ error: 'Invalid token' }, { status: 400 }),
-    );
-  vi.stubGlobal('fetch', fetch);
-  const { nativeAuthStore } =
-    await import('@/features/auth/session/native-session');
-  await nativeAuthStore.begin({
-    state: mocks.state,
-    returnTo: mocks.returnTo,
-    createdAt: Date.now() - 601_000,
-  });
-  const auth = await import('@/features/auth/session/native-auth');
-  await expect(
-    auth.completeNativeAuth(mocks.state, 'old-grant'),
-  ).rejects.toThrow('verified');
-  expect(fetch).not.toHaveBeenCalled();
-  await nativeAuthStore.begin({
-    state: mocks.state,
-    returnTo: mocks.returnTo,
-    createdAt: Date.now(),
-  });
-  await expect(
-    auth.completeNativeAuth(mocks.state, 'new-grant'),
-  ).rejects.toThrow('expired');
   expect(await nativeAuthStore.session()).toBeNull();
 });
 
@@ -237,7 +149,7 @@ test('clearing an old credential cannot clear a replacement account', async () =
   );
   await store.begin({
     state: 'new',
-    returnTo: mocks.returnTo,
+    returnTo: 'native-google',
     createdAt: Date.now(),
   });
   await store.commit('new', { token: 'new-token', userId: 'new-user' });
@@ -245,51 +157,13 @@ test('clearing an old credential cannot clear a replacement account', async () =
   expect((await store.session())?.userId).toBe('new-user');
 });
 
-test('an exchange without a signed session header is a visible failure', async () => {
-  vi.stubGlobal(
-    'fetch',
-    vi.fn().mockResolvedValue(Response.json({ user: { id: 'owner-id' } })),
+test('production clients cannot enable development email entry', async () => {
+  vi.stubGlobal('__DEV__', false);
+  vi.doMock('expo-constants', () => ({
+    default: { expoConfig: { extra: { developmentBuild: false } } },
+  }));
+  expect((await import('@/lib/development-client')).developmentClient).toBe(
+    false,
   );
-  const { nativeAuthStore } =
-    await import('@/features/auth/session/native-session');
-  await nativeAuthStore.begin({
-    state: mocks.state,
-    returnTo: mocks.returnTo,
-    createdAt: Date.now(),
-  });
-  const auth = await import('@/features/auth/session/native-auth');
-  await expect(
-    auth.completeNativeAuth(mocks.state, 'one-time-grant'),
-  ).rejects.toThrow('could not be exchanged');
-  expect(await nativeAuthStore.session()).toBeNull();
-});
-
-test('a stalled exchange times out instead of leaving the callback loading forever', async () => {
-  vi.useFakeTimers();
-  vi.stubGlobal(
-    'fetch',
-    vi.fn(
-      (_url: string, options: RequestInit) =>
-        new Promise((_resolve, reject) => {
-          options.signal?.addEventListener('abort', () =>
-            reject(new Error('aborted')),
-          );
-        }),
-    ),
-  );
-  const { nativeAuthStore } =
-    await import('@/features/auth/session/native-session');
-  await nativeAuthStore.begin({
-    state: mocks.state,
-    returnTo: mocks.returnTo,
-    createdAt: Date.now(),
-  });
-  const auth = await import('@/features/auth/session/native-auth');
-  const failed = expect(
-    auth.completeNativeAuth(mocks.state, 'one-time-grant'),
-  ).rejects.toThrow('timed out');
-  await vi.advanceTimersByTimeAsync(20_001);
-  await failed;
-  expect(auth.nativeAuthBusy()).toBe(false);
-  expect(await nativeAuthStore.session()).toBeNull();
+  vi.doUnmock('expo-constants');
 });

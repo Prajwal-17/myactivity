@@ -1,4 +1,4 @@
-export const developmentApiOrigin = 'https://todo-dev-tunnel.prajwal.sh';
+export const developmentApiOrigin = 'https://myactivity-dev-tunnel.prajwal.sh';
 
 /** Only the isolated loopback backend or our explicit development tunnel. */
 export function isDevelopmentApiOrigin(origin: string): boolean {

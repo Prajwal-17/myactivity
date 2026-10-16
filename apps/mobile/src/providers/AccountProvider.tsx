@@ -31,18 +31,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   );
   return (
     <QueryClientProvider client={client}>
-      <WorkspaceProvider client={client}>{children}</WorkspaceProvider>
+      <WorkspaceProvider>{children}</WorkspaceProvider>
     </QueryClientProvider>
   );
 }
-function WorkspaceProvider({
-  children,
-  client,
-}: {
-  children: ReactNode;
-  client: QueryClient;
-}) {
-  const workspace = useWorkspaceState(client);
+function WorkspaceProvider({ children }: { children: ReactNode }) {
+  const workspace = useWorkspaceState();
   return (
     <WorkspaceContext.Provider value={workspace}>
       {children}

@@ -172,7 +172,7 @@ try {
     });
     const page = await context.newPage();
     await page.addInitScript(
-      (theme) => localStorage.setItem('todo-theme', theme),
+      (theme) => localStorage.setItem('myactivity-theme', theme),
       theme,
     );
     const f = await fixture(page, status);

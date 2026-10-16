@@ -4,8 +4,8 @@ import type { View } from '@myactivity/shared/domain';
 export function signInDestination(next: string | null): string {
   if (!next || !next.startsWith('/') || next.startsWith('//')) return '/week';
   try {
-    const url = new URL(next, 'https://todo.invalid');
-    if (url.origin !== 'https://todo.invalid') return '/week';
+    const url = new URL(next, 'https://myactivity.invalid');
+    if (url.origin !== 'https://myactivity.invalid') return '/week';
     if (
       ['/week', '/someday', '/projects', '/account'].includes(url.pathname) ||
       /^\/projects\/[^/]+$/.test(url.pathname)

@@ -1,0 +1,70 @@
+import { z } from 'zod';
+import {
+  projectWriteSchema,
+  taskPatchSchema,
+  weeklyNotePatchSchema,
+} from '../domain/index';
+
+const row = taskPatchSchema
+  .extend({
+    id: z.string(),
+    title: z.string(),
+    done: z.boolean(),
+    notes: z.string(),
+    projectId: z.string().nullable(),
+    parentId: z.string().nullable(),
+    date: z.string().nullable(),
+    time: z.string().nullable(),
+    position: z.number(),
+    createdAt: z.number(),
+    completedAt: z.number().nullable(),
+  })
+  .strip();
+const project = projectWriteSchema.strip();
+const edit = <T extends z.ZodRawShape>(schema: z.ZodObject<T>) =>
+  z.object({
+    id: z.string(),
+    before: schema.optional(),
+    after: schema.optional(),
+    patch: schema.partial().optional(),
+  });
+const change = z.object({
+  tasks: z.array(edit(row)),
+  projects: z.array(edit(project)),
+});
+const write = z.discriminatedUnion('kind', [
+  z.object({ id: z.string(), kind: z.literal('workspace'), change }),
+  z.object({
+    id: z.string(),
+    kind: z.literal('week'),
+    week: z.iso.date(),
+    patch: weeklyNotePatchSchema,
+  }),
+]);
+export const localSnapshotSchema = z.object({
+  version: z.literal(1),
+  account: z.string(),
+  ready: z.boolean(),
+  confirmed: z.object({
+    tasks: z.array(
+      row.extend({
+        subtasks: z.array(
+          row.partial().required({ id: true, title: true, done: true }),
+        ),
+      }),
+    ),
+    projects: z.array(project),
+  }),
+  hasAttachments: z.record(z.string(), z.boolean()),
+  weeks: z.record(
+    z.string(),
+    z.object({
+      weekStart: z.string(),
+      plan: z.string(),
+      review: z.string(),
+      updatedAt: z.string().nullable(),
+    }),
+  ),
+  queue: z.array(write),
+  failures: z.array(z.object({ id: z.string(), message: z.string(), write })),
+});

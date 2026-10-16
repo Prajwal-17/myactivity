@@ -15,7 +15,8 @@ const changeEvent = 'myactivity-theme-change';
 
 function getPreference(): ThemePreference {
   try {
-    const saved = localStorage.getItem(storageKey);
+    const saved =
+      localStorage.getItem(storageKey) ?? localStorage.getItem('todo-theme');
     return saved === 'light' || saved === 'dark' ? saved : 'dark';
   } catch {
     return memoryPreference;

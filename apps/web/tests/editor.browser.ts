@@ -389,7 +389,7 @@ try {
     });
     if (width === 1440 || width === 390) {
       await page.evaluate(() => {
-        localStorage.setItem('todo-theme', 'light');
+        localStorage.setItem('myactivity-theme', 'light');
         window.dispatchEvent(new Event('myactivity-theme-change'));
       });
       await settled(page);
@@ -398,7 +398,7 @@ try {
         path: `${output}/${width}-short-light.png`,
       });
       await page.evaluate(() => {
-        localStorage.setItem('todo-theme', 'dark');
+        localStorage.setItem('myactivity-theme', 'dark');
         window.dispatchEvent(new Event('myactivity-theme-change'));
       });
     }

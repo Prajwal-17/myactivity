@@ -1,4 +1,4 @@
-import { api } from '@/src/store';
+import { getLocalWorkspace, useStore } from '@/src/store';
 import type { WeeklyNote } from '@myactivity/shared/domain';
 import { Eye, FlagBanner, Notebook, Pencil } from '@/src/components/ui/icons';
 import { useEffect, useRef, useState } from 'react';
@@ -37,7 +37,9 @@ export function WeeklyNotes({
   weekLabel: string;
 }) {
   const editorRef = useRef<HTMLTextAreaElement>(null);
-  const [note, setNote] = useState(() => emptyNote(weekStart));
+  const cached = useStore((state) => state.weeks[weekStart]);
+  const online = useStore((state) => state.online);
+  const note = cached ?? emptyNote(weekStart);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState('');
   const [open, setOpen] = useState<NoteKind | null>(null);
@@ -47,25 +49,26 @@ export function WeeklyNotes({
   const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
-    const controller = new AbortController();
-    void api<{ weeklyNote: WeeklyNote }>(
-      `/weeks/${encodeURIComponent(weekStart)}`,
-      { signal: controller.signal },
-    )
-      .then(({ weeklyNote }) => setNote(weeklyNote ?? emptyNote(weekStart)))
+    let active = true;
+    const local = getLocalWorkspace();
+    const stop = local.watchWeek(weekStart);
+    if (!online) return stop;
+    void getLocalWorkspace()
+      .refreshWeek(weekStart)
       .catch((error) => {
-        if (controller.signal.aborted) return;
-        setLoadError(
-          error instanceof Error
-            ? error.message
-            : 'Could not load this week’s notes.',
-        );
+        if (active)
+          setLoadError(
+            error instanceof Error ? error.message : 'Could not refresh notes.',
+          );
       })
       .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
+        if (active) setLoading(false);
       });
-    return () => controller.abort();
-  }, [weekStart]);
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [weekStart, online]);
 
   function edit(kind: NoteKind) {
     setOpen(kind);
@@ -84,11 +87,7 @@ export function WeeklyNotes({
     setSaving(true);
     setSaveError('');
     try {
-      const result = await api<{ weeklyNote: WeeklyNote }>(
-        `/weeks/${encodeURIComponent(weekStart)}`,
-        { method: 'PATCH', body: JSON.stringify({ [kind]: draft }) },
-      );
-      setNote(result.weeklyNote);
+      await getLocalWorkspace().saveWeek(weekStart, { [kind]: draft });
       setOpen(null);
     } catch (error) {
       setSaveError(
@@ -123,7 +122,7 @@ export function WeeklyNotes({
                   className={`relative size-8 rounded-md text-muted-foreground ${hasContent ? 'bg-primary-soft text-primary-text' : ''}`}
                   aria-label={item.label}
                   aria-haspopup="dialog"
-                  disabled={loading}
+                  disabled={loading && !cached && online}
                   onClick={() => edit(kind)}
                 >
                   <Icon className="size-[17px]" />

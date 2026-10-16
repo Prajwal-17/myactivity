@@ -38,6 +38,7 @@ import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';
 import { useWorkspaceCommands } from './WorkspaceCommands';
 import { Kbd } from '@/src/components/ui/kbd';
+import { SyncStatus } from './SyncStatus';
 function MenuItem({
   children,
   onSelect,
@@ -218,6 +219,7 @@ export function WorkspaceHeader({
           )}
         </div>
         <div className="page-controls flex shrink-0 items-center gap-2 max-[760px]:gap-1">
+          <SyncStatus />
           {!mobile && (
             <Tooltip>
               <TooltipTrigger asChild>

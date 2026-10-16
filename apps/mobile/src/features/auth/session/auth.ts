@@ -1,10 +1,8 @@
 import { createAuthClient } from 'better-auth/react';
 import { Platform } from 'react-native';
-import * as WebBrowser from 'expo-web-browser';
 import { backend } from '@/lib/config';
 import { nativeSessionHeaders } from '@/features/auth/session/native-session';
 
-WebBrowser.maybeCompleteAuthSession();
 export const authClient = createAuthClient({
   baseURL: backend.origin || 'https://localhost',
   fetchOptions: {

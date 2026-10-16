@@ -1,8 +1,8 @@
 import { createContext, useContext } from 'react';
-import type { Workspace } from '@myactivity/shared/domain';
-import type { WorkspaceChange } from '@myactivity/shared/domain/workspace-sync';
+import type { Workspace, WeeklyNote } from '@myactivity/shared/domain';
+import type { SyncFailure } from '@myactivity/shared/api/local-workspace';
 
-export type Failure = { id: number; message: string; change: WorkspaceChange };
+export type Failure = SyncFailure;
 export type WorkspaceValue = Workspace & {
   ready: boolean;
   loading: boolean;
@@ -10,6 +10,14 @@ export type WorkspaceValue = Workspace & {
   online: boolean;
   pending: number;
   failures: Failure[];
+  weeks: Record<string, WeeklyNote>;
+  remoteTaskIds: string[];
+  saveWeek: (
+    week: string,
+    patch: Partial<Pick<WeeklyNote, 'plan' | 'review'>>,
+  ) => Promise<WeeklyNote>;
+  refreshWeek: (week: string) => Promise<WeeklyNote>;
+  watchWeek: (week: string) => () => void;
   hasAttachments: Record<string, boolean>;
   commit: (
     transform: (previous: Workspace) => Workspace,

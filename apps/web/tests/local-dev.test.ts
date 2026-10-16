@@ -20,7 +20,7 @@ const request = (
     headers: {
       origin,
       'Content-Type': 'application/json',
-      cookie: 'todo-local-session=forged',
+      cookie: 'myactivity-local-session=forged',
     },
     body: JSON.stringify({
       email: 'fixture@example.test',
@@ -53,11 +53,11 @@ describe('local sign-in fail-closed boundaries', () => {
       localDevEnabled({ ...env, LOCAL_DEV_MODE: undefined }, request()),
     ).toBe(false);
     for (const url of [
-      'https://todo.prajwal.sh/api/auth/local',
+      'https://myactivity.prajwal.sh/api/auth/local',
       'http://evil.test/api/auth/local',
       'https://localhost/api/auth/local',
-      'https://todo-dev-tunnel.prajwal.sh.evil.test/api/auth/local',
-      'https://todo-dev-tunnel.prajwal.sh:444/api/auth/local',
+      'https://myactivity-dev-tunnel.prajwal.sh.evil.test/api/auth/local',
+      'https://myactivity-dev-tunnel.prajwal.sh:444/api/auth/local',
     ]) {
       await expect(localSignIn(env, request(url))).rejects.toMatchObject({
         status: 404,
@@ -68,7 +68,7 @@ describe('local sign-in fail-closed boundaries', () => {
     vi.stubGlobal('__LOCAL_DEV__', true);
     for (const scheme of ['https', 'http']) {
       const tunnel = request(
-        `${scheme}://todo-dev-tunnel.prajwal.sh/api/auth/local`,
+        `${scheme}://myactivity-dev-tunnel.prajwal.sh/api/auth/local`,
       );
       expect(localDevEnabled(env, tunnel)).toBe(true);
       expect(localDevEnabled({ ...env, NODE_ENV: 'production' }, tunnel)).toBe(
@@ -141,7 +141,7 @@ describe('local sign-in fail-closed boundaries', () => {
   });
   it('cannot use a local bearer session when the production gate is closed', async () => {
     vi.stubGlobal('__LOCAL_DEV__', false);
-    const bearer = new Request('https://todo.prajwal.sh/api/me', {
+    const bearer = new Request('https://myactivity.prajwal.sh/api/me', {
       headers: { Authorization: 'Bearer forged' },
     });
     await expect(localIdentity(env, bearer)).rejects.toMatchObject({

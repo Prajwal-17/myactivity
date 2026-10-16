@@ -72,7 +72,7 @@ export function useTaskEditor({
   const [subtaskBusy, setSubtaskBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const busy = form.formState.isSubmitting || deleting || subtaskBusy;
-  const disabled = busy || !workspace.online;
+  const disabled = busy || !workspace.ready;
   const { cancel, finish } = useDraftGuard(
     form.formState.isDirty ||
       subtaskDirty ||

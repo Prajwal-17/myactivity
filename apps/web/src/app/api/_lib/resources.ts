@@ -362,16 +362,20 @@ export async function updateProject(
     archived?: boolean;
     position?: number;
   },
+  fields?: string[],
 ) {
   const current = await findProject(db, userId, id);
   if (!current) return null;
+  const changed = (field: string) => !fields || fields.includes(field);
   await db
     .update(projects)
     .set({
-      name: project.name,
-      color: project.color,
-      archived: project.archived ?? false,
-      position: project.position ?? current.position,
+      ...(changed('name') ? { name: project.name } : {}),
+      ...(changed('color') ? { color: project.color } : {}),
+      ...(changed('archived') ? { archived: project.archived ?? false } : {}),
+      ...(changed('position')
+        ? { position: project.position ?? current.position }
+        : {}),
       updatedAt: nowIso(),
     })
     .where(and(eq(projects.userId, userId), eq(projects.id, id)));

@@ -33,8 +33,6 @@ export function getAuth(env: Bindings, request: Request) {
       ...trustedOrigins,
       'prajwal-myactivity://',
       'prajwal-myactivity-dev://',
-      'prajwal-todo://',
-      'prajwal-todo-dev://',
       ...devClientOrigins(),
     ],
     plugins: mobileAuthPlugins(),

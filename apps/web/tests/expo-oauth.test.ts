@@ -6,7 +6,7 @@ afterEach(() => vi.unstubAllGlobals());
 
 test('existing Expo web OAuth keeps browser cookies and its HTTP return address', async () => {
   vi.stubGlobal('__DEV_CLIENT_ORIGINS__', ['http://192.168.31.224:8081']);
-  const origin = 'https://todo-dev-tunnel.prajwal.sh';
+  const origin = 'https://myactivity-dev-tunnel.prajwal.sh';
   // Isolated in-memory auth instance: no real account, credentials, or server.
   const auth = betterAuth({
     baseURL: origin,
@@ -47,4 +47,31 @@ test('existing Expo web OAuth keeps browser cookies and its HTTP return address'
   expect(
     context.isTrustedOrigin('exp://192.168.31.224:8081/--/auth-callback'),
   ).toBe(false);
+});
+
+test('a native sign-in cannot replace Google verification with a client-supplied profile', async () => {
+  const origin = 'https://myactivity.prajwal.sh';
+  const auth = betterAuth({
+    baseURL: origin,
+    secret: 'test-only-secret-for-native-google-validation',
+    plugins: mobileAuthPlugins(),
+    socialProviders: {
+      google: { clientId: 'test-client', clientSecret: 'test-secret' },
+    },
+  });
+  const response = await auth.handler(
+    new Request(origin + '/api/auth/sign-in/social', {
+      method: 'POST',
+      headers: { origin, 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        provider: 'google',
+        idToken: {
+          token: 'forged-id-token',
+          user: { email: 'owner@example.test', emailVerified: true },
+        },
+      }),
+    }),
+  );
+  expect(response.status).toBe(401);
+  expect(response.headers.get('set-auth-token')).toBeNull();
 });

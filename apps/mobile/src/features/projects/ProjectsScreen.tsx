@@ -31,7 +31,7 @@ export function ProjectsScreen() {
           variant="ghost"
           size="sm"
           className="px-3"
-          disabled={!workspace.online}
+          disabled={!workspace.ready}
           accessibilityLabel="Add project"
           onPress={() => router.push('/project/edit')}
         >
@@ -154,7 +154,7 @@ export function ProjectsScreen() {
             {!archived && !search.trim() && (
               <Button
                 className="mt-2 self-start"
-                disabled={!workspace.online}
+                disabled={!workspace.ready}
                 onPress={() => router.push('/project/edit')}
               >
                 <Text>Add project</Text>

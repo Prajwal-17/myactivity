@@ -70,7 +70,7 @@ export function TaskEditor(props: TaskEditorProps) {
         >
           {!workspace.online && (
             <Text className="text-sm text-muted-foreground">
-              You’re offline. Reconnect to save this draft.
+              You’re offline. Changes save here and sync when you reconnect.
             </Text>
           )}
           <View>
