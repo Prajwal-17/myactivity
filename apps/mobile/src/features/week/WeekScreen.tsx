@@ -48,6 +48,16 @@ export function WeekScreen() {
     <WorkspaceScreen
       title={'Week ' + weekNumber(selected)}
       date={selected}
+      feedback={
+        undo && (
+          <UndoFeedback
+            onUndo={() => {
+              undo();
+              setUndo(null);
+            }}
+          />
+        )
+      }
       actions={
         <View className="flex-row items-center">
           {Platform.OS !== 'ios' && (
@@ -136,14 +146,6 @@ export function WeekScreen() {
           emptyTitle="Nothing scheduled"
           emptyMessage="Add a task for this day, or choose another date."
           onUndo={(action) => setUndo(() => action)}
-        />
-      )}
-      {undo && (
-        <UndoFeedback
-          onUndo={() => {
-            undo();
-            setUndo(null);
-          }}
         />
       )}
     </WorkspaceScreen>

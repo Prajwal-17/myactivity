@@ -9,11 +9,13 @@ import { SafeAreaView } from './ui/safe-area';
 import { Text } from './ui/text';
 import { InlineError, Status } from './ui/feedback';
 import { useWorkspaceBack } from '@/navigation/use-workspace-back';
+import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
 
 export function WorkspaceScreen({
   title,
   children,
   actions,
+  feedback,
   date,
   projectId,
   capture = true,
@@ -21,6 +23,7 @@ export function WorkspaceScreen({
   title: string;
   children: ReactNode;
   actions?: ReactNode;
+  feedback?: ReactNode;
   date?: string;
   projectId?: string;
   capture?: boolean;
@@ -29,6 +32,7 @@ export function WorkspaceScreen({
   const auth = useAuth();
   const router = useRouter();
   const { colors } = useTheme();
+  const { bottomInset } = useWorkspaceInsets();
   useWorkspaceBack();
   const add = () =>
     router.push({
@@ -122,10 +126,12 @@ export function WorkspaceScreen({
       ))}
       <View style={{ flex: 1, minHeight: 0 }}>{children}</View>
       {capture && workspace.ready && <QuickTaskButton onPress={add} />}
-      {workspace.pending > 0 && (
+      {feedback}
+      {!feedback && workspace.pending > 0 && (
         <View
           pointerEvents="none"
-          className="absolute bottom-4 left-5 rounded-lg border border-border bg-popover px-3 py-2"
+          className="absolute left-5 max-w-[60%] rounded-lg border border-border bg-popover px-3 py-2"
+          style={{ bottom: bottomInset + 16 }}
           accessibilityLiveRegion="polite"
         >
           <Text className="text-xs text-muted-foreground">

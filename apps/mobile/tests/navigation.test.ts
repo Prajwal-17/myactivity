@@ -70,7 +70,7 @@ test('only the home screen with no history allows the Android system exit', () =
   expect(state.listener).toBeUndefined();
 });
 test('Router tab history returns through the previously visited screens', () => {
-  // Exercise the same TabRouter used by Expo's native tabs, without mounting RN.
+  // Exercise the same TabRouter used by Expo Router tabs, without mounting RN.
   const require = createRequire(import.meta.url);
   const { TabRouter } = require(
     path.join(

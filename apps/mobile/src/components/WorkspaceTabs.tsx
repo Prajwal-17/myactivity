@@ -1,54 +1,134 @@
-import { NativeTabs } from 'expo-router/unstable-native-tabs';
+import { Tabs } from 'expo-router';
+import { Text, View, type ColorValue } from 'react-native';
+import {
+  CalendarDays,
+  Folder,
+  Inbox,
+  UserCircle,
+  type LucideIcon,
+} from 'lucide-react-native';
+import { useKeyboardState } from 'react-native-keyboard-controller';
 import { dayKey, weekNumber } from '@myactivity/shared/domain/dates';
+import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
 import { useTheme } from '@/providers/ThemeProvider';
 
 export function WorkspaceTabs() {
   const { colors } = useTheme();
+  const { tabBarHeight, tabBarBottom, tabBarSideInset, labelLines } =
+    useWorkspaceInsets();
+  const keyboardVisible = useKeyboardState((state) => state.isVisible);
   return (
-    <NativeTabs
+    // Router's bottom tabs allow an inset dock on both platforms while keeping
+    // the existing native screen stacks and visited-tab Back history.
+    <Tabs
+      initialRouteName="week"
       backBehavior="history"
-      backgroundColor={colors.sidebar}
-      tintColor={colors['primary-text']}
-      iconColor={{
-        default: colors['muted-foreground'],
-        selected: colors['primary-text'],
-      }}
-      labelStyle={{
-        default: {
-          fontFamily: 'Geist_500Medium',
-          fontSize: 11,
-          color: colors['muted-foreground'],
+      safeAreaInsets={{ bottom: 0, left: 0, right: 0 }}
+      screenOptions={{
+        headerShown: false,
+        tabBarActiveTintColor: colors['primary-text'],
+        tabBarInactiveTintColor: colors['muted-foreground'],
+        tabBarLabelPosition: 'below-icon',
+        tabBarAllowFontScaling: true,
+        tabBarLabel: ({ color, children }) => (
+          <Text
+            numberOfLines={labelLines}
+            style={{
+              color,
+              fontFamily: 'Geist_500Medium',
+              fontSize: 11,
+              lineHeight: 16,
+              textAlign: 'center',
+            }}
+          >
+            {children}
+          </Text>
+        ),
+        tabBarIconStyle: { width: 48, height: 28, marginBottom: 4 },
+        tabBarStyle: {
+          // The default hide animation assumes a bar flush with the edge.
+          display: keyboardVisible ? 'none' : 'flex',
+          position: 'absolute',
+          start: tabBarSideInset,
+          end: tabBarSideInset,
+          bottom: tabBarBottom,
+          height: tabBarHeight,
+          paddingHorizontal: 4,
+          paddingTop: 4,
+          paddingBottom: 4,
+          borderTopWidth: 0,
+          borderRadius: 32,
+          backgroundColor: colors.popover,
+          shadowColor: colors.overlay,
+          shadowOffset: { width: 0, height: 4 },
+          shadowOpacity: 0.6,
+          shadowRadius: 12,
+          elevation: 6,
         },
-        selected: {
-          fontFamily: 'Geist_500Medium',
-          fontSize: 11,
-          color: colors['primary-text'],
-        },
       }}
-      disableIndicator
-      rippleColor={colors.foreground + '0d'}
-      shadowColor={colors.border}
-      disableTransparentOnScrollEdge
-      labelVisibilityMode="labeled"
     >
-      <NativeTabs.Trigger name="someday">
-        <NativeTabs.Trigger.Icon sf="tray" md="inbox" />
-        <NativeTabs.Trigger.Label>Someday</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="week">
-        <NativeTabs.Trigger.Icon sf="calendar" md="calendar_month" />
-        <NativeTabs.Trigger.Label>
-          {'Week ' + weekNumber(dayKey())}
-        </NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="projects">
-        <NativeTabs.Trigger.Icon sf="folder" md="folder" />
-        <NativeTabs.Trigger.Label>Projects</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Icon sf="person.crop.circle" md="account_circle" />
-        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
+      <Tabs.Screen
+        name="someday"
+        options={{
+          title: 'Someday',
+          tabBarAccessibilityLabel: 'Someday',
+          tabBarIcon: (props) => <WorkspaceTabIcon icon={Inbox} {...props} />,
+        }}
+      />
+      <Tabs.Screen
+        name="week"
+        options={{
+          title: 'Week ' + weekNumber(dayKey()),
+          tabBarAccessibilityLabel: 'Week ' + weekNumber(dayKey()),
+          tabBarIcon: (props) => (
+            <WorkspaceTabIcon icon={CalendarDays} {...props} />
+          ),
+        }}
+      />
+      <Tabs.Screen
+        name="projects"
+        options={{
+          title: 'Projects',
+          tabBarAccessibilityLabel: 'Projects',
+          tabBarIcon: (props) => <WorkspaceTabIcon icon={Folder} {...props} />,
+        }}
+      />
+      <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'Profile',
+          tabBarAccessibilityLabel: 'Profile',
+          tabBarIcon: (props) => (
+            <WorkspaceTabIcon icon={UserCircle} {...props} />
+          ),
+        }}
+      />
+    </Tabs>
+  );
+}
+
+function WorkspaceTabIcon({
+  icon: Icon,
+  color,
+  focused,
+}: {
+  icon: LucideIcon;
+  color: ColorValue;
+  focused: boolean;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        width: 48,
+        height: 28,
+        borderRadius: 14,
+        alignItems: 'center',
+        justifyContent: 'center',
+        backgroundColor: focused ? colors['primary-soft'] : 'transparent',
+      }}
+    >
+      <Icon size={22} strokeWidth={focused ? 2 : 1.7} color={color} />
+    </View>
   );
 }

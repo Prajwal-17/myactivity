@@ -1,4 +1,4 @@
-import { View } from 'react-native';
+import { View, useWindowDimensions } from 'react-native';
 import type { NativeStackHeaderProps } from 'expo-router/native-stack';
 import { ChevronLeft } from 'lucide-react-native';
 import { SafeAreaView } from './ui/safe-area';
@@ -15,6 +15,7 @@ export function ScreenHeader({
   back,
 }: NativeStackHeaderProps) {
   const { colors } = useTheme();
+  const { fontScale } = useWindowDimensions();
   const title =
     typeof options.headerTitle === 'string'
       ? options.headerTitle
@@ -24,7 +25,10 @@ export function ScreenHeader({
       edges={['top', 'left', 'right']}
       style={{ backgroundColor: colors.background }}
     >
-      <View className="min-h-14 flex-row items-center gap-1 px-3 py-1">
+      <View
+        className="flex-row items-center gap-1 px-3 py-1"
+        style={{ height: Math.max(56, Math.ceil(24 * fontScale) + 8) }}
+      >
         {back && (
           <Button
             variant="ghost"

@@ -8,10 +8,12 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { useTheme } from '@/providers/ThemeProvider';
+import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
 
 export function ProjectsScreen() {
   const workspace = useWorkspace();
   const { colors } = useTheme();
+  const { bottomInset } = useWorkspaceInsets();
   const router = useRouter();
   const [archived, setArchived] = useState(false);
   const [search, setSearch] = useState('');
@@ -102,8 +104,9 @@ export function ProjectsScreen() {
         contentContainerStyle={{
           paddingHorizontal: 16,
           paddingTop: 12,
-          paddingBottom: 28,
+          paddingBottom: bottomInset + 28,
         }}
+        scrollIndicatorInsets={{ bottom: bottomInset }}
         refreshing={workspace.loading}
         onRefresh={() => void workspace.refresh()}
         renderItem={({ item }) => (

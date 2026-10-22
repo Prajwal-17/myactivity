@@ -12,9 +12,11 @@ import { Button } from '@/components/ui/button';
 import { InlineError } from '@/components/ui/feedback';
 import { AppearanceSettings } from './AppearanceSettings';
 import { useWorkspaceBack } from '@/navigation/use-workspace-back';
+import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
 
 export function ProfileScreen() {
   useWorkspaceBack();
+  const { bottomInset } = useWorkspaceInsets();
   const auth = useAuth();
   const confirm = useConfirm();
   const theme = useTheme();
@@ -43,8 +45,9 @@ export function ProfileScreen() {
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingTop: 24,
-          paddingBottom: 32,
+          paddingBottom: bottomInset + 32,
         }}
+        scrollIndicatorInsets={{ bottom: bottomInset }}
       >
         <View className="flex-row items-center gap-4 pb-6">
           <View className="size-12 items-center justify-center rounded-full bg-secondary">

@@ -25,6 +25,16 @@ export function TaskWorkspace({ projectId }: { projectId?: string }) {
       title={projectId ? (project?.name ?? 'Project') : 'Someday'}
       projectId={projectId}
       capture={!projectId || (!!project && !project.archived)}
+      feedback={
+        undo && (
+          <UndoFeedback
+            onUndo={() => {
+              undo();
+              setUndo(null);
+            }}
+          />
+        )
+      }
       actions={
         <ViewOptions
           board={board}
@@ -62,14 +72,6 @@ export function TaskWorkspace({ projectId }: { projectId?: string }) {
           tasks={tasks}
           hideCompleted={hideCompleted}
           onUndo={(action) => setUndo(() => action)}
-        />
-      )}
-      {undo && (
-        <UndoFeedback
-          onUndo={() => {
-            undo();
-            setUndo(null);
-          }}
         />
       )}
     </WorkspaceScreen>

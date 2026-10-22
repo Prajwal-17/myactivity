@@ -27,7 +27,9 @@ export function NativeMenu({
   const { colors, dark } = useTheme();
   return (
     <Host
-      matchContents
+      // A toolbar anchor needs finite bounds. Matching a Compose Host to its
+      // nested RNHostView can inflate the enclosing navigation header.
+      style={{ width: 48, height: 48, flexShrink: 0 }}
       colorScheme={dark ? 'dark' : 'light'}
       seedColor={colors['primary-text']}
     >

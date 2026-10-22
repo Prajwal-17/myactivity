@@ -12,6 +12,7 @@ import { reorderVisibleTasks } from '@myactivity/shared/domain/task-order';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWorkspace } from '@/features/workspace/workspace-context';
+import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
 import { TaskRow } from './TaskRow';
 
 export function TaskList({
@@ -33,6 +34,7 @@ export function TaskList({
 }) {
   const workspace = useWorkspace();
   const { colors } = useTheme();
+  const { bottomInset } = useWorkspaceInsets();
   const scrollRef = useAnimatedRef<ScrollView>();
   const reduced = useReducedMotion();
   const rows = useMemo(() => {
@@ -81,7 +83,11 @@ export function TaskList({
     <Animated.ScrollView
       ref={scrollRef}
       style={{ flex: 1 }}
-      contentContainerStyle={{ paddingHorizontal: 12, paddingBottom: 96 }}
+      contentContainerStyle={{
+        paddingHorizontal: 12,
+        paddingBottom: bottomInset + 96,
+      }}
+      scrollIndicatorInsets={{ bottom: bottomInset }}
       refreshControl={
         <RefreshControl
           refreshing={workspace.loading}
