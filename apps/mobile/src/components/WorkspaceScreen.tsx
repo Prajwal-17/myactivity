@@ -19,6 +19,7 @@ export function WorkspaceScreen({
   date,
   projectId,
   capture = true,
+  resourceName = 'tasks',
 }: {
   title: string;
   children: ReactNode;
@@ -27,6 +28,7 @@ export function WorkspaceScreen({
   date?: string;
   projectId?: string;
   capture?: boolean;
+  resourceName?: string;
 }) {
   const workspace = useWorkspace();
   const auth = useAuth();
@@ -65,7 +67,7 @@ export function WorkspaceScreen({
             workspace.error
               ? 'Could not load your workspace'
               : workspace.online
-                ? 'Loading your tasks'
+                ? `Loading your ${resourceName}`
                 : 'You’re offline'
           }
           message={
@@ -111,7 +113,7 @@ export function WorkspaceScreen({
       {workspace.error && (
         <View className="px-5">
           <InlineError
-            message="Could not refresh. Showing your loaded tasks."
+            message={`Could not refresh. Showing your loaded ${resourceName}.`}
             retry={() => void workspace.refresh()}
           />
         </View>

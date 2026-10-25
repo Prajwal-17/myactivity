@@ -28,6 +28,7 @@ import {
   FolderKanban,
   Hash,
   Inbox,
+  Notebook,
   Keyboard,
   PanelLeftOpen,
   Plus,
@@ -162,6 +163,13 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       keys: [],
       keywords: ['today', 'current', `week ${weekNumber(today)}`],
       action: () => goWeek(today),
+    },
+    {
+      label: 'Writing',
+      icon: Notebook,
+      keys: [],
+      keywords: ['thoughts', 'journal', 'write', 'notes'],
+      action: () => router.push('/writing'),
     },
     {
       label: 'Keyboard shortcuts',

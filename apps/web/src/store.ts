@@ -31,11 +31,14 @@ import type {
   User,
   Workspace,
   WeeklyNote,
+  WritingEntry,
 } from '@myactivity/shared/domain';
 
 const empty: Workspace = { tasks: [], projects: [] };
 export const api = request;
 type Store = Workspace & {
+  writing: WritingEntry[];
+  writingReady: boolean;
   weeks: Record<string, WeeklyNote>;
   remoteTaskIds: string[];
   hasAttachments: Record<string, boolean>;
@@ -80,6 +83,8 @@ function expire() {
   useStore.setState({
     ...empty,
     weeks: {},
+    writing: [],
+    writingReady: false,
     remoteTaskIds: [],
     hasAttachments: {},
     user: null,
@@ -108,6 +113,8 @@ async function openWorkspace(user: User) {
       projects: state.projects,
       tasks: state.tasks,
       weeks: state.weeks,
+      writing: state.writing,
+      writingReady: state.writingReady,
       remoteTaskIds: state.remoteTaskIds,
       hasAttachments: state.hasAttachments,
       pendingCount: state.pending,
@@ -156,6 +163,8 @@ export function startWorkspaceEvents() {
         ...empty,
         user: null,
         weeks: {},
+        writing: [],
+        writingReady: false,
         remoteTaskIds: [],
         hasAttachments: {},
         pendingCount: 0,
@@ -188,6 +197,8 @@ export const getLocalWorkspace = () => {
 };
 export const useStore = create<Store>((set, get) => ({
   ...empty,
+  writing: [],
+  writingReady: false,
   weeks: {},
   remoteTaskIds: [],
   hasAttachments: {},
@@ -209,7 +220,13 @@ export const useStore = create<Store>((set, get) => ({
         if (current !== epoch) return;
         if (local?.user.id !== user.id) {
           queryClient.clear();
-          set({ ...empty, user, mode: 'loading' });
+          set({
+            ...empty,
+            writing: [],
+            writingReady: false,
+            user,
+            mode: 'loading',
+          });
           await openWorkspace(user);
         }
         rememberAccount(user);

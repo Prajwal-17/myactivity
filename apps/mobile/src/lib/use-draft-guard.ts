@@ -6,7 +6,11 @@ import { useConfirm } from '@/providers/ConfirmDialogProvider';
 
 /** Disable the native removal guard in a committed render before dispatching
  * an approved exit. Dispatching immediately after reset races native screens. */
-export function useDraftGuard(dirty: boolean, busy: boolean) {
+export function useDraftGuard(
+  dirty: boolean,
+  busy: boolean,
+  fallback: '/(tabs)/week' | '/(tabs)/writing' = '/(tabs)/week',
+) {
   const router = useRouter();
   const navigation = useNavigation();
   const confirm = useConfirm();
@@ -15,8 +19,8 @@ export function useDraftGuard(dirty: boolean, busy: boolean) {
   const back = useCallback(() => {
     if (busy) return;
     if (router.canGoBack()) router.back();
-    else router.replace('/(tabs)/week');
-  }, [router, busy]);
+    else router.replace(fallback);
+  }, [router, busy, fallback]);
   useFocusEffect(
     useCallback(() => {
       if (Platform.OS !== 'android') return;
@@ -54,7 +58,7 @@ export function useDraftGuard(dirty: boolean, busy: boolean) {
     finish: (
       action: () => void = () => {
         if (router.canGoBack()) router.back();
-        else router.replace('/(tabs)/week');
+        else router.replace(fallback);
       },
     ) => {
       exit.current = action;

@@ -24,15 +24,23 @@ export function DatePicker({
   value,
   onChange,
   label = 'Task date',
+  id,
+  disabled = false,
+  displayValue,
   heading = false,
   clearable = true,
+  shortcuts = true,
   className,
 }: {
   value: string;
   onChange: (value: string) => void;
   label?: string;
+  id?: string;
+  disabled?: boolean;
+  displayValue?: string;
   heading?: boolean;
   clearable?: boolean;
+  shortcuts?: boolean;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
@@ -40,6 +48,8 @@ export function DatePicker({
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
         <Button
+          id={id}
+          disabled={disabled}
           type="button"
           variant={heading ? 'ghost' : 'outline'}
           aria-label={label}
@@ -52,13 +62,14 @@ export function DatePicker({
         >
           {!heading && <CalendarDays className="size-3.5" />}
           {value
-            ? heading
-              ? dateObject(value).toLocaleDateString(undefined, {
-                  month: 'long',
-                  year: 'numeric',
-                  timeZone: APP_TIME_ZONE,
-                })
-              : dateLabel(value)
+            ? (displayValue ??
+              (heading
+                ? dateObject(value).toLocaleDateString(undefined, {
+                    month: 'long',
+                    year: 'numeric',
+                    timeZone: APP_TIME_ZONE,
+                  })
+                : dateLabel(value)))
             : 'Set date'}
           {heading && (
             <ChevronDown className="size-3.5 text-muted-foreground" />
@@ -74,42 +85,49 @@ export function DatePicker({
         className="max-h-[var(--radix-popover-content-available-height)] w-[min(300px,calc(100vw-24px))] overflow-y-auto overscroll-contain p-0"
         aria-label="Choose date"
       >
-        <div className="grid grid-cols-4 gap-1 border-b border-border p-2">
-          {[
-            { label: 'Today', date: dayKey(), icon: CalendarCheck },
-            {
-              label: 'Tmrw',
-              date: shiftDay(dayKey(), 1),
-              icon: CalendarDays,
-            },
-            {
-              label: 'Week',
-              date: shiftDay(weekStart(dayKey()), 6),
-              icon: CalendarBlank,
-            },
-            ...(clearable ? [{ label: 'None', date: '', icon: X }] : []),
-          ].map((shortcut) => (
-            <Button
-              key={shortcut.label}
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-9 min-w-0 flex-col justify-center gap-0.5 px-1 text-[10px] font-normal text-muted-foreground hover:text-foreground"
-              onClick={() => {
-                onChange(shortcut.date);
-                setOpen(false);
-              }}
-            >
-              <shortcut.icon className="size-3.5" />
-              {shortcut.label}
-            </Button>
-          ))}
-        </div>
+        {shortcuts && (
+          <div
+            className={`grid ${clearable ? 'grid-cols-4' : 'grid-cols-3'} gap-1 border-b border-border p-2`}
+          >
+            {[
+              { label: 'Today', date: dayKey(), icon: CalendarCheck },
+              {
+                label: 'Tmrw',
+                date: shiftDay(dayKey(), 1),
+                icon: CalendarDays,
+              },
+              {
+                label: 'Week',
+                date: shiftDay(weekStart(dayKey()), 6),
+                icon: CalendarBlank,
+              },
+              ...(clearable ? [{ label: 'None', date: '', icon: X }] : []),
+            ].map((shortcut) => (
+              <Button
+                key={shortcut.label}
+                type="button"
+                disabled={disabled}
+                variant="ghost"
+                size="sm"
+                className="h-9 min-w-0 flex-col justify-center gap-0.5 px-1 text-[10px] font-normal text-muted-foreground hover:text-foreground"
+                onClick={() => {
+                  onChange(shortcut.date);
+                  setOpen(false);
+                }}
+              >
+                <shortcut.icon className="size-3.5" />
+                {shortcut.label}
+              </Button>
+            ))}
+          </div>
+        )}
         <Calendar
           mode="single"
+          required={!clearable}
+          disabled={disabled}
           selected={value ? calendarDate(value) : undefined}
           defaultMonth={value ? calendarDate(value) : undefined}
-          onSelect={(date) => {
+          onSelect={(date: Date | undefined) => {
             if (date) {
               onChange(calendarDayKey(date));
               setOpen(false);

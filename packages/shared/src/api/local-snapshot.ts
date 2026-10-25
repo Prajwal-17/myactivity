@@ -3,6 +3,7 @@ import {
   projectWriteSchema,
   taskPatchSchema,
   weeklyNotePatchSchema,
+  writingEntrySchema,
 } from '../domain/index';
 
 const row = taskPatchSchema
@@ -34,6 +35,15 @@ const change = z.object({
 });
 const write = z.discriminatedUnion('kind', [
   z.object({ id: z.string(), kind: z.literal('workspace'), change }),
+  z
+    .object({
+      id: z.string(),
+      kind: z.literal('writing'),
+      entryId: z.string(),
+      before: writingEntrySchema.optional(),
+      after: writingEntrySchema.optional(),
+    })
+    .refine((value) => value.before || value.after),
   z.object({
     id: z.string(),
     kind: z.literal('week'),
@@ -45,6 +55,8 @@ export const localSnapshotSchema = z.object({
   version: z.literal(1),
   account: z.string(),
   ready: z.boolean(),
+  writing: z.array(writingEntrySchema).default([]),
+  writingReady: z.boolean().default(false),
   confirmed: z.object({
     tasks: z.array(
       row.extend({

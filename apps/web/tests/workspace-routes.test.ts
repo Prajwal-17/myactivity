@@ -25,6 +25,7 @@ describe('workspace routes', () => {
       '/sign-in?next=' + encodeURIComponent(destination),
     );
     expect(signInDestination(destination)).toBe(destination);
+    expect(signInDestination('/writing')).toBe('/writing');
     expect(signInDestination('/projects/account%3Ademo')).toBe(
       '/projects/account%3Ademo',
     );

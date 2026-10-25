@@ -20,6 +20,8 @@ export function useWorkspaceState(): WorkspaceValue {
     projects: [],
     ready: false,
     weeks: {},
+    writing: [],
+    writingReady: false,
     remoteTaskIds: [],
     hasAttachments: {},
     pending: 0,
@@ -108,6 +110,15 @@ export function useWorkspaceState(): WorkspaceValue {
   return {
     ...state,
     online,
+    saveWriting: async (content, id, date, time) => {
+      if (!cache.current) throw new Error('Workspace is not ready.');
+      return cache.current.saveWriting(content, id, date, time);
+    },
+    deleteWriting: async (id) => {
+      if (!cache.current) throw new Error('Workspace is not ready.');
+      return cache.current.deleteWriting(id);
+    },
+    watchWriting: () => cache.current?.watchWriting() ?? (() => {}),
     commit: async (transform, movedId) => {
       if (!cache.current) return false;
       return cache.current.commit(transform, movedId);

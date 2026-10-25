@@ -12,7 +12,9 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Plus,
+  Notebook,
 } from '@/src/components/ui/icons';
+import { usePathname, useRouter } from 'next/navigation';
 import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
 import {
   dayKey,
@@ -71,6 +73,8 @@ export function Navigation({
     })),
   );
   const { view, navigate } = useWorkspaceNavigation();
+  const router = useRouter();
+  const writing = usePathname() === '/writing';
   const currentWeekStart = weekStart(dayKey());
   const currentWeekEnd = shiftDay(currentWeekStart, 6);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -184,9 +188,9 @@ export function Navigation({
           >
             <Button
               variant="ghost"
-              className={`${navItemClass} ${view === item.id ? 'active [&_.nav-count]:text-muted-foreground [&_svg]:text-primary-text' : ''}`}
+              className={`${navItemClass} ${!writing && view === item.id ? 'active [&_.nav-count]:text-muted-foreground [&_svg]:text-primary-text' : ''}`}
               onClick={() => navigate(item.id)}
-              aria-current={view === item.id ? 'page' : undefined}
+              aria-current={!writing && view === item.id ? 'page' : undefined}
               aria-label={compact ? item.name : undefined}
               title={item.name}
             >
@@ -202,6 +206,17 @@ export function Navigation({
             </Button>
           </TaskDestination>
         ))}
+        <Button
+          variant="ghost"
+          className={`${navItemClass} ${writing ? 'active [&_svg]:text-primary-text' : ''}`}
+          onClick={() => router.push('/writing')}
+          aria-current={writing ? 'page' : undefined}
+          aria-label={compact ? 'Writing' : undefined}
+          title="Writing"
+        >
+          <Notebook size={18} />
+          {!compact && <span>Writing</span>}
+        </Button>
       </nav>
       <div className="projects-heading flex items-center justify-between px-2.5 pb-1.5 pt-5 text-[11px] font-[550] text-muted-foreground [&_button:last-child]:size-7">
         {!compact && (

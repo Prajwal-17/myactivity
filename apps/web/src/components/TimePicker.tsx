@@ -16,12 +16,16 @@ export function TimePicker({
   disabled = false,
   className,
   compact = false,
+  clearable = true,
+  label = 'Task time',
 }: {
   value: string;
   onChange: (value: string) => void;
   disabled?: boolean;
   className?: string;
   compact?: boolean;
+  clearable?: boolean;
+  label?: string;
 }) {
   const [storedHour, minute] = value ? value.split(':') : [];
   const hour24 = storedHour ? Number(storedHour) : null;
@@ -36,7 +40,7 @@ export function TimePicker({
     <fieldset
       className={cn('flex min-w-0 items-center gap-1', !compact && className)}
     >
-      <legend className="sr-only">Task time, 12-hour format</legend>
+      <legend className="sr-only">{label}, 12-hour format</legend>
       <Select
         disabled={disabled}
         value={hour || ''}
@@ -105,7 +109,7 @@ export function TimePicker({
           <SelectItem value="PM">PM</SelectItem>
         </SelectContent>
       </Select>
-      {value && (
+      {value && clearable && (
         <Button
           type="button"
           variant="ghost"
@@ -130,7 +134,7 @@ export function TimePicker({
           variant="outline"
           disabled={disabled}
           className={cn('justify-start', className)}
-          aria-label={value ? `Task time: ${formatTime(value)}` : 'Set time'}
+          aria-label={value ? `${label}: ${formatTime(value)}` : 'Set time'}
         >
           <Clock className="size-3.5" />
           {value ? formatTime(value) : 'Set time'}
@@ -142,7 +146,7 @@ export function TimePicker({
         sideOffset={6}
         collisionPadding={12}
         className="w-[min(272px,calc(100vw-24px))] p-3"
-        aria-label="Choose a 12-hour task time"
+        aria-label={`Choose a 12-hour ${label.toLowerCase()}`}
       >
         <p className="mb-2 text-[12px] font-medium">Choose a time</p>
         {controls}

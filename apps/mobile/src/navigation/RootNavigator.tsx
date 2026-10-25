@@ -105,6 +105,14 @@ export function RootNavigator() {
               }}
             />
             <Stack.Screen name="profile" options={{ title: 'Profile' }} />
+            <Stack.Screen
+              name="writing/[id]"
+              options={{
+                title: 'Writing',
+                presentation:
+                  Platform.OS === 'ios' ? 'fullScreenModal' : 'card',
+              }}
+            />
           </Stack.Protected>
         </Stack>
       </WorkspaceBoundary>

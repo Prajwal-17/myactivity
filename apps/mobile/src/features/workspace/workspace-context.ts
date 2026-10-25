@@ -1,9 +1,23 @@
 import { createContext, useContext } from 'react';
-import type { Workspace, WeeklyNote } from '@myactivity/shared/domain';
+import type {
+  Workspace,
+  WeeklyNote,
+  WritingEntry,
+} from '@myactivity/shared/domain';
 import type { SyncFailure } from '@myactivity/shared/api/local-workspace';
 
 export type Failure = SyncFailure;
 export type WorkspaceValue = Workspace & {
+  writing: WritingEntry[];
+  writingReady: boolean;
+  saveWriting: (
+    content: string,
+    id?: string,
+    date?: string,
+    time?: string,
+  ) => Promise<WritingEntry>;
+  deleteWriting: (id: string) => Promise<void>;
+  watchWriting: () => () => void;
   ready: boolean;
   loading: boolean;
   error: string | null;

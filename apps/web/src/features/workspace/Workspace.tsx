@@ -33,6 +33,7 @@ import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';
 import { WorkspaceHeader } from './WorkspaceHeader';
 import { useWorkspaceSession } from './WorkspaceSession';
+import { WritingWorkspace } from '@/src/features/writing/WritingWorkspace';
 const weekRailOverlayModifiers: Modifier[] = [
   ({ activeNodeRect, over, transform }) =>
     activeNodeRect && String(over?.id).startsWith('week-day:')
@@ -46,7 +47,7 @@ const viewNames = {
   inbox: 'Someday',
   upcoming: 'Week',
 };
-export default function App() {
+export default function App({ writing = false }: { writing?: boolean }) {
   const tasks = useStore((state) => state.tasks);
   const projects = useStore((state) => state.projects);
   const mode = useStore((state) => state.mode);
@@ -261,6 +262,7 @@ export default function App() {
         )}
         {mobile && (
           <MobileNavigation
+            hideAdd={writing}
             onAdd={() => {
               setInlineAdd(false);
               setCreating(true);
@@ -273,145 +275,154 @@ export default function App() {
           className={`main-shell min-w-0 transition-[margin-left,width] duration-200 ease-out motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:w-full ${sidebarCollapsed ? 'ml-0 w-full' : 'ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))]'}`}
         >
           <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[840px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px] [&:has(.upcoming-board)]:max-w-[1400px]">
-            <>
-              <WorkspaceHeader
-                copyTasks={
-                  view === 'upcoming' && pageLayout === 'board'
-                    ? tasks
-                        .filter(
-                          (task) =>
-                            task.date &&
-                            task.date >= selectedWeekStart &&
-                            task.date <= selectedWeekEnd &&
-                            !projects.find(
-                              (project) => project.id === task.projectId,
-                            )?.archived &&
-                            (!hideCompleted || !task.done),
-                        )
-                        .sort((a, b) => a.date!.localeCompare(b.date!))
-                    : filtered
-                }
-                hideCompletedSubtasks={hideCompleted}
+            {writing ? (
+              <WritingWorkspace
                 mobile={mobile}
                 sidebarCollapsed={sidebarCollapsed}
                 toggleSidebar={toggleSidebar}
-                currentProject={currentProject}
-                title={title}
-                selectedDate={selectedDate}
-                setSelectedDate={setSelectedDate}
-                selectedWeekStart={selectedWeekStart}
-                selectedWeekRange={selectedWeekRange}
-                selectedWeekCompactRange={selectedWeekCompactRange}
-                currentWeek={currentWeek}
-                pageLayout={pageLayout}
-                setUpcomingLayout={setUpcomingLayout}
-                setLayout={setLayout}
-                showSubtaskToggle={showSubtaskToggle}
-                subtasksExpanded={subtasksExpanded}
-                setSubtasksExpanded={setSubtasksExpanded}
-                hideCompleted={hideCompleted}
-                setHideCompleted={setHideCompleted}
-                openProject={openProject}
-                setDeleteProject={setDeleteProject}
               />
-              {view === 'upcoming' && (
-                <Upcoming
-                  selected={selectedDate}
-                  onSelect={setSelectedDate}
-                  layout={upcomingLayout}
-                  scrollPositions={weekScrollPositions}
-                  tasks={tasks.filter(
-                    (task) =>
-                      !projects.find((project) => project.id === task.projectId)
-                        ?.archived,
-                  )}
-                  projects={projects}
-                  hideCompleted={hideCompleted}
-                  mobile={mobile}
-                  onEdit={editTask}
-                  onComplete={complete}
-                  draggable
-                  dropHint={dropHint}
-                  subtasksExpanded={subtasksExpanded}
-                />
-              )}
-              {view === 'upcoming' ? null : showBoard ? (
-                <KanbanBoard
-                  tasks={tasks.filter(
-                    (task) => inView(task) && (!hideCompleted || !task.done),
-                  )}
-                  onEdit={editTask}
-                  onComplete={complete}
-                  dropHint={dropHint}
+            ) : (
+              <>
+                <WorkspaceHeader
+                  copyTasks={
+                    view === 'upcoming' && pageLayout === 'board'
+                      ? tasks
+                          .filter(
+                            (task) =>
+                              task.date &&
+                              task.date >= selectedWeekStart &&
+                              task.date <= selectedWeekEnd &&
+                              !projects.find(
+                                (project) => project.id === task.projectId,
+                              )?.archived &&
+                              (!hideCompleted || !task.done),
+                          )
+                          .sort((a, b) => a.date!.localeCompare(b.date!))
+                      : filtered
+                  }
                   hideCompletedSubtasks={hideCompleted}
+                  mobile={mobile}
+                  sidebarCollapsed={sidebarCollapsed}
+                  toggleSidebar={toggleSidebar}
+                  currentProject={currentProject}
+                  title={title}
+                  selectedDate={selectedDate}
+                  setSelectedDate={setSelectedDate}
+                  selectedWeekStart={selectedWeekStart}
+                  selectedWeekRange={selectedWeekRange}
+                  selectedWeekCompactRange={selectedWeekCompactRange}
+                  currentWeek={currentWeek}
+                  pageLayout={pageLayout}
+                  setUpcomingLayout={setUpcomingLayout}
+                  setLayout={setLayout}
+                  showSubtaskToggle={showSubtaskToggle}
+                  subtasksExpanded={subtasksExpanded}
+                  setSubtasksExpanded={setSubtasksExpanded}
+                  hideCompleted={hideCompleted}
+                  setHideCompleted={setHideCompleted}
+                  openProject={openProject}
+                  setDeleteProject={setDeleteProject}
                 />
-              ) : (
-                <section>
-                  <div className="list-header mt-5 flex items-center justify-between pb-2 text-muted-foreground [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-[14px] [&_h2]:font-medium">
-                    <h2>
-                      Tasks
-                      <Badge
-                        variant="secondary"
-                        className="count-badge text-[10px] h-[19px] min-w-[19px] p-[0_5px] rounded-[5px] bg-secondary text-muted-foreground"
-                      >
-                        {filtered.length}
-                      </Badge>
-                    </h2>
-                  </div>
-                  <ProjectTaskList
-                    tasks={filtered}
+                {view === 'upcoming' && (
+                  <Upcoming
+                    selected={selectedDate}
+                    onSelect={setSelectedDate}
+                    layout={upcomingLayout}
+                    scrollPositions={weekScrollPositions}
+                    tasks={tasks.filter(
+                      (task) =>
+                        !projects.find(
+                          (project) => project.id === task.projectId,
+                        )?.archived,
+                    )}
                     projects={projects}
-                    grouped={groupingActive}
+                    hideCompleted={hideCompleted}
+                    mobile={mobile}
                     onEdit={editTask}
                     onComplete={complete}
                     draggable
                     dropHint={dropHint}
                     subtasksExpanded={subtasksExpanded}
-                    hideCompletedSubtasks={hideCompleted}
-                    hideProject={currentProject !== null}
                   />
-                  {!filtered.length && (!inlineAdd || mobile) && (
-                    <div className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]">
-                      <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-primary-text bg-primary-soft rounded-[17px] mb-[17px]">
-                        <ViewIcon size={30} strokeWidth={1.3} />
-                      </div>
-                      <h2>No tasks</h2>
-                      {!mobile && (
-                        <Button
+                )}
+                {view === 'upcoming' ? null : showBoard ? (
+                  <KanbanBoard
+                    tasks={tasks.filter(
+                      (task) => inView(task) && (!hideCompleted || !task.done),
+                    )}
+                    onEdit={editTask}
+                    onComplete={complete}
+                    dropHint={dropHint}
+                    hideCompletedSubtasks={hideCompleted}
+                  />
+                ) : (
+                  <section>
+                    <div className="list-header mt-5 flex items-center justify-between pb-2 text-muted-foreground [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-[14px] [&_h2]:font-medium">
+                      <h2>
+                        Tasks
+                        <Badge
                           variant="secondary"
-                          onClick={() => setInlineAdd(true)}
+                          className="count-badge text-[10px] h-[19px] min-w-[19px] p-[0_5px] rounded-[5px] bg-secondary text-muted-foreground"
                         >
-                          <Plus size={16} />
-                          Add your first task
-                        </Button>
-                      )}
+                          {filtered.length}
+                        </Badge>
+                      </h2>
                     </div>
-                  )}
-                  {!mobile && filtered.length > 0 && !inlineAdd && (
-                    <Button
-                      variant="ghost"
-                      className="inline-add-trigger flex items-center [justify-content:flex-start] gap-[11px] text-muted-foreground p-[18px_0] text-[14px] w-full h-[36px] [text-align:left] font-[400] [&_svg]:text-primary-text [&:hover]:text-primary-text [&:hover]:bg-[transparent] [&_[data-slot=kbd]]:opacity-[0] [&_[data-slot=kbd]]:ml-auto [&:hover_[data-slot=kbd]]:opacity-[1] min-h-[36px] mt-[4px] pl-[28px]"
-                      onClick={() => setInlineAdd(true)}
-                    >
-                      <Plus size={19} />
-                      <span>Add task</span>
-                      <Kbd>Alt N</Kbd>
-                    </Button>
-                  )}
-                  {!mobile && inlineAdd && (
-                    <div className="mt-3">
-                      <TaskComposer
-                        key={`${view}:${selectedDate}`}
-                        onClose={() => setInlineAdd(false)}
-                        projectId={currentProject?.id ?? null}
-                        defaultDate=""
-                        continueAfterAdd
-                      />
-                    </div>
-                  )}
-                </section>
-              )}
-            </>
+                    <ProjectTaskList
+                      tasks={filtered}
+                      projects={projects}
+                      grouped={groupingActive}
+                      onEdit={editTask}
+                      onComplete={complete}
+                      draggable
+                      dropHint={dropHint}
+                      subtasksExpanded={subtasksExpanded}
+                      hideCompletedSubtasks={hideCompleted}
+                      hideProject={currentProject !== null}
+                    />
+                    {!filtered.length && (!inlineAdd || mobile) && (
+                      <div className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]">
+                        <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-primary-text bg-primary-soft rounded-[17px] mb-[17px]">
+                          <ViewIcon size={30} strokeWidth={1.3} />
+                        </div>
+                        <h2>No tasks</h2>
+                        {!mobile && (
+                          <Button
+                            variant="secondary"
+                            onClick={() => setInlineAdd(true)}
+                          >
+                            <Plus size={16} />
+                            Add your first task
+                          </Button>
+                        )}
+                      </div>
+                    )}
+                    {!mobile && filtered.length > 0 && !inlineAdd && (
+                      <Button
+                        variant="ghost"
+                        className="inline-add-trigger flex items-center [justify-content:flex-start] gap-[11px] text-muted-foreground p-[18px_0] text-[14px] w-full h-[36px] [text-align:left] font-[400] [&_svg]:text-primary-text [&:hover]:text-primary-text [&:hover]:bg-[transparent] [&_[data-slot=kbd]]:opacity-[0] [&_[data-slot=kbd]]:ml-auto [&:hover_[data-slot=kbd]]:opacity-[1] min-h-[36px] mt-[4px] pl-[28px]"
+                        onClick={() => setInlineAdd(true)}
+                      >
+                        <Plus size={19} />
+                        <span>Add task</span>
+                        <Kbd>Alt N</Kbd>
+                      </Button>
+                    )}
+                    {!mobile && inlineAdd && (
+                      <div className="mt-3">
+                        <TaskComposer
+                          key={`${view}:${selectedDate}`}
+                          onClose={() => setInlineAdd(false)}
+                          projectId={currentProject?.id ?? null}
+                          defaultDate=""
+                          continueAfterAdd
+                        />
+                      </div>
+                    )}
+                  </section>
+                )}
+              </>
+            )}
           </main>
         </div>
         <TaskEditor

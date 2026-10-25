@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getDb } from '../db/index';
 import * as resources from '../src/app/api/_lib/resources';
+import * as writingResources from '../src/app/api/_lib/writing';
 import { isAllowedUser, ownerEmails } from '../lib/owner';
 import { moveTaskHierarchy } from '@myactivity/shared/domain/task-hierarchy';
 import {
@@ -24,6 +25,9 @@ const root = process.cwd();
 const migrationPaths = [
   resolve(root, 'drizzle/0000_yellow_malice.sql'),
   resolve(root, 'drizzle/0001_cool_pretty_boy.sql'),
+  resolve(root, 'drizzle/0002_minor_mastermind.sql'),
+  resolve(root, 'drizzle/0003_fearless_silvermane.sql'),
+  resolve(root, 'drizzle/0004_huge_goblin_queen.sql'),
 ];
 
 class TestStatement {
@@ -107,10 +111,10 @@ class TestD1 {
   }
 }
 
-async function createDatabase() {
+async function createDatabase(migrations = migrationPaths.length) {
   const database = new DatabaseSync(':memory:');
   database.exec('PRAGMA foreign_keys = ON');
-  for (const migrationPath of migrationPaths)
+  for (const migrationPath of migrationPaths.slice(0, migrations))
     database.exec(await readFile(migrationPath, 'utf8'));
   // @ts-expect-error test D1 shim
   const db = getDb(new TestD1(database));
@@ -162,6 +166,7 @@ describe('resources', () => {
         'user',
         'verification',
         'weekly_notes',
+        'writing',
       ]);
 
       const taskColumns = (
@@ -710,5 +715,147 @@ describe('resources', () => {
     await expect(countBytes(tooLarge.stream)).rejects.toMatchObject({
       status: 413,
     });
+  });
+});
+
+describe('writing', () => {
+  it('adds creation times while preserving a previously chosen entry date', async () => {
+    const { database, db } = await createDatabase(4);
+    try {
+      addUser(database, 'alice', 'alice@example.test');
+      database
+        .prepare(
+          'INSERT INTO writing (id, user_id, content, entry_date, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+        )
+        .run(
+          'dated-thought',
+          'alice',
+          'Keep this thought',
+          '2020-01-01',
+          '2026-09-30T19:05:00.000Z',
+          '2026-10-02T12:00:00.000Z',
+        );
+      database.exec(await readFile(migrationPaths[4], 'utf8'));
+      expect(
+        await writingResources.findWriting(db, 'alice', 'dated-thought'),
+      ).toMatchObject({
+        content: 'Keep this thought',
+        date: '2020-01-01',
+        time: '00:35',
+        createdAt: '2026-09-30T19:05:00.000Z',
+        updatedAt: '2026-10-02T12:00:00.000Z',
+      });
+    } finally {
+      database.close();
+    }
+  });
+  it('backfills existing writing dates in the app timezone without changing content or ownership', async () => {
+    const { database, db } = await createDatabase(3);
+    try {
+      addUser(database, 'alice', 'alice@example.test');
+      database
+        .prepare(
+          'INSERT INTO writing (id, user_id, content, created_at, updated_at) VALUES (?, ?, ?, ?, ?)',
+        )
+        .run(
+          'legacy-writing',
+          'alice',
+          'Keep my existing words',
+          '2026-09-30T19:00:00.000Z',
+          '2026-10-02T12:00:00.000Z',
+        );
+      database.exec(await readFile(migrationPaths[3], 'utf8'));
+      database.exec(await readFile(migrationPaths[4], 'utf8'));
+      expect(
+        await writingResources.findWriting(db, 'alice', 'legacy-writing'),
+      ).toMatchObject({
+        content: 'Keep my existing words',
+        date: '2026-10-01',
+        time: '00:30',
+        createdAt: '2026-09-30T19:00:00.000Z',
+        updatedAt: '2026-10-02T12:00:00.000Z',
+      });
+      expect(
+        await writingResources.findWriting(db, 'bob', 'legacy-writing'),
+      ).toBeNull();
+    } finally {
+      database.close();
+    }
+  });
+  it('keeps thoughts private, retries creation safely, and allows edits and deletion after 48 hours', async () => {
+    const { database, db } = await createDatabase();
+    try {
+      addUser(database, 'alice', 'alice@example.test');
+      addUser(database, 'bob', 'bob@example.test');
+      const data = {
+        id: 'old-thought',
+        content: 'Something I noticed',
+        createdAt: '2020-01-01T12:00:00.000Z',
+      };
+      const entry = await writingResources.createWriting(db, 'alice', data);
+      expect(await writingResources.createWriting(db, 'alice', data)).toEqual(
+        entry,
+      );
+      expect(await writingResources.listWriting(db, 'alice')).toHaveLength(1);
+      expect(await writingResources.listWriting(db, 'bob')).toEqual([]);
+      expect(
+        await writingResources.findWriting(db, 'bob', entry.id),
+      ).toBeNull();
+      await expect(
+        writingResources.createWriting(db, 'bob', data),
+      ).rejects.toMatchObject({ status: 409 });
+      await expect(
+        writingResources.updateWriting(db, 'bob', entry.id, 'Foreign edit'),
+      ).rejects.toMatchObject({ status: 404 });
+      await expect(
+        writingResources.deleteWriting(db, 'bob', entry.id),
+      ).rejects.toMatchObject({ status: 404 });
+      const saved = await writingResources.updateWriting(
+        db,
+        'alice',
+        entry.id,
+        'Revisited years later',
+        '2026-09-15',
+      );
+      expect(saved.content).toBe('Revisited years later');
+      expect(saved.date).toBe('2026-09-15');
+      expect(saved.time).toBe('17:30');
+      expect(
+        await writingResources.updateWriting(
+          db,
+          'alice',
+          entry.id,
+          undefined,
+          undefined,
+          '09:15',
+        ),
+      ).toMatchObject({
+        date: '2026-09-15',
+        time: '09:15',
+        content: 'Revisited years later',
+        createdAt: data.createdAt,
+      });
+      expect(
+        await writingResources.updateWriting(
+          db,
+          'alice',
+          entry.id,
+          undefined,
+          '2026-08-12',
+        ),
+      ).toMatchObject({
+        date: '2026-08-12',
+        time: '09:15',
+        content: 'Revisited years later',
+      });
+      expect(saved.createdAt).toBe(data.createdAt);
+      await expect(
+        writingResources.createWriting(db, 'alice', data),
+      ).rejects.toMatchObject({ status: 409 });
+      await writingResources.deleteWriting(db, 'alice', entry.id);
+      expect(await writingResources.listWriting(db, 'alice')).toEqual([]);
+    } finally {
+      database.close();
+    }
   });
 });

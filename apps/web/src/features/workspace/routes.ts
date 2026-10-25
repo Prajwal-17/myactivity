@@ -7,7 +7,9 @@ export function signInDestination(next: string | null): string {
     const url = new URL(next, 'https://myactivity.invalid');
     if (url.origin !== 'https://myactivity.invalid') return '/week';
     if (
-      ['/week', '/someday', '/projects', '/account'].includes(url.pathname) ||
+      ['/week', '/someday', '/projects', '/account', '/writing'].includes(
+        url.pathname,
+      ) ||
       /^\/projects\/[^/]+$/.test(url.pathname)
     )
       return url.pathname + url.search;
