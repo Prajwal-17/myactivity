@@ -53,6 +53,8 @@ Expo is used only for OTA hosting through [@prajwal-17/myactivity](https://expo.
 
 Install EAS CLI and run from `apps/mobile`:
 
+For UI/JavaScript-only updates, keep `version` and `android.versionCode` at the installed APK's values. The fingerprint includes these values; bump them when preparing a new APK release.
+
 ```sh
 eas update --platform android --channel development --environment development --message "Describe the update"
 # After testing:
