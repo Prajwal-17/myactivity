@@ -327,14 +327,6 @@ function WritingRow({
             />
           </div>
           <div className="mt-2 flex items-center justify-end gap-1">
-            {entry.updatedAt !== entry.createdAt && (
-              <span
-                className="mr-auto text-xs text-muted-foreground"
-                title={writingDate(entry.updatedAt)}
-              >
-                Edited
-              </span>
-            )}
             <Button
               variant="ghost"
               size="icon-sm"

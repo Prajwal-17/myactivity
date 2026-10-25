@@ -7,14 +7,7 @@ import {
   type TextInput,
 } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
-import {
-  ChevronDown,
-  Pencil,
-  Plus,
-  Trash2,
-  Search,
-  X,
-} from 'lucide-react-native';
+import { Pencil, Plus, Trash2, Search, X } from 'lucide-react-native';
 import {
   groupWriting,
   writingDate,
@@ -306,14 +299,6 @@ function WritingRow({
             </Text>
           )}
         </View>
-        <ChevronDown
-          size={18}
-          color={colors['muted-foreground']}
-          style={{
-            marginTop: 4,
-            transform: [{ rotate: expanded ? '180deg' : '0deg' }],
-          }}
-        />
       </Pressable>
       {expanded && (
         <View className="gap-3 pb-3 pt-2">
@@ -328,11 +313,6 @@ function WritingRow({
             highlightWords={match?.matchedWords}
           />
           <View className="flex-row items-center justify-end gap-1">
-            {entry.updatedAt !== entry.createdAt && (
-              <Text className="mr-auto text-xs text-muted-foreground">
-                Edited
-              </Text>
-            )}
             <Button variant="ghost" disabled={disabled} onPress={onEdit}>
               <Pencil size={16} color={colors.foreground} />
               <Text>Edit</Text>
