@@ -1,3 +1,4 @@
+import { waitForWorkspaceResult } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import type { BrowserContext, Page } from 'playwright';
 
@@ -101,15 +102,19 @@ export async function checkSchedule({
     await page.getByRole('option', { name: '7', exact: true }).click();
     state.failNext = true;
     await popup.getByRole('button', { name: 'Save', exact: true }).click();
-    await popup.getByRole('alert').waitFor();
-    assert.equal(
-      await popup
-        .getByRole('button', { name: 'Tomorrow', exact: true })
-        .getAttribute('aria-pressed'),
-      'true',
-    );
-    await popup.getByRole('button', { name: 'Save', exact: true }).click();
     await popup.waitFor({ state: 'hidden' });
+    await page
+      .getByText('Test save failed. Try again.', { exact: true })
+      .waitFor({ state: width > 760 ? 'visible' : 'attached' });
+    const saved = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'taskUpdate' && call.params.id === 'review',
+    );
+    await page
+      .getByRole('button', { name: 'Couldn’t sync · Retry', exact: true })
+      .first()
+      .click();
+    await saved;
     assert.equal(state.tasks[0].date, '2026-09-26');
     assert.equal(state.tasks[0].time, '19:30');
     // Select the saved day so the task remains reachable after moving dates.
@@ -128,8 +133,16 @@ export async function checkSchedule({
         .isDisabled(),
       true,
     );
+    const removed = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' &&
+        call.params.id === 'review' &&
+        call.body?.date === null,
+    );
     await popup.getByRole('button', { name: 'Save', exact: true }).click();
     await popup.waitFor({ state: 'hidden' });
+    await removed;
     assert.equal(state.tasks[0].date, null);
     assert.equal(state.tasks[0].time, null);
     assert.deepEqual(

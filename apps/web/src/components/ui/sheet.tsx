@@ -1,5 +1,3 @@
-'use client';
-
 import { XIcon } from '@/src/components/ui/icons';
 import { cn } from '@/src/lib/utils';
 import { Dialog as SheetPrimitive } from 'radix-ui';

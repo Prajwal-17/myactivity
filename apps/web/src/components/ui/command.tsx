@@ -1,5 +1,3 @@
-'use client';
-
 import { Command as CommandPrimitive } from 'cmdk';
 import { MagnifyingGlass } from './icons';
 import { cn } from '@/src/lib/utils';

@@ -14,7 +14,7 @@ import {
   Plus,
   Notebook,
 } from '@/src/components/ui/icons';
-import { usePathname, useRouter } from 'next/navigation';
+import { useLocation, useNavigate } from 'react-router';
 import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
 import {
   dayKey,
@@ -73,8 +73,8 @@ export function Navigation({
     })),
   );
   const { view, navigate } = useWorkspaceNavigation();
-  const router = useRouter();
-  const writing = usePathname() === '/writing';
+  const navigateTo = useNavigate();
+  const writing = useLocation().pathname === '/writing';
   const currentWeekStart = weekStart(dayKey());
   const currentWeekEnd = shiftDay(currentWeekStart, 6);
   const [archiveOpen, setArchiveOpen] = useState(false);
@@ -209,7 +209,7 @@ export function Navigation({
         <Button
           variant="ghost"
           className={`${navItemClass} ${writing ? 'active [&_svg]:text-primary-text' : ''}`}
-          onClick={() => router.push('/writing')}
+          onClick={() => navigateTo('/writing')}
           aria-current={writing ? 'page' : undefined}
           aria-label={compact ? 'Writing' : undefined}
           title="Writing"

@@ -1,7 +1,8 @@
+import { mockWorkspace, waitForWorkspaceResult } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
-import { chromium, type Browser } from 'playwright';
+import { chromium, type Browser, type Page } from 'playwright';
 import {
   checkPalette,
   checkAppearance,
@@ -61,6 +62,7 @@ export async function checkResponsiveWorkflows(
       viewport: { width, height: width > 760 ? 900 : 844 },
       isMobile: width <= 760,
       hasTouch: width <= 760,
+      serviceWorkers: 'block',
     });
     const page = await context.newPage();
     page.setDefaultNavigationTimeout(60000);
@@ -108,72 +110,76 @@ export async function checkResponsiveWorkflows(
       )
         errors.push(`${response.status()} ${response.url()}`);
     });
-    await page.route('**/api/**', async (route) => {
-      const request = route.request();
-      const path = new URL(request.url()).pathname;
-      const method = request.method();
-      if (path === '/api/me')
-        return route.fulfill({
-          json: { user: { id: 'tester', email: 'developer@example.test' } },
-        });
-      if (path === '/api/projects')
-        return route.fulfill({
-          json: {
-            projects: [
-              {
-                id: 'project',
-                name: 'Personal workspace',
-                color: 'green',
-                position: 0,
-              },
-            ],
-          },
-        });
-      if (path.startsWith('/api/weeks/')) {
-        const weekStart = path.split('/').at(-1);
-        return route.fulfill({
-          json: {
-            weeklyNote: {
-              weekStart,
-              plan: '',
-              review: '',
-              updatedAt: null,
+    const installMock = (target: Page) =>
+      mockWorkspace(target, async (route) => {
+        const request = route.request();
+        const path = new URL(request.url()).pathname;
+        const method = request.method();
+        if (path === '/api/me')
+          return route.fulfill({
+            json: { user: { id: 'tester', email: 'developer@example.test' } },
+          });
+        if (path === '/api/projects')
+          return route.fulfill({
+            json: {
+              projects: [
+                {
+                  id: 'project',
+                  name: 'Personal workspace',
+                  color: 'green',
+                  position: 0,
+                },
+              ],
             },
-          },
-        });
-      }
-      if (method === 'GET')
-        return route.fulfill({
-          json: path.endsWith('/attachments') ? { attachments: [] } : { tasks },
-        });
-      const id = path.split('/').at(-1) as string;
-      const body = request.postDataJSON() as Record<string, unknown>;
-      writes.push({ id, method, body });
-      const result = await new Promise<boolean>((resolve) =>
-        gates.set(method + ':' + id, resolve),
-      );
-      if (!result)
-        return route.fulfill({
-          status: 500,
-          json: { error: 'Simulated save failure' },
-        });
-      if (method === 'DELETE')
-        tasks.splice(
-          tasks.findIndex((task) => task.id === id),
-          1,
+          });
+        if (path.startsWith('/api/weeks/')) {
+          const weekStart = path.split('/').at(-1);
+          return route.fulfill({
+            json: {
+              weeklyNote: {
+                weekStart,
+                plan: '',
+                review: '',
+                updatedAt: null,
+              },
+            },
+          });
+        }
+        if (method === 'GET')
+          return route.fulfill({
+            json: path.endsWith('/attachments')
+              ? { attachments: [] }
+              : { tasks },
+          });
+        const id = path.split('/').at(-1) as string;
+        const body = request.postDataJSON() as Record<string, unknown>;
+        writes.push({ id, method, body });
+        const result = await new Promise<boolean>((resolve) =>
+          gates.set(method + ':' + id, resolve),
         );
-      if (method === 'PATCH')
-        Object.assign(
-          tasks.find((task) => task.id === id)!,
-          body,
-        );
-      return route.fulfill({ json: { ok: true } });
-    });
+        if (!result)
+          return route.fulfill({
+            status: 400,
+            json: { error: 'Simulated save failure' },
+          });
+        if (method === 'DELETE')
+          tasks.splice(
+            tasks.findIndex((task) => task.id === id),
+            1,
+          );
+        if (method === 'PATCH')
+          Object.assign(
+            tasks.find((task) => task.id === id)!,
+            body,
+          );
+        return route.fulfill({ json: { ok: true } });
+      });
+    await installMock(page);
     const waitForGate = (key: string): Promise<void> =>
       page
         .waitForFunction(() => true)
         .then(async () => {
-          for (let i = 0; i < 100 && !gates.has(key); i++)
+          for (let i = 0; i < 500 && !gates.has(key); i++)
             await new Promise((resolve) => setTimeout(resolve, 20));
           assert(gates.has(key), `Missing request ${key}`);
         });
@@ -222,7 +228,7 @@ export async function checkResponsiveWorkflows(
         .getByRole('button', { name: 'Task: ' + tasks[0].title, exact: true })
         .waitFor();
       await page.evaluate(() => document.fonts.ready);
-      await checkAppearance(page, screenshot);
+      await checkAppearance(page, screenshot, installMock);
       if (width <= 760)
         await page
           .getByRole('navigation', { name: 'Mobile navigation' })
@@ -284,14 +290,12 @@ export async function checkResponsiveWorkflows(
       await page
         .getByRole('button', { name: 'Delete task', exact: true })
         .click();
-      await waitForGate('DELETE:second');
       await page
         .getByRole('checkbox', {
           name: 'Complete task: ' + tasks[2].title,
           exact: true,
         })
         .click();
-      await waitForGate('PATCH:third');
       await page
         .getByRole('button', { name: 'Task: ' + tasks[3].title, exact: true })
         .click();
@@ -321,21 +325,26 @@ export async function checkResponsiveWorkflows(
       await page
         .getByRole('button', { name: 'Save changes', exact: true })
         .click();
-      await waitForGate('PATCH:fourth');
-      // The current editor keeps its draft locked while its own save is pending.
+      await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
       assert.equal(
-        await page
-          .getByRole('button', { name: 'Cancel', exact: true })
-          .isDisabled(),
-        true,
+        writes.length,
+        1,
+        'Queued edits must wait for the first response',
       );
       gates.get('DELETE:first')?.(false);
       await page
         .getByText('Simulated save failure', { exact: true })
         .waitFor({ state: width > 760 ? 'visible' : 'attached' });
-      const fourthSaved = page.waitForResponse((response) =>
-        response.url().endsWith('/api/tasks/fourth'),
+      const fourthSaved = waitForWorkspaceResult(
+        page,
+        (call) =>
+          call.operation === 'taskUpdate' && call.params.id === 'fourth',
       );
+      await waitForGate('DELETE:second');
+      gates.get('DELETE:second')?.(true);
+      await waitForGate('PATCH:third');
+      gates.get('PATCH:third')?.(true);
+      await waitForGate('PATCH:fourth');
       gates.get('PATCH:fourth')?.(true);
       await fourthSaved;
       await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
@@ -400,8 +409,6 @@ export async function checkResponsiveWorkflows(
         await page.getByRole('button', { name: 'Cancel', exact: true }).click();
         gates.get('PATCH:first')?.(true);
       }
-      gates.get('DELETE:second')?.(true);
-      gates.get('PATCH:third')?.(true);
       await page
         .getByRole('status')
         .filter({ hasText: 'Saving' })
@@ -622,16 +629,15 @@ export async function checkResponsiveWorkflows(
         name: 'Wednesday, October 7, 0 tasks',
         exact: true,
       });
-      await wednesday.waitFor();
-      assert.equal(await wednesday.getAttribute('aria-selected'), 'true');
+      const selectedDay = page.getByRole('tab', { selected: true });
+      await wednesday.and(selectedDay).waitFor();
       await wednesday.focus();
       await page.keyboard.press('ArrowRight');
       const thursday = page.getByRole('tab', {
         name: 'Thursday, October 8, 0 tasks',
         exact: true,
       });
-      await thursday.waitFor();
-      assert.equal(await thursday.getAttribute('aria-selected'), 'true');
+      await thursday.and(selectedDay).waitFor();
       assert.equal(await tuesday.locator('[data-today-dot]').count(), 0);
       await page
         .getByText('No tasks scheduled for Oct 8.', { exact: true })
@@ -644,8 +650,7 @@ export async function checkResponsiveWorkflows(
           .getByRole('button', { name: /Jump to today, Oct 5 – 11/ })
           .click();
       else await tuesday.click(); // Mobile returns through its current-day tab.
-      await tuesday.waitFor();
-      assert.equal(await tuesday.getAttribute('aria-selected'), 'true');
+      await tuesday.and(selectedDay).waitFor();
       await page
         .getByRole('button', { name: 'More page options', exact: true })
         .click();
@@ -799,7 +804,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     await checkResponsiveWorkflows(
       browser,
-      process.env.BROWSER_BASE_URL || 'http://localhost:3000',
+      process.env.BROWSER_BASE_URL || 'http://localhost:5173',
     );
   } finally {
     await browser.close();

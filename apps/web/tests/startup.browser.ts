@@ -1,4 +1,5 @@
 // Isolated browser fixtures: no real sign-in or account data is used.
+import { mockWorkspace } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { chromium, type Page } from 'playwright';
 import { mkdir } from 'node:fs/promises';
@@ -6,7 +7,7 @@ import { mkdir } from 'node:fs/promises';
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE_PATH,
 });
-const base = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
+const base = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 await mkdir('outputs/startup-browser', { recursive: true });
 const stamp = '2026-10-07T09:00:00Z';
 
@@ -44,7 +45,7 @@ async function fixture(page: Page, status: number, resourceStatus = 200) {
         screens.push('auth');
     }).observe(document, { childList: true, subtree: true });
   });
-  await page.route('**/api/**', async (route) => {
+  await mockWorkspace(page, async (route) => {
     const path = new URL(route.request().url()).pathname;
     requests.push(path);
     if (path === '/api/me') {
@@ -181,16 +182,16 @@ try {
     });
     const html = (await response?.text()) ?? '';
     assert(
-      html.includes('Checking your session'),
-      'SSR must use the neutral session loader',
+      html.includes('id="root"'),
+      'Production must serve the static React app shell',
     );
     assert(
       !html.includes('data-testid="workspace-loading"'),
-      'SSR must not show a Week skeleton',
+      'The static shell must not show a Week skeleton',
     );
     assert(
       !html.includes('Continue with Google'),
-      'SSR must not assume sign-out',
+      'The static shell must not assume sign-out',
     );
     const sessionLoader = page.getByTestId('session-loading');
     await sessionLoader.waitFor();
@@ -309,11 +310,7 @@ try {
       path: `outputs/startup-browser/${width}-${theme}-${status}.png`,
       animations: 'disabled',
     });
-    assert.deepEqual(
-      f.errors,
-      [],
-      'Startup must not produce hydration or runtime errors',
-    );
+    assert.deepEqual(f.errors, [], 'Startup must not produce runtime errors');
     console.log(`PASS startup ${width}px ${theme}, ${path}, session ${status}`);
     await context.close();
   }

@@ -80,3 +80,17 @@ export const localSnapshotSchema = z.object({
   queue: z.array(write),
   failures: z.array(z.object({ id: z.string(), message: z.string(), write })),
 });
+
+// Remote data can be fetched again. The account and both outbox lists must
+// still pass validation before any part of the snapshot can be recovered.
+export const recoverableSnapshotSchema = localSnapshotSchema.extend({
+  ready: z.unknown().transform(() => false),
+  writing: localSnapshotSchema.shape.writing.catch([]),
+  writingReady: z.unknown().transform(() => false),
+  confirmed: localSnapshotSchema.shape.confirmed.catch({
+    tasks: [],
+    projects: [],
+  }),
+  hasAttachments: localSnapshotSchema.shape.hasAttachments.catch({}),
+  weeks: localSnapshotSchema.shape.weeks.catch({}),
+});

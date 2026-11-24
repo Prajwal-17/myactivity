@@ -1,5 +1,6 @@
 // Dev-only render instrumentation is injected into served modules, never app code.
 // All resources are synthetic. Run with PROFILE_LABEL=before|after against pnpm dev.
+import { mockWorkspace } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
@@ -35,6 +36,10 @@ const resources = tasks.flatMap((task, i) => [
   },
 ]);
 let releaseSave: (() => void) | undefined;
+let markSaveStarted!: () => void;
+const saveStarted = new Promise<void>((resolve) => {
+  markSaveStarted = resolve;
+});
 try {
   await page.route(
     /\/src\/(components\/TaskRow|features\/workspace\/Workspace|store)\.tsx?(\?|$)/,
@@ -53,8 +58,9 @@ try {
         );
       } else if (route.request().url().includes('Workspace.tsx')) {
         body = body.replace(
-          'function App() {',
-          'function App() { globalThis.__profileApp = (globalThis.__profileApp || 0) + 1;',
+          /function App\([^\n]*\) \{/,
+          (match) =>
+            `${match}\nglobalThis.__profileApp = (globalThis.__profileApp || 0) + 1;`,
         );
       } else {
         body += '\nglobalThis.__profileStore = useStore;';
@@ -62,40 +68,39 @@ try {
       await route.fulfill({ response, body });
     },
   );
-  await page.route(
-    (url) => url.pathname.startsWith('/api/'),
-    async (route) => {
-      const request = route.request();
-      const path = new URL(request.url()).pathname;
-      if (path === '/api/me')
-        return route.fulfill({
-          json: { user: { id: 'demo', email: 'profile@example.test' } },
-        });
-      if (path === '/api/projects')
-        return route.fulfill({
-          json: {
-            projects: Array.from({ length: 50 }, (_, i) => ({
-              id: `project-${i}`,
-              name: `Project ${i}`,
-              position: i,
-              color: 'blue',
-              archived: false,
-            })),
-          },
-        });
-      if (request.method() === 'GET')
-        return route.fulfill({ json: { tasks: resources } });
-      assert.equal(request.method(), 'PATCH');
-      await new Promise<void>((resolve) => {
-        releaseSave = resolve;
-      });
+  await mockWorkspace(page, async (route) => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path === '/api/me')
       return route.fulfill({
-        json: { task: { ...tasks[0], ...request.postDataJSON() } },
+        json: { user: { id: 'demo', email: 'profile@example.test' } },
       });
-    },
-  );
+    if (path === '/api/projects')
+      return route.fulfill({
+        json: {
+          projects: Array.from({ length: 50 }, (_, i) => ({
+            id: `project-${i}`,
+            name: `Project ${i}`,
+            position: i,
+            color: 'blue',
+            archived: false,
+          })),
+        },
+      });
+    if (request.method() === 'GET')
+      return route.fulfill({ json: { tasks: resources } });
+    assert.equal(request.method(), 'PATCH');
+    await new Promise<void>((resolve) => {
+      releaseSave = resolve;
+      markSaveStarted();
+    });
+    Object.assign(resources[0], request.postDataJSON());
+    return route.fulfill({
+      json: { task: resources[0] },
+    });
+  });
   await page.goto(
-    (process.env.BROWSER_BASE_URL || 'http://localhost:3000') + '/someday',
+    (process.env.BROWSER_BASE_URL || 'http://localhost:5173') + '/someday',
     { waitUntil: 'domcontentloaded' },
   );
   await page.locator('[data-task-id="task-499"]').waitFor();
@@ -104,9 +109,9 @@ try {
   const results: Record<string, unknown> = {};
   for (const operation of [
     'pending-count',
-    'attachment-flag',
     'edit',
     'save-ack',
+    'attachment-flag',
   ]) {
     await page.evaluate(() => {
       (window as any).__profileRows = {};
@@ -130,6 +135,7 @@ try {
             .getState()
             .updateTask('task-0', { notes: 'Updated release notes' });
       }, operation);
+      if (operation === 'edit') await saveStarted;
     }
     await page.evaluate(
       () =>
@@ -151,9 +157,9 @@ try {
     };
     if (label !== 'before') {
       if (operation === 'pending-count' || operation === 'save-ack')
-        assert.equal(renders.taskRows, 0);
+        assert.equal(renders.taskRows, 0, operation);
       if (operation === 'edit' || operation === 'attachment-flag')
-        assert.equal(renders.taskRows, 1);
+        assert.equal(renders.taskRows, 1, operation);
     }
   }
   await mkdir('outputs/performance', { recursive: true });

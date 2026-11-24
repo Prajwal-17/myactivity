@@ -1,3 +1,4 @@
+import { waitForWorkspaceResult } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import type { BrowserContext, Page } from 'playwright';
 
@@ -61,11 +62,19 @@ export async function checkTaskWorkflows({
       name: 'Complete task: Review task details',
       exact: true,
     });
+    const completed = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' &&
+        call.params.id === 'review' &&
+        typeof call.body?.completedAt === 'string',
+    );
     await complete.click();
     await row.locator('.task-completion-time:visible').waitFor();
     assert.equal(await page.locator('.completed-toggle').count(), 0);
     const time = row.locator('time:visible');
     const savedTime = '2026-09-25T10:00:00.000Z';
+    await completed;
     assert.equal(
       state.tasks.find((task) => task.id === 'review')?.completedAt,
       savedTime,
@@ -106,7 +115,18 @@ export async function checkTaskWorkflows({
       savedTime,
       'Failed reopening should retain the saved completion time',
     );
-    await reopen.click();
+    const reopened = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' &&
+        call.params.id === 'review' &&
+        call.body?.completedAt === null,
+    );
+    await page
+      .getByRole('button', { name: 'Couldn’t sync · Retry', exact: true })
+      .first()
+      .click();
+    await reopened;
     await complete.waitFor();
     assert.equal(
       state.tasks.find((task) => task.id === 'review')?.completedAt,
@@ -155,7 +175,13 @@ export async function checkTaskWorkflows({
     await page.screenshot({
       path: `${output}/${width}-weekly-note-preview.png`,
     });
+    const planSaved = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'weekUpdate' && typeof call.body?.plan === 'string',
+    );
     await page.getByRole('button', { name: 'Save plan', exact: true }).click();
+    await planSaved;
     await page
       .getByRole('button', { name: 'Weekly review', exact: true })
       .click();
@@ -170,9 +196,16 @@ export async function checkTaskWorkflows({
       .click();
     await review.waitFor({ state: 'hidden' });
     await page.getByRole('heading', { name: 'Review', exact: true }).waitFor();
+    const reviewSaved = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'weekUpdate' &&
+        typeof call.body?.review === 'string',
+    );
     await page
       .getByRole('button', { name: 'Save review', exact: true })
       .click();
+    await reviewSaved;
     assert.equal(
       state.weeklyNotes['2026-09-21'].plan,
       '# Ship the release\n\n- Keep scope tight',
@@ -277,17 +310,19 @@ export async function checkTaskWorkflows({
     await page
       .getByText('Test save failed. Try again.', { exact: true })
       .waitFor({ state: width > 760 ? 'visible' : 'attached' });
-    await popup.getByRole('alert').waitFor();
+    await popup.waitFor({ state: 'hidden' });
     assert.equal(
       state.tasks.find((t) => t.id === 'review')?.date,
       '2026-09-25',
     );
-    const retried = page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/tasks/review') &&
-        response.request().method() === 'PATCH',
+    const retried = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'taskUpdate' && call.params.id === 'review',
     );
-    await popup.getByRole('button', { name: 'Save', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Couldn’t sync · Retry', exact: true })
+      .first()
+      .click();
     await retried;
     assert.equal(
       state.tasks.find((t) => t.id === 'review')?.date,
@@ -315,8 +350,16 @@ export async function checkTaskWorkflows({
     await popup
       .getByRole('button', { name: 'Remove date', exact: true })
       .click();
+    const removed = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' &&
+        call.params.id === 'review' &&
+        call.body?.date === null,
+    );
     await save.click();
     await popup.waitFor({ state: 'hidden' });
+    await removed;
     assert.equal(state.tasks.find((t) => t.id === 'review')?.date, null);
     assert.equal(state.tasks.find((t) => t.id === 'review')?.time, null);
     assert.deepEqual(
@@ -397,15 +440,20 @@ export async function checkTaskWorkflows({
     await page
       .getByText('Test save failed. Try again.', { exact: true })
       .waitFor({ state: width > 760 ? 'visible' : 'attached' });
-    assert(
-      await page.locator('.task-editor-form').isVisible(),
-      'A failed editor save must retain the draft',
-    );
-    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '17:30');
-    await page
-      .getByRole('button', { name: 'Save changes', exact: true })
-      .click();
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
+    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '17:30');
+    const timeSaved = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' &&
+        call.params.id === 'review' &&
+        call.body?.time === '00:30',
+    );
+    await page
+      .getByRole('button', { name: 'Couldn’t sync · Retry', exact: true })
+      .first()
+      .click();
+    await timeSaved;
     assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '00:30');
     assert.equal(
       state.tasks.find((t) => t.id === 'review')?.date,
@@ -455,6 +503,10 @@ export async function checkTaskWorkflows({
         .evaluate((el) => getComputedStyle(el).cursor),
       'grab',
     );
+    const childRemoved = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'taskDelete',
+    );
     await child.hover();
     await page
       .getByRole('button', {
@@ -463,6 +515,7 @@ export async function checkTaskWorkflows({
       })
       .click();
     await child.waitFor({ state: 'hidden' });
+    await childRemoved;
     assert(!state.tasks.some((t) => t.title === 'A quick step'));
     assert.deepEqual(
       errors.filter((e) => !e.includes('status of 500')),

@@ -1,4 +1,5 @@
 // Run against pnpm dev. All API traffic is mocked; no account data is modified.
+import { mockWorkspace, waitForWorkspaceResult } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
@@ -64,7 +65,7 @@ try {
       parentId: 'task-0',
       title: 'Check the details',
     });
-    await page.route('**/api/**', async (route) => {
+    await mockWorkspace(page, async (route) => {
       const req = route.request();
       const path = new URL(req.url()).pathname;
       if (!['GET', 'HEAD'].includes(req.method()))
@@ -97,7 +98,7 @@ try {
           if (failNoteSave) {
             failNoteSave = false;
             return route.fulfill({
-              status: 500,
+              status: 400,
               json: { error: 'Test save failed' },
             });
           }
@@ -138,8 +139,8 @@ try {
                   : {};
       await route.fulfill({ json });
     });
-    await page.goto(process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000', {
-      waitUntil: 'networkidle',
+    await page.goto(process.env.BROWSER_BASE_URL || 'http://localhost:5173', {
+      waitUntil: 'domcontentloaded',
       timeout: 60000,
     });
     await page.getByRole('heading', { name: 'Week 41', exact: true }).waitFor();
@@ -184,6 +185,9 @@ try {
       await moveDay('ArrowLeft', '2026-10-06');
       await moveDay('ArrowRight', '2026-10-07');
       await page.locator('[data-week-date="2026-10-11"]').click();
+      await page
+        .locator('[data-week-date="2026-10-11"][aria-selected="true"]')
+        .waitFor();
       await moveDay('ArrowDown', '2026-10-12');
       await moveDay('ArrowUp', '2026-10-11');
       await page.locator('[data-week-date="2026-10-07"]').click();
@@ -217,12 +221,12 @@ try {
         .first()
         .click();
     } else {
-      assert.equal(
+      assert.deepEqual(
         await page
           .getByRole('navigation', { name: 'Mobile navigation' })
           .getByRole('button')
-          .count(),
-        4,
+          .allTextContents(),
+        ['Someday', 'Week 41', 'Projects', 'Writing', 'Profile'],
       );
     }
     const options = page.getByRole('button', { name: 'More page options' });
@@ -234,6 +238,9 @@ try {
       await page
         .getByRole('menuitemradio', { name, exact: true })
         .evaluate((el) => (el as HTMLElement).click());
+      await page
+        .locator(name === 'Board' ? '.upcoming-board' : '.upcoming-day-list')
+        .waitFor();
     }
     async function swipeWeek(direction: -1 | 1, expectedDate: string) {
       await selectLayout('Day');
@@ -266,6 +273,9 @@ try {
       0,
     );
     await page.locator('[data-week-date="2026-10-05"]').click();
+    await page
+      .locator('[data-week-date="2026-10-05"][aria-selected="true"]')
+      .waitFor();
     assert.equal(await page.locator('[data-today-dot]').count(), 0);
     assert.equal(
       await page.locator('.upcoming-day-list .task-name').count(),
@@ -273,21 +283,35 @@ try {
     );
     if (width > 760) {
       const list = page.locator('.upcoming-day-list');
+      await page.setViewportSize({ width, height: 1200 });
       const from = await list
         .getByRole('button', { name: 'Task: Week task 6', exact: true })
         .boundingBox();
-      const to = await list
-        .locator('[data-task-id="task-20"] > .task-row')
-        .boundingBox();
       assert(from, 'Drag source must be measurable');
-      assert(to, 'Drag destination must be measurable');
       const dragX = from.x + from.width / 2;
       await page.mouse.move(dragX, from.y + from.height / 2);
       await page.mouse.down();
       await page.mouse.move(dragX, from.y + from.height / 2 + 15, { steps: 3 });
+      await page.locator('.task-drag-preview').waitFor({ timeout: 5000 });
+      const to = await list
+        .locator('[data-task-id="task-20"] > .task-row')
+        .boundingBox();
+      assert(to, 'Drag destination must be measurable');
+      assert(
+        to.y + to.height < 1200,
+        'Drag destination must be in the viewport',
+      );
       await page.mouse.move(dragX, to.y + to.height - 3, { steps: 15 });
+      await page
+        .locator('.task-drag-preview output')
+        .getByText(/Week task 21/)
+        .waitFor({ timeout: 5000 });
+      const reordered = waitForWorkspaceResult(
+        page,
+        (call) => call.operation === 'taskUpdate',
+      );
       await page.mouse.up();
-      await page.waitForTimeout(250);
+      await reordered;
       assert.equal(writes.length, 1, 'One reorder must save one rank');
       assert.deepEqual(Object.keys(writes[0].body), ['position']);
       assert.equal(writes[0].path, '/api/tasks/task-5');
@@ -305,6 +329,7 @@ try {
       await page.mouse.up();
       await page.waitForTimeout(150);
       assert.equal(writes.length, 1, 'Outside drop must cancel');
+      await page.setViewportSize({ width, height: 850 });
     }
     const savedOrder = await page
       .locator('.upcoming-day-list .task-name')
@@ -344,6 +369,7 @@ try {
         .getByRole('button', { name: 'Next week', exact: true })
         .click();
     else await swipeWeek(1, '2026-10-12');
+    await page.locator('.upcoming-column[data-date="2026-10-12"]').waitFor();
     assert.equal(
       await page.locator('.upcoming-column').first().getAttribute('data-date'),
       '2026-10-12',
@@ -351,6 +377,7 @@ try {
     if (width > 760)
       await page.getByRole('button', { name: /Jump to today/ }).click();
     else await swipeWeek(-1, '2026-10-05');
+    await page.locator('.upcoming-column[data-date="2026-10-05"]').waitFor();
     if (width > 760) {
       await page
         .locator('.upcoming-column')
@@ -360,10 +387,17 @@ try {
       await page
         .getByRole('textbox', { name: 'Task name', exact: true })
         .fill('Sunday capture');
+      const created = waitForWorkspaceResult(
+        page,
+        (call) =>
+          call.operation === 'taskCreate' &&
+          call.body?.title === 'Sunday capture',
+      );
       await page
         .locator('.task-composer')
         .getByRole('button', { name: 'Add task', exact: true })
         .click();
+      await created;
     } else {
       assert.equal(
         await page.getByRole('button', { name: /Add task for/ }).count(),
@@ -372,6 +406,9 @@ try {
       assert.equal(await page.locator('.task-composer').count(), 0);
       await selectLayout('Day');
       await page.locator('[data-week-date="2026-10-11"]').click();
+      await page
+        .locator('[data-week-date="2026-10-11"][aria-selected="true"]')
+        .waitFor();
       assert.equal(
         await page.getByRole('button', { name: /Add task for/ }).count(),
         0,
@@ -381,12 +418,18 @@ try {
       await page
         .getByRole('textbox', { name: 'Task name', exact: true })
         .fill('Sunday capture');
+      const created = waitForWorkspaceResult(
+        page,
+        (call) =>
+          call.operation === 'taskCreate' &&
+          call.body?.title === 'Sunday capture',
+      );
       await page
         .getByRole('button', { name: 'Create task', exact: true })
         .click();
       await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
+      await created;
     }
-    await page.waitForTimeout(200);
     assert(
       writes.some(
         (write) =>
@@ -459,27 +502,42 @@ try {
             .getByRole('checkbox', { name: 'Mark todo done' })
             .first()
             .click();
-        if (theme === 'light' && kind === 'plan') {
-          failNoteSave = true;
-          await dialog
-            .getByRole('button', { name: 'Save plan', exact: true })
-            .click();
-          await dialog
-            .getByRole('alert')
-            .getByText(/Test save failed/)
-            .waitFor();
-          assert(await dialog.isVisible());
-        }
         const footer = await dialog.locator('footer').boundingBox();
         assert(footer, 'Save footer must be measurable');
         assert(
           footer.y + footer.height <= 850,
           'Save footer must remain visible',
         );
+        const saveNote = () =>
+          waitForWorkspaceResult(
+            page,
+            (call) =>
+              call.operation === 'weekUpdate' &&
+              typeof call.body?.[kind] === 'string',
+          );
+        failNoteSave = theme === 'light' && kind === 'plan';
+        const saved = saveNote();
         await dialog
           .getByRole('button', { name: `Save ${kind}`, exact: true })
           .click();
         await dialog.waitFor({ state: 'hidden' });
+        const result = await saved;
+        assert.equal(
+          result.status,
+          theme === 'light' && kind === 'plan' ? 400 : 200,
+        );
+        if (result.status === 400) {
+          const failed = page
+            .locator('[data-sonner-toast]')
+            .filter({ hasText: 'Test save failed' });
+          await failed.waitFor({ state: 'attached' });
+          const retried = saveNote();
+          await page
+            .getByRole('button', { name: 'Couldn’t sync · Retry', exact: true })
+            .first()
+            .click();
+          assert.equal((await retried).status, 200);
+        }
         assert(
           weeklyNotes['2026-10-05'][kind].includes(
             kind === 'plan' ? '- [x]' : '# Looking back',
@@ -487,10 +545,13 @@ try {
         );
       }
     }
-    await page.reload({ waitUntil: 'networkidle' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByRole('heading', { name: 'Week 41', exact: true }).waitFor();
     assert.equal(await page.locator('.upcoming-day-list').count(), 1);
     await page.locator('[data-week-date="2026-10-05"]').click();
+    await page
+      .locator('[data-week-date="2026-10-05"][aria-selected="true"]')
+      .waitFor();
     assert.deepEqual(
       await page.locator('.upcoming-day-list .task-name').allTextContents(),
       savedOrder,
@@ -563,10 +624,10 @@ try {
             animations: 'disabled',
             path: 'outputs/week-browser/1280-day-rail-drop.png',
           });
-        const saved = page.waitForResponse(
-          (response) =>
-            response.request().method() === 'PATCH' &&
-            new URL(response.url()).pathname === `/api/tasks/${taskId}`,
+        const saved = waitForWorkspaceResult(
+          page,
+          (call) =>
+            call.operation === 'taskUpdate' && call.params.id === taskId,
         );
         await page.mouse.up();
         await saved;

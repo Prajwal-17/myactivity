@@ -1,7 +1,8 @@
 // Isolated UI fixtures for task-focus keyboard traversal on both layouts.
+import { mockWorkspace } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
-const base = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:4173';
+const base = process.env.BROWSER_BASE_URL || 'http://localhost:4173';
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE_PATH,
 });
@@ -26,7 +27,7 @@ try {
       createdAt: '2026-10-11T10:00:00Z',
       updatedAt: '2026-10-11T10:00:00Z',
     }));
-    await page.route('**/api/**', (route) => {
+    await mockWorkspace(page, (route) => {
       const path = new URL(route.request().url()).pathname;
       assert.equal(route.request().method(), 'GET');
       const json =

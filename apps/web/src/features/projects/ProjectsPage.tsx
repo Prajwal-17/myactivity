@@ -1,5 +1,4 @@
-'use client';
-import Link from 'next/link';
+import { Link } from 'react-router';
 import { useState } from 'react';
 import { useStore } from '@/src/store';
 import { Archive, Hash, Plus, ChevronRight } from '@/src/components/ui/icons';
@@ -35,7 +34,7 @@ export function ProjectsPage() {
           {active.map((project) => (
             <Link
               key={project.id}
-              href={workspaceHref(`project:${project.id}`)}
+              to={workspaceHref(`project:${project.id}`)}
               className="flex min-h-12 items-center gap-3 rounded-lg px-3 py-3 text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
             >
               <Hash

@@ -2,19 +2,20 @@ import { authClient } from '@/lib/auth-client';
 import { toast } from 'sonner';
 import { create } from 'zustand';
 import {
-  apiClient,
+  clearRequestAccount,
+  openRequestAccount,
   fetchSession,
   queryClient,
   request,
-  setRequestAccount,
   setUnauthorizedHandler,
 } from './lib/query';
 import { reorderVisibleTasks } from '@myactivity/shared/domain/task-order';
 import {
   LocalWorkspace,
+  UnreadableWorkspaceError,
   type SyncFailure,
 } from '@myactivity/shared/api/local-workspace';
-import { createSyncSchedule } from '@myactivity/shared/api/sync-schedule';
+import { connectWorkspace } from '@myactivity/shared/api/realtime-workspace';
 import {
   cachedAccount,
   rememberAccount,
@@ -23,6 +24,7 @@ import {
 } from './lib/local-cache';
 import {
   applyWorkspaceChange,
+  normalizeOrder,
   workspaceChange,
 } from '@myactivity/shared/domain/workspace-sync';
 import type {
@@ -45,11 +47,12 @@ type Store = Workspace & {
   user: User | null;
   mode: 'loading' | 'auth' | 'account' | 'error';
   bootError: string | null;
+  canRecoverWorkspace: boolean;
   syncError: string | null;
   pendingCount: number;
   online: boolean;
   failures: SyncFailure[];
-  boot: () => Promise<void>;
+  boot: (recover?: boolean) => Promise<void>;
   refresh: () => Promise<void>;
   logout: () => Promise<void>;
   commit: (next: Workspace, movedId?: string) => Promise<boolean>;
@@ -65,19 +68,22 @@ type Store = Workspace & {
   removeProject: (id: string) => Promise<boolean>;
 };
 let local: LocalWorkspace | null = null;
-let schedule: ReturnType<typeof createSyncSchedule> | null = null;
+let realtimeWorkspace: ReturnType<typeof connectWorkspace> | null = null;
+let workspaceChannel: BroadcastChannel | null = null;
 let booting: Promise<void> | null = null;
 let epoch = 0;
 function stop() {
-  schedule?.stop();
-  schedule = null;
+  realtimeWorkspace?.stop();
+  realtimeWorkspace = null;
+  workspaceChannel?.close();
+  workspaceChannel = null;
   local?.dispose();
   local = null;
+  clearRequestAccount();
 }
 function expire() {
   epoch++;
   stop();
-  setRequestAccount(null);
   rememberAccount(null);
   queryClient.clear();
   useStore.setState({
@@ -95,14 +101,13 @@ function expire() {
   });
 }
 setUnauthorizedHandler(expire);
-async function openWorkspace(user: User) {
+async function openWorkspace(user: User, recover = false) {
   stop();
-  setRequestAccount(user.id);
-  const cache = new LocalWorkspace(
-    user,
-    workspaceStorage(user.id),
-    apiClient,
-    () => crypto.randomUUID(),
+  useStore.setState({ canRecoverWorkspace: false });
+  const { api, channel } = openRequestAccount(user.id);
+  const storage = workspaceStorage(user.id);
+  const cache = new LocalWorkspace(user, storage, api, () =>
+    crypto.randomUUID(),
   );
   local = cache;
   const shown = new Set<string>();
@@ -140,18 +145,40 @@ async function openWorkspace(user: User) {
         });
       }
   });
-  await cache.restore();
+  if (recover) {
+    await storage.lock(async () => {
+      if (local !== cache) return;
+      const snapshot = await storage.get();
+      try {
+        await cache.restore();
+      } catch (error) {
+        if (!(error instanceof UnreadableWorkspaceError)) throw error;
+        if (local === cache) await storage.archive(snapshot);
+      }
+    });
+    await cache.restore();
+  } else await cache.restore();
   if (local !== cache) return;
-  schedule = createSyncSchedule(async () => {
-    await cache.sync();
-  });
-  cache.onChange = () => schedule?.request();
-  schedule.setState(document.visibilityState !== 'hidden', navigator.onLine);
+  const realtime = connectWorkspace(cache, channel, () => api.session());
+  realtimeWorkspace = realtime;
+  if ('BroadcastChannel' in window) {
+    const tabs = new BroadcastChannel('myactivity.workspace:' + user.id);
+    workspaceChannel = tabs;
+    tabs.onmessage = () => realtime.request();
+    cache.onChange = () => {
+      tabs.postMessage(null);
+      realtime.request();
+    };
+  }
+  realtime.setState(document.visibilityState !== 'hidden', navigator.onLine);
 }
 export function startWorkspaceEvents() {
   const update = () => {
     useStore.setState({ online: navigator.onLine });
-    schedule?.setState(document.visibilityState !== 'hidden', navigator.onLine);
+    realtimeWorkspace?.setState(
+      document.visibilityState !== 'hidden',
+      navigator.onLine,
+    );
   };
   const storage = (event: StorageEvent) => {
     if (event.key === accountStorageKey) {
@@ -205,20 +232,32 @@ export const useStore = create<Store>((set, get) => ({
   user: null,
   mode: 'loading',
   bootError: null,
+  canRecoverWorkspace: false,
   syncError: null,
   pendingCount: 0,
   failures: [],
   online: true,
-  boot: () => {
+  boot: (recover = false) => {
     if (booting) return booting;
+    const recoveryAccount = get().canRecoverWorkspace ? get().user?.id : null;
     const current = ++epoch;
     booting = (async () => {
+      let verified = false;
       try {
         const cached = cachedAccount();
-        if (cached) await openWorkspace(cached);
+        let unreadableCache = false;
+        if (cached && !recover) {
+          try {
+            await openWorkspace(cached);
+          } catch (error) {
+            if (!(error instanceof UnreadableWorkspaceError)) throw error;
+            unreadableCache = true;
+          }
+        }
         const { user } = await fetchSession();
         if (current !== epoch) return;
-        if (local?.user.id !== user.id) {
+        verified = true;
+        if (unreadableCache || recover || local?.user.id !== user.id) {
           queryClient.clear();
           set({
             ...empty,
@@ -227,7 +266,7 @@ export const useStore = create<Store>((set, get) => ({
             user,
             mode: 'loading',
           });
-          await openWorkspace(user);
+          await openWorkspace(user, recover && recoveryAccount === user.id);
         }
         rememberAccount(user);
       } catch (error) {
@@ -240,6 +279,8 @@ export const useStore = create<Store>((set, get) => ({
         else
           set({
             mode: local?.state.ready ? 'account' : 'error',
+            canRecoverWorkspace:
+              verified && error instanceof UnreadableWorkspaceError,
             bootError:
               error instanceof Error
                 ? error.message
@@ -271,7 +312,11 @@ export const useStore = create<Store>((set, get) => ({
   commit: async (next, movedId) => {
     if (!local) return false;
     try {
-      const change = workspaceChange(get(), next);
+      const before = get();
+      const change = workspaceChange(
+        before,
+        normalizeOrder(before, next, movedId),
+      );
       return await local.commit(
         (current) => applyWorkspaceChange(current, change),
         movedId,

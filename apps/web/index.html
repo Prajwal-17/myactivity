@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#141414" />
+    <meta
+      name="description"
+      content="A focused place for your tasks and projects."
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MyActivity" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml" />
+    <link
+      rel="icon"
+      href="/favicon.ico?v=3"
+      type="image/x-icon"
+      sizes="16x16 32x32 48x48"
+    />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3" />
+    <title>MyActivity</title>
+    <script>
+      (() => {
+        let theme = 'dark';
+        try {
+          const saved =
+            localStorage.getItem('myactivity-theme') ??
+            localStorage.getItem('todo-theme');
+          if (saved === 'light' || saved === 'dark') theme = saved;
+        } catch {}
+        const dark = theme === 'dark';
+        document.documentElement.classList.toggle('dark', dark);
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

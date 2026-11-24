@@ -1,7 +1,5 @@
-'use client';
-
 import { dayKey } from '@myactivity/shared/domain/dates';
-import { usePathname, useSearchParams } from 'next/navigation';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { workspaceDate } from './routes';
 import {
   createContext,
@@ -15,8 +13,8 @@ import {
 type Layout = 'list' | 'board';
 
 function useSessionState() {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const { pathname } = useLocation();
+  const [searchParams] = useSearchParams();
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [savedLayout, saveLayout] = useState<Layout>('list');
   const [savedDate, saveDate] = useState(dayKey);
@@ -38,14 +36,16 @@ function useSessionState() {
     saveUpcomingLayout(upcomingLayout);
   if (isTaskPage && layout !== savedLayout) saveLayout(layout);
 
-  // App Router observes native history changes. UI-only selections stay instant,
-  // preserve scroll/focus, and do not fetch another server component payload.
-  const updateUrl = useCallback((key: string, value: string) => {
-    const url = new URL(window.location.href);
-    url.searchParams.set(key, value);
-    if (url.href !== window.location.href)
-      window.history.pushState(null, '', url.pathname + url.search + url.hash);
-  }, []);
+  const navigateTo = useNavigate();
+  const updateUrl = useCallback(
+    (key: string, value: string) => {
+      const url = new URL(window.location.href);
+      url.searchParams.set(key, value);
+      if (url.href !== window.location.href)
+        void navigateTo(url.pathname + url.search + url.hash);
+    },
+    [navigateTo],
+  );
   const setSelectedDate = useCallback(
     (date: string) => {
       saveDate(date);

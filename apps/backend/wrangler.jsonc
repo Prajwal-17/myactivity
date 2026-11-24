@@ -1,0 +1,59 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The original Worker was renamed in place, preserving its deployment history.
+  "name": "myactivity",
+  "routes": [{ "pattern": "myactivity.prajwal.sh", "custom_domain": true }],
+  "main": "src/index.ts",
+  "minify": true,
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [{ "name": "WORKSPACES", "class_name": "WorkspaceObject" }],
+  },
+  "migrations": [
+    { "tag": "workspace-v1", "new_sqlite_classes": ["WorkspaceObject"] },
+  ],
+  "define": { "__LOCAL_DEV__": "false", "__DEV_CLIENT_ORIGINS__": "[]" },
+  "secrets": {
+    "required": [
+      "BETTER_AUTH_SECRET",
+      "GOOGLE_CLIENT_ID",
+      "GOOGLE_CLIENT_SECRET",
+    ],
+  },
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*", "/health"],
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      // Existing database and bucket retain their resource names and data.
+      "database_name": "todo",
+      "database_id": "8d5ca889-b575-498c-aa1a-0e3a9475d0ee",
+      "migrations_dir": "drizzle",
+      "remote": false,
+    },
+  ],
+  "r2_buckets": [
+    {
+      "binding": "FILES",
+      "bucket_name": "todo-images",
+      "remote": false,
+    },
+  ],
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true },
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true,
+    },
+  },
+  "vars": {
+    "BETTER_AUTH_URL": "https://myactivity.prajwal.sh",
+    "OWNER_EMAILS": "prajwalreddy.dev@gmail.com",
+  },
+}

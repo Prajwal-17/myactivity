@@ -29,7 +29,10 @@ function openDatabase() {
     };
   }));
 }
-export function workspaceStorage(userId: string): LocalStorage {
+export function workspaceStorage(userId: string): LocalStorage & {
+  archive: (snapshot: string | null) => Promise<void>;
+  lock: NonNullable<LocalStorage['lock']>;
+} {
   const key = `workspace:${userId}`;
   async function access(mode: IDBTransactionMode, value?: string) {
     const db = await openDatabase();
@@ -50,19 +53,30 @@ export function workspaceStorage(userId: string): LocalStorage {
     set: async (value) => {
       await access('readwrite', value);
     },
+    archive: async (snapshot: string | null) => {
+      const db = await openDatabase();
+      await new Promise<void>((resolve, reject) => {
+        const transaction = db.transaction('workspaces', 'readwrite');
+        const store = transaction.objectStore('workspaces');
+        const request = store.get(key);
+        request.onsuccess = () => {
+          if (snapshot === null || request.result !== snapshot) return;
+          store.add(snapshot, key + ':backup:' + crypto.randomUUID());
+          store.delete(key);
+        };
+        transaction.oncomplete = () => resolve();
+        transaction.onabort = () =>
+          reject(
+            transaction.error ?? new Error('Workspace backup was interrupted.'),
+          );
+      });
+    },
     lock: async (action) =>
       navigator.locks
         ? navigator.locks.request(key + ':write', action)
         : action(),
     lead: async (action) => {
-      if (navigator.locks)
-        await navigator.locks.request(
-          key + ':sync',
-          { ifAvailable: true },
-          async (lock) => {
-            if (lock) await action();
-          },
-        );
+      if (navigator.locks) await navigator.locks.request(key + ':sync', action);
       else await action();
     },
   };

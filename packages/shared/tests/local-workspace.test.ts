@@ -1,7 +1,6 @@
 import { afterEach, expect, test, vi } from 'vitest';
 import { ApiError, type ApiClient } from '../src/api/index';
 import { LocalWorkspace, type LocalStorage } from '../src/api/local-workspace';
-import { createSyncSchedule } from '../src/api/sync-schedule';
 import type { Project, Task } from '../src/domain/index';
 const owner = { id: 'owner', email: 'owner@example.test' };
 const project: Project = {
@@ -193,8 +192,8 @@ test('storage failures do not claim a successful local save or send the edit', a
   expect(api.request).not.toHaveBeenCalled();
 });
 
-test('corrupt or different-account snapshots are kept and never replayed', async () => {
-  const { create, raw } = setup();
+test('outbox corruption and different-account snapshots are kept and never replayed', async () => {
+  const { create, raw, storage, read, api } = setup();
   const local = create();
   await local.sync();
   const before = raw();
@@ -202,6 +201,49 @@ test('corrupt or different-account snapshots are kept and never replayed', async
     create({ id: 'another', email: 'another@example.test' }).restore(),
   ).rejects.toThrow('saved workspace');
   expect(raw()).toBe(before);
+  await storage.set(
+    JSON.stringify({ ...read(), queue: [{ kind: 'unknown' }] }),
+  );
+  const damaged = raw();
+  await expect(create().restore()).rejects.toThrow('saved workspace');
+  await create().sync();
+  expect(raw()).toBe(damaged);
+  expect(api.request).not.toHaveBeenCalled();
+});
+
+test('an unreadable remote cache refreshes without dropping pending edits or retries', async () => {
+  const { create, api, storage, raw, read } = setup();
+  const local = create();
+  await local.sync();
+  await local.commit(() => ({ projects: [project], tasks: [] }));
+  api.request.mockRejectedValueOnce(new ApiError(403, 'Rejected'));
+  await local.sync();
+  const failure = local.state.failures[0];
+  await local.saveWeek('2026-10-12', { plan: 'Unsynced plan' });
+  await storage.set(
+    JSON.stringify({ ...read(), confirmed: { tasks: [null] } }),
+  );
+  const damaged = raw();
+
+  const restored = create();
+  await restored.restore();
+  expect(raw()).toBe(damaged);
+  expect(restored.state.ready).toBe(false);
+  expect(restored.state.pending).toBe(1);
+  expect(restored.state.failures).toEqual([failure]);
+  expect(restored.state.weeks['2026-10-12'].plan).toBe('Unsynced plan');
+
+  api.resources.mockResolvedValueOnce({
+    projects: [{ ...project, id: 'remote' }],
+    tasks: [],
+    hasAttachments: {},
+  });
+  await restored.sync();
+  expect(restored.state.ready).toBe(true);
+  expect(restored.state.projects[0].id).toBe('remote');
+  expect(restored.state.pending).toBe(0);
+  expect(restored.state.failures).toEqual([failure]);
+  await expect(create().restore()).resolves.toBeUndefined();
 });
 
 test('idempotent delete retry accepts an already removed server row', async () => {
@@ -237,32 +279,6 @@ test('weekly note refresh preserves an unsynced field and merges the other remot
     plan: 'Local plan',
     review: 'Remote review',
   });
-});
-
-test('sync schedule pauses in the background/offline and coalesces focus events', async () => {
-  vi.useFakeTimers();
-  const sync = vi.fn().mockResolvedValue(undefined);
-  const schedule = createSyncSchedule(sync);
-  schedule.setState(true, true);
-  await vi.advanceTimersByTimeAsync(1);
-  expect(sync).toHaveBeenCalledTimes(1);
-  schedule.setState(true, true);
-  schedule.setState(true, true);
-  await vi.advanceTimersByTimeAsync(60_000);
-  expect(sync).toHaveBeenCalledTimes(2);
-  schedule.setState(false, true);
-  await vi.advanceTimersByTimeAsync(600_000);
-  expect(sync).toHaveBeenCalledTimes(2);
-  schedule.setState(true, false);
-  schedule.request();
-  await vi.advanceTimersByTimeAsync(60_000);
-  expect(sync).toHaveBeenCalledTimes(2);
-  schedule.setState(true, true);
-  await vi.advanceTimersByTimeAsync(1);
-  expect(sync).toHaveBeenCalledTimes(3);
-  schedule.stop();
-  await vi.advanceTimersByTimeAsync(600_000);
-  expect(sync).toHaveBeenCalledTimes(3);
 });
 
 test('a partially saved parent retries its last child once while keeping the complete local tree', async () => {
@@ -334,18 +350,4 @@ test('server-only metadata is stripped when a saved snapshot is restored', async
   expect(restored.state.tasks[0].title).toBe('Server task');
   expect(restored.state.projects[0].id).toBe(project.id);
   expect(restored.state.ready).toBe(true);
-});
-
-test('a short network interruption flushes immediately on reconnect instead of waiting for the poll interval', async () => {
-  vi.useFakeTimers();
-  const sync = vi.fn().mockResolvedValue(undefined);
-  const schedule = createSyncSchedule(sync);
-  schedule.setState(true, true);
-  await vi.advanceTimersByTimeAsync(1);
-  schedule.setState(true, false);
-  await vi.advanceTimersByTimeAsync(1000);
-  schedule.setState(true, true);
-  await vi.advanceTimersByTimeAsync(1);
-  expect(sync).toHaveBeenCalledTimes(2);
-  schedule.stop();
 });

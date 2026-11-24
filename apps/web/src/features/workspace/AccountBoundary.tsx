@@ -1,6 +1,5 @@
-'use client';
 import { useEffect, type ReactNode } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useStore } from '@/src/store';
 import { AppLoading } from '@/src/components/AppLoading';
 import { SessionLoading } from '@/src/components/SessionLoading';
@@ -12,10 +11,11 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
   const mode = useStore((state) => state.mode);
   const user = useStore((state) => state.user);
   const bootError = useStore((state) => state.bootError);
+  const canRecoverWorkspace = useStore((state) => state.canRecoverWorkspace);
   const boot = useStore((state) => state.boot);
-  const pathname = usePathname() ?? '/';
-  const searchParams = useSearchParams();
-  const router = useRouter();
+  const { pathname } = useLocation();
+  const [searchParams] = useSearchParams();
+  const navigateTo = useNavigate();
   const search = searchParams.toString();
   const destination = signInDestination(searchParams.get('next'));
   const redirectTo =
@@ -28,8 +28,8 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
         : null;
 
   useEffect(() => {
-    if (redirectTo) router.replace(redirectTo);
-  }, [redirectTo, router]);
+    if (redirectTo) void navigateTo(redirectTo, { replace: true });
+  }, [redirectTo, navigateTo]);
 
   if ((mode === 'loading' && !user) || (mode === 'auth' && redirectTo))
     return <SessionLoading />;
@@ -51,7 +51,20 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
           Couldn’t load your workspace
         </h1>
         <p className="mb-4">{bootError}</p>
-        <Button onClick={() => void boot()}>Try again</Button>
+        {canRecoverWorkspace && (
+          <p className="mb-4">
+            You can reload from the server and keep a backup of this browser’s
+            saved copy. Changes in the backup won’t sync automatically.
+          </p>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => void boot()}>Try again</Button>
+          {canRecoverWorkspace && (
+            <Button variant="outline" onClick={() => void boot(true)}>
+              Back up and reopen
+            </Button>
+          )}
+        </div>
       </main>
     );
   return children;

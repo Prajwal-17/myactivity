@@ -1,4 +1,5 @@
 // All API responses and image bytes are fixtures. No real files are read or changed.
+import { mockWorkspace } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, type Page, type Locator } from 'playwright';
@@ -6,7 +7,7 @@ import { chromium, type Page, type Locator } from 'playwright';
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE_PATH,
 });
-const baseURL = process.env.BROWSER_BASE_URL || 'http://localhost:3000';
+const baseURL = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 const stamp = '2026-10-10T10:00:00Z';
 const attachment = {
   id: 'diagram',
@@ -51,7 +52,7 @@ try {
     let outcome: 'error' | 'success' | 'empty' = 'error';
     let calls = 0;
     let release: (() => void) | undefined;
-    await page.route('**/api/**', async (route) => {
+    await mockWorkspace(page, async (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path === '/api/me')
         return route.fulfill({

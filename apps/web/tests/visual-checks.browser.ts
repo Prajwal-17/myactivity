@@ -98,6 +98,7 @@ export async function chooseAppearance(
 export async function checkAppearance(
   page: Page,
   screenshot: (name: string) => Promise<unknown>,
+  installMock: (page: Page) => Promise<void>,
 ): Promise<void> {
   const isDark = (): Promise<boolean> =>
     page.evaluate(() => document.documentElement.classList.contains('dark'));
@@ -142,19 +143,19 @@ export async function checkAppearance(
   assert.equal(await page.getByText('Use device setting').count(), 0);
   const otherTab = await page.context().newPage();
   try {
-    await otherTab.route('**/api/**', (route) =>
-      route.fulfill({ status: 401, json: { error: 'Unauthorized' } }),
-    );
-    await otherTab.goto(page.url(), { waitUntil: 'networkidle' });
+    await installMock(otherTab);
+    await otherTab.goto(new URL('/account', page.url()).toString(), {
+      waitUntil: 'domcontentloaded',
+    });
     await otherTab
       .getByRole('button', { name: 'Switch to light theme', exact: true })
       .click();
     await page.waitForFunction(
       () => !document.documentElement.classList.contains('dark'),
     );
-    await otherTab.reload({ waitUntil: 'networkidle' });
+    await otherTab.reload({ waitUntil: 'domcontentloaded' });
     await otherTab
-      .getByRole('button', { name: 'Continue with Google', exact: true })
+      .getByRole('button', { name: 'Switch to dark theme', exact: true })
       .waitFor();
     assert.equal(
       await otherTab.evaluate(() =>

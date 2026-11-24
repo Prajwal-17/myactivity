@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
-const base = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
+const base = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 assert(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE_PATH,

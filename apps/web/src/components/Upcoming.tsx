@@ -10,7 +10,7 @@ import type { HierarchyTarget } from '@myactivity/shared/domain/task-hierarchy';
 import type { Project, Task } from '@myactivity/shared/domain';
 import { motion, useReducedMotion, type PanInfo } from 'motion/react';
 import type { RefObject } from 'react';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { WeekDayTab } from '@/src/features/week/WeekDayTab';
 
 export function Upcoming({
@@ -48,6 +48,7 @@ export function Upcoming({
   const dayPanelId = `week-day-panel-${id}`;
   const boardRef = useRef<HTMLDivElement>(null);
   const dayButtons = useRef<Array<HTMLButtonElement | null>>([]);
+  const keyboardDate = useRef<string | null>(null);
   const reduceMotion = useReducedMotion();
   const [weekDirection, setWeekDirection] = useState<-1 | 0 | 1>(0);
   const firstDay = weekStart(selected);
@@ -95,7 +96,14 @@ export function Upcoming({
       (board.clientWidth - column.offsetWidth) / 2;
     board.scrollLeft = Math.max(0, offset);
   }, [layout, scrollPositions, selected]);
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (keyboardDate.current !== selected) return;
+    keyboardDate.current = null;
+    dayButtons.current
+      .find((button) => button?.dataset.weekDate === selected)
+      ?.focus();
+  }, [selected]);
+  useLayoutEffect(() => {
     const save = () => {
       scrollPositions.current[layout] = {
         top: window.scrollY,
@@ -215,11 +223,8 @@ export function Upcoming({
                     event.preventDefault();
                     const next = shiftDay(date, offset);
                     setWeekDirection(0);
+                    keyboardDate.current = next;
                     onSelect(next);
-                    const nextIndex = (dateObject(next).getDay() + 6) % 7;
-                    requestAnimationFrame(() =>
-                      dayButtons.current[nextIndex]?.focus(),
-                    );
                   }}
                 >
                   <span className="text-[9px] font-[650] uppercase leading-[14px] tracking-[0.09em] min-[761px]:text-[11px] min-[761px]:font-medium min-[761px]:tracking-[0.025em]">

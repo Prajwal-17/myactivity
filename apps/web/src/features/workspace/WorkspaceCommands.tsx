@@ -1,5 +1,3 @@
-'use client';
-
 import {
   createContext,
   useContext,
@@ -8,7 +6,7 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-import { usePathname, useRouter } from 'next/navigation';
+import { useLocation, useNavigate } from 'react-router';
 import {
   Dialog,
   DialogContent,
@@ -54,8 +52,8 @@ export function useWorkspaceCommands() {
 export function WorkspaceCommands({ children }: { children: ReactNode }) {
   const mode = useStore((state) => state.mode);
   const projects = useStore((state) => state.projects);
-  const router = useRouter();
-  const pathname = usePathname();
+  const navigateTo = useNavigate();
+  const { pathname } = useLocation();
   const {
     selectedDate,
     upcomingLayout,
@@ -138,7 +136,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
     setOpen(false);
   }
   function goWeek(date: string) {
-    router.push(workspaceUrl('upcoming', date, upcomingLayout));
+    void navigateTo(workspaceUrl('upcoming', date, upcomingLayout));
   }
   const today = dayKey();
   const weeks = commandWeeks(query, today);
@@ -155,7 +153,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       icon: Inbox,
       keys: [],
       keywords: ['inbox', 'unscheduled', 'go'],
-      action: () => router.push(workspaceUrl('inbox', selectedDate, layout)),
+      action: () => navigateTo(workspaceUrl('inbox', selectedDate, layout)),
     },
     {
       label: 'This week',
@@ -169,7 +167,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       icon: Notebook,
       keys: [],
       keywords: ['thoughts', 'journal', 'write', 'notes'],
-      action: () => router.push('/writing'),
+      action: () => navigateTo('/writing'),
     },
     {
       label: 'Keyboard shortcuts',
@@ -183,7 +181,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       icon: FolderKanban,
       keys: [],
       keywords: ['projects', 'directory'],
-      action: () => router.push('/projects'),
+      action: () => navigateTo('/projects'),
     },
     {
       label: 'Toggle sidebar',
@@ -278,7 +276,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                         keywords={[project.name, 'project']}
                         onSelect={() =>
                           run(() =>
-                            router.push(
+                            navigateTo(
                               workspaceUrl(
                                 `project:${project.id}`,
                                 selectedDate,

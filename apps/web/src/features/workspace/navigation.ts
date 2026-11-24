@@ -1,25 +1,25 @@
-'use client';
 import type { View } from '@myactivity/shared/domain';
-import { usePathname, useRouter } from 'next/navigation';
+import { useLocation, useNavigate } from 'react-router';
 import { useCallback } from 'react';
 
 import { workspaceUrl, workspaceView } from './routes';
 import { useWorkspaceSession } from './WorkspaceSession';
 
 export function useWorkspaceNavigation() {
-  const pathname = usePathname();
-  const router = useRouter();
+  const { pathname } = useLocation();
+  const navigateTo = useNavigate();
   const { selectedDate, layout, upcomingLayout } = useWorkspaceSession();
   const navigate = useCallback(
-    (view: View) =>
-      router.push(
+    (view: View) => {
+      void navigateTo(
         workspaceUrl(
           view,
           selectedDate,
           view === 'upcoming' ? upcomingLayout : layout,
         ),
-      ),
-    [router, selectedDate, upcomingLayout, layout],
+      );
+    },
+    [navigateTo, selectedDate, upcomingLayout, layout],
   );
-  return { view: workspaceView(pathname ?? '/week'), navigate };
+  return { view: workspaceView(pathname), navigate };
 }

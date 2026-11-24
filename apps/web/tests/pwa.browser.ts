@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 
-const base = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
+const base = process.env.BROWSER_BASE_URL || 'http://localhost:3000';
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE_PATH,
 });
@@ -54,7 +54,7 @@ try {
       'link[rel="apple-touch-icon"]',
     )!.href;
     await apple.decode();
-    const cache = await caches.open('myactivity-shell-v2');
+    const cache = await caches.open('myactivity-shell-v3');
     return {
       name: manifest.name,
       shortName: manifest.short_name,
@@ -103,11 +103,11 @@ try {
   await page.waitForURL((url) => url.pathname === '/sign-in');
   await page.waitForFunction(async () =>
     Boolean(
-      await (await caches.open('myactivity-shell-v2')).match('/projects'),
+      await (await caches.open('myactivity-shell-v3')).match('/projects'),
     ),
   );
   await page.evaluate(async () => {
-    const cache = await caches.open('myactivity-shell-v2');
+    const cache = await caches.open('myactivity-shell-v3');
     // Give each cached route a distinct shell to prove the worker uses the URL.
     await cache.put(
       '/projects',
