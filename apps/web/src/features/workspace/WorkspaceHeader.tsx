@@ -269,7 +269,7 @@ export function WorkspaceHeader({
               </Button>
             </Dropdown.DropdownMenuTrigger>
             <Dropdown.DropdownMenuContent
-              className="w-52 rounded-xl border-border p-1.5 [&_[role^=menuitem]]:min-h-9 [&_[role^=menuitem]]:rounded-md [&_[role^=menuitem]]:text-[13px] max-[760px]:[&_[role^=menuitem]]:min-h-11"
+              className="w-52"
               aria-label="Page options"
               align="end"
               sideOffset={7}
@@ -280,9 +280,7 @@ export function WorkspaceHeader({
                 optionsButton.current?.focus({ preventScroll: true });
               }}
             >
-              <Dropdown.DropdownMenuLabel className="px-2.5 pb-1.5 pt-2 text-[11px] font-medium text-muted-foreground">
-                Layout
-              </Dropdown.DropdownMenuLabel>
+              <Dropdown.DropdownMenuLabel>Layout</Dropdown.DropdownMenuLabel>
               <Dropdown.DropdownMenuRadioGroup
                 value={pageLayout}
                 onValueChange={(nextLayout) => {
@@ -321,7 +319,7 @@ export function WorkspaceHeader({
                   );
                 })}
               </Dropdown.DropdownMenuRadioGroup>
-              <Dropdown.DropdownMenuSeparator className="mx-1 my-1.5" />
+              <Dropdown.DropdownMenuSeparator />
               <Dropdown.DropdownMenuCheckboxItem
                 className="gap-2.5 pl-2.5 pr-8 [&>span:first-child]:left-auto [&>span:first-child]:right-2.5"
                 checked={hideCompleted}

@@ -223,13 +223,15 @@ export function AppDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={!dialogHeaderAction}
-        className={`w-[calc(100%-2rem)] max-w-[450px] gap-[20px] ${mobileFullscreen ? 'max-[760px]:inset-0 max-[760px]:h-dvh max-[760px]:w-screen max-[760px]:max-h-none max-[760px]:max-w-none max-[760px]:translate-x-0 max-[760px]:translate-y-0 max-[760px]:flex max-[760px]:min-h-0 max-[760px]:flex-col max-[760px]:overflow-hidden max-[760px]:rounded-none max-[760px]:border-0 max-[760px]:shadow-none' : 'max-[760px]:max-h-[85dvh] max-[760px]:overflow-y-auto'} ${className}`}
+        className={`w-[calc(100%-2rem)] max-w-[450px] sm:max-w-[450px] ${mobileFullscreen ? 'max-[760px]:inset-0 max-[760px]:h-dvh max-[760px]:w-screen max-[760px]:max-h-none max-[760px]:max-w-none max-[760px]:translate-x-0 max-[760px]:translate-y-0 max-[760px]:flex max-[760px]:min-h-0 max-[760px]:flex-col max-[760px]:overflow-hidden max-[760px]:rounded-none max-[760px]:border-0 max-[760px]:shadow-none' : 'max-[760px]:max-h-[85dvh] max-[760px]:overflow-y-auto'} ${className}`}
         {...(!description ? { 'aria-describedby': undefined } : {})}
         onOpenAutoFocus={onOpenAutoFocus}
       >
         <DialogHeader
           className={
-            compactHeader ? '' : '-mx-6 -mt-6 border-b border-border px-6 py-5'
+            compactHeader
+              ? ''
+              : '-mx-(--ui-dialog-inset) -mt-(--ui-dialog-inset) border-b border-(--ui-edge) px-(--ui-dialog-inset) py-3'
           }
         >
           {dialogHeaderAction ? (

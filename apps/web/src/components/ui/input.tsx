@@ -1,5 +1,6 @@
 import { cn } from '@/src/lib/utils';
 import * as React from 'react';
+import { fieldSurface } from './styles';
 
 function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
   return (
@@ -7,9 +8,8 @@ function Input({ className, type, ...props }: React.ComponentProps<'input'>) {
       type={type}
       data-slot="input"
       className={cn(
-        'h-10 w-full min-w-0 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs transition-[background-color,border-color,color,box-shadow] duration-feedback outline-none selection:bg-primary selection:text-primary-foreground file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-foreground placeholder:text-muted-foreground placeholder:opacity-100 disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50 max-[760px]:text-base dark:bg-background',
-        'focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50',
-        'aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:ring-destructive/40',
+        'h-10 w-full min-w-0 py-1 text-sm caret-(--ui-selected-ink) transition-[background-color,border-color,color,box-shadow] duration-feedback selection:bg-(--ui-selected) selection:text-(--ui-selected-ink) file:inline-flex file:h-7 file:border-0 file:bg-transparent file:text-sm file:font-medium file:text-current placeholder:opacity-100 disabled:cursor-not-allowed disabled:opacity-50 max-[760px]:text-base',
+        fieldSurface,
         className,
       )}
       {...props}

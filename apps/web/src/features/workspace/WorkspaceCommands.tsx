@@ -32,7 +32,9 @@ import {
   SquareCheck,
 } from '@/src/components/ui/icons';
 import { Kbd } from '@/src/components/ui/kbd';
+import { iconTone } from '@/src/components/ui/styles';
 import { TaskEditor } from '@/src/components/TaskEditor';
+import { cn } from '@/src/lib/utils';
 import { projectText } from '@/src/lib/project-colors';
 import { dayKey, weekNumber } from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
@@ -143,6 +145,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
     {
       label: 'Add task',
       icon: Plus,
+      iconClass: iconTone.action,
       keys: ['Alt', 'N'],
       keywords: ['new', 'create', 'task', 'shortcut', 'alt n'],
       action: () => setCreating(true),
@@ -150,6 +153,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
     {
       label: 'Someday',
       icon: Inbox,
+      iconClass: iconTone.info,
       keys: [],
       keywords: ['inbox', 'unscheduled', 'go'],
       action: () => navigateTo(workspaceUrl('inbox', selectedDate, layout)),
@@ -157,6 +161,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
     {
       label: 'This week',
       icon: CalendarDays,
+      iconClass: iconTone.action,
       keys: [],
       keywords: ['today', 'current', `week ${weekNumber(today)}`],
       action: () => goWeek(today),
@@ -171,6 +176,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
     {
       label: 'All projects',
       icon: FolderKanban,
+      iconClass: iconTone.project,
       keys: [],
       keywords: ['projects', 'directory'],
       action: () => navigateTo('/projects'),
@@ -185,6 +191,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
     {
       label: hideCompleted ? 'Show completed tasks' : 'Hide completed tasks',
       icon: SquareCheck,
+      iconClass: iconTone.success,
       keys: ['H'],
       keywords: ['completed', 'shortcut', 'h'],
       action: () => setHideCompleted(!hideCompleted),
@@ -237,25 +244,37 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
               <CommandGroup heading="Quick actions">
                 {commands
                   .filter((_, index) => query.trim() || index < 4)
-                  .map(({ label, icon: Icon, keys, keywords, action }) => (
-                    <CommandItem
-                      key={label}
-                      value={label}
-                      keywords={[label, ...keywords]}
-                      onSelect={() => run(action)}
-                      className="group min-h-11"
-                    >
-                      <span className="grid size-7 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground group-data-[selected=true]:bg-primary-soft group-data-[selected=true]:text-primary-text">
-                        <Icon aria-hidden="true" />
-                      </span>
-                      <span className="min-w-0 flex-1 truncate">{label}</span>
-                      <span className="flex shrink-0 gap-1">
-                        {keys.map((key) => (
-                          <Kbd key={key}>{key}</Kbd>
-                        ))}
-                      </span>
-                    </CommandItem>
-                  ))}
+                  .map(
+                    ({
+                      label,
+                      icon: Icon,
+                      iconClass,
+                      keys,
+                      keywords,
+                      action,
+                    }) => (
+                      <CommandItem
+                        key={label}
+                        value={label}
+                        keywords={[label, ...keywords]}
+                        onSelect={() => run(action)}
+                        className="min-h-11"
+                      >
+                        <span className="grid size-7 shrink-0 place-items-center">
+                          <Icon
+                            className={cn('text-(--ui-muted)', iconClass)}
+                            aria-hidden="true"
+                          />
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">{label}</span>
+                        <span className="flex shrink-0 gap-1">
+                          {keys.map((key) => (
+                            <Kbd key={key}>{key}</Kbd>
+                          ))}
+                        </span>
+                      </CommandItem>
+                    ),
+                  )}
               </CommandGroup>
               {projects.some((project) => !project.archived) && (
                 <CommandGroup heading="Projects">
@@ -305,8 +324,11 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                       onSelect={() => run(() => goWeek(week.date))}
                       className="min-h-11"
                     >
-                      <span className="grid size-7 shrink-0 place-items-center text-muted-foreground">
-                        <CalendarDays aria-hidden="true" />
+                      <span className="grid size-7 shrink-0 place-items-center">
+                        <CalendarDays
+                          className={iconTone.action}
+                          aria-hidden="true"
+                        />
                       </span>
                       <span className="flex-1">{week.label}</span>
                       <span className="text-[11px] tabular-nums text-muted-foreground">

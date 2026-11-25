@@ -1,6 +1,7 @@
 import * as React from 'react';
 import { Tabs as TabsPrimitive } from 'radix-ui';
 import { cn } from '@/src/lib/utils';
+import { buttonFocus, controlFocus } from './styles';
 
 function Tabs({
   className,
@@ -22,7 +23,7 @@ function TabsList({
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        'inline-flex h-9 w-fit items-center justify-center rounded-md bg-secondary p-0.5 text-muted-foreground',
+        'inline-flex w-fit items-stretch rounded-xl bg-(--ui-hover) p-1 text-(--ui-muted) data-[orientation=vertical]:flex-col dark:bg-(--sidebar-accent) forced-colors:outline',
         className,
       )}
       {...props}
@@ -37,7 +38,8 @@ function TabsTrigger({
     <TabsPrimitive.Trigger
       data-slot="tabs-trigger"
       className={cn(
-        'inline-flex min-h-8 flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2.5 py-1 text-xs font-medium outline-none transition-colors focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 data-[state=active]:bg-background data-[state=active]:text-foreground [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0',
+        'inline-flex min-h-6 min-w-6 flex-auto items-center justify-center gap-1.5 rounded-lg px-2 leading-5 text-sm font-medium whitespace-nowrap transition-colors duration-feedback pointer-coarse:min-h-11 pointer-coarse:min-w-11 motion-reduce:transition-none disabled:pointer-events-none disabled:opacity-50 hover:enabled:text-(--ui-ink) active:enabled:bg-(--ui-pressed) data-[state=active]:bg-(--ui-field) data-[state=active]:text-(--ui-ink) data-[state=active]:shadow-2xs data-[state=active]:active:enabled:bg-(--ui-pressed) dark:data-[state=active]:bg-background dark:data-[state=active]:shadow-none forced-colors:data-[state=active]:outline forced-colors:focus-visible:outline-2 [&_svg]:pointer-events-none [&_svg]:size-3.5 [&_svg]:shrink-0',
+        buttonFocus,
         className,
       )}
       {...props}
@@ -51,7 +53,7 @@ function TabsContent({
   return (
     <TabsPrimitive.Content
       data-slot="tabs-content"
-      className={cn('flex-1 outline-none', className)}
+      className={cn('flex-1', controlFocus, className)}
       {...props}
     />
   );

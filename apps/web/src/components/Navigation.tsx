@@ -355,7 +355,7 @@ export function Navigation({
             side={compact ? 'right' : 'top'}
             align="start"
             sideOffset={8}
-            className="max-w-[280px]"
+            className="min-w-(--radix-dropdown-menu-trigger-width) max-w-[280px]"
           >
             <DropdownMenuLabel
               className="truncate text-[13px] font-medium"

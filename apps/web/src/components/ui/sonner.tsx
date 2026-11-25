@@ -7,6 +7,8 @@ import {
 } from '@/src/components/ui/icons';
 import { Toaster as Sonner, type ToasterProps } from 'sonner';
 import { useTheme } from '@/src/lib/theme';
+import { cn } from '@/src/lib/utils';
+import { iconTone } from './styles';
 
 const Toaster = ({ ...props }: ToasterProps) => {
   const { preference } = useTheme();
@@ -15,17 +17,19 @@ const Toaster = ({ ...props }: ToasterProps) => {
       theme={preference}
       className="toaster group font-sans max-[760px]:hidden"
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
+        success: <CircleCheckIcon className={cn('size-4', iconTone.success)} />,
+        info: <InfoIcon className={cn('size-4', iconTone.info)} />,
+        warning: (
+          <TriangleAlertIcon className={cn('size-4', iconTone.warning)} />
+        ),
+        error: <OctagonXIcon className={cn('size-4', iconTone.danger)} />,
         loading: <Loader2Icon className="size-4 animate-spin" />,
       }}
       style={
         {
-          '--normal-bg': 'var(--popover)',
-          '--normal-text': 'var(--popover-foreground)',
-          '--normal-border': 'var(--border)',
+          '--normal-bg': 'var(--ui-surface)',
+          '--normal-text': 'var(--ui-ink)',
+          '--normal-border': 'var(--ui-edge)',
           '--border-radius': 'var(--radius)',
           '--toast-close-button-start': 'unset',
           '--toast-close-button-end': '0',
