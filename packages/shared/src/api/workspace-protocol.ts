@@ -19,13 +19,6 @@ export const workspaceOperations = {
   projectGet: { method: 'GET', path: '/projects/:id' },
   projectUpdate: { method: 'PATCH', path: '/projects/:id' },
   projectDelete: { method: 'DELETE', path: '/projects/:id' },
-  weekGet: { method: 'GET', path: '/weeks/:id' },
-  weekUpdate: { method: 'PATCH', path: '/weeks/:id' },
-  writingList: { method: 'GET', path: '/writing' },
-  writingCreate: { method: 'POST', path: '/writing' },
-  writingGet: { method: 'GET', path: '/writing/:id' },
-  writingUpdate: { method: 'PATCH', path: '/writing/:id' },
-  writingDelete: { method: 'DELETE', path: '/writing/:id' },
   attachmentList: { method: 'GET', path: '/tasks/:id/attachments' },
   attachmentDelete: { method: 'DELETE', path: '/attachments/:id' },
 } as const satisfies Record<string, Route>;

@@ -250,3 +250,24 @@ test('the upgrade rejects anonymous, wrong-account, and cross-origin clients', a
     expect(code).toBe(status);
   }
 }, 15_000);
+
+test('retired workspace routes and commands are unavailable', async () => {
+  const account = await signIn('retired-routes@example.test');
+  const headers = { Origin: origin, Cookie: account.cookie };
+  for (const path of ['/api/writing', '/api/weeks/2026-11-30']) {
+    const response = await fetch(origin + path, { headers });
+    expect(response.status).toBe(404);
+  }
+  for (const command of [
+    { operation: 'writingList', params: {} },
+    { operation: 'weekGet', params: { id: '2026-11-30' } },
+  ]) {
+    const socket = connect(account.id, headers);
+    await asClient(socket).ready();
+    const closed = new Promise<number>((resolve) =>
+      socket.once('close', resolve),
+    );
+    socket.send(JSON.stringify({ type: 'call', requestId: '1', ...command }));
+    await expect(closed).resolves.toBe(1008);
+  }
+});

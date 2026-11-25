@@ -164,6 +164,7 @@ export const tasks = sqliteTable(
   ],
 );
 
+// Retain the retired feature tables so schema migrations preserve existing data.
 export const weeklyNotes = sqliteTable(
   'weekly_notes',
   {

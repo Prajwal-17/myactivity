@@ -47,15 +47,6 @@ interface EditorState {
   tasks: EditorTask[];
   attachments: EditorAttachment[];
   writes: Array<{ path: string; method: string }>;
-  weeklyNotes: Record<
-    string,
-    {
-      weekStart: string;
-      plan: string;
-      review: string;
-      updatedAt: string | null;
-    }
-  >;
   failNext: boolean;
   [key: string]: unknown;
 }
@@ -122,7 +113,6 @@ async function fixture(
     ],
     attachments: [],
     writes: [],
-    weeklyNotes: {},
     failNext: false,
   };
   await mockWorkspace(page, async (route) => {
@@ -139,20 +129,6 @@ async function fixture(
       });
     if (path === '/api/projects')
       return route.fulfill({ json: { projects: [] } });
-    if (path.startsWith('/api/weeks/')) {
-      const weekStart = path.split('/').at(-1) ?? '';
-      const note = state.weeklyNotes[weekStart] || {
-        weekStart,
-        plan: '',
-        review: '',
-        updatedAt: null,
-      };
-      if (method === 'PATCH') {
-        Object.assign(note, request.postDataJSON(), { updatedAt: stamp });
-        state.weeklyNotes[weekStart] = note;
-      }
-      return route.fulfill({ json: { weeklyNote: note } });
-    }
     if (path.endsWith('/download'))
       return route.fulfill({
         contentType: 'image/png',

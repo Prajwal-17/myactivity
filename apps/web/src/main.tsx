@@ -18,7 +18,6 @@ createRoot(document.getElementById('root')!).render(
         <Route path="/someday" element={<Workspace />} />
         <Route path="/projects" element={<ProjectsPage />} />
         <Route path="/projects/:projectId" element={<Workspace />} />
-        <Route path="/writing" element={<Workspace writing />} />
         <Route path="/account" element={<AccountPage />} />
         <Route path="*" element={<Navigate to="/week" replace />} />
       </Routes>

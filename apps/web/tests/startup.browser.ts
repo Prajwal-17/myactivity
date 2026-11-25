@@ -112,17 +112,6 @@ async function fixture(page: Page, status: number, resourceStatus = 200) {
               },
       });
     }
-    if (path.startsWith('/api/weeks/'))
-      return route.fulfill({
-        json: {
-          weeklyNote: {
-            weekStart: path.split('/').at(-1),
-            plan: '',
-            review: '',
-            updatedAt: null,
-          },
-        },
-      });
     throw new Error(`Unexpected API request ${path}`);
   });
   return {

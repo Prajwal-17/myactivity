@@ -43,15 +43,7 @@ function setup() {
       .fn()
       .mockResolvedValue({ projects: [], tasks: [], hasAttachments: {} }),
     request: vi.fn().mockResolvedValue({}),
-    week: vi.fn().mockResolvedValue({
-      weeklyNote: {
-        weekStart: '2026-10-12',
-        plan: 'Remote',
-        review: '',
-        updatedAt: null,
-      },
-    }),
-  } satisfies Pick<ApiClient, 'resources' | 'request' | 'week'>;
+  } satisfies Pick<ApiClient, 'resources' | 'request'>;
   let nextId = 0;
   const create = (user = owner) =>
     new LocalWorkspace(user, storage, api, () => String(++nextId));
@@ -59,24 +51,22 @@ function setup() {
 }
 afterEach(() => vi.useRealTimers());
 
-test('offline task trees, projects, and notes survive a restart before any request', async () => {
+test('offline task trees and projects survive a restart before any request', async () => {
   const { api, create, read } = setup();
   const local = create();
   await local.sync();
   api.resources.mockClear();
   await local.commit(() => ({ projects: [project], tasks: [task] }));
-  await local.saveWeek('2026-10-12', { plan: 'My plan' });
   expect(api.request).not.toHaveBeenCalled();
   expect(local.state.tasks[0].subtasks[0].title).toBe('Child');
-  expect(local.state.pending).toBe(2);
+  expect(local.state.pending).toBe(1);
   expect(JSON.stringify(read())).not.toContain('token');
   local.dispose();
   const restored = create();
   await restored.restore();
   expect(restored.state.ready).toBe(true);
   expect(restored.state.tasks[0].subtasks[0].title).toBe('Child');
-  expect(restored.state.weeks['2026-10-12'].plan).toBe('My plan');
-  expect(restored.state.pending).toBe(2);
+  expect(restored.state.pending).toBe(1);
 });
 
 test('partial success is checkpointed and only unfinished writes retry after restart', async () => {
@@ -219,9 +209,15 @@ test('an unreadable remote cache refreshes without dropping pending edits or ret
   api.request.mockRejectedValueOnce(new ApiError(403, 'Rejected'));
   await local.sync();
   const failure = local.state.failures[0];
-  await local.saveWeek('2026-10-12', { plan: 'Unsynced plan' });
+  await local.commit(() => ({ projects: [project], tasks: [] }));
+  const snapshot = read();
   await storage.set(
-    JSON.stringify({ ...read(), confirmed: { tasks: [null] } }),
+    JSON.stringify({
+      ...snapshot,
+      confirmed: { tasks: [null] },
+      queue: [{ kind: 'writing' }, ...snapshot.queue],
+      failures: [{ write: { kind: 'week' } }, ...snapshot.failures],
+    }),
   );
   const damaged = raw();
 
@@ -231,7 +227,6 @@ test('an unreadable remote cache refreshes without dropping pending edits or ret
   expect(restored.state.ready).toBe(false);
   expect(restored.state.pending).toBe(1);
   expect(restored.state.failures).toEqual([failure]);
-  expect(restored.state.weeks['2026-10-12'].plan).toBe('Unsynced plan');
 
   api.resources.mockResolvedValueOnce({
     projects: [{ ...project, id: 'remote' }],
@@ -259,26 +254,6 @@ test('idempotent delete retry accepts an already removed server row', async () =
   await local.sync();
   expect(local.state.pending).toBe(0);
   expect(local.state.failures).toEqual([]);
-});
-
-test('weekly note refresh preserves an unsynced field and merges the other remote field', async () => {
-  const { create, api } = setup();
-  const local = create();
-  await local.sync();
-  await local.saveWeek('2026-10-12', { plan: 'Local plan' });
-  api.week.mockResolvedValueOnce({
-    weeklyNote: {
-      weekStart: '2026-10-12',
-      plan: 'Remote plan',
-      review: 'Remote review',
-      updatedAt: null,
-    },
-  });
-  await local.refreshWeek('2026-10-12');
-  expect(local.state.weeks['2026-10-12']).toMatchObject({
-    plan: 'Local plan',
-    review: 'Remote review',
-  });
 });
 
 test('a partially saved parent retries its last child once while keeping the complete local tree', async () => {
