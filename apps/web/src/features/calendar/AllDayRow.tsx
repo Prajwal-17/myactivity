@@ -30,42 +30,50 @@ export function AllDayRow({
       data-all-day-date={date}
       aria-label={`All-day tasks for ${date}`}
       className={cn(
-        'group relative flex min-h-[30px] items-center gap-1.5 overflow-hidden border-b border-border px-1.5 py-1',
+        'group relative flex min-h-[38px] items-start gap-2 border-b border-border px-2 py-1.5',
         isOver && 'bg-primary/10',
       )}
     >
-      {tasks.map((task) => {
-        const project = projects.find((item) => item.id === task.projectId);
-        return (
-          <button
-            key={task.id}
-            type="button"
-            data-all-day-chip={task.id}
-            onClick={() => onOpenTask(task)}
-            aria-label={`${task.title}${project ? `, ${project.name}` : ''}`}
-            className={cn(
-              'flex max-w-full min-w-0 items-center gap-1 truncate rounded-md px-1.5 py-0.5 text-[11px] leading-4',
-              'bg-secondary hover:bg-accent',
-              task.done && 'opacity-40 line-through',
-            )}
-          >
-            {project && (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  'size-1.5 shrink-0 rounded-full',
-                  projectFill[project.color as keyof typeof projectFill],
-                )}
-              />
-            )}
-            <span className="truncate">{task.title}</span>
-          </button>
-        );
-      })}
+      <span className="shrink-0 pt-1 text-[11px] font-medium text-muted-foreground">
+        All day
+      </span>
+      <div
+        className="flex max-h-28 min-w-0 flex-1 flex-wrap content-start gap-1.5 overflow-y-auto"
+        aria-label="All-day task list"
+      >
+        {tasks.map((task) => {
+          const project = projects.find((item) => item.id === task.projectId);
+          return (
+            <button
+              key={task.id}
+              type="button"
+              data-all-day-chip={task.id}
+              onClick={() => onOpenTask(task)}
+              aria-label={`${task.title}${project ? `, ${project.name}` : ''}`}
+              className={cn(
+                'flex max-w-full shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-left text-[12px] leading-4',
+                'bg-secondary hover:bg-accent',
+                task.done && 'opacity-40 line-through',
+              )}
+            >
+              {project && (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'size-1.5 shrink-0 rounded-full',
+                    projectFill[project.color as keyof typeof projectFill],
+                  )}
+                />
+              )}
+              <span className="truncate">{task.title}</span>
+            </button>
+          );
+        })}
+      </div>
       <button
         type="button"
         data-all-day-add
-        className="ml-auto shrink-0 rounded-full p-1 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 focus-visible:opacity-100"
+        className="shrink-0 rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
         aria-label={`Add task on ${date}`}
         onClick={onAdd}
       >
