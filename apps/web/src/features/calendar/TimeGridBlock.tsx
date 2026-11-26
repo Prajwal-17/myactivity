@@ -5,6 +5,8 @@ import { ListChecks } from '@/src/components/ui/icons';
 import { cn } from '@/src/lib/utils';
 import {
   MINUTE_HEIGHT,
+  BLOCK_GAP_PX,
+  BLOCK_MIN_HEIGHT_PX,
   formatSpanLabel,
   gridYFromMinutes,
   resizeSpanEnd,
@@ -46,6 +48,7 @@ export function TimeGridBlock({
   onOpen,
   onMove,
   onResize,
+  maxSingleWidth,
 }: {
   task: Task;
   span: GridSpan;
@@ -57,6 +60,7 @@ export function TimeGridBlock({
   onOpen: () => void;
   onMove: (start: number, targetDate?: string) => void;
   onResize: (end: number) => void;
+  maxSingleWidth?: number;
 }) {
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const [preview, setPreview] = useState<GridSpan | null>(null);
@@ -71,8 +75,17 @@ export function TimeGridBlock({
   const node = useRef<HTMLButtonElement>(null);
 
   const shown = preview ?? span;
-  const top = gridYFromMinutes(shown.start);
-  const height = Math.max(22, (shown.end - shown.start) * MINUTE_HEIGHT);
+  const top = Math.min(
+    gridYFromMinutes(shown.start) + BLOCK_GAP_PX / 2,
+    24 * 60 * MINUTE_HEIGHT - 1,
+  );
+  const height = Math.min(
+    Math.max(
+      BLOCK_MIN_HEIGHT_PX,
+      (shown.end - shown.start) * MINUTE_HEIGHT - BLOCK_GAP_PX,
+    ),
+    24 * 60 * MINUTE_HEIGHT - top,
+  );
   const timeLabel = shown.end - shown.start >= 45;
   const hue = project
     ? projectFill[project.color as keyof typeof projectFill]
@@ -205,6 +218,7 @@ export function TimeGridBlock({
           : undefined,
         left: `calc(${(column / columns) * 100}% + 2px)`,
         width: `calc(${(1 / columns) * 100}% - 4px)`,
+        maxWidth: columns === 1 ? maxSingleWidth : undefined,
         transform: gesture ? 'scale(1.02)' : undefined,
         transitionDuration: gesture ? '0ms' : '150ms',
       }}

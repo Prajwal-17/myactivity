@@ -33,6 +33,7 @@ import {
   gridYFromMinutes,
   keyFromMinutes,
   minutesFromGridPoint,
+  visibleBlockEnd,
 } from './time-grid';
 
 /** Day view — the GCal-style time grid (plans/03 §2.1–2.4). Custom grid: a
@@ -160,7 +161,7 @@ export function TimeGridView({
       spanned.map(({ task, span }) => ({
         id: task.id,
         start: span.start,
-        end: span.end,
+        end: visibleBlockEnd(span),
       })),
     ).map((packed) => {
       const found = spanned.find((item) => item.task.id === packed.id)!;
@@ -435,6 +436,7 @@ export function TimeGridView({
                 span={span}
                 column={column}
                 columns={columns}
+                maxSingleWidth={640}
                 selected={
                   selection?.kind === 'block' && selection.id === task.id
                 }

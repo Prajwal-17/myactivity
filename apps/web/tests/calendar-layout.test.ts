@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { packOverlaps } from '../src/features/calendar/layout';
+import { visibleBlockEnd } from '../src/features/calendar/time-grid';
 
 describe('packOverlaps', () => {
   it('keeps non-overlapping blocks full width in their own clusters', () => {
@@ -82,5 +83,19 @@ describe('packOverlaps', () => {
       { id: 'b', start: 600, end: 660 },
     ]);
     expect(packed.every((block) => block.columns === 1)).toBe(true);
+  });
+
+  it('keeps visually overlapping short tasks in separate lanes', () => {
+    const spans = [
+      { id: 'a', start: 540, end: 555 },
+      { id: 'b', start: 555, end: 570 },
+    ];
+    const packed = packOverlaps(
+      spans.map((span) => ({ ...span, end: visibleBlockEnd(span) })),
+    );
+    expect(packed.map(({ column, columns }) => [column, columns])).toEqual([
+      [0, 2],
+      [1, 2],
+    ]);
   });
 });

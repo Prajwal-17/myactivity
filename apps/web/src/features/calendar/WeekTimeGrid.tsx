@@ -24,6 +24,7 @@ import {
   HOUR_HEIGHT,
   keyFromMinutes,
   MINUTE_HEIGHT,
+  visibleBlockEnd,
 } from './time-grid';
 import type { NewTaskPrefill } from './TimeGridView';
 
@@ -240,7 +241,11 @@ function WeekTimeColumn({
     return span ? [{ task, span }] : [];
   });
   const packed = packOverlaps(
-    spans.map(({ task, span }) => ({ id: task.id, ...span })),
+    spans.map(({ task, span }) => ({
+      id: task.id,
+      start: span.start,
+      end: visibleBlockEnd(span),
+    })),
   );
   return (
     <div

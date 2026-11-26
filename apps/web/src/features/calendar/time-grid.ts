@@ -13,6 +13,8 @@ export const MINUTES_PER_DAY = 24 * 60;
 export const DEFAULT_SCROLL_MINUTES = 7 * 60;
 export const SNAP_MINUTES = 15;
 export const BLOCK_MIN_HEIGHT_MINUTES = 1;
+export const BLOCK_MIN_HEIGHT_PX = 22;
+export const BLOCK_GAP_PX = 2;
 
 export function minutesFromKey(value: string): number | null {
   const parsed = parseTimeKey(value);
@@ -41,6 +43,14 @@ export function clampMinutes(minutes: number): number {
 }
 
 export type GridSpan = { start: number; end: number };
+
+/** Include the minimum visible height when assigning lanes to short tasks. */
+export function visibleBlockEnd(span: GridSpan): number {
+  return Math.max(
+    span.end,
+    span.start + (BLOCK_MIN_HEIGHT_PX + BLOCK_GAP_PX) / MINUTE_HEIGHT,
+  );
+}
 
 /** The rendered span of a timed task: `time → end_time`, or a 30-minute stub
  *  without one. Zero-length spans stay a visible 1px block. */
