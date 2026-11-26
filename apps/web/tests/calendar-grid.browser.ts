@@ -455,25 +455,10 @@ try {
   await page.keyboard.press('Escape');
   await page.locator('[data-quick-create]').waitFor({ state: 'hidden' });
 
-  // --- Add task bar --------------------------------------------------------
-  await page.locator('[data-add-task-bar] input').fill('Evening review');
-  const barCreated = page.waitForResponse(
-    (response) =>
-      response.request().method() === 'POST' &&
-      new URL(response.request().url()).pathname === '/api/tasks',
-  );
-  await page.keyboard.press('Enter');
-  await barCreated;
-  const barWrite = writes
-    .filter((write) => write.method === 'POST' && write.path === '/api/tasks')
-    .at(-1);
-  assert.deepEqual(
-    (barWrite!.body as Record<string, unknown>).date,
-    '2026-10-07',
-  );
+  assert.equal(await page.locator('[data-add-task-bar]').count(), 0);
 
   assert.deepEqual(errors, []);
-  console.log('PASS day grid: frame, create, span, move, resize, panel, keys');
+  console.log('PASS day grid: frame, create, span, move, resize, keys');
   await context.close();
 } finally {
   await browser.close();

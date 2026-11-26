@@ -19,7 +19,6 @@ import { cn } from '@/src/lib/utils';
 import { AllDayRow } from './AllDayRow';
 import { QuickCreatePopover } from './QuickCreatePopover';
 import { TimeGridBlock } from './TimeGridBlock';
-import { AddTaskBar } from './AddTaskBar';
 import { useCalendarUI } from './calendar-ui';
 import { useGridDroppable } from './useGridDrag';
 import { packOverlaps } from './layout';
@@ -51,19 +50,16 @@ export type NewTaskPrefill = {
 
 export function TimeGridView({
   date,
-  mobile,
   onEdit,
   onMoreOptions,
 }: {
   date: string;
-  mobile: boolean;
   onEdit: (task: Task) => void;
   onMoreOptions: (prefill: NewTaskPrefill) => void;
 }) {
   const tasks = useStore((state) => state.tasks);
   const updateTask = useStore((state) => state.updateTask);
   const removeTask = useStore((state) => state.removeTask);
-  const addTask = useStore((state) => state.addTask);
   const projects = useStore((state) => state.projects);
   const { hiddenProjects, hideCompleted } = useWorkspaceSession();
   const { selection, select, quickCreate, closeQuickCreate, openQuickCreate } =
@@ -476,12 +472,6 @@ export function TimeGridView({
           </div>
         </div>
       </div>
-      <AddTaskBar
-        key={date}
-        date={date}
-        mobile={mobile}
-        onCreate={async (title) => addTask({ title, date })}
-      />
       {quickCreate && quickCreate.date === date && (
         <QuickCreatePopover
           request={quickCreate}

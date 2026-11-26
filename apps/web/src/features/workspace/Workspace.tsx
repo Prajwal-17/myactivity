@@ -297,7 +297,6 @@ export default function App({ writing = false }: { writing?: boolean }) {
                   ) : calendarView === 'day' ? (
                     <TimeGridView
                       date={selectedDate}
-                      mobile={mobile}
                       onEdit={editTask}
                       onMoreOptions={(prefill) => {
                         setInlineAdd(false);
