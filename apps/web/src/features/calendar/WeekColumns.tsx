@@ -19,7 +19,6 @@ import {
 } from '@myactivity/shared/domain/dates';
 import type { Task } from '@myactivity/shared/domain';
 import { Checkbox } from '@/src/components/ui/checkbox';
-import { DotsSixVertical as GripDots } from '@/src/components/ui/icons';
 import {
   FileText,
   ListChecks,
@@ -336,6 +335,7 @@ function WeekCard({
     <div
       ref={setNodeRef}
       data-week-card={task.id}
+      {...listeners}
       style={{
         transform: CSS.Transform.toString(transform),
         transition,
@@ -348,13 +348,11 @@ function WeekCard({
     >
       <button
         type="button"
-        data-no-drag={false}
-        className="mt-0.5 shrink-0 cursor-grab rounded-md p-0.5 text-muted-foreground opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 active:cursor-grabbing"
+        className="sr-only focus-visible:not-sr-only focus-visible:rounded-md focus-visible:bg-secondary focus-visible:px-2 focus-visible:py-1 focus-visible:text-xs"
         aria-label={`Drag task: ${task.title}`}
         {...attributes}
-        {...listeners}
       >
-        <GripDots />
+        Move task
       </button>
       <Checkbox
         data-no-drag
