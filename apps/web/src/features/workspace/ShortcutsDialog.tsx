@@ -25,7 +25,7 @@ export function ShortcutsDialog({
           </span>
         </div>
         <div>
-          <span>Show/hide completed tasks</span>
+          <span>Show/hide completed tasks outside Today</span>
           <Kbd>H</Kbd>
         </div>
         <div>

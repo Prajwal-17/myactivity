@@ -23,6 +23,7 @@ type TaskListProps = {
   hideTaskDate?: boolean;
   hideCompletedSubtasks?: boolean;
   hideProject?: boolean;
+  today?: boolean;
 };
 
 function Rows({
@@ -35,6 +36,7 @@ function Rows({
   subtasksExpanded,
   hideTaskDate,
   hideCompletedSubtasks,
+  today,
 }: Omit<TaskListProps, 'projects' | 'grouped'> & { hideProject: boolean }) {
   const selectIds = useShallow((rows: Task[]) => rows.map((task) => task.id));
   const ids = selectIds(tasks);
@@ -53,6 +55,7 @@ function Rows({
             hideProject={hideProject}
             hideDate={hideTaskDate}
             hideCompletedSubtasks={hideCompletedSubtasks}
+            today={today}
           />
         ))}
       </div>

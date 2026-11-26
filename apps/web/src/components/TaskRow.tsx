@@ -43,6 +43,7 @@ export const TaskRow = memo(function TaskRow({
   hideProject = false,
   hideDate = false,
   hideCompletedSubtasks = false,
+  today = false,
 }: {
   task: Task;
   onEdit: (task: Task) => void;
@@ -56,6 +57,7 @@ export const TaskRow = memo(function TaskRow({
   hideProject?: boolean;
   hideDate?: boolean;
   hideCompletedSubtasks?: boolean;
+  today?: boolean;
 }) {
   const project = useStore((state) =>
     state.projects.find((p) => p.id === task.projectId),
@@ -153,7 +155,9 @@ export const TaskRow = memo(function TaskRow({
             aria-busy={completing}
           />
           <div className="task-body flex-1 min-w-0">
-            <div className="task-heading relative flex min-h-8 items-center gap-1 [&_.task-actions]:top-0 min-[761px]:[&:hover_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:hover_.task-actions-desktop]:opacity-100 min-[761px]:[&:hover_.task-meta]:pointer-events-none min-[761px]:[&:hover_.task-meta]:opacity-0 min-[761px]:[&:focus-within_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:focus-within_.task-actions-desktop]:opacity-100 min-[761px]:[&:focus-within_.task-meta]:pointer-events-none min-[761px]:[&:focus-within_.task-meta]:opacity-0">
+            <div
+              className={`task-heading relative flex min-h-8 items-center gap-1 [&_.task-actions]:top-0 ${today ? '' : 'min-[761px]:[&:hover_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:hover_.task-actions-desktop]:opacity-100 min-[761px]:[&:hover_.task-meta]:pointer-events-none min-[761px]:[&:hover_.task-meta]:opacity-0 min-[761px]:[&:focus-within_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:focus-within_.task-actions-desktop]:opacity-100 min-[761px]:[&:focus-within_.task-meta]:pointer-events-none min-[761px]:[&:focus-within_.task-meta]:opacity-0'}`}
+            >
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
                 <Button
                   ref={setActivatorNodeRef}
@@ -227,7 +231,11 @@ export const TaskRow = memo(function TaskRow({
                       data-no-drag
                       variant="ghost"
                       aria-label={`Change scheduled date for ${task.title}`}
-                      className="h-6 whitespace-nowrap rounded-md bg-primary-soft px-1.5 text-[12px] leading-6 text-primary-text tabular-nums max-[760px]:text-[12px] max-[760px]:leading-5 hover:bg-primary-soft dark:hover:bg-primary-soft"
+                      className={
+                        today
+                          ? 'h-6 whitespace-nowrap rounded-md px-1.5 text-[12px] text-muted-foreground tabular-nums hover:bg-accent hover:text-foreground'
+                          : 'h-6 whitespace-nowrap rounded-md bg-primary-soft px-1.5 text-[12px] leading-6 text-primary-text tabular-nums max-[760px]:text-[12px] max-[760px]:leading-5 hover:bg-primary-soft dark:hover:bg-primary-soft'
+                      }
                     >
                       {hideDate
                         ? formatTime(task.time!)
@@ -263,7 +271,7 @@ export const TaskRow = memo(function TaskRow({
                   </span>
                 )}
               </div>
-              {!addingSubtask && (
+              {!today && !addingSubtask && (
                 <TaskActions
                   task={task}
                   onEdit={() => onEdit(task)}

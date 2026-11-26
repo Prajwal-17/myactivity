@@ -90,7 +90,12 @@ export function useWorkspaceShortcuts({
         return;
       }
 
-      if (noModifiers && !event.repeat && event.code === 'KeyH') {
+      if (
+        noModifiers &&
+        !event.repeat &&
+        event.code === 'KeyH' &&
+        pathname !== '/today'
+      ) {
         event.preventDefault();
         setHideCompleted((hidden) => !hidden);
         return;

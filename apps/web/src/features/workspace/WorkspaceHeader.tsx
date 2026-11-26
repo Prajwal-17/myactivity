@@ -14,6 +14,7 @@ import {
   MoreHorizontal,
   Pencil,
   SquareCheck,
+  Sun,
   Trash2,
   UserRound,
 } from '@/src/components/ui/icons';
@@ -25,6 +26,11 @@ import {
 import { projectText } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { type Project, type Task } from '@myactivity/shared/domain';
+import {
+  APP_TIME_ZONE,
+  dateObject,
+  dayKey,
+} from '@myactivity/shared/domain/dates';
 import { type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';
@@ -51,6 +57,7 @@ function MenuItem({
 
 type HeaderProps = {
   controls: ReactNode;
+  today?: boolean;
   copyTasks: Task[];
   hideCompletedSubtasks: boolean;
   mobile: boolean;
@@ -69,6 +76,7 @@ type HeaderProps = {
 /* List-view toolbar for Someday and project views. */
 export function WorkspaceHeader({
   controls,
+  today = false,
   copyTasks,
   hideCompletedSubtasks,
   mobile,
@@ -87,7 +95,7 @@ export function WorkspaceHeader({
   const store = useStore();
   const router = useRouter();
   const { navigate } = useWorkspaceNavigation();
-  const ViewIcon = currentProject ? Hash : Inbox;
+  const ViewIcon = today ? Sun : currentProject ? Hash : Inbox;
   return (
     <div className="flex items-center justify-between gap-[16px] pb-6 max-[760px]:gap-[8px] max-[760px]:mb-0 max-[760px]:pb-4">
       <div className="page-title flex min-w-0 items-center gap-3 [&_h1]:text-[22px] [&_h1]:font-semibold [&_h1]:leading-[1.25] [&_h1]:tracking-[-0.3px] [&_h1]:[overflow-wrap:anywhere] max-[760px]:gap-1.5 max-[760px]:[&_h1]:text-[20px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden">
@@ -96,7 +104,19 @@ export function WorkspaceHeader({
         >
           <ViewIcon size={22} strokeWidth={1.6} />
         </span>
-        <h1>{title}</h1>
+        <div className="min-w-0">
+          <h1>{title}</h1>
+          {today && (
+            <p className="mt-1 text-[13px] text-muted-foreground">
+              {dateObject(dayKey()).toLocaleDateString('en-US', {
+                weekday: 'long',
+                month: 'long',
+                day: 'numeric',
+                timeZone: APP_TIME_ZONE,
+              })}
+            </p>
+          )}
+        </div>
       </div>
       <div className="page-controls flex shrink-0 items-center gap-2 max-[760px]:gap-1">
         {controls}
@@ -173,14 +193,18 @@ export function WorkspaceHeader({
               })}
             </Dropdown.DropdownMenuRadioGroup>
             <Dropdown.DropdownMenuSeparator className="mx-1 my-1.5" />
-            <Dropdown.DropdownMenuCheckboxItem
-              className="gap-2.5 pl-2.5 pr-8 [&>span:first-child]:left-auto [&>span:first-child]:right-2.5"
-              checked={hideCompleted}
-              onCheckedChange={(checked) => setHideCompleted(checked === true)}
-            >
-              <SquareCheck className="size-4 text-muted-foreground" />
-              <span className="flex-1">Hide completed</span>
-            </Dropdown.DropdownMenuCheckboxItem>
+            {!today && (
+              <Dropdown.DropdownMenuCheckboxItem
+                className="gap-2.5 pl-2.5 pr-8 [&>span:first-child]:left-auto [&>span:first-child]:right-2.5"
+                checked={hideCompleted}
+                onCheckedChange={(checked) =>
+                  setHideCompleted(checked === true)
+                }
+              >
+                <SquareCheck className="size-4 text-muted-foreground" />
+                <span className="flex-1">Hide completed</span>
+              </Dropdown.DropdownMenuCheckboxItem>
+            )}
             <Dropdown.DropdownMenuSeparator />
             <CopyTaskMenuItems
               tasks={copyTasks}

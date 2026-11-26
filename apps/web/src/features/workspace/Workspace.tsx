@@ -121,12 +121,14 @@ export default function App({ writing = false }: { writing?: boolean }) {
       : task.date === (isToday ? dayKey() : selectedDate);
   }
   const filtered = tasks.filter(
-    (task) => inView(task) && (!hideCompleted || !task.done),
+    (task) => inView(task) && (!(isToday || hideCompleted) || !task.done),
   );
   const showSubtaskToggle =
     layout !== 'board' &&
     filtered.some((task) =>
-      task.subtasks.some((subtask) => !hideCompleted || !subtask.done),
+      task.subtasks.some(
+        (subtask) => !(isToday || hideCompleted) || !subtask.done,
+      ),
     );
   const groupingActive = false;
   const ViewIcon = currentProject
@@ -330,6 +332,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
             ) : (
               <>
                 <WorkspaceHeader
+                  today={isToday}
                   controls={
                     <WorkspaceControls
                       mobile={mobile}
@@ -339,7 +342,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
                     />
                   }
                   copyTasks={filtered}
-                  hideCompletedSubtasks={hideCompleted}
+                  hideCompletedSubtasks={isToday || hideCompleted}
                   mobile={mobile}
                   currentProject={currentProject}
                   title={title}
@@ -355,19 +358,18 @@ export default function App({ writing = false }: { writing?: boolean }) {
                 />
                 {showBoard ? (
                   <KanbanBoard
-                    tasks={tasks.filter(
-                      (task) => inView(task) && (!hideCompleted || !task.done),
-                    )}
+                    today={isToday}
+                    tasks={filtered}
                     onEdit={editTask}
                     onComplete={complete}
                     dropHint={dropHint}
-                    hideCompletedSubtasks={hideCompleted}
+                    hideCompletedSubtasks={isToday || hideCompleted}
                   />
                 ) : (
                   <section>
                     <div className="list-header mt-5 flex items-center justify-between pb-2 text-muted-foreground [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-[14px] [&_h2]:font-medium">
                       <h2>
-                        Tasks
+                        {isToday ? 'To do' : 'Tasks'}
                         <Badge
                           variant="secondary"
                           className="count-badge text-[10px] h-[19px] min-w-[19px] p-[0_5px] rounded-[5px] bg-secondary text-muted-foreground"
@@ -385,8 +387,10 @@ export default function App({ writing = false }: { writing?: boolean }) {
                       draggable
                       dropHint={dropHint}
                       subtasksExpanded={subtasksExpanded}
-                      hideCompletedSubtasks={hideCompleted}
-                      hideProject={currentProject !== null}
+                      hideCompletedSubtasks={isToday || hideCompleted}
+                      hideTaskDate={isToday}
+                      hideProject={isToday ? false : currentProject !== null}
+                      today={isToday}
                     />
                     {!filtered.length && (!inlineAdd || mobile) && (
                       <div className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]">

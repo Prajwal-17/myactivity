@@ -236,13 +236,19 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       keywords: ['sidebar', 'shortcut', 'ctrl b'],
       action: () => setSidebarCollapsed((collapsed) => !collapsed),
     },
-    {
-      label: hideCompleted ? 'Show completed tasks' : 'Hide completed tasks',
-      icon: SquareCheck,
-      keys: ['H'],
-      keywords: ['completed', 'shortcut', 'h'],
-      action: () => setHideCompleted(!hideCompleted),
-    },
+    ...(pathname === '/today'
+      ? []
+      : [
+          {
+            label: hideCompleted
+              ? 'Show completed tasks'
+              : 'Hide completed tasks',
+            icon: SquareCheck,
+            keys: ['H'],
+            keywords: ['completed', 'shortcut', 'h'],
+            action: () => setHideCompleted(!hideCompleted),
+          },
+        ]),
     {
       label: 'Day view',
       icon: Sun,

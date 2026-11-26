@@ -54,6 +54,20 @@ try {
       createdAt: stamp,
       updatedAt: stamp,
     }));
+    tasks.push({
+      ...tasks[2],
+      id: 'today-completed',
+      title: 'Completed today fixture',
+      completedAt: stamp,
+      position: 20000,
+    });
+    tasks.push({
+      ...tasks[2],
+      id: 'today-timed',
+      title: 'Timed today fixture',
+      time: '14:30',
+      position: 21000,
+    });
     await page.route('**/api/**', async (route) => {
       const req = route.request();
       const path = new URL(req.url()).pathname;
@@ -134,8 +148,30 @@ try {
     });
     await page.getByRole('heading', { name: 'Today', exact: true }).waitFor();
     assert.equal(
+      await page.locator('[data-task-id="today-completed"]').count(),
+      0,
+    );
+    const todayTask = page.locator('[data-task-id="today-timed"]');
+    await todayTask.waitFor();
+    assert.ok(
+      await todayTask.getByText('2:30 PM', { exact: true }).isVisible(),
+    );
+    assert.equal(await todayTask.getByText(/7 Wed/).count(), 0);
+    await todayTask.hover();
+    assert.equal(await todayTask.locator('.task-actions').count(), 0);
+    assert.ok(
+      await todayTask.getByText('2:30 PM', { exact: true }).isVisible(),
+    );
+    assert.equal(
       await page.locator('[data-time-grid], [data-week-time-grid]').count(),
       0,
+    );
+    await page.goto(
+      process.env.BROWSER_BASE_URL + '/calendar?view=agenda&date=2026-10-07',
+      { waitUntil: 'networkidle' },
+    );
+    assert.ok(
+      await page.locator('[data-task-id="today-completed"]').isVisible(),
     );
     await page.goto(
       process.env.BROWSER_BASE_URL + '/calendar?view=week&date=2026-10-07',

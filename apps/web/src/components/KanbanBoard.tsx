@@ -17,6 +17,7 @@ function Column({
   onComplete,
   dropHint,
   hideCompletedSubtasks,
+  today,
 }: {
   id: string;
   title: string;
@@ -25,6 +26,7 @@ function Column({
   onComplete: (t: Task) => Promise<void>;
   dropHint?: HierarchyTarget | null;
   hideCompletedSubtasks: boolean;
+  today: boolean;
 }) {
   const { setNodeRef, isOver } = useDroppable({
     id: `board:${id}`,
@@ -54,6 +56,8 @@ function Column({
             draggable
             dropHint={dropHint}
             board
+            today={today}
+            hideDate={today}
             hideCompletedSubtasks={hideCompletedSubtasks}
           />
         ))}
@@ -77,12 +81,14 @@ export function KanbanBoard({
   onComplete,
   dropHint,
   hideCompletedSubtasks,
+  today = false,
 }: {
   tasks: Task[];
   onEdit: (t: Task) => void;
   onComplete: (t: Task) => Promise<void>;
   dropHint?: HierarchyTarget | null;
   hideCompletedSubtasks: boolean;
+  today?: boolean;
 }) {
   return (
     <div className="kanban-board grid grid-cols-2 gap-[14px] mt-[26px] max-[760px]:flex max-[760px]:[overflow-x:auto] max-[760px]:[scroll-snap-type:x_mandatory] max-[760px]:m-[0_-16px] max-[760px]:p-[4px_16px_18px] max-[760px]:gap-[12px]">
@@ -98,6 +104,7 @@ export function KanbanBoard({
           onComplete={onComplete}
           dropHint={dropHint}
           hideCompletedSubtasks={hideCompletedSubtasks}
+          today={today}
         />
       ))}
     </div>
