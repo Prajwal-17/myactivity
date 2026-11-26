@@ -281,14 +281,12 @@ export function TimeGridBlock({
         <span
           aria-hidden="true"
           data-resize-handle
-          className="absolute inset-x-0 bottom-0 flex h-2 cursor-ns-resize touch-none items-end justify-center pb-px"
+          className="absolute inset-x-0 bottom-0 h-2 cursor-ns-resize touch-none"
           onPointerDown={(event) => {
             event.stopPropagation();
             begin('resize', event);
           }}
-        >
-          <span className="h-0.5 w-8 max-w-[50%] rounded-full bg-current opacity-45 transition-opacity group-hover:opacity-80" />
-        </span>
+        />
       </button>
       {preview &&
         gesture &&
