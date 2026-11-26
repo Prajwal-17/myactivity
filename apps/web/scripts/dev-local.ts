@@ -27,12 +27,8 @@ const migration = spawnSync(
   { env, stdio: 'inherit' },
 );
 if (migration.status !== 0) process.exit(migration.status ?? 1);
-const server = spawnSync(
-  'pnpm',
-  ['exec', 'vite', '--host', '127.0.0.1'],
-  {
-    env,
-    stdio: 'inherit',
-  },
-);
+const server = spawnSync('pnpm', ['exec', 'vite', '--host', '127.0.0.1'], {
+  env,
+  stdio: 'inherit',
+});
 process.exit(server.status ?? 1);

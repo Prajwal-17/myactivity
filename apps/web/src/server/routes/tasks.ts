@@ -22,9 +22,7 @@ import {
   normalizeContentType,
   safeFileName,
 } from '../_lib/uploads';
-import {
-  MAX_ATTACHMENT_SIZE,
-} from '@myactivity/shared/domain/constants';
+import { MAX_ATTACHMENT_SIZE } from '@myactivity/shared/domain/constants';
 import { taskPatchSchema, taskWriteSchema } from '@myactivity/shared/domain';
 import { Hono } from 'hono';
 

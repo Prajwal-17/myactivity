@@ -1,3 +1,4 @@
+/* oxlint-disable next/no-img-element -- The favicon is a self-hosted static asset with fixed dimensions. */
 import { cn } from '@/src/lib/utils';
 
 export function Logo({ small = false }: { small?: boolean }) {

@@ -282,14 +282,15 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                         value={`project:${project.id}`}
                         keywords={[project.name, 'project']}
                         onSelect={() =>
-                          run(() =>
-                            void router.navigate({
-                              href: workspaceUrl(
-                                `project:${project.id}`,
-                                selectedDate,
-                                layout,
-                              ),
-                            }),
+                          run(
+                            () =>
+                              void router.navigate({
+                                href: workspaceUrl(
+                                  `project:${project.id}`,
+                                  selectedDate,
+                                  layout,
+                                ),
+                              }),
                           )
                         }
                         className="min-h-11"

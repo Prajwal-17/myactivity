@@ -21,7 +21,8 @@
     "dev:local": "node scripts/dev-local.ts",
     "deploy": "wrangler deploy --config dist/server/wrangler.json",
     "test:unit": "vitest run --exclude tests/browser.test.ts"
-  },  "dependencies": {
+  },
+  "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.8",
     "@dnd-kit/core": "^6.3.1",
     "@dnd-kit/sortable": "^10.0.0",
@@ -70,5 +71,6 @@
     "vite": "^8.3.0",
     "vitest": "^5.0.3",
     "wrangler": "4.92.0"
-  },  "type": "module"
+  },
+  "type": "module"
 }

@@ -9,7 +9,10 @@ import {
   listWriting,
   updateWriting,
 } from '../_lib/writing';
-import { writingCreateSchema, writingPatchSchema } from '@myactivity/shared/domain';
+import {
+  writingCreateSchema,
+  writingPatchSchema,
+} from '@myactivity/shared/domain';
 import { Hono } from 'hono';
 
 export const writingRoutes = new Hono<{ Bindings: Cloudflare.Env }>()

@@ -36,7 +36,10 @@ export const attachmentRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
 
       const headers = new Headers({
         'Content-Type': attachment.contentType,
-        'Content-Disposition': attachmentDisposition(attachment.fileName, inline),
+        'Content-Disposition': attachmentDisposition(
+          attachment.fileName,
+          inline,
+        ),
         'Content-Length': String(attachment.size),
         'Cache-Control': 'private, no-store',
         'X-Content-Type-Options': 'nosniff',

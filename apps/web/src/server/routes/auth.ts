@@ -2,11 +2,7 @@ import { Hono } from 'hono';
 import { route } from '../_lib/api';
 import { readBytes, ApiError } from '../_lib/http';
 import { getAuth } from '../_lib/auth';
-import {
-  localDevEnabled,
-  localSignIn,
-  localSignOut,
-} from '../_lib/local-dev';
+import { localDevEnabled, localSignIn, localSignOut } from '../_lib/local-dev';
 import { env } from 'cloudflare:workers';
 
 // The request URL keeps the full /api/auth/... path, so Better Auth and the

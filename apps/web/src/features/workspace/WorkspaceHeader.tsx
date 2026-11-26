@@ -376,7 +376,9 @@ export function WorkspaceHeader({
               {mobile && (
                 <>
                   <Dropdown.DropdownMenuSeparator />
-                  <MenuItem onSelect={() => router.navigate({ href: '/account' })}>
+                  <MenuItem
+                    onSelect={() => router.navigate({ href: '/account' })}
+                  >
                     <UserRound className="size-4" />
                     Account
                   </MenuItem>

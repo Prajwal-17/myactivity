@@ -273,14 +273,7 @@ describe('local browser', { concurrent: false }, () => {
       start(
         'local-server',
         'pnpm',
-        [
-          'exec',
-          'vite',
-          '--host',
-          '127.0.0.1',
-          '--port',
-          String(listenPort),
-        ],
+        ['exec', 'vite', '--host', '127.0.0.1', '--port', String(listenPort)],
         localEnv,
       ),
     );

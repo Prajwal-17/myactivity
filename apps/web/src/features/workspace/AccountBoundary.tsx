@@ -12,9 +12,12 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
   const user = useStore((state) => state.user);
   const bootError = useStore((state) => state.bootError);
   const boot = useStore((state) => state.boot);
-  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
   const searchRecord = useRouterState({
-    select: (state) => state.location.search as Record<string, string | undefined>,
+    select: (state) =>
+      state.location.search as Record<string, string | undefined>,
   });
   const router = useRouter();
   const search = new URLSearchParams(
@@ -33,8 +36,7 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
         : null;
 
   useEffect(() => {
-    if (redirectTo)
-      void router.navigate({ href: redirectTo, replace: true });
+    if (redirectTo) void router.navigate({ href: redirectTo, replace: true });
   }, [redirectTo, router]);
 
   if ((mode === 'loading' && !user) || (mode === 'auth' && redirectTo))
