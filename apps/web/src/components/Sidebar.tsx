@@ -316,9 +316,9 @@ export function Sidebar({
         </nav>
       </div>
       {/* Bottom action pill */}
-      <div className="sticky bottom-0 mt-auto shrink-0 bg-sidebar pb-1 pt-2">
+      <div className="sticky bottom-0 mt-auto flex shrink-0 items-center gap-2 bg-sidebar pb-1 pt-2">
         <Button
-          className="h-9 w-full justify-center gap-2 rounded-full bg-primary text-[13px] font-medium text-primary-foreground hover:bg-primary-hover"
+          className="h-10 min-w-0 flex-1 justify-center gap-2 rounded-lg bg-primary text-[13px] font-medium text-primary-foreground hover:bg-primary-hover"
           onClick={onAdd}
           aria-keyshortcuts="Alt+N"
         >
@@ -328,34 +328,32 @@ export function Sidebar({
             Alt N
           </Kbd>
         </Button>
-        <div className="mt-1 flex items-center justify-end">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
-                aria-label="Account menu"
-              >
-                <UserRound size={16} />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent side="top" align="start" sideOffset={8}>
-              <DropdownMenuLabel className="truncate text-[13px] font-medium">
-                {user?.email}
-              </DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <ThemeMenuItem />
-              <DropdownMenuItem
-                disabled={pendingCount > 0}
-                onSelect={() => void logout()}
-                className="gap-2.5 text-[13px]"
-              >
-                <LogOut size={16} /> Sign out
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-10 shrink-0 rounded-lg text-muted-foreground hover:bg-secondary hover:text-foreground"
+              aria-label="Account menu"
+            >
+              <UserRound size={16} />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent side="top" align="end" sideOffset={8}>
+            <DropdownMenuLabel className="truncate text-[13px] font-medium">
+              {user?.email}
+            </DropdownMenuLabel>
+            <DropdownMenuSeparator />
+            <ThemeMenuItem />
+            <DropdownMenuItem
+              disabled={pendingCount > 0}
+              onSelect={() => void logout()}
+              className="gap-2.5 text-[13px]"
+            >
+              <LogOut size={16} /> Sign out
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
       <ArchivedProjects
         open={archiveOpen}
@@ -388,9 +386,9 @@ function NavItem({
   return (
     <Button
       variant="ghost"
-      className={`nav-item relative flex h-8 min-h-8 w-full items-center gap-2.5 rounded-full px-2.5 text-left text-[14px] font-normal text-sidebar-foreground hover:bg-secondary hover:text-foreground [&_.nav-count]:text-muted-foreground ${
+      className={`nav-item relative flex h-9 min-h-9 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[14px] font-normal text-sidebar-foreground hover:bg-secondary hover:text-foreground [&_.nav-count]:text-muted-foreground ${
         active
-          ? 'bg-secondary font-medium text-foreground [&_svg]:text-primary-text'
+          ? 'bg-primary-soft font-medium text-primary-text [&_svg]:text-primary-text'
           : ''
       }`}
       onClick={onClick}

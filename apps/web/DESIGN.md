@@ -66,12 +66,12 @@ components:
   button-primary:
     backgroundColor: '{colors.accent}'
     textColor: '{colors.on-accent}'
-    rounded: '{rounded.pill}'
+    rounded: '{rounded.input}'
     height: '32px'
   button-ghost:
     backgroundColor: 'transparent'
     textColor: '{colors.ink-secondary}'
-    rounded: '{rounded.pill}'
+    rounded: '{rounded.input}'
     height: '32px'
   nav-item:
     backgroundColor: 'transparent'
@@ -79,8 +79,8 @@ components:
     rounded: '{rounded.menu}'
     height: '32px'
   nav-item-active:
-    backgroundColor: '{colors.rail-fill}'
-    textColor: '{colors.ink}'
+    backgroundColor: '{colors.accent-soft}'
+    textColor: '{colors.accent}'
     rounded: '{rounded.menu}'
     height: '32px'
   month-chip:
@@ -109,7 +109,7 @@ MyActivity's web face is a dark, quiet calendar. Time is spatial: the primary
 object on screen is a grid of hours, and every task that has a when lives on it
 as a flat block or chip colored only by its project. The chrome around the grid
 — a sunken graphite rail holding the account, mini-month, counted navigation
-and a single bottom action pill — comes from Any.do's "My Day" framing; the
+and a compact bottom action row — comes from Any.do's "My Day" framing; the
 grid keeps its compact calendar density, hairlines and type discipline. Depth is communicated by lightness steps between three
 planes (sunken rail < canvas < raised), never by boxes or shadows. Electric blue anchors actions and selection, while vivid project hues and status colors make a dense schedule easier to scan.
 
@@ -136,7 +136,7 @@ accent `#3858e9`, same project hue families in their light variants).
 ### Primary
 
 - **Electric Blue** (`#435fe8`, on-accent `#ffffff`): today's date circle, the
-  Create/New-task pill, primary buttons, selection rings, the focus ring base,
+  Create/New-task button, primary buttons, selection rings, the focus ring base,
   and the accent period in the greeting. Light theme uses `#3858e9`.
 
 ### Secondary
@@ -148,7 +148,7 @@ accent `#3858e9`, same project hue families in their light variants).
 
 ### Neutral
 
-- **Sunken Rail** (`#14151a`): sidebar + top bar; darker than the canvas.
+- **Sunken Rail** (`#14151a`): sidebar; darker than the canvas.
 - **Rail Fill** (`#292a33`): hover/active fills on the rail (selected nav).
 - **Well** (`#22232a`): quiet wells on canvas, skeletons, count badges.
 - **Raised Plane** (`#292a32`): menus, popovers, dialogs, quick-create,
@@ -210,10 +210,10 @@ The shell pairs a full-height sidebar with a flexible main area:
 
 - **Sidebar** (260px, collapsible to 0): mini-month, counted
   navigation (Today / Next 7 days / Calendar / All tasks / Someday / Writing,
-  32px rows), Projects with `+`, bottom `＋ New task` pill, Shortcuts hint.
-- **Page controls**: sidebar toggle, sync status and theme control are integrated into the workspace headers.
-- **View toolbar**: Today pill, `‹ ›` chevrons, 22px period label, right-aligned
-  `D W M A` switcher + Tasks toggle + hide-completed.
+  36px rows), Projects with `+`, and a bottom row with New task and account controls.
+- **Page controls**: sidebar toggle, sync status, shortcuts and theme control are integrated into the workspace headers.
+- **View toolbar**: Today button, `‹ ›` chevrons, 22px period label, right-aligned
+  `D W M A` switcher and hide-completed.
 - **Day view**: 56px time gutter, sticky header + all-day row, 24×56px hour
   rows (half-hour lines at half opacity), now-line on a minute interval,
   initial scroll at 7:00 AM.
@@ -247,7 +247,7 @@ page (drag) or is a modal surface.
 
 Radii map to element scale: dialogs **16px**, menus/popovers
 and nav rows **12px**, inputs **8px**, event blocks **6px**, chips and all-day
-pills **4px**, every button a **pill**. Blocks carry a 3px solid project-hue
+pills **4px**, and shared buttons **8px**. Blocks carry a 3px solid project-hue
 bar on the left inside their radius. Grid lines are 1px; only the now-line is
 2px.
 
@@ -255,7 +255,7 @@ bar on the left inside their radius. Grid lines are 1px; only the now-line is
 
 ### Buttons
 
-- **Shape:** pill (9999px); primary 32px tall, toolbar controls 32px.
+- **Shape:** rounded rectangles (8px); toolbar controls are 32px tall.
 - **Primary:** Electric Blue fill, on-accent text (`#ffffff`) — Create, New task.
 - **Ghost/quiet:** transparent on their plane, Text 2, `rail-fill`/`accent`
   hover fills; press feedback `scale(0.97)` 120ms ease-out.

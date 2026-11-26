@@ -167,7 +167,7 @@ function WeekColumn({
   );
 
   const shell = cn(
-    'flex min-h-0 flex-col rounded-2xl bg-card [border:1px_solid_var(--border)]',
+    'flex min-h-0 flex-col rounded-xl bg-card [border:1px_solid_var(--border)]',
     mobile ? 'w-full flex-1 snap-center' : 'min-w-[240px] flex-1',
     isToday && !mobile && 'ring-1 ring-primary/30',
     isOver && 'ring-2 ring-primary/40',
@@ -266,7 +266,7 @@ function WeekColumnComposer({
         setSaving(false);
       }}
     >
-      <div className="flex items-center gap-1.5 rounded-full bg-muted px-2.5 py-1.5">
+      <div className="flex items-center gap-1.5 rounded-lg bg-muted px-2.5 py-1.5">
         <Plus
           className="size-3.5 shrink-0 text-muted-foreground"
           aria-hidden="true"

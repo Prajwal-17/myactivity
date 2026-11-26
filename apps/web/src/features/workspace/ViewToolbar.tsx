@@ -99,7 +99,7 @@ export function ViewToolbar({
       <Button
         variant="ghost"
         className={cn(
-          'h-8 rounded-full border border-border px-3.5 text-[13px] font-medium text-foreground hover:bg-accent',
+          'h-8 rounded-lg border border-border px-3.5 text-[13px] font-medium text-foreground hover:bg-accent',
           atToday && 'border-transparent bg-muted',
         )}
         onClick={() => onDate(todayKey)}
@@ -113,7 +113,7 @@ export function ViewToolbar({
             <Button
               variant="ghost"
               size="icon"
-              className="size-8 rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="size-8 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
               aria-label="Previous period"
               onClick={() => onDate(stepCalendarDate(view, date, -1))}
             >
@@ -129,7 +129,7 @@ export function ViewToolbar({
             <Button
               variant="ghost"
               size="icon"
-              className="size-8 rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="size-8 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
               aria-label="Next period"
               onClick={() => onDate(stepCalendarDate(view, date, 1))}
             >
@@ -166,7 +166,7 @@ export function ViewToolbar({
             <Button
               variant="ghost"
               size="icon"
-              className="size-8 rounded-full text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="size-8 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
               aria-label={
                 hideCompleted ? 'Show completed tasks' : 'Hide completed tasks'
               }
@@ -182,7 +182,7 @@ export function ViewToolbar({
         </Tooltip>
         {!mobile && !boardPage && (
           <nav
-            className="flex items-center gap-0.5 rounded-full bg-muted p-0.5"
+            className="flex items-center gap-0.5 rounded-lg bg-muted p-0.5"
             aria-label="Calendar view"
           >
             {viewSwitcher.map(({ view: itemView, label: itemLabel, hint }) => (
@@ -190,7 +190,7 @@ export function ViewToolbar({
                 key={itemView}
                 variant="ghost"
                 className={cn(
-                  'h-7 w-7 rounded-full p-0 text-[12px] font-medium text-muted-foreground hover:text-foreground',
+                  'h-7 w-7 rounded-lg p-0 text-[12px] font-medium text-muted-foreground hover:text-foreground',
                   view === itemView &&
                     'bg-background text-foreground shadow-xs hover:bg-background',
                 )}
