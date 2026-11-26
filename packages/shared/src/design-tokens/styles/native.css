@@ -48,22 +48,22 @@
       --color-sidebar-ring: #3858e9;
     }
     @variant dark {
-      --color-background: #0b0b0e;
+      --color-background: #1a1b20;
       --color-foreground: #f2f2f7;
-      --color-card: #19191f;
-      --color-popover: #19191f;
+      --color-card: #292a32;
+      --color-popover: #292a32;
       --color-primary: #435fe8;
       --color-primary-foreground: #ffffff;
       --color-primary-hover: #3858e9;
       --color-primary-text: #9baaff;
       --color-primary-soft: #222e68;
-      --color-secondary: #1a1b24;
+      --color-secondary: #292a33;
       --color-secondary-foreground: #f2f2f7;
-      --color-muted: #17171e;
-      --color-muted-foreground: #a1a3b2;
-      --color-subtle-foreground: #a1a3b2;
-      --color-text-tertiary: #626577;
-      --color-accent: #252631;
+      --color-muted: #22232a;
+      --color-muted-foreground: #b1b3c0;
+      --color-subtle-foreground: #b1b3c0;
+      --color-text-tertiary: #858896;
+      --color-accent: #33343e;
       --color-task-hover: #ffffff08;
       --color-accent-foreground: #f2f2f7;
       --color-destructive: #c53942;
@@ -72,8 +72,8 @@
       --color-input: #ffffff24;
       --color-control-border: #ffffff24;
       --color-ring: #8193ff;
-      --color-sidebar: #08080b;
-      --color-sidebar-foreground: #a1a3b2;
+      --color-sidebar: #14151a;
+      --color-sidebar-foreground: #b1b3c0;
       --color-sidebar-border: #ffffff14;
       --color-now-line: #e93850;
       --color-project-violet: #a079ff;
