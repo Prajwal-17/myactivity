@@ -130,7 +130,7 @@ export function MonthChip({
         disabled={completing}
         onCheckedChange={() => void toggleDone()}
         aria-label={`${task.done ? 'Reopen' : 'Complete'} task: ${task.title}`}
-        className="mr-px size-[14px] min-w-[14px] shrink-0 rounded-full shadow-none [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-4px]"
+        className="relative mr-px size-[14px] min-w-[14px] shrink-0 rounded-full shadow-none [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-4px]"
       />
     </div>
   );

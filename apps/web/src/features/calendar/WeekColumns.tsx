@@ -362,7 +362,7 @@ function WeekCard({
         disabled={completing}
         onCheckedChange={() => void toggleDone()}
         aria-label={`${task.done ? 'Reopen' : 'Complete'} task: ${task.title}`}
-        className="mt-0.5 size-[16px] min-w-[16px] rounded-full shadow-none [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-4px]"
+        className="relative mt-0.5 size-[16px] min-w-[16px] rounded-full shadow-none [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-4px]"
       />
       <button
         type="button"
