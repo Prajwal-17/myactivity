@@ -12,7 +12,9 @@ export type RealtimeServerMessage =
   | { type: 'changed'; rev: number }
   | { type: 'pong' };
 
-export function encodeRealtimeMessage(message: RealtimeServerMessage): string {
+export function encodeRealtimeMessage(
+  message: RealtimeClientMessage | RealtimeServerMessage,
+): string {
   return JSON.stringify(message);
 }
 
@@ -38,6 +40,31 @@ export function decodeRealtimeClientMessage(
       ? { rev }
       : {}),
   };
+}
+
+export function decodeRealtimeServerMessage(
+  data: unknown,
+): RealtimeServerMessage | null {
+  if (typeof data !== 'string') return null;
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(data);
+  } catch {
+    return null;
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
+    return null;
+  const type = (parsed as { type?: unknown }).type;
+  const rev = (parsed as { rev?: unknown }).rev;
+  if (type === 'pong') return { type: 'pong' };
+  if (
+    (type === 'ready' || type === 'changed') &&
+    typeof rev === 'number' &&
+    Number.isInteger(rev) &&
+    rev >= 0
+  )
+    return { type, rev };
+  return null;
 }
 
 /**

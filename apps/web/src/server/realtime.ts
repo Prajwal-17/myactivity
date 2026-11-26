@@ -26,8 +26,8 @@ export const realtimeRoutes = new Hono<{ Bindings: Cloudflare.Env }>().get(
 export function workspaceRoom(userId: string) {
   // The generated bindings type keeps the namespace non-generic; narrow it so
   // the RPC method is typed.
-  const rooms = env
-    .WORKSPACE_ROOMS as unknown as DurableObjectNamespace<WorkspaceRoom>;
+  const rooms =
+    env.WORKSPACE_ROOMS as unknown as DurableObjectNamespace<WorkspaceRoom>;
   return rooms.getByName(userId);
 }
 

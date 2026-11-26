@@ -11,6 +11,7 @@ import { WorkspaceCommands } from '@/src/features/workspace/WorkspaceCommands';
 import { WorkspaceSession } from '@/src/features/workspace/WorkspaceSession';
 import { queryClient } from '@/src/lib/query';
 import { ThemeProvider } from '@/src/lib/theme';
+import { RealtimeSync } from '@/src/features/workspace/RealtimeSync';
 import { startWorkspaceEvents, useStore } from '@/src/store';
 import {
   Link,
@@ -59,6 +60,9 @@ function RootLayout() {
             <TaskScheduleProvider>
               <AccountBoundary>
                 <WorkspaceSession>
+                  {/* The realtime socket lives next to the sync schedule and
+                      only exists while the workspace is ready (plans/07 §4). */}
+                  <RealtimeSync />
                   <WorkspaceCommands>
                     <Outlet />
                   </WorkspaceCommands>
