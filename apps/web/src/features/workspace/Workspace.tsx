@@ -21,6 +21,7 @@ import {
   type NewTaskPrefill,
 } from '@/src/features/calendar/TimeGridView';
 import { WeekColumns } from '@/src/features/calendar/WeekColumns';
+import { WeekTimeGrid } from '@/src/features/calendar/WeekTimeGrid';
 import { MonthGrid } from '@/src/features/calendar/MonthGrid';
 import { AgendaView } from '@/src/features/calendar/AgendaView';
 import { TasksPanel } from '@/src/features/calendar/TasksPanel';
@@ -30,7 +31,7 @@ import { useStore } from '@/src/store';
 import { type Project, type Task } from '@myactivity/shared/domain';
 import { DndContext, DragOverlay } from '@dnd-kit/core';
 import { useCallback, useEffect, useState } from 'react';
-import { useRouter } from '@tanstack/react-router';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';
 import { WorkspaceHeader } from './WorkspaceHeader';
@@ -102,15 +103,24 @@ export default function App({ writing = false }: { writing?: boolean }) {
     return () => media.removeEventListener('change', change);
   }, []);
 
-  const showBoard = view !== 'calendar' && layout === 'board';
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  const isToday = pathname === '/today';
+  const isWeekBoard = pathname === '/week';
+  const showBoard = (view !== 'calendar' || isToday) && layout === 'board';
   const currentProject = projects.find((p) => view === `project:${p.id}`);
-  const isCalendar = !writing && view === 'calendar';
-  const title = currentProject?.name || viewNames[view] || 'Someday';
+  const isCalendar = !writing && pathname === '/calendar';
+  const title = isToday
+    ? 'Today'
+    : currentProject?.name || viewNames[view] || 'Someday';
   function inView(task: Task) {
     if (view.startsWith('project:'))
       return `project:${task.projectId}` === view;
     if (projects.find((p) => p.id === task.projectId)?.archived) return false;
-    return view === 'inbox' ? !task.projectId : task.date === selectedDate;
+    return view === 'inbox'
+      ? !task.projectId
+      : task.date === (isToday ? dayKey() : selectedDate);
   }
   const filtered = tasks.filter(
     (task) => inView(task) && (!hideCompleted || !task.done),
@@ -239,8 +249,8 @@ export default function App({ writing = false }: { writing?: boolean }) {
         >
           <main
             className={
-              isCalendar
-                ? 'workspace-content flex min-h-[100dvh] w-full flex-col'
+              isCalendar || isWeekBoard
+                ? 'workspace-content flex h-[100dvh] min-h-0 w-full flex-col max-[760px]:h-[calc(100dvh-72px-env(safe-area-inset-bottom))]'
                 : 'workspace-content mx-auto flex min-h-[100dvh] w-full max-w-[840px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px]'
             }
           >
@@ -255,9 +265,10 @@ export default function App({ writing = false }: { writing?: boolean }) {
                   />
                 }
               />
-            ) : isCalendar ? (
+            ) : isCalendar || isWeekBoard ? (
               <>
                 <ViewToolbar
+                  boardPage={isWeekBoard}
                   controls={
                     <WorkspaceControls
                       mobile={mobile}
@@ -266,7 +277,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
                     />
                   }
                   mobile={mobile}
-                  view={calendarView}
+                  view={isWeekBoard ? 'week' : calendarView}
                   date={selectedDate}
                   todayKey={dayKey()}
                   onView={(next) =>
@@ -281,7 +292,13 @@ export default function App({ writing = false }: { writing?: boolean }) {
                   toggleTasksPanel={() => setTasksPanelOpen((open) => !open)}
                 />
                 <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 max-[760px]:px-3">
-                  {calendarView === 'day' ? (
+                  {isWeekBoard ? (
+                    <WeekColumns
+                      date={selectedDate}
+                      mobile={mobile}
+                      onEdit={editTask}
+                    />
+                  ) : calendarView === 'day' ? (
                     <TimeGridView
                       date={selectedDate}
                       mobile={mobile}
@@ -292,10 +309,13 @@ export default function App({ writing = false }: { writing?: boolean }) {
                       }}
                     />
                   ) : calendarView === 'week' ? (
-                    <WeekColumns
+                    <WeekTimeGrid
                       date={selectedDate}
-                      mobile={mobile}
                       onEdit={editTask}
+                      onMoreOptions={(prefill) => {
+                        setInlineAdd(false);
+                        setCreating(prefill);
+                      }}
                     />
                   ) : calendarView === 'month' ? (
                     <MonthGrid
@@ -312,12 +332,14 @@ export default function App({ writing = false }: { writing?: boolean }) {
                     />
                   )}
                 </div>
-                <TasksPanel
-                  open={tasksPanelOpen}
-                  onClose={() => setTasksPanelOpen(false)}
-                  view={calendarView}
-                  date={selectedDate}
-                />
+                {!isWeekBoard && (
+                  <TasksPanel
+                    open={tasksPanelOpen}
+                    onClose={() => setTasksPanelOpen(false)}
+                    view={calendarView}
+                    date={selectedDate}
+                  />
+                )}
               </>
             ) : (
               <>
@@ -413,7 +435,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
                           key={`${view}:${selectedDate}`}
                           onClose={() => setInlineAdd(false)}
                           projectId={currentProject?.id ?? null}
-                          defaultDate=""
+                          defaultDate={isToday ? dayKey() : ''}
                           continueAfterAdd
                         />
                       </div>
@@ -431,7 +453,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
           task={editor?.task}
           projectId={null}
           mobile={mobile}
-          defaultDate={isCalendar ? selectedDate : ''}
+          defaultDate={isToday ? dayKey() : isCalendar ? selectedDate : ''}
         />
         <TaskEditor
           key={
@@ -443,7 +465,10 @@ export default function App({ writing = false }: { writing?: boolean }) {
           onClose={() => setCreatingRaw(null)}
           projectId={null}
           mobile={mobile}
-          defaultDate={creatingDraft?.date ?? (isCalendar ? selectedDate : '')}
+          defaultDate={
+            creatingDraft?.date ??
+            (isToday ? dayKey() : isCalendar ? selectedDate : '')
+          }
           defaultTime={creatingDraft?.time ?? ''}
           defaultEndTime={creatingDraft?.end_time ?? ''}
         />

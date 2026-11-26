@@ -9,9 +9,15 @@ export function signInDestination(next: string | null): string {
     if (url.origin !== 'https://myactivity.invalid')
       return '/calendar?view=day';
     if (
-      ['/calendar', '/someday', '/projects', '/account', '/writing'].includes(
-        url.pathname,
-      ) ||
+      [
+        '/calendar',
+        '/today',
+        '/week',
+        '/someday',
+        '/projects',
+        '/account',
+        '/writing',
+      ].includes(url.pathname) ||
       /^\/projects\/[^/]+$/.test(url.pathname)
     )
       return url.pathname + url.search;

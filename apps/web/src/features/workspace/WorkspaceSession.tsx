@@ -47,9 +47,11 @@ function useSessionState() {
   );
   const [savedLayout, saveLayout] = useState<Layout>('list');
   const [savedDate, saveDate] = useState(dayKey);
-  const isCalendar = pathname === '/calendar';
+  const isCalendar = pathname === '/calendar' || pathname === '/week';
   const isTaskPage =
-    pathname === '/someday' || pathname?.startsWith('/projects/');
+    pathname === '/today' ||
+    pathname === '/someday' ||
+    pathname?.startsWith('/projects/');
   const urlLayout = search.layout === 'board' ? 'board' : 'list';
   const layout = isTaskPage ? urlLayout : savedLayout;
 

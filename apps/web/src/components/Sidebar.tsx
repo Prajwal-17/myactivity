@@ -153,27 +153,26 @@ export function Sidebar({
       id: 'today',
       name: 'Today',
       icon: Sun,
-      active: pathname === '/calendar' && calendarView === 'day',
+      active: pathname === '/today',
       count: counts.today,
-      action: () => router.navigate({ href: calendarUrl('day', today) }),
+      action: () => router.navigate({ href: '/today' }),
     },
     {
       id: 'next7',
       name: 'Next 7 days',
       icon: CalendarBlank,
-      active: pathname === '/calendar' && calendarView === 'week',
+      active: pathname === '/week',
       count: counts.next7,
-      action: () =>
-        router.navigate({ href: calendarUrl('week', selectedDate) }),
+      action: () => router.navigate({ href: '/week?date=' + selectedDate }),
     },
     {
       id: 'calendar',
       name: 'Calendar',
       icon: CalendarDays,
-      active: pathname === '/calendar' && calendarView === 'month',
+      active: pathname === '/calendar' && calendarView !== 'agenda',
       count: null,
       action: () =>
-        router.navigate({ href: calendarUrl('month', selectedDate) }),
+        router.navigate({ href: calendarUrl('week', selectedDate) }),
     },
     {
       id: 'all',

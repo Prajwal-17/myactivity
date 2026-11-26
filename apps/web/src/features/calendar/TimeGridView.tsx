@@ -394,7 +394,6 @@ export function TimeGridView({
             date={date}
             tasks={allDayTasks}
             onOpenTask={onEdit}
-            onAdd={() => openSlotCreate(0)}
           />
         </div>
         <div

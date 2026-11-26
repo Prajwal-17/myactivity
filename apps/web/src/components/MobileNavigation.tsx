@@ -7,8 +7,6 @@ import {
   UserRound,
   Notebook,
 } from '@/src/components/ui/icons';
-import { calendarUrl } from '@/src/features/calendar/view-state';
-import { dayKey } from '@myactivity/shared/domain/dates';
 import type { View } from '@myactivity/shared/domain';
 import { Button } from './ui/button';
 
@@ -27,7 +25,6 @@ export function MobileNavigation({
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  const today = dayKey();
   const tabClass =
     'flex h-12 flex-col items-center justify-center gap-1 rounded-md text-[11px] text-muted-foreground';
   return (
@@ -43,17 +40,35 @@ export function MobileNavigation({
         </Button>
       )}
       <nav
-        className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-5 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid max-[760px]:[&_button.active]:bg-accent max-[760px]:[&_button.active]:text-primary-text"
+        className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-7 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid max-[760px]:[&_button.active]:bg-accent max-[760px]:[&_button.active]:text-primary-text"
         aria-label="Mobile navigation"
       >
         <Button
           variant="ghost"
-          className={`${tabClass} ${pathname === '/calendar' ? 'active' : ''}`}
-          aria-current={pathname === '/calendar' ? 'page' : undefined}
-          onClick={() => router.navigate({ href: calendarUrl('day', today) })}
+          className={`${tabClass} ${pathname === '/today' ? 'active' : ''}`}
+          aria-current={pathname === '/today' ? 'page' : undefined}
+          onClick={() => router.navigate({ href: '/today' })}
         >
           <CalendarDays size={20} />
           <span>Today</span>
+        </Button>
+        <Button
+          variant="ghost"
+          className={`${tabClass} ${pathname === '/week' ? 'active' : ''}`}
+          aria-current={pathname === '/week' ? 'page' : undefined}
+          onClick={() => router.navigate({ href: '/week' })}
+        >
+          <CalendarDays size={20} />
+          <span>Week</span>
+        </Button>
+        <Button
+          variant="ghost"
+          className={`${tabClass} ${pathname === '/calendar' ? 'active' : ''}`}
+          aria-current={pathname === '/calendar' ? 'page' : undefined}
+          onClick={() => router.navigate({ href: '/calendar?view=week' })}
+        >
+          <CalendarDays size={20} />
+          <span>Calendar</span>
         </Button>
         <Button
           variant="ghost"

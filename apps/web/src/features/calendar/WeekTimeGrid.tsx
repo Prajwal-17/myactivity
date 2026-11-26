@@ -1,0 +1,315 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  APP_TIME_ZONE,
+  dateLabel,
+  dateObject,
+  dayKey,
+  formatTime,
+  shiftDay,
+  weekStart,
+} from '@myactivity/shared/domain/dates';
+import type { Task } from '@myactivity/shared/domain';
+import { useStore } from '@/src/store';
+import { useWorkspaceSession } from '@/src/features/workspace/WorkspaceSession';
+import { AllDayRow } from './AllDayRow';
+import { QuickCreatePopover } from './QuickCreatePopover';
+import { TimeGridBlock } from './TimeGridBlock';
+import { useCalendarUI } from './calendar-ui';
+import { useGridDroppable } from './useGridDrag';
+import { packOverlaps } from './layout';
+import {
+  blockSpan,
+  DEFAULT_SCROLL_MINUTES,
+  gridYFromMinutes,
+  HOUR_HEIGHT,
+  keyFromMinutes,
+  MINUTE_HEIGHT,
+} from './time-grid';
+import type { NewTaskPrefill } from './TimeGridView';
+
+export function WeekTimeGrid({
+  date,
+  onEdit,
+  onMoreOptions,
+}: {
+  date: string;
+  onEdit: (task: Task) => void;
+  onMoreOptions: (prefill: NewTaskPrefill) => void;
+}) {
+  const start = weekStart(date);
+  const days = useMemo(
+    () => Array.from({ length: 7 }, (_, i) => shiftDay(start, i)),
+    [start],
+  );
+  const tasks = useStore((state) => state.tasks);
+  const { hiddenProjects, hideCompleted } = useWorkspaceSession();
+  const { quickCreate, openQuickCreate, closeQuickCreate, select } =
+    useCalendarUI();
+  const scroll = useRef<HTMLDivElement>(null);
+  const anchor = useRef<DOMRect>(new DOMRect());
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    if (scroll.current)
+      scroll.current.scrollTop = gridYFromMinutes(DEFAULT_SCROLL_MINUTES);
+  }, [start]);
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60_000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => () => useCalendarUI.getState().closeQuickCreate(), []);
+  const visible = tasks.filter(
+    (task) =>
+      !hiddenProjects.includes(task.projectId ?? '') &&
+      (!hideCompleted || !task.done),
+  );
+  const time = new Intl.DateTimeFormat('en-GB', {
+    timeZone: APP_TIME_ZONE,
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  })
+    .format(now)
+    .split(':')
+    .map(Number);
+  const open = (day: string, minutes: number, rect: DOMRect) => {
+    anchor.current = rect;
+    select({ kind: 'slot', date: day, minutes });
+    openQuickCreate({
+      date: day,
+      start: minutes,
+      end: Math.min(1440, minutes + 30),
+    });
+  };
+  return (
+    <div
+      data-week-time-grid
+      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-background"
+    >
+      <div
+        ref={scroll}
+        className="min-h-0 flex-1 overflow-auto overscroll-contain"
+      >
+        <div className="min-w-[840px]">
+          <div className="sticky top-0 z-20 bg-background">
+            <div className="flex border-b border-border">
+              <div className="w-14 shrink-0 self-end px-1 pb-2 text-[10px] text-muted-foreground">
+                GMT+5:30
+              </div>
+              {days.map((day) => (
+                <div
+                  key={day}
+                  className="flex min-w-0 flex-1 flex-col items-center gap-1 border-l border-border py-2"
+                >
+                  <span className="text-[11px] font-medium uppercase text-muted-foreground">
+                    {dateObject(day).toLocaleDateString('en-US', {
+                      weekday: 'short',
+                      timeZone: APP_TIME_ZONE,
+                    })}
+                  </span>
+                  <span
+                    aria-current={day === dayKey() ? 'date' : undefined}
+                    className={
+                      day === dayKey()
+                        ? 'grid size-8 place-items-center rounded-full bg-primary text-primary-foreground'
+                        : 'grid size-8 place-items-center text-foreground'
+                    }
+                  >
+                    {Number(day.slice(-2))}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="flex items-stretch border-b border-border">
+              <div className="w-14 shrink-0 px-1 pt-2 text-[10px] text-muted-foreground">
+                All day
+              </div>
+              {days.map((day) => (
+                <WeekAllDay
+                  key={day}
+                  date={day}
+                  tasks={visible.filter(
+                    (task) => task.date === day && !task.time,
+                  )}
+                  onEdit={onEdit}
+                />
+              ))}
+            </div>
+          </div>
+          <div
+            className="time-grid-lines relative flex"
+            style={{ height: 24 * HOUR_HEIGHT }}
+          >
+            <div className="relative w-14 shrink-0 bg-background">
+              {Array.from({ length: 24 }, (_, hour) => (
+                <span
+                  key={hour}
+                  aria-hidden="true"
+                  className="absolute right-2 -translate-y-1/2 text-[11px] tabular-nums text-muted-foreground"
+                  style={{ top: hour * HOUR_HEIGHT }}
+                >
+                  {hour
+                    ? formatTime(`${String(hour).padStart(2, '0')}:00`)
+                    : ''}
+                </span>
+              ))}
+            </div>
+            {days.map((day) => (
+              <WeekTimeColumn
+                key={day}
+                date={day}
+                tasks={visible.filter(
+                  (task) => task.date === day && !!task.time,
+                )}
+                onEdit={onEdit}
+                onOpen={open}
+                nowMinutes={day === dayKey() ? time[0] * 60 + time[1] : null}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+      {quickCreate && days.includes(quickCreate.date) && (
+        <QuickCreatePopover
+          request={quickCreate}
+          getAnchorRect={() =>
+            quickCreate.keyboard
+              ? (scroll.current
+                  ?.querySelector<HTMLElement>(
+                    `[data-week-grid-date="${quickCreate.date}"] [data-slot="${quickCreate.start}"]`,
+                  )
+                  ?.getBoundingClientRect() ?? anchor.current)
+              : anchor.current
+          }
+          onClose={() => {
+            closeQuickCreate();
+            select(null);
+          }}
+          onMoreOptions={() => {
+            const request = quickCreate;
+            closeQuickCreate();
+            onMoreOptions({
+              date: request.date,
+              time: keyFromMinutes(request.start),
+              end_time:
+                request.end - request.start === 30
+                  ? ''
+                  : keyFromMinutes(request.end),
+            });
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function WeekAllDay({
+  date,
+  tasks,
+  onEdit,
+}: {
+  date: string;
+  tasks: Task[];
+  onEdit: (task: Task) => void;
+}) {
+  return (
+    <div className="min-w-0 flex-1 border-l border-border">
+      <AllDayRow compact date={date} tasks={tasks} onOpenTask={onEdit} />
+    </div>
+  );
+}
+
+function WeekTimeColumn({
+  date,
+  tasks,
+  onEdit,
+  onOpen,
+  nowMinutes,
+}: {
+  date: string;
+  tasks: Task[];
+  onEdit: (task: Task) => void;
+  onOpen: (date: string, minutes: number, rect: DOMRect) => void;
+  nowMinutes: number | null;
+}) {
+  const { setNodeRef } = useGridDroppable(date);
+  const projects = useStore((state) => state.projects);
+  const update = useStore((state) => state.updateTask);
+  const { selection, select } = useCalendarUI();
+  const spans = tasks.flatMap((task) => {
+    const span = blockSpan(task);
+    return span ? [{ task, span }] : [];
+  });
+  const packed = packOverlaps(
+    spans.map(({ task, span }) => ({ id: task.id, ...span })),
+  );
+  return (
+    <div
+      ref={setNodeRef}
+      data-week-grid-date={date}
+      className="relative min-w-0 flex-1 border-l border-border"
+      role="grid"
+      aria-label={`Schedule for ${dateLabel(date)}`}
+    >
+      {Array.from({ length: 48 }, (_, slot) => {
+        const minutes = slot * 30;
+        return (
+          <button
+            key={slot}
+            type="button"
+            data-slot={minutes}
+            aria-label={`${formatTime(keyFromMinutes(minutes))}, ${dateLabel(date)}`}
+            className="absolute inset-x-0 cursor-pointer focus-visible:z-20 focus-visible:bg-primary/10 focus-visible:outline-none"
+            style={{ top: minutes * MINUTE_HEIGHT, height: 30 * MINUTE_HEIGHT }}
+            onClick={(event) =>
+              onOpen(date, minutes, event.currentTarget.getBoundingClientRect())
+            }
+          />
+        );
+      })}
+      {packed.map((item) => {
+        const { task, span } = spans.find(
+          (entry) => entry.task.id === item.id,
+        )!;
+        return (
+          <TimeGridBlock
+            key={task.id}
+            task={task}
+            span={span}
+            column={item.column}
+            columns={item.columns}
+            selected={selection?.kind === 'block' && selection.id === task.id}
+            project={
+              projects.find((project) => project.id === task.projectId) ?? null
+            }
+            onSelect={() => select({ kind: 'block', id: task.id })}
+            onOpen={() => onEdit(task)}
+            onMove={(start, targetDate) =>
+              void update(task.id, {
+                date: targetDate ?? date,
+                time: keyFromMinutes(start),
+                end_time: task.end_time
+                  ? keyFromMinutes(span.end + start - span.start)
+                  : null,
+              })
+            }
+            onResize={(end) =>
+              void update(task.id, {
+                end_time: end - span.start >= 30 ? keyFromMinutes(end) : null,
+              })
+            }
+          />
+        );
+      })}
+      {nowMinutes !== null && (
+        <div
+          data-now-line
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 z-10 h-[2px] bg-now-line"
+          style={{ top: nowMinutes * MINUTE_HEIGHT }}
+        >
+          <span className="absolute -left-1 -top-1 size-2.5 rounded-full bg-now-line" />
+        </div>
+      )}
+    </div>
+  );
+}

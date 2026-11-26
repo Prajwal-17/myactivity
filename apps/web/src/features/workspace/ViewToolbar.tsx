@@ -41,6 +41,7 @@ const viewSwitcher: Array<{ view: CalendarView; label: string; hint: string }> =
 
 export function ViewToolbar({
   controls,
+  boardPage = false,
   mobile,
   view,
   date,
@@ -53,6 +54,7 @@ export function ViewToolbar({
   toggleTasksPanel,
 }: {
   controls: ReactNode;
+  boardPage?: boolean;
   mobile: boolean;
   view: CalendarView;
   date: string;
@@ -146,7 +148,7 @@ export function ViewToolbar({
         </Tooltip>
       </span>
       <h1 className="min-w-0 truncate text-[20px] font-semibold leading-[1.25] tracking-[-0.3px] text-foreground">
-        {view === 'week' && 'Next 7 days · '}
+        {boardPage && 'Next 7 days · '}
         {label}
       </h1>
       {view === 'week' && (
@@ -165,25 +167,27 @@ export function ViewToolbar({
         </>
       )}
       <div className="ms-auto flex items-center gap-1">
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="size-8 rounded-full text-muted-foreground hover:bg-accent hover:text-foreground data-[state=closed]:text-muted-foreground"
-              aria-label={
-                tasksPanelOpen ? 'Close Tasks panel' : 'Open Tasks panel'
-              }
-              aria-pressed={tasksPanelOpen}
-              onClick={toggleTasksPanel}
-            >
-              <PanelRight className="size-4" />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent side="bottom" sideOffset={6}>
-            Tasks panel (Alt T)
-          </TooltipContent>
-        </Tooltip>
+        {!boardPage && (
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8 rounded-full text-muted-foreground hover:bg-accent hover:text-foreground data-[state=closed]:text-muted-foreground"
+                aria-label={
+                  tasksPanelOpen ? 'Close Tasks panel' : 'Open Tasks panel'
+                }
+                aria-pressed={tasksPanelOpen}
+                onClick={toggleTasksPanel}
+              >
+                <PanelRight className="size-4" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="bottom" sideOffset={6}>
+              Tasks panel (Alt T)
+            </TooltipContent>
+          </Tooltip>
+        )}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -203,7 +207,7 @@ export function ViewToolbar({
             {hideCompleted ? 'Show completed' : 'Hide completed'}
           </TooltipContent>
         </Tooltip>
-        {!mobile && (
+        {!mobile && !boardPage && (
           <nav
             className="flex items-center gap-0.5 rounded-full bg-muted p-0.5"
             aria-label="Calendar view"

@@ -129,6 +129,36 @@ try {
       { waitUntil: 'networkidle' },
     );
 
+    await page.goto(process.env.BROWSER_BASE_URL + '/today', {
+      waitUntil: 'networkidle',
+    });
+    await page.getByRole('heading', { name: 'Today', exact: true }).waitFor();
+    assert.equal(
+      await page.locator('[data-time-grid], [data-week-time-grid]').count(),
+      0,
+    );
+    await page.goto(
+      process.env.BROWSER_BASE_URL + '/calendar?view=week&date=2026-10-07',
+      { waitUntil: 'networkidle' },
+    );
+    await page.locator('[data-week-time-grid]').waitFor();
+    assert.equal(await page.locator('[data-week-grid-date]').count(), 7);
+    assert.equal(
+      await page
+        .locator('[data-week-grid-date="2026-10-05"] [data-block-id="task-0"]')
+        .count(),
+      1,
+    );
+    assert.equal(await page.locator('[data-all-day-chip="task-1"]').count(), 1);
+    await page
+      .locator('[data-week-grid-date="2026-10-07"] [data-slot="600"]')
+      .click();
+    await page.locator('[data-quick-create]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('[data-quick-create]').waitFor({ state: 'hidden' });
+    await page.goto(process.env.BROWSER_BASE_URL + '/week?date=2026-10-07', {
+      waitUntil: 'networkidle',
+    });
     const columns = page.locator('[data-week-column]');
     await columns.first().waitFor();
     assert.equal(await columns.count(), 7, 'Seven day-card columns');
@@ -146,16 +176,18 @@ try {
       '2026-10-09',
       'A column header must open that day',
     );
-    await page.goto(
-      process.env.BROWSER_BASE_URL + '/calendar?view=week&date=2026-10-07',
-      { waitUntil: 'networkidle' },
-    );
+    await page.goto(process.env.BROWSER_BASE_URL + '/week?date=2026-10-07', {
+      waitUntil: 'networkidle',
+    });
     await columns.first().waitFor();
     assert.equal(writes.length, 0, 'Navigation must not write task data');
 
     // Time chips render on timed cards; counts in the headers.
     assert.ok(
-      await todayColumn.getByText('9:30 AM', { exact: true }).isVisible(),
+      await page
+        .locator('[data-week-column="2026-10-05"]')
+        .getByText('9:30 AM', { exact: true })
+        .isVisible(),
     );
 
     // Per-column Add Task input creates a task due that date.
@@ -183,7 +215,7 @@ try {
     // Cross-column drag: a date-only write that keeps time and project.
     async function dragCard(taskId: string, targetDate: string) {
       const source = await page
-        .locator(`[data-week-card="${taskId}"] [aria-label^="Drag task"]`)
+        .locator(`[data-week-card="${taskId}"]`)
         .boundingBox();
       const target = await page
         .locator(`[data-week-column="${targetDate}"]`)
@@ -204,7 +236,7 @@ try {
       await page.mouse.up();
       await page.waitForTimeout(200);
     }
-    await dragCard('task-1', '2026-10-06');
+    await dragCard('task-1', '2026-10-07');
     const moveWrite = writes.find(
       (write) => write.method === 'PATCH' && write.path === '/api/tasks/task-1',
     );
@@ -216,15 +248,14 @@ try {
     );
     assert.deepEqual(
       (moveWrite.body as Record<string, unknown>).date,
-      '2026-10-06',
+      '2026-10-07',
     );
 
     // Same-column reorder: position-only write.
-    const column = page.locator('[data-week-column="2026-10-06"]');
+    const column = page.locator('[data-week-column="2026-10-07"]');
     const firstHandle = await column
       .locator('[data-week-card]')
       .first()
-      .locator('[aria-label^="Drag task"]')
       .boundingBox();
     const lastCard = await column
       .locator('[data-week-card]')

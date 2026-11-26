@@ -147,7 +147,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
   }
   function goWeek(date: string) {
     void router.navigate({
-      href: calendarUrl('week', date),
+      href: '/week?date=' + date,
     });
   }
   function goCalendar(view: 'day' | 'week' | 'month' | 'agenda', date: string) {
@@ -193,6 +193,13 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
         void router.navigate({
           href: workspaceUrl('inbox', layout),
         }),
+    },
+    {
+      label: 'Today',
+      icon: Sun,
+      keys: [],
+      keywords: ['tasks', 'current day'],
+      action: () => router.navigate({ href: '/today' }),
     },
     {
       label: 'This week',
@@ -479,7 +486,13 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
           onClose={() => setCreating(false)}
           projectId={null}
           mobile={!desktop}
-          defaultDate={pathname === '/calendar' ? selectedDate : ''}
+          defaultDate={
+            pathname === '/today'
+              ? today
+              : pathname === '/calendar'
+                ? selectedDate
+                : ''
+          }
         />
       )}
       {shortcuts && <ShortcutsDialog open onOpenChange={setShortcuts} />}

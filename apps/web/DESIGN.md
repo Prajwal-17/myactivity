@@ -218,7 +218,7 @@ The shell pairs a full-height sidebar with a flexible main area:
 - **Day view**: 56px time gutter, sticky header + all-day row, 24×56px hour
   rows (half-hour lines at half opacity), now-line on a minute interval,
   initial scroll at 7:00 AM.
-- **Week view**: seven ≥240px card columns, horizontal scroll on narrow ports.
+- **Calendar week**: seven timed columns with a shared time axis and all-day row; narrow screens scroll horizontally. The separate Next 7 days page keeps the seven task-card columns. Today is a dated task list.
 - **Month view**: 6×7 Monday-first cells, ≥76px desktop / 44px compact.
 - **Agenda**: 840px max-width column, sticky day headers.
 

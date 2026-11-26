@@ -1,28 +1,61 @@
+import { useState } from 'react';
 import { useAllDayDroppable } from './useGridDrag';
-import { projectFill } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import type { Task } from '@myactivity/shared/domain';
-import { Plus } from '@/src/components/ui/icons';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/src/components/ui/popover';
 import { cn } from '@/src/lib/utils';
 
-/** The all-day row (plans/03 §2.1): a sticky chips row above the columns.
- *  All-day tasks are `date` set with `time` null; dropping a task here
- *  schedules the date and clears the time. The per-day "＋" affordance opens
- *  the inline composer prefilled with that date. */
-
+/** Date-only tasks remain droppable; overflow opens the complete list. */
 export function AllDayRow({
   date,
+  compact = false,
   tasks,
   onOpenTask,
-  onAdd,
 }: {
   date: string;
+  compact?: boolean;
   tasks: Task[];
   onOpenTask: (task: Task) => void;
-  onAdd: () => void;
 }) {
   const { setNodeRef, isOver } = useAllDayDroppable(date);
   const projects = useStore((state) => state.projects);
+  const [open, setOpen] = useState(false);
+  const limit = compact ? 2 : 4;
+  const shown = tasks.slice(0, limit);
+  const remaining = tasks.length - shown.length;
+  function chip(task: Task) {
+    const project = projects.find((item) => item.id === task.projectId);
+    return (
+      <button
+        key={task.id}
+        type="button"
+        data-all-day-chip={task.id}
+        onClick={() => {
+          setOpen(false);
+          onOpenTask(task);
+        }}
+        aria-label={`${task.title}${project ? `, ${project.name}` : ''}`}
+        style={
+          project
+            ? { backgroundColor: `var(--project-${project.color})` }
+            : undefined
+        }
+        className={cn(
+          'min-w-0 max-w-full truncate rounded-md px-2 py-1 text-left text-[12px] font-medium leading-4',
+          project
+            ? 'text-white dark:text-background'
+            : 'bg-secondary text-foreground hover:bg-accent',
+          task.done && 'opacity-60 line-through',
+        )}
+      >
+        {task.title}
+      </button>
+    );
+  }
   return (
     <div
       ref={setNodeRef}
@@ -30,55 +63,46 @@ export function AllDayRow({
       data-all-day-date={date}
       aria-label={`All-day tasks for ${date}`}
       className={cn(
-        'group relative flex min-h-[38px] items-start gap-2 border-b border-border px-2 py-1.5',
+        'flex min-h-[38px] items-start gap-2 px-1.5 py-1.5',
+        !compact && 'border-b border-border',
         isOver && 'bg-primary/10',
       )}
     >
-      <span className="shrink-0 pt-1 text-[11px] font-medium text-muted-foreground">
-        All day
-      </span>
+      {!compact && (
+        <span className="shrink-0 pt-1 text-[11px] font-medium text-muted-foreground">
+          All day
+        </span>
+      )}
       <div
-        className="flex max-h-28 min-w-0 flex-1 flex-wrap content-start gap-1.5 overflow-y-auto"
-        aria-label="All-day task list"
+        className={cn(
+          'flex min-w-0 flex-1 gap-1.5',
+          compact ? 'flex-col' : 'flex-wrap',
+        )}
       >
-        {tasks.map((task) => {
-          const project = projects.find((item) => item.id === task.projectId);
-          return (
-            <button
-              key={task.id}
-              type="button"
-              data-all-day-chip={task.id}
-              onClick={() => onOpenTask(task)}
-              aria-label={`${task.title}${project ? `, ${project.name}` : ''}`}
-              className={cn(
-                'flex max-w-full shrink-0 items-center gap-1.5 rounded-md px-2 py-1 text-left text-[12px] leading-4',
-                'bg-secondary hover:bg-accent',
-                task.done && 'opacity-40 line-through',
-              )}
-            >
-              {project && (
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'size-1.5 shrink-0 rounded-full',
-                    projectFill[project.color as keyof typeof projectFill],
-                  )}
-                />
-              )}
-              <span className="truncate">{task.title}</span>
-            </button>
-          );
-        })}
+        {shown.map(chip)}
+        {remaining > 0 && (
+          <Popover open={open} onOpenChange={setOpen}>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                data-all-day-overflow={date}
+                aria-label={`${remaining} more all-day tasks on ${date}`}
+                className="w-fit rounded-md px-2 py-1 text-left text-xs font-medium text-primary-text hover:bg-accent"
+              >
+                {remaining} more
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-64 p-3">
+              <p className="mb-2 text-sm font-semibold">
+                All-day tasks · {date}
+              </p>
+              <div className="flex max-h-80 flex-col gap-1.5 overflow-y-auto">
+                {tasks.map(chip)}
+              </div>
+            </PopoverContent>
+          </Popover>
+        )}
       </div>
-      <button
-        type="button"
-        data-all-day-add
-        className="shrink-0 rounded-full p-1 text-muted-foreground hover:bg-accent hover:text-foreground"
-        aria-label={`Add task on ${date}`}
-        onClick={onAdd}
-      >
-        <Plus className="size-3.5" />
-      </button>
     </div>
   );
 }

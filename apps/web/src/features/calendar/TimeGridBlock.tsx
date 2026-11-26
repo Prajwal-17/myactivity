@@ -28,6 +28,7 @@ const MOVE_THRESHOLD_PX = 4;
 type Gesture = {
   mode: 'move' | 'resize';
   originY: number;
+  originX: number;
   base: GridSpan;
   /** Minutes under the pointer when the gesture started. */
   pointerMinutes: number;
@@ -54,7 +55,7 @@ export function TimeGridBlock({
   project: Project | null;
   onSelect: () => void;
   onOpen: () => void;
-  onMove: (start: number) => void;
+  onMove: (start: number, targetDate?: string) => void;
   onResize: (end: number) => void;
 }) {
   const [gesture, setGesture] = useState<Gesture | null>(null);
@@ -64,9 +65,9 @@ export function TimeGridBlock({
   const gestureRef = useRef<Gesture | null>(null);
   const previewRef = useRef<GridSpan | null>(null);
   const suppressClick = useRef(false);
-  const commitRef = useRef<((state: Gesture, next: GridSpan) => void) | null>(
-    null,
-  );
+  const commitRef = useRef<
+    ((state: Gesture, next: GridSpan, targetDate?: string) => void) | null
+  >(null);
   const node = useRef<HTMLButtonElement>(null);
 
   const shown = preview ?? span;
@@ -79,8 +80,8 @@ export function TimeGridBlock({
 
   // The commit routing updates on every render (refs inside effects only).
   useEffect(() => {
-    commitRef.current = (state, next) => {
-      if (state.mode === 'move') onMove(next.start);
+    commitRef.current = (state, next, targetDate) => {
+      if (state.mode === 'move') onMove(next.start, targetDate);
       else onResize(next.end);
     };
   });
@@ -110,6 +111,7 @@ export function TimeGridBlock({
     const next: Gesture = {
       mode,
       originY: event.clientY,
+      originX: event.clientX,
       base: span,
       pointerMinutes: minutesAt(event.clientY),
       moved: false,
@@ -127,7 +129,12 @@ export function TimeGridBlock({
     const state = gestureRef.current;
     if (!state) return;
     const delta = event.clientY - state.originY;
-    if (!state.moved && Math.abs(delta) < MOVE_THRESHOLD_PX) return;
+    if (
+      !state.moved &&
+      Math.abs(delta) < MOVE_THRESHOLD_PX &&
+      Math.abs(event.clientX - state.originX) < MOVE_THRESHOLD_PX
+    )
+      return;
     state.moved = true;
     const next =
       state.mode === 'move'
@@ -140,7 +147,7 @@ export function TimeGridBlock({
     setPreview(next);
   }
 
-  function finish() {
+  function finish(event: ReactPointerEvent) {
     const state = gestureRef.current;
     const next = previewRef.current;
     gestureRef.current = null;
@@ -150,7 +157,10 @@ export function TimeGridBlock({
     if (!state || !state.moved || !next) return;
     // The release click must not select or open after a drag.
     suppressClick.current = true;
-    commitRef.current?.(state, next);
+    const targetDate = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest<HTMLElement>('[data-week-grid-date]')?.dataset.weekGridDate;
+    commitRef.current?.(state, next, targetDate);
   }
 
   function cancel() {
@@ -181,14 +191,19 @@ export function TimeGridBlock({
         .join(', ')}
       className={cn(
         'group absolute min-w-0 cursor-pointer touch-none select-none overflow-hidden rounded-md text-left transition-[top,height,transform,box-shadow]',
-        'bg-secondary/70 [border:1px_solid_var(--border)] hover:bg-secondary',
+        project
+          ? 'text-white dark:text-background'
+          : 'bg-secondary text-foreground hover:bg-accent',
         selected && 'ring-2 ring-primary/60',
         gesture && 'z-30 cursor-grabbing shadow-floating',
-        task.done && 'opacity-40',
+        task.done && 'opacity-60',
       )}
       style={{
         top,
         height,
+        backgroundColor: project
+          ? `var(--project-${project.color})`
+          : undefined,
         left: `calc(${(column / columns) * 100}% + 2px)`,
         width: `calc(${(1 / columns) * 100}% - 4px)`,
         transform: gesture ? 'scale(1.02)' : undefined,
@@ -225,7 +240,7 @@ export function TimeGridBlock({
       />
       <span className="pointer-events-none flex min-w-0 flex-col gap-0.5 py-[3px] pl-2 pr-1">
         {timeLabel && (
-          <span className="truncate text-[11px] leading-none text-muted-foreground">
+          <span className="truncate text-[11px] leading-none text-inherit opacity-80">
             {formatTime(task.time!)}
           </span>
         )}
@@ -238,7 +253,7 @@ export function TimeGridBlock({
           {task.title}
         </span>
         {task.subtasks.length > 0 && (
-          <span className="inline-flex items-center gap-0.5 text-[10px] leading-none text-muted-foreground">
+          <span className="inline-flex items-center gap-0.5 text-[10px] leading-none text-inherit opacity-80">
             <ListChecks className="size-2.5" aria-hidden="true" />
             <span className="tabular-nums">{task.subtasks.length}</span>
           </span>

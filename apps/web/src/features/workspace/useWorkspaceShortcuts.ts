@@ -147,7 +147,10 @@ export function useWorkspaceShortcuts({
           setSelectedDate(todayKey());
           return;
         }
-        if (event.code === 'KeyC' && calendarView === 'day') {
+        if (
+          event.code === 'KeyC' &&
+          (calendarView === 'day' || calendarView === 'week')
+        ) {
           event.preventDefault();
           quickCreateFor(selectedDate);
           return;
