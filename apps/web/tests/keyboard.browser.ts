@@ -75,6 +75,61 @@ try {
     );
     await context.close();
   }
+
+  // Calendar keymap (plans/03 §10): D/W/M/A switch views, T returns to
+  // today, J/K step periods, C opens the grid quick-create and Alt T toggles
+  // the Tasks panel.
+  {
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 900 },
+    });
+    const page = await context.newPage();
+    await page.clock.setFixedTime(new Date('2026-10-07T09:00:00Z'));
+    await page.route('**/api/**', (route) => {
+      const path = new URL(route.request().url()).pathname;
+      assert.equal(route.request().method(), 'GET');
+      const json =
+        path === '/api/me'
+          ? { user: { id: 'keyboard', email: 'keyboard@example.test' } }
+          : path === '/api/tasks'
+            ? { tasks: [] }
+            : path === '/api/projects'
+              ? { projects: [] }
+              : path.endsWith('/attachments')
+                ? { attachments: [] }
+                : null;
+      assert(json, `Unexpected fixture request: ${path}`);
+      return route.fulfill({ json });
+    });
+    await page.goto(
+      process.env.BROWSER_BASE_URL + '/calendar?view=day&date=2026-10-07',
+      { waitUntil: 'networkidle' },
+    );
+    const search = () => new URL(page.url()).searchParams;
+    await page.locator('[data-time-grid]').waitFor();
+    await page.keyboard.press('KeyW');
+    assert.equal(await search().get('view'), 'week');
+    await page.keyboard.press('KeyD');
+    assert.equal(await search().get('view'), 'day');
+    await page.keyboard.press('KeyJ');
+    assert.equal(await search().get('date'), '2026-10-08');
+    await page.keyboard.press('KeyK');
+    assert.equal(await search().get('date'), '2026-10-07');
+    await page.keyboard.press('KeyT');
+    assert.equal(await search().get('date'), '2026-10-07');
+    // C quick-creates on the grid; Escape discards without a write.
+    await page.keyboard.press('KeyC');
+    await page.locator('[data-quick-create]').waitFor();
+    await page.keyboard.press('Escape');
+    await page.locator('[data-quick-create]').waitFor({ state: 'hidden' });
+    // Alt T toggles the Tasks panel.
+    await page.keyboard.press('Alt+KeyT');
+    await page.locator('[data-tasks-panel]').waitFor();
+    await page.keyboard.press('Alt+KeyT');
+    await page.locator('[data-tasks-panel]').waitFor({ state: 'hidden' });
+    console.log('PASS calendar keyboard: D/W/M/A, T, J/K, C, Alt T');
+    await context.close();
+  }
 } finally {
   await browser.close();
 }

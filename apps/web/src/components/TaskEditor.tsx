@@ -33,6 +33,8 @@ export function TaskEditor({
   task,
   projectId = null,
   defaultDate = '',
+  defaultTime = '',
+  defaultEndTime = '',
   mobile = false,
 }: {
   open: boolean;
@@ -40,6 +42,8 @@ export function TaskEditor({
   task?: Task;
   projectId?: string | null;
   defaultDate?: string;
+  defaultTime?: string;
+  defaultEndTime?: string;
   mobile?: boolean;
 }) {
   const updateTask = useStore((state) => state.updateTask);
@@ -61,8 +65,8 @@ export function TaskEditor({
   );
   const [notes, setNotes] = useState(task?.notes || '');
   const [date, setDate] = useState(task?.date || defaultDate);
-  const [time, setTime] = useState(task?.time || '');
-  const [endTime, setEndTime] = useState(task?.end_time || '');
+  const [time, setTime] = useState(task?.time || defaultTime);
+  const [endTime, setEndTime] = useState(task?.end_time || defaultEndTime);
   const [project, setProject] = useState<string | null>(
     task?.projectId ?? projectId,
   );

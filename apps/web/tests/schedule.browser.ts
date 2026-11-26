@@ -38,6 +38,13 @@ export async function checkSchedule({
       process.env.SCHEDULE_WIDTHS.split(',').includes(String(width)),
   )) {
     const { page, state, errors, context } = await fixture(width, height);
+    // The schedule popover lives on list rows; the someday list shows every
+    // task regardless of its date, so the flow stays reachable after moves.
+    await page.goto(
+      (process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000') + '/someday',
+      { waitUntil: 'domcontentloaded' },
+    );
+    await page.locator('[data-task-id="review"]').waitFor();
     const open = async (): Promise<void> => {
       if (width > 760) {
         await page.locator('[data-task-id="review"]').hover();
@@ -112,12 +119,7 @@ export async function checkSchedule({
     await popup.waitFor({ state: 'hidden' });
     assert.equal(state.tasks[0].date, '2026-09-26');
     assert.equal(state.tasks[0].time, '19:30');
-    // Select the saved day so the task remains reachable after moving dates.
-    for (const close of await page
-      .locator('[data-sonner-toast]:visible [data-close-button]')
-      .all())
-      await close.click();
-    await page.locator('[data-week-date="2026-09-26"]').click();
+    // The someday list keeps every task reachable; no day switch is needed.
     await open();
     await popup
       .getByRole('button', { name: 'Remove date', exact: true })

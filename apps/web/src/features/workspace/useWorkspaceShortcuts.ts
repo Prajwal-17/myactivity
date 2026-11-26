@@ -7,6 +7,8 @@ import {
   stepCalendarDate,
   type CalendarView,
 } from '@/src/features/calendar/view-state';
+import { quickCreateFor } from '@/src/features/calendar/calendar-ui';
+import type { NewTaskPrefill } from '@/src/features/calendar/TimeGridView';
 import { dayKey as todayKey } from '@myactivity/shared/domain/dates';
 
 export function useWorkspaceShortcuts({
@@ -22,7 +24,7 @@ export function useWorkspaceShortcuts({
   mobile: boolean;
   dragging: boolean;
   setInlineAdd: (open: boolean) => void;
-  setCreating: (open: boolean) => void;
+  setCreating: (open: boolean | NewTaskPrefill) => void;
   setShortcuts: (open: boolean) => void;
   setTasksPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
@@ -124,7 +126,8 @@ export function useWorkspaceShortcuts({
       }
 
       // Calendar view keys (plans/03 §10): D/W/M/A switch, T returns to
-      // today, J/K and ←/→ step periods. Keyboard actions never animate.
+      // today, J/K and ←/→ step periods, C quick-creates on the grid.
+      // Keyboard actions never animate.
       if (noModifiers && pathname === '/calendar' && !event.repeat) {
         const views: Record<string, CalendarView> = {
           KeyD: 'day',
@@ -142,6 +145,11 @@ export function useWorkspaceShortcuts({
         if (event.code === 'KeyT') {
           event.preventDefault();
           setSelectedDate(todayKey());
+          return;
+        }
+        if (event.code === 'KeyC' && calendarView === 'day') {
+          event.preventDefault();
+          quickCreateFor(selectedDate);
           return;
         }
         if (

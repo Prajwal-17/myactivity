@@ -16,6 +16,11 @@ import { useTaskDrag } from '@/src/features/workspace/useTaskDrag';
 import { useWorkspaceShortcuts } from './useWorkspaceShortcuts';
 import { TopBar } from './TopBar';
 import { ViewToolbar } from './ViewToolbar';
+import {
+  TimeGridView,
+  type NewTaskPrefill,
+} from '@/src/features/calendar/TimeGridView';
+import { WeekColumns } from '@/src/features/calendar/WeekColumns';
 import { CalendarViewPlaceholder } from '@/src/features/calendar/CalendarViewPlaceholder';
 import { TasksPanel } from '@/src/features/calendar/TasksPanel';
 import { calendarUrl } from '@/src/features/calendar/view-state';
@@ -63,7 +68,17 @@ export default function App({ writing = false }: { writing?: boolean }) {
     () => window.matchMedia('(max-width:760px)').matches,
   );
   const [editor, setEditor] = useState<{ task: Task } | null>(null);
-  const [creating, setCreating] = useState(false);
+  // A new-task draft may carry a schedule prefill from the grid's quick
+  // create ("More options"); a plain `true` means the generic capture.
+  const [creating, setCreatingRaw] = useState<boolean | NewTaskPrefill | null>(
+    null,
+  );
+  const creatingDraft =
+    typeof creating === 'object' && creating ? creating : null;
+  const setCreating = useCallback(
+    (open: boolean | NewTaskPrefill) => setCreatingRaw(open ? open : null),
+    [],
+  );
   const [tasksPanelOpen, setTasksPanelOpen] = useState(false);
   const [inlineAddState, setInlineAddState] = useState({
     view,
@@ -257,14 +272,34 @@ export default function App({ writing = false }: { writing?: boolean }) {
                   toggleTasksPanel={() => setTasksPanelOpen((open) => !open)}
                 />
                 <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 max-[760px]:px-3">
-                  <CalendarViewPlaceholder
-                    view={calendarView}
-                    date={selectedDate}
-                  />
+                  {calendarView === 'day' ? (
+                    <TimeGridView
+                      date={selectedDate}
+                      mobile={mobile}
+                      onEdit={editTask}
+                      onMoreOptions={(prefill) => {
+                        setInlineAdd(false);
+                        setCreating(prefill);
+                      }}
+                    />
+                  ) : calendarView === 'week' ? (
+                    <WeekColumns
+                      date={selectedDate}
+                      mobile={mobile}
+                      onEdit={editTask}
+                    />
+                  ) : (
+                    <CalendarViewPlaceholder
+                      view={calendarView}
+                      date={selectedDate}
+                    />
+                  )}
                 </div>
                 <TasksPanel
                   open={tasksPanelOpen}
                   onClose={() => setTasksPanelOpen(false)}
+                  view={calendarView}
+                  date={selectedDate}
                 />
               </>
             ) : (
@@ -375,12 +410,18 @@ export default function App({ writing = false }: { writing?: boolean }) {
           defaultDate={isCalendar ? selectedDate : ''}
         />
         <TaskEditor
-          key={creating ? 'new-task-open' : 'new-task-closed'}
-          open={creating}
-          onClose={() => setCreating(false)}
+          key={
+            creatingDraft
+              ? `new-task-${JSON.stringify(creatingDraft)}`
+              : 'new-task-closed'
+          }
+          open={Boolean(creating)}
+          onClose={() => setCreatingRaw(null)}
           projectId={null}
           mobile={mobile}
-          defaultDate={isCalendar ? selectedDate : ''}
+          defaultDate={creatingDraft?.date ?? (isCalendar ? selectedDate : '')}
+          defaultTime={creatingDraft?.time ?? ''}
+          defaultEndTime={creatingDraft?.end_time ?? ''}
         />
         <ProjectEditor
           key={projectEditor?.id ?? (projectEditor ? 'new' : 'closed')}

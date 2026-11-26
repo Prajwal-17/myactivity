@@ -147,11 +147,6 @@ async function fits(page: Page) {
   );
 }
 
-async function selectLayout(page: Page, label: string) {
-  await page.getByRole('button', { name: 'More page options' }).click();
-  await page.getByRole('menuitemradio', { name: label, exact: true }).click();
-}
-
 try {
   for (const [width, theme, path, status] of [
     [1280, 'dark', '/', 200],
@@ -328,23 +323,25 @@ try {
     const f = await fixture(page, 200);
     f.session.release();
     f.resources.release();
-    await page.goto(base + '/week?date=2026-10-07&layout=board');
-    await page.locator('.upcoming-board').waitFor();
-    await selectLayout(page, 'Day');
-    await page.locator('[data-week-date="2026-10-08"]').click();
+    // Old /week bookmarks keep working through the calendar redirect.
+    await page.goto(base + '/week?date=2026-10-07');
+    await page.locator('[data-week-column]').first().waitFor();
+    assert.equal(
+      new URL(page.url()).searchParams.get('view'),
+      'week',
+      '/week must land on the calendar week view',
+    );
+    // A column header opens that day; the URL writes real history entries.
+    await page.locator('[data-week-column-header="2026-10-08"]').click();
+    await page.locator('[data-time-grid]').waitFor();
     assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-08');
     await page.goBack();
-    await page
-      .locator('[data-week-date="2026-10-07"][aria-selected="true"]')
-      .waitFor();
+    await page.locator('[data-week-column-header="2026-10-07"]').waitFor();
     await page.goForward();
-    await page
-      .locator('[data-week-date="2026-10-08"][aria-selected="true"]')
-      .waitFor();
-    await selectLayout(page, 'Board');
-    assert.equal(new URL(page.url()).searchParams.get('layout'), 'board');
+    await page.locator('[data-time-grid]').waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-08');
     await page.reload({ waitUntil: 'networkidle' });
-    await page.locator('.upcoming-board').waitFor();
+    await page.locator('[data-time-grid]').waitFor();
     assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-08');
     if (width < 761) {
       const nav = page.getByRole('navigation', { name: 'Mobile navigation' });

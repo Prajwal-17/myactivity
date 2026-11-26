@@ -1,30 +1,13 @@
-import {
-  CalendarBlank,
-  CalendarCheck,
-  CalendarDays,
-  ListChecks,
-} from '@/src/components/ui/icons';
-import type { CalendarView } from './view-state';
+import { CalendarDays, ListChecks } from '@/src/components/ui/icons';
 
-/* Phase 2 shell slots (plans/05 Phase 2): the calendar route renders one
- * placeholder per view so the shell, URLs and navigation are real before the
- * grids land in Phases 4–5. Each slot is a quiet canvas-plane panel — text
- * plus one action, no art. */
+/* Phase 5 view slots (plans/05 Phase 5): the month and agenda views still
+ * render quiet canvas-plane placeholders until their grids land. Day and
+ * Week are live since Phase 4. */
 
 const slotCopy: Record<
-  CalendarView,
+  'month' | 'agenda',
   { title: string; body: string; icon: typeof CalendarDays }
 > = {
-  day: {
-    title: 'Day grid',
-    body: 'The time grid for a single day arrives in Phase 4. Tasks keep their dates and times until then.',
-    icon: CalendarCheck,
-  },
-  week: {
-    title: 'Next 7 days',
-    body: 'Week card columns arrive in Phase 4, replacing the old week list.',
-    icon: CalendarBlank,
-  },
   month: {
     title: 'Month grid',
     body: 'The month grid with completable chips arrives in Phase 5.',
@@ -41,7 +24,7 @@ export function CalendarViewPlaceholder({
   view,
   date,
 }: {
-  view: CalendarView;
+  view: 'month' | 'agenda';
   date: string;
 }) {
   const { title, body, icon: Icon } = slotCopy[view];

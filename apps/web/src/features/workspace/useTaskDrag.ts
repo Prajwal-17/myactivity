@@ -2,6 +2,7 @@ import { taskDropPlacement } from './drop-placement';
 import type { DragStartEvent } from '@dnd-kit/core';
 import { completionTimestamp } from '@myactivity/shared/domain/completion';
 import { dateLabel } from '@myactivity/shared/domain/dates';
+import { formatTime } from '@myactivity/shared/domain/dates';
 import {
   moveTaskHierarchy,
   type HierarchySource,
@@ -23,6 +24,9 @@ import {
   type DragEndEvent,
   type DragMoveEvent,
 } from '@dnd-kit/core';
+import { addMinutes } from '@/src/lib/end-time';
+import { keyFromMinutes } from '@/src/features/calendar/time-grid';
+import { resolveGridDrop } from '@/src/features/calendar/useGridDrag';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -40,6 +44,17 @@ const keyboardSensorOptions = {
     end: [KeyboardCode.Space, KeyboardCode.Enter],
   },
 };
+
+/** Drop kinds that schedule a task rather than reorder it (plans/03 §8). */
+const schedulingKinds = [
+  'time-grid',
+  'all-day',
+  'week-column',
+  'date',
+] as const;
+type SchedulingKind = (typeof schedulingKinds)[number];
+const isSchedulingKind = (kind: unknown): kind is SchedulingKind =>
+  schedulingKinds.includes(kind as SchedulingKind);
 
 export function useTaskDrag({
   view,
@@ -101,7 +116,13 @@ export function useTaskDrag({
         ...args,
         droppableContainers,
       });
-      for (const kind of ['subtask', 'task', 'project', 'board', 'date']) {
+      // Panel drags prefer schedule targets over any row underneath; the
+      // panel itself wins first so dropping back inside is a no-op.
+      const kinds =
+        args.active.data.current?.source === 'panel'
+          ? ['panel', 'time-grid', 'all-day', 'week-column', 'date']
+          : ['subtask', 'task', 'panel', 'project', 'board', 'date'];
+      for (const kind of kinds) {
         const preferred = hits.find(
           (hit) =>
             droppableContainers.find((container) => container.id === hit.id)
@@ -119,7 +140,8 @@ export function useTaskDrag({
           c.data.current?.kind === 'task' ||
           c.data.current?.kind === 'subtask' ||
           c.data.current?.kind === 'board' ||
-          c.data.current?.kind === 'date',
+          c.data.current?.kind === 'date' ||
+          c.data.current?.kind === 'week-column',
       ),
     });
   };
@@ -186,7 +208,12 @@ export function useTaskDrag({
         ? Math.max(44, heading.bottom - rowRect.top + 8)
         : rowRect.height,
     };
-    const placement = taskDropPlacement(point, rect);
+    let placement = taskDropPlacement(point, rect);
+    // Week card columns never nest: a body drop degrades to before/after so
+    // the card stays a top-level row (plans/03 §2.5).
+    if (event.active.data.current?.columnDate && placement === 'inside')
+      placement =
+        point && point.y < rect.top + rect.height / 2 ? 'before' : 'after';
     return { kind: 'task', taskId, placement };
   }
   function feedbackFor(
@@ -219,6 +246,21 @@ export function useTaskDrag({
       return `Move to ${over.data.current?.status === 'done' ? 'Done' : 'To do'}`;
     if (kind === 'date')
       return `Move to ${dateLabel(String(over.data.current?.date))}`;
+    if (kind === 'week-column')
+      return `Move to ${dateLabel(String(over.data.current?.date))}`;
+    if (kind === 'all-day')
+      return `Move to ${dateLabel(String(over.data.current?.date))} (all day)`;
+    if (kind === 'time-grid') {
+      const drop = resolveGridDrop(
+        over.data.current as never,
+        over.rect,
+        dragPoint(event)?.y ?? 0,
+      );
+      if (!drop)
+        return `Schedule on ${dateLabel(String(over.data.current?.date))}`;
+      return `Schedule ${formatTime(keyFromMinutes(drop.minutes))} on ${dateLabel(drop.date)}`;
+    }
+    if (kind === 'panel') return 'Keep in the tasks panel';
     if (kind === 'project') {
       const projectId = over.data.current?.projectId as string | null;
       return `Move to ${projects.find((project) => project.id === projectId)?.name || 'Someday'}`;
@@ -238,6 +280,75 @@ export function useTaskDrag({
     setDropFeedback(null);
     const { active, over } = event;
     if (!over) return;
+    const draggedId =
+      (active.data.current?.taskId as string | undefined) ?? String(active.id);
+    const dragged = tasks.find((task) => task.id === draggedId);
+    const overKind = over.data.current?.kind;
+
+    // Schedule drops (plans/03 §2.3, §8): one commit each, inheriting the
+    // outbox's optimistic rollback. Dropping back into the panel is a no-op.
+    if (isSchedulingKind(overKind) || overKind === 'panel') {
+      if (!dragged) return;
+      if (overKind === 'panel') return;
+      if (overKind === 'time-grid') {
+        const drop = resolveGridDrop(
+          over.data.current as never,
+          over.rect,
+          dragPoint(event)?.y ?? 0,
+        );
+        if (!drop) return;
+        const time = keyFromMinutes(drop.minutes);
+        const endTime = addMinutes(time, 30);
+        if (
+          await updateTask(dragged.id, {
+            date: drop.date,
+            time,
+            end_time: endTime,
+          })
+        )
+          toast.success(
+            `Scheduled for ${formatTime(time)} · ${dateLabel(drop.date)}`,
+          );
+        return;
+      }
+      if (overKind === 'all-day') {
+        if (
+          await updateTask(dragged.id, {
+            date: String(over.data.current?.date),
+            time: null,
+            end_time: null,
+          })
+        )
+          toast.success(
+            `Moved to ${dateLabel(String(over.data.current?.date))}`,
+          );
+        return;
+      }
+      if (overKind === 'week-column' || overKind === 'date') {
+        const date = String(over.data.current?.date);
+        if (dragged.date !== date && (await updateTask(dragged.id, { date })))
+          toast.success(`Moved to ${dateLabel(date)}`);
+        return;
+      }
+      return;
+    }
+
+    // Cross-column card moves in the week view keep the list rank: a date
+    // change only, mirroring the old day-rail drops.
+    const activeColumn = active.data.current?.columnDate as string | undefined;
+    const overColumn = over.data.current?.columnDate as string | undefined;
+    if (
+      activeColumn &&
+      overColumn &&
+      activeColumn !== overColumn &&
+      overKind === 'task' &&
+      dragged
+    ) {
+      if (await updateTask(dragged.id, { date: overColumn }))
+        toast.success(`Moved to ${dateLabel(overColumn)}`);
+      return;
+    }
+
     const source: HierarchySource | null =
       active.data.current?.kind === 'subtask'
         ? {
@@ -246,7 +357,7 @@ export function useTaskDrag({
             subtaskId: String(active.data.current.subtaskId),
           }
         : active.data.current?.kind === 'task'
-          ? { kind: 'task', taskId: String(active.id) }
+          ? { kind: 'task', taskId: draggedId }
           : null;
     const placement = placementFor(event);
     if (
@@ -285,7 +396,6 @@ export function useTaskDrag({
       }
       return;
     }
-    const dragged = tasks.find((t) => t.id === String(active.id));
     const target = tasks.find((t) => t.id === String(over.id));
     const boardStatus =
       over.data.current?.kind === 'board'
