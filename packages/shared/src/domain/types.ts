@@ -16,7 +16,10 @@ export { timeSchema as taskTimeSchema };
 const instantPattern =
   /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-]\d{2}:[0-5]\d)?$/;
 
-function canonicalInstant(value: string): string | null {
+/** Normalizes compatible timestamp forms to the canonical instant, or null
+ *  when the value is not one. Shared with the server so API responses emit
+ *  canonical bytes for every client, not just this web build's parser. */
+export function canonicalInstantOrNull(value: string): string | null {
   const match = instantPattern.exec(value);
   if (!match) return null;
   const [, year, month, day, hour, minute, second, fraction, offset] = match;
@@ -42,12 +45,19 @@ function canonicalInstant(value: string): string | null {
 
 export const instantSchema = z.iso.datetime();
 export const instantReadSchema = z.string().transform((value, ctx) => {
-  const canonical = canonicalInstant(value);
+  const canonical = canonicalInstantOrNull(value);
   if (canonical === null) {
+    // The rejection carries a digit-masked shape (e.g. `9999-99-99 99:99:99`)
+    // so an unexpected persisted form stays diagnosable without exposing any
+    // stored content.
+    const fingerprint = value
+      .slice(0, 40)
+      .replace(/\d/g, '9')
+      .concat(value.length > 40 ? '…' : '');
     ctx.addIssue({
       code: 'invalid_format',
       format: 'datetime',
-      message: 'Invalid ISO datetime',
+      message: `Invalid ISO datetime (received ${fingerprint})`,
       input: value,
     });
     return z.NEVER;

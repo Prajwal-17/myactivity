@@ -2,6 +2,7 @@ import type { Database } from '@/db';
 import { writing } from '@/db/schema';
 import { and, desc, eq } from 'drizzle-orm';
 import {
+  canonicalInstantOrNull,
   writingCreateSchema,
   type WritingEntry,
 } from '@myactivity/shared/domain';
@@ -18,14 +19,26 @@ const selection = {
 const owned = (userId: string, id: string) =>
   and(eq(writing.userId, userId), eq(writing.id, id));
 
-export async function findWriting(db: Database, userId: string, id: string) {
-  return (
-    (await db.select(selection).from(writing).where(owned(userId, id)).get()) ??
-    null
-  );
+/** The API serializes every stored instant canonically (`…Z`); historical
+ *  rows can hold compatible older forms that strict parsers reject. */
+function canonicalWritingRow(entry: WritingEntry): WritingEntry {
+  return {
+    ...entry,
+    createdAt: canonicalInstantOrNull(entry.createdAt) ?? entry.createdAt,
+    updatedAt: canonicalInstantOrNull(entry.updatedAt) ?? entry.updatedAt,
+  };
 }
-export function listWriting(db: Database, userId: string) {
-  return db
+
+export async function findWriting(db: Database, userId: string, id: string) {
+  const row = await db
+    .select(selection)
+    .from(writing)
+    .where(owned(userId, id))
+    .get();
+  return row ? canonicalWritingRow(row) : null;
+}
+export async function listWriting(db: Database, userId: string) {
+  const rows = await db
     .select(selection)
     .from(writing)
     .where(eq(writing.userId, userId))
@@ -35,6 +48,7 @@ export function listWriting(db: Database, userId: string) {
       desc(writing.createdAt),
       desc(writing.id),
     );
+  return rows.map(canonicalWritingRow);
 }
 export async function createWriting(
   db: Database,
@@ -84,7 +98,7 @@ export async function updateWriting(
     .returning(selection)
     .get();
   if (!saved) throw new ApiError(404, 'Writing entry not found.');
-  return saved;
+  return canonicalWritingRow(saved);
 }
 export async function deleteWriting(db: Database, userId: string, id: string) {
   const saved = await db

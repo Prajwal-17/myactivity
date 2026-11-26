@@ -14,7 +14,12 @@ import {
   scheduledInstant,
   taskDateLabel,
 } from '@myactivity/shared/domain/dates';
-import { projectWriteSchema, taskWriteSchema } from '@myactivity/shared/domain';
+import {
+  projectWriteSchema,
+  taskResourceSchema,
+  taskWriteSchema,
+  writingEntrySchema,
+} from '@myactivity/shared/domain';
 import * as uploads from '../src/server/_lib/uploads';
 import {
   MAX_ATTACHMENT_SIZE,
@@ -148,6 +153,74 @@ function taskData(id: string, overrides: Record<string, unknown> = {}) {
 }
 
 describe('resources', () => {
+  // Regression (user report): a workspace load failed with Zod invalid_format
+  // datetime on ['createdAt']/['updatedAt'] because persisted rows held older
+  // ISO forms while the read schemas demanded the canonical `…Z` only. The
+  // API now serializes stored instants canonically for every client, and the
+  // shared read schemas normalize anything that still arrives older.
+  it('historical timestamp forms serialize canonically from the API and parse client-side', async () => {
+    const { database, db } = await createDatabase();
+    try {
+      addUser(database, 'alice', 'alice@example.com');
+      await resources.createTask(db, 'alice', taskData('task'));
+      database
+        .prepare(
+          "UPDATE tasks SET created_at = '2026-11-26 04:00:00', updated_at = '2026-11-26T04:00:00+00:00', completed_at = '2026-11-26 05:00:00' WHERE id = 'task'",
+        )
+        .run();
+      database
+        .prepare(
+          "INSERT INTO projects (id, user_id, name, color, archived, position, created_at, updated_at) VALUES ('project', 'alice', 'Work', 'blue', 0, 0, '2026-11-25T10:00:00+05:30', '2026-11-25 10:00:00')",
+        )
+        .run();
+      database
+        .prepare(
+          "INSERT INTO writing (id, user_id, content, entry_date, entry_time, created_at, updated_at) VALUES ('entry', 'alice', 'Idea', '2026-11-26', '09:00', '2026-11-26T14:30:00+05:30', '2026-11-26 09:00:00')",
+        )
+        .run();
+
+      const [task] = await resources.listTasks(db, 'alice', null);
+      expect(task.createdAt).toBe('2026-11-26T04:00:00.000Z');
+      expect(task.updatedAt).toBe('2026-11-26T04:00:00.000Z');
+      expect(task.completedAt).toBe('2026-11-26T05:00:00.000Z');
+      const [project] = await resources.listProjects(db, 'alice');
+      expect(project.createdAt).toBe('2026-11-25T04:30:00.000Z');
+      expect(project.updatedAt).toBe('2026-11-25T10:00:00.000Z');
+      const [entry] = await writingResources.listWriting(db, 'alice');
+      expect(entry.createdAt).toBe('2026-11-26T09:00:00.000Z');
+      expect(entry.updatedAt).toBe('2026-11-26T09:00:00.000Z');
+
+      // The client workspace boundary parses the API bytes.
+      expect(taskResourceSchema.parse(task).createdAt).toBe(
+        '2026-11-26T04:00:00.000Z',
+      );
+      const parsedEntry = writingEntrySchema.parse(entry);
+      expect(parsedEntry.createdAt).toBe('2026-11-26T09:00:00.000Z');
+      expect(parsedEntry.date).toBe('2026-11-26');
+
+      // An offset carries its instant: 10:00 at +05:30 is 04:30 UTC, and a
+      // PATCH merge of the stored row still validates.
+      expect(
+        taskWriteSchema.safeParse({
+          ...taskData('task'),
+          completedAt: task.completedAt,
+        }).success,
+      ).toBe(true);
+      // Canonical values pass through byte-identical.
+      const canonical = await resources.createTask(
+        db,
+        'alice',
+        taskData('fresh'),
+      );
+      expect(canonical.createdAt).toMatch(/^20\d\d-.*Z$/);
+      const [fresh] = await resources.listTasks(db, 'alice', null);
+      expect(fresh.id).toBe('task');
+      expect(fresh.createdAt).toBe('2026-11-26T04:00:00.000Z');
+    } finally {
+      database.close();
+    }
+  });
+
   it('fresh baseline contains only Better Auth and resource tables', async () => {
     const { database } = await createDatabase();
     try {

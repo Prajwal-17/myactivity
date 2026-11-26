@@ -2,7 +2,10 @@ import type { Database } from '@/db';
 import { and, asc, eq, max, or } from 'drizzle-orm';
 import { attachments, projects, tasks, weeklyNotes } from '@/db/schema';
 import type { TaskResource, WeeklyNote } from '@myactivity/shared/domain';
-import { normalizeSchedule } from '@myactivity/shared/domain';
+import {
+  canonicalInstantOrNull,
+  normalizeSchedule,
+} from '@myactivity/shared/domain';
 import { ApiError } from './http';
 
 export type ProjectResource = {
@@ -24,6 +27,42 @@ type AttachmentResource = {
 };
 
 export type AttachmentRecord = AttachmentResource & { objectKey: string };
+
+/** The API serializes every stored instant canonically (`…Z`): historical rows
+ *  can hold compatible older forms (SQLite space-separated UTC, explicit
+ *  offsets) that strict parsers on any client — old mobile binaries included —
+ *  would reject. Unparseable text is passed through untouched so nothing is
+ *  silently rewritten; the shared read schemas still guard that case. */
+function instant(value: string): string {
+  return canonicalInstantOrNull(value) ?? value;
+}
+
+function instantNullable(value: string | null): string | null {
+  return value === null ? null : instant(value);
+}
+
+function canonicalTaskRow(task: TaskResource): TaskResource {
+  return {
+    ...task,
+    completedAt: instantNullable(task.completedAt),
+    createdAt: instant(task.createdAt),
+    updatedAt: instant(task.updatedAt),
+  };
+}
+
+function canonicalProjectRow(project: ProjectResource): ProjectResource {
+  return {
+    ...project,
+    createdAt: instant(project.createdAt),
+    updatedAt: instant(project.updatedAt),
+  };
+}
+
+function canonicalAttachmentRow<T extends AttachmentResource>(
+  attachment: T,
+): T {
+  return { ...attachment, createdAt: instant(attachment.createdAt) };
+}
 
 const taskSelection = {
   id: tasks.id,
@@ -55,13 +94,12 @@ export async function findTask(
   userId: string,
   taskId: string,
 ): Promise<TaskResource | null> {
-  return (
-    (await db
-      .select(taskSelection)
-      .from(tasks)
-      .where(and(eq(tasks.userId, userId), eq(tasks.id, taskId)))
-      .get()) ?? null
-  );
+  const row = await db
+    .select(taskSelection)
+    .from(tasks)
+    .where(and(eq(tasks.userId, userId), eq(tasks.id, taskId)))
+    .get();
+  return row ? canonicalTaskRow(row) : null;
 }
 
 export async function listTaskAttachments(
@@ -69,7 +107,7 @@ export async function listTaskAttachments(
   userId: string,
   taskId: string,
 ) {
-  return db
+  const rows = await db
     .select({
       id: attachments.id,
       fileName: attachments.fileName,
@@ -80,6 +118,7 @@ export async function listTaskAttachments(
     .from(attachments)
     .where(and(eq(attachments.userId, userId), eq(attachments.taskId, taskId)))
     .orderBy(asc(attachments.createdAt), asc(attachments.id));
+  return rows.map(canonicalAttachmentRow);
 }
 
 export async function findAttachment(
@@ -87,20 +126,19 @@ export async function findAttachment(
   userId: string,
   id: string,
 ): Promise<AttachmentRecord | null> {
-  return (
-    (await db
-      .select({
-        id: attachments.id,
-        objectKey: attachments.objectKey,
-        fileName: attachments.fileName,
-        contentType: attachments.contentType,
-        size: attachments.size,
-        createdAt: attachments.createdAt,
-      })
-      .from(attachments)
-      .where(and(eq(attachments.userId, userId), eq(attachments.id, id)))
-      .get()) ?? null
-  );
+  const row = await db
+    .select({
+      id: attachments.id,
+      objectKey: attachments.objectKey,
+      fileName: attachments.fileName,
+      contentType: attachments.contentType,
+      size: attachments.size,
+      createdAt: attachments.createdAt,
+    })
+    .from(attachments)
+    .where(and(eq(attachments.userId, userId), eq(attachments.id, id)))
+    .get();
+  return row ? canonicalAttachmentRow(row) : null;
 }
 
 export async function createAttachment(
@@ -146,11 +184,12 @@ export async function listTasks(
     ? and(eq(tasks.userId, userId), eq(tasks.projectId, projectId))
     : eq(tasks.userId, userId);
 
-  return db
+  const rows = await db
     .select(taskSelection)
     .from(tasks)
     .where(where)
     .orderBy(asc(tasks.parentId), asc(tasks.position), asc(tasks.createdAt));
+  return rows.map(canonicalTaskRow);
 }
 
 export async function createTask(
@@ -317,21 +356,21 @@ export async function findProject(
   userId: string,
   projectId: string,
 ): Promise<ProjectResource | null> {
-  return (
-    (await db
-      .select(projectSelection)
-      .from(projects)
-      .where(and(eq(projects.userId, userId), eq(projects.id, projectId)))
-      .get()) ?? null
-  );
+  const row = await db
+    .select(projectSelection)
+    .from(projects)
+    .where(and(eq(projects.userId, userId), eq(projects.id, projectId)))
+    .get();
+  return row ? canonicalProjectRow(row) : null;
 }
 
 export async function listProjects(db: Database, userId: string) {
-  return db
+  const rows = await db
     .select(projectSelection)
     .from(projects)
     .where(eq(projects.userId, userId))
     .orderBy(asc(projects.position), asc(projects.createdAt));
+  return rows.map(canonicalProjectRow);
 }
 
 export async function createProject(
