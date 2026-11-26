@@ -112,7 +112,7 @@ export function WritingWorkspace({
           className={`size-5 text-muted-foreground ${searchOpen ? 'max-[760px]:hidden' : ''}`}
         />
         <h1
-          className={`text-xl font-semibold tracking-tight ${searchOpen ? 'max-[760px]:sr-only' : ''}`}
+          className={`text-[22px] font-semibold leading-[1.25] tracking-[-0.3px] ${searchOpen ? 'max-[760px]:sr-only' : ''}`}
         >
           Writing
         </h1>

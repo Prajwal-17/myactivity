@@ -6,7 +6,11 @@ import { projectFill } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { useDraggable } from '@dnd-kit/core';
 import { toast } from 'sonner';
-import { useRef, useState } from 'react';
+import {
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+} from 'react';
 
 /** A month cell chip (plans/03 §3): a raised pill holding a circle checkbox
  *  that completes in place plus the 12px title, drag-liftable to any other
@@ -50,6 +54,12 @@ export function MonthChip({
     setCompleting(false);
   }
 
+  function handlePointerDown(event: ReactPointerEvent<HTMLSpanElement>) {
+    pointerDown.current = { x: event.clientX, y: event.clientY };
+    // dnd-kit's sensor listener stays wired; this only records the origin.
+    listeners?.onPointerDown?.(event);
+  }
+
   return (
     <div
       ref={setNodeRef}
@@ -68,9 +78,7 @@ export function MonthChip({
         {...attributes}
         {...listeners}
         className="flex min-w-0 flex-1 cursor-grab touch-none items-center gap-1 active:cursor-grabbing"
-        onPointerDown={(event) => {
-          pointerDown.current = { x: event.clientX, y: event.clientY };
-        }}
+        onPointerDown={handlePointerDown}
         onClick={(event) => {
           event.stopPropagation();
           // A pointer that moved is a drag, not a select/open click.

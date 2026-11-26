@@ -23,7 +23,9 @@ export function AccountPage() {
               <ArrowLeft className="size-5" />
             </Link>
           </Button>
-          <h1 className="text-xl font-semibold tracking-tight">Account</h1>
+          <h1 className="text-[22px] font-semibold leading-[1.25] tracking-[-0.3px]">
+            Account
+          </h1>
         </header>
         <div className="mb-8 flex items-start gap-3">
           <UserRound className="size-8 shrink-0 text-muted-foreground" />

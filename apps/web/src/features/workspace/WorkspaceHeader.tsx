@@ -90,11 +90,11 @@ export function WorkspaceHeader({
   const ViewIcon = currentProject ? Hash : Inbox;
   return (
     <div className="flex items-center justify-between gap-[16px] pb-6 max-[760px]:gap-[8px] max-[760px]:mb-0 max-[760px]:pb-4">
-      <div className="page-title flex min-w-0 items-center gap-[13px] [&_h1]:text-[26px] [&_h1]:font-[650] [&_h1]:leading-[1.3] [&_h1]:tracking-[-0.7px] [&_h1]:[overflow-wrap:anywhere] max-[760px]:gap-1.5 max-[760px]:[&_h1]:text-[25px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden max-[350px]:[&_h1]:text-[23px]">
+      <div className="page-title flex min-w-0 items-center gap-3 [&_h1]:text-[22px] [&_h1]:font-semibold [&_h1]:leading-[1.25] [&_h1]:tracking-[-0.3px] [&_h1]:[overflow-wrap:anywhere] max-[760px]:gap-1.5 max-[760px]:[&_h1]:text-[20px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden">
         <span
           className={`view-icon flex text-primary-text ${currentProject ? `${projectText[currentProject.color as keyof typeof projectText] || ''}` : ''}`}
         >
-          <ViewIcon size={26} strokeWidth={1.6} />
+          <ViewIcon size={22} strokeWidth={1.6} />
         </span>
         <h1>{title}</h1>
       </div>

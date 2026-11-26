@@ -84,7 +84,7 @@ export function TasksPanel({
       ref={setNodeRef}
       data-tasks-panel
       aria-label="Tasks panel"
-      className="fixed inset-y-0 right-0 z-30 flex w-[280px] max-w-[85vw] flex-col gap-3 overflow-y-auto bg-popover p-3 shadow-floating [border-left:1px_solid_var(--border)]"
+      className="fixed inset-y-0 right-0 z-30 flex w-[280px] max-w-[85vw] flex-col gap-3 overflow-y-auto bg-popover p-3 shadow-floating [border-left:1px_solid_var(--border)] animate-in fade-in-0 slide-in-from-right-4 duration-panel ease-drawer motion-reduce:animate-none"
     >
       <div className="flex items-center justify-between">
         <h2 className="text-[14px] font-medium">Tasks</h2>

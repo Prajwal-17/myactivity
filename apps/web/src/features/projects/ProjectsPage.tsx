@@ -19,7 +19,9 @@ export function ProjectsPage() {
     <>
       <main className="mx-auto flex min-h-dvh max-w-[840px] flex-col px-5 pb-40 pt-6 sm:px-10">
         <header className="mb-6 flex items-center justify-between gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">Projects</h1>
+          <h1 className="text-[22px] font-semibold leading-[1.25] tracking-[-0.3px]">
+            Projects
+          </h1>
           <Button
             variant="ghost"
             size="icon"

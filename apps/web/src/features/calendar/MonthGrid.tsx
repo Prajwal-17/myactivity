@@ -96,6 +96,8 @@ export function MonthGrid({
     <div
       data-month-grid
       data-calendar-view="month"
+      role="grid"
+      aria-label="Month view"
       className="flex min-h-0 flex-1 flex-col overflow-y-auto"
       onKeyDown={(event) => {
         if (event.key === 'Escape') select(null);
@@ -105,13 +107,13 @@ export function MonthGrid({
         }
       }}
     >
-      <div className="grid grid-cols-7 border-b border-border">
+      <div className="grid grid-cols-7 border-b border-border" role="row">
         {Array.from({ length: 7 }, (_, index) => {
           const day = weeks[0][index];
           return (
             <span
               key={index}
-              aria-hidden="true"
+              role="columnheader"
               className="py-1.5 text-center text-[11px] font-medium uppercase tracking-[0.6px] text-muted-foreground"
             >
               {dateObject(day).toLocaleDateString('en-US', {
@@ -126,7 +128,7 @@ export function MonthGrid({
         {weeks.map((week) => (
           <div
             key={week[0]}
-            className="grid min-h-[104px] flex-1 grid-cols-7 border-b border-border max-[760px]:min-h-0"
+            className="grid min-h-[76px] flex-1 grid-cols-7 border-b border-border max-[760px]:min-h-[44px]"
           >
             {week.map((day) => (
               <MonthDay
@@ -197,7 +199,13 @@ function MonthDay({
   return (
     <div
       ref={setNodeRef}
+      role="gridcell"
       data-month-day={day}
+      aria-label={`${dateObject(day).toLocaleDateString('en-US', {
+        month: 'long',
+        day: 'numeric',
+        timeZone: 'Asia/Kolkata',
+      })}${inMonth ? '' : ' (outside month)'}`}
       className={cn(
         'relative flex min-w-0 flex-col gap-0.5 border-l border-border px-1 pt-0.5',
         !inMonth && 'bg-background/60',
