@@ -209,7 +209,22 @@ try {
   assert.ok(
     await page.getByRole('button', { name: /All-day task 4/ }).isVisible(),
   );
-  await overflow.click();
+  assert.equal(await overflow.getAttribute('aria-expanded'), 'true');
+  assert.equal(
+    await page.locator('[data-all-day-row] [data-all-day-chip]').count(),
+    5,
+  );
+  const completed = page.waitForResponse((response) => response.request().method() === 'PATCH' && new URL(response.url()).pathname === '/api/tasks/all-day-3');
+  await page.getByRole('checkbox', { name: 'Complete task: All-day task 4' }).click();
+  await completed;
+  assert.ok(await page.getByRole('checkbox', { name: 'Reopen task: All-day task 4' }).isChecked());
+  await page
+    .getByRole('button', { name: 'Show fewer all-day tasks on 2026-10-07' })
+    .click();
+  assert.equal(
+    await page.locator('[data-all-day-row] [data-all-day-chip]').count(),
+    3,
+  );
   const gymTop = await page
     .locator('[data-block-id="gym"]')
     .evaluate((node) => node.getBoundingClientRect().top);
@@ -257,7 +272,7 @@ try {
   );
   await page
     .getByRole('status')
-    .filter({ hasText: 'Resize · 10:00 AM – 11:30 AM' })
+    .filter({ hasText: 'Resize · 10 AM – 11:30 AM' })
     .waitFor();
   await page.keyboard.press('Escape');
   await page.mouse.up();
@@ -276,7 +291,7 @@ try {
   assert.equal(
     await page
       .locator('[data-quick-create]')
-      .getByText('1:00 PM', { exact: true })
+      .getByText('1 PM', { exact: true })
       .count(),
     1,
     'The popover pre-fills the clicked slot time',
@@ -322,10 +337,7 @@ try {
   await page.mouse.up();
   await page.locator('[data-quick-create]').waitFor();
   assert.equal(
-    await page
-      .locator('[data-quick-create]')
-      .getByText('3:00 PM – 5:00 PM')
-      .count(),
+    await page.locator('[data-quick-create]').getByText('3 PM – 5 PM').count(),
     1,
     'The span tooltip time pair prefills the popover',
   );
@@ -447,7 +459,7 @@ try {
   assert.equal(
     await page
       .locator('[data-quick-create]')
-      .getByText('3:00 PM', { exact: true })
+      .getByText('3 PM', { exact: true })
       .count(),
     1,
     'C quick-creates at the selected slot',

@@ -1,10 +1,13 @@
+import { formatDisplayTime } from '@/src/lib/display-time';
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { useRouter } from '@tanstack/react-router';
+import { cn } from '@/src/lib/utils';
+import { calendarUrl } from './view-state';
 import {
   APP_TIME_ZONE,
   dateLabel,
   dateObject,
   dayKey,
-  formatTime,
   shiftDay,
   weekStart,
 } from '@myactivity/shared/domain/dates';
@@ -46,7 +49,11 @@ export function WeekTimeGrid({
   const { hiddenProjects, hideCompleted } = useWorkspaceSession();
   const { quickCreate, openQuickCreate, closeQuickCreate, select } =
     useCalendarUI();
+  const router = useRouter();
   const scroll = useRef<HTMLDivElement>(null);
+  const priorScroll = useRef(0);
+  const [expandedDay, setExpandedDay] = useState<string | null>(null);
+  const expanded = expandedDay !== null && days.includes(expandedDay);
   const anchor = useRef<DOMRect>(new DOMRect());
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -84,39 +91,56 @@ export function WeekTimeGrid({
   return (
     <div
       data-week-time-grid
-      className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-border bg-background"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden bg-background"
     >
       <div
         ref={scroll}
         className="min-h-0 flex-1 overflow-auto overscroll-contain"
       >
         <div className="min-w-[840px]">
-          <div className="sticky top-0 z-20 bg-background">
+          <div
+            className={
+              expanded
+                ? 'z-20 bg-background'
+                : 'sticky top-0 z-20 bg-background'
+            }
+          >
             <div className="flex border-b border-border">
               <div className="w-14 shrink-0" aria-hidden="true" />
-              {days.map((day) => (
-                <div
-                  key={day}
-                  className="flex min-w-0 flex-1 flex-col items-center gap-1 border-l border-border py-2"
-                >
-                  <span className="text-[11px] font-medium uppercase text-muted-foreground">
-                    {dateObject(day).toLocaleDateString('en-US', {
-                      weekday: 'short',
-                      timeZone: APP_TIME_ZONE,
-                    })}
-                  </span>
-                  <span
-                    aria-current={day === dayKey() ? 'date' : undefined}
-                    className={
-                      day === dayKey()
-                        ? 'grid size-8 place-items-center rounded-full bg-primary text-primary-foreground'
-                        : 'grid size-8 place-items-center text-foreground'
-                    }
+              {days.map((day) => {
+                const today = day === dayKey();
+                return (
+                  <div
+                    key={day}
+                    className="flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2"
                   >
-                    {Number(day.slice(-2))}
-                  </span>
-                </div>
-              ))}
+                    <span className="text-[11px] font-medium uppercase text-muted-foreground">
+                      {dateObject(day).toLocaleDateString('en-US', {
+                        weekday: 'short',
+                        timeZone: APP_TIME_ZONE,
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      aria-current={today ? 'date' : undefined}
+                      aria-label={`Open ${dateLabel(day)}`}
+                      onClick={() =>
+                        void router.navigate({
+                          href: calendarUrl('day', day),
+                        })
+                      }
+                      className={cn(
+                        'grid size-8 place-items-center rounded-full text-[15px] font-medium tabular-nums',
+                        today
+                          ? 'bg-primary text-primary-foreground'
+                          : 'text-foreground hover:bg-accent',
+                      )}
+                    >
+                      {Number(day.slice(-2))}
+                    </button>
+                  </div>
+                );
+              })}
             </div>
             <div className="flex items-stretch border-b border-border">
               <div className="w-14 shrink-0 px-1 pt-2 text-[10px] text-muted-foreground">
@@ -130,6 +154,19 @@ export function WeekTimeGrid({
                     (task) => task.date === day && !task.time,
                   )}
                   onEdit={onEdit}
+                  expanded={expandedDay === day}
+                  onExpandedChange={(next) => {
+                    if (next && !expanded) {
+                      priorScroll.current = scroll.current?.scrollTop ?? 0;
+                      if (scroll.current) scroll.current.scrollTop = 0;
+                    }
+                    setExpandedDay(next ? day : null);
+                    if (!next)
+                      requestAnimationFrame(() => {
+                        if (scroll.current)
+                          scroll.current.scrollTop = priorScroll.current;
+                      });
+                  }}
                 />
               ))}
             </div>
@@ -147,7 +184,7 @@ export function WeekTimeGrid({
                   style={{ top: hour * HOUR_HEIGHT }}
                 >
                   {hour
-                    ? formatTime(`${String(hour).padStart(2, '0')}:00`)
+                    ? formatDisplayTime(`${String(hour).padStart(2, '0')}:00`)
                     : ''}
                 </span>
               ))}
@@ -205,14 +242,25 @@ function WeekAllDay({
   date,
   tasks,
   onEdit,
+  expanded,
+  onExpandedChange,
 }: {
   date: string;
   tasks: Task[];
   onEdit: (task: Task) => void;
+  expanded: boolean;
+  onExpandedChange: (expanded: boolean) => void;
 }) {
   return (
-    <div className="min-w-0 flex-1 border-l border-border">
-      <AllDayRow compact date={date} tasks={tasks} onOpenTask={onEdit} />
+    <div className="min-w-0 flex-1">
+      <AllDayRow
+        compact
+        date={date}
+        tasks={tasks}
+        onOpenTask={onEdit}
+        expanded={expanded}
+        onExpandedChange={onExpandedChange}
+      />
     </div>
   );
 }
@@ -249,7 +297,7 @@ function WeekTimeColumn({
     <div
       ref={setNodeRef}
       data-week-grid-date={date}
-      className="relative min-w-0 flex-1 border-l border-border"
+      className="relative min-w-0 flex-1"
       role="grid"
       aria-label={`Schedule for ${dateLabel(date)}`}
     >
@@ -260,7 +308,7 @@ function WeekTimeColumn({
             key={slot}
             type="button"
             data-slot={minutes}
-            aria-label={`${formatTime(keyFromMinutes(minutes))}, ${dateLabel(date)}`}
+            aria-label={`${formatDisplayTime(keyFromMinutes(minutes))}, ${dateLabel(date)}`}
             className="absolute inset-x-0 cursor-pointer focus-visible:z-20 focus-visible:bg-primary/10 focus-visible:outline-none"
             style={{ top: minutes * MINUTE_HEIGHT, height: 30 * MINUTE_HEIGHT }}
             onClick={(event) =>

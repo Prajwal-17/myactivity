@@ -1,3 +1,4 @@
+import { formatDisplayTime } from '@/src/lib/display-time';
 import {
   useCallback,
   useEffect,
@@ -10,11 +11,7 @@ import { toast } from 'sonner';
 import { useStore } from '@/src/store';
 import { useWorkspaceSession } from '@/src/features/workspace/WorkspaceSession';
 import type { Task } from '@myactivity/shared/domain';
-import {
-  dateLabel,
-  dayKey as todayKey,
-  formatTime,
-} from '@myactivity/shared/domain/dates';
+import { dateLabel, dayKey as todayKey } from '@myactivity/shared/domain/dates';
 import { cn } from '@/src/lib/utils';
 import { AllDayRow } from './AllDayRow';
 import { QuickCreatePopover } from './QuickCreatePopover';
@@ -65,6 +62,9 @@ export function TimeGridView({
   const { selection, select, quickCreate, closeQuickCreate, openQuickCreate } =
     useCalendarUI();
   const scroll = useRef<HTMLDivElement>(null);
+  const priorScroll = useRef(0);
+  const [expandedDay, setExpandedDay] = useState<string | null>(null);
+  const expanded = expandedDay === date;
   const gridBody = useRef<HTMLDivElement>(null);
   const [now, setNow] = useState(() => new Date());
   const spanCreate = useRef<{
@@ -350,8 +350,25 @@ export function TimeGridView({
         ref={scroll}
         className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
-        <div className="sticky top-0 z-20 bg-background">
-          <AllDayRow date={date} tasks={allDayTasks} onOpenTask={onEdit} />
+        <div className={cn('z-20 bg-background', !expanded && 'sticky top-0')}>
+          <AllDayRow
+            date={date}
+            tasks={allDayTasks}
+            onOpenTask={onEdit}
+            expanded={expanded}
+            onExpandedChange={(next) => {
+              if (next) {
+                priorScroll.current = scroll.current?.scrollTop ?? 0;
+                if (scroll.current) scroll.current.scrollTop = 0;
+              }
+              setExpandedDay(next ? date : null);
+              if (!next)
+                requestAnimationFrame(() => {
+                  if (scroll.current)
+                    scroll.current.scrollTop = priorScroll.current;
+                });
+            }}
+          />
         </div>
         <div
           ref={(element) => {
@@ -381,7 +398,7 @@ export function TimeGridView({
               >
                 {hour === 0
                   ? ''
-                  : formatTime(`${String(hour).padStart(2, '0')}:00`)}
+                  : formatDisplayTime(`${String(hour).padStart(2, '0')}:00`)}
               </span>
             ))}
           </div>
@@ -398,7 +415,7 @@ export function TimeGridView({
                   // must stay buttons for roving focus.
                   /* eslint-disable-next-line jsx-a11y/prefer-tag-over-role */
                   role="gridcell"
-                  aria-label={`${formatTime(keyFromMinutes(minutes))}, ${dateLabel(date)}`}
+                  aria-label={`${formatDisplayTime(keyFromMinutes(minutes))}, ${dateLabel(date)}`}
                   className="absolute inset-x-0 cursor-pointer focus-visible:z-20 focus-visible:bg-primary/10 focus-visible:outline-none"
                   style={{
                     top: minutes * MINUTE_HEIGHT,
