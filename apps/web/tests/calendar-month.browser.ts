@@ -149,16 +149,22 @@ try {
     1,
   );
 
-  // --- Chips: three per cell plus the overflow -----------------------------
+  // --- Chips fit inside the viewport, with the remainder in overflow -------
   await page.locator('[data-month-chip="day-task-0"]').waitFor();
-  assert.equal(
-    await page.locator(`[data-month-day="${today}"] [data-month-chip]`).count(),
-    3,
-    'Only three chips render in a day cell',
+  const chipCount = await page
+    .locator(`[data-month-day="${today}"] [data-month-chip]`)
+    .count();
+  assert.ok(
+    chipCount >= 2 && chipCount <= 3,
+    'Visible chips fit the available height',
   );
   assert.equal(
     await page.locator('[data-month-grid] [data-month-overflow]').textContent(),
-    '+2 more',
+    `+${5 - chipCount} more`,
+  );
+  assert.ok(
+    await grid.evaluate((node) => node.scrollHeight <= node.clientHeight + 1),
+    'The month fits without vertical scrolling',
   );
   const containment = await page
     .locator(`[data-month-day="${today}"]`)
@@ -169,6 +175,25 @@ try {
       ).every((item) => item.getBoundingClientRect().bottom <= bounds.bottom);
     });
   assert.ok(containment, 'Day contents must stay inside their week row');
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.waitForFunction(() => {
+    const cell = document.querySelector('[data-month-day="2026-10-07"]');
+    return cell && cell.querySelectorAll('[data-month-chip]').length <= 2;
+  });
+  assert.ok(
+    await grid.evaluate((node) => node.scrollHeight <= node.clientHeight + 1),
+    'The month also fits a shorter viewport',
+  );
+  assert.ok(
+    await page.locator(`[data-month-day="${today}"]`).evaluate((cell) => {
+      const bounds = cell.getBoundingClientRect();
+      return Array.from(
+        cell.querySelectorAll('[data-month-chip], [data-month-overflow]'),
+      ).every((item) => item.getBoundingClientRect().bottom <= bounds.bottom);
+    }),
+    'Short rows also contain their contents',
+  );
+  await page.setViewportSize({ width: 1280, height: 900 });
   // A timed chip carries its time prefix; all-day chips do not.
   assert.ok(
     await page

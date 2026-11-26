@@ -10,7 +10,7 @@ import {
 } from '@myactivity/shared/domain/dates';
 import { cn } from '@/src/lib/utils';
 import { projectFill } from '@/src/lib/project-colors';
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   Popover,
   PopoverContent,
@@ -45,6 +45,23 @@ export function MonthGrid({
   const { selection, select } = useCalendarUI();
   const router = useRouter();
   const weeks = useMemo(() => monthMatrix(date), [date]);
+  const rowsRef = useRef<HTMLDivElement>(null);
+  const [visibleChips, setVisibleChips] = useState(0);
+  useLayoutEffect(() => {
+    const rows = rowsRef.current;
+    if (!rows) return;
+    const update = () => {
+      // Reserve room for the date, cell padding and the overflow control.
+      const available = rows.clientHeight / 6;
+      setVisibleChips(
+        Math.max(0, Math.min(MAX_CHIPS, Math.floor((available - 58) / 28))),
+      );
+    };
+    const observer = new ResizeObserver(update);
+    observer.observe(rows);
+    update();
+    return () => observer.disconnect();
+  }, []);
   const monthPrefix = date.slice(0, 7);
   const byDay = useMemo(() => {
     const map = new Map<string, Task[]>();
@@ -99,7 +116,7 @@ export function MonthGrid({
       role="grid"
       aria-label="Month view"
       tabIndex={0}
-      className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+      className="flex min-h-0 flex-1 flex-col overflow-hidden"
       onKeyDown={(event) => {
         if (event.key === 'Escape') select(null);
         if (event.key === 'Delete' || event.key === 'Backspace') {
@@ -134,11 +151,11 @@ export function MonthGrid({
           );
         })}
       </div>
-      <div className="flex flex-1 flex-col">
+      <div ref={rowsRef} className="grid min-h-0 flex-1 grid-rows-6">
         {weeks.map((week) => (
           <div
             key={week[0]}
-            className="grid min-h-[152px] flex-1 grid-cols-7 border-b border-border max-[760px]:min-h-[52px]"
+            className="grid min-h-0 grid-cols-7 border-b border-border"
           >
             {week.map((day) => (
               <MonthDay
@@ -148,6 +165,7 @@ export function MonthGrid({
                 tasks={byDay.get(day) ?? []}
                 projects={projects}
                 mobile={mobile}
+                visibleChips={visibleChips}
                 selectedId={selection?.kind === 'block' ? selection.id : null}
                 onSelect={select}
                 onOpen={onEdit}
@@ -170,6 +188,7 @@ function MonthDay({
   tasks,
   projects,
   mobile,
+  visibleChips,
   selectedId,
   onSelect,
   onOpen,
@@ -181,6 +200,7 @@ function MonthDay({
   tasks: Task[];
   projects: ReturnType<typeof useStore.getState>['projects'];
   mobile: boolean;
+  visibleChips: number;
   selectedId: string | null;
   onSelect: (selection: { kind: 'block'; id: string } | null) => void;
   onOpen: (task: Task) => void;
@@ -194,7 +214,7 @@ function MonthDay({
   const isToday = day === todayKey();
   const dayNumber = Number(day.slice(-2));
   const [overflowOpen, setOverflowOpen] = useState(false);
-  const shown = mobile ? tasks : tasks.slice(0, MAX_CHIPS);
+  const shown = mobile ? tasks : tasks.slice(0, visibleChips);
   const overflow = tasks.length - shown.length;
   const hues = useMemo(
     () =>
@@ -324,7 +344,7 @@ function MonthDay({
                 aria-label={`All tasks on ${day}`}
               >
                 <p className="px-1 pb-1.5 text-[11px] font-medium uppercase tracking-[0.5px] text-muted-foreground">
-                  {overflow + MAX_CHIPS} tasks · {day}
+                  {tasks.length} tasks · {day}
                 </p>
                 <div className="flex max-h-[320px] flex-col overflow-y-auto">
                   {tasks.map((task) => {
