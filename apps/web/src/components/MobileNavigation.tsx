@@ -1,4 +1,4 @@
-import { usePathname, useRouter } from 'next/navigation';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import {
   CalendarDays,
   Folder,
@@ -21,7 +21,9 @@ export function MobileNavigation({
   onNavigate: (view: View) => void;
 }) {
   const router = useRouter();
-  const pathname = usePathname();
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
   const { view } = useWorkspaceNavigation();
   return (
     <>
@@ -71,7 +73,7 @@ export function MobileNavigation({
               ? 'active [&_.nav-count]:text-primary-text'
               : ''
           }
-          onClick={() => router.push('/projects')}
+          onClick={() => router.navigate({ href: '/projects' })}
         >
           <Folder size={20} />
           <span>Projects</span>
@@ -80,7 +82,7 @@ export function MobileNavigation({
           variant="ghost"
           className={pathname === '/writing' ? 'active' : ''}
           aria-current={pathname === '/writing' ? 'page' : undefined}
-          onClick={() => router.push('/writing')}
+          onClick={() => router.navigate({ href: '/writing' })}
         >
           <Notebook size={20} />
           <span>Writing</span>
@@ -89,7 +91,7 @@ export function MobileNavigation({
           variant="ghost"
           className={pathname === '/account' ? 'active' : ''}
           aria-current={pathname === '/account' ? 'page' : undefined}
-          onClick={() => router.push('/account')}
+          onClick={() => router.navigate({ href: '/account' })}
         >
           <UserRound size={20} />
           <span>Profile</span>

@@ -1,7 +1,6 @@
-'use client';
 import { MobileNavigation } from '@/src/components/MobileNavigation';
 import { useWorkspaceNavigation } from '../workspace/navigation';
-import Link from 'next/link';
+import { Link } from '@tanstack/react-router';
 import { useStore } from '@/src/store';
 import { ArrowLeft, LogOut, UserRound } from '@/src/components/ui/icons';
 import { Button } from '@/src/components/ui/button';
@@ -20,7 +19,7 @@ export function AccountPage() {
             size="icon"
             aria-label="Back to projects"
           >
-            <Link href="/projects">
+            <Link to="/projects">
               <ArrowLeft className="size-5" />
             </Link>
           </Button>

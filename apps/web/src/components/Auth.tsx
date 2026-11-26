@@ -3,7 +3,7 @@ import { GoogleLogo, SpinnerGap } from '@/src/components/ui/icons';
 import { useState } from 'react';
 import { Button } from './ui/button';
 import { ThemeControl } from './ThemeControl';
-import { useSearchParams } from 'next/navigation';
+import { useRouterState } from '@tanstack/react-router';
 import { signInDestination } from '@/src/features/workspace/routes';
 import { Logo } from './Logo';
 
@@ -12,8 +12,11 @@ export function Auth() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const searchParams = useSearchParams();
-  const destination = signInDestination(searchParams.get('next'));
+  const search = useRouterState({
+    select: (state) =>
+      state.location.search as Record<string, string | undefined>,
+  });
+  const destination = signInDestination(search.next ?? null);
   const errorCallbackURL =
     '/sign-in?' +
     new URLSearchParams({
@@ -122,7 +125,7 @@ export function Auth() {
               {loading ? 'Connecting…' : 'Continue with Google'}
             </Button>
           )}
-          {(error || searchParams.has('error')) && (
+          {(error || search.error) && (
             <p
               className="mt-4 text-[12px] leading-5 text-destructive-foreground"
               role="alert"

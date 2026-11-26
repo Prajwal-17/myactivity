@@ -1,6 +1,5 @@
-'use client';
 import { CopyTaskMenuItems } from '@/src/components/CopyTaskMenuItems';
-import { useRouter } from 'next/navigation';
+import { useRouter } from '@tanstack/react-router';
 import { Button } from '@/src/components/ui/button';
 import * as Dropdown from '@/src/components/ui/dropdown-menu';
 import {
@@ -377,7 +376,7 @@ export function WorkspaceHeader({
               {mobile && (
                 <>
                   <Dropdown.DropdownMenuSeparator />
-                  <MenuItem onSelect={() => router.push('/account')}>
+                  <MenuItem onSelect={() => router.navigate({ href: '/account' })}>
                     <UserRound className="size-4" />
                     Account
                   </MenuItem>

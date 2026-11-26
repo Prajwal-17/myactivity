@@ -1,0 +1,174 @@
+import { Auth } from '@/src/components/Auth';
+import { TaskScheduleProvider } from '@/src/components/TaskSchedule';
+import { Button } from '@/src/components/ui/button';
+import { Toaster } from '@/src/components/ui/sonner';
+import { TooltipProvider } from '@/src/components/ui/tooltip';
+import { AccountPage } from '@/src/features/account/AccountPage';
+import { ProjectsPage } from '@/src/features/projects/ProjectsPage';
+import { AccountBoundary } from '@/src/features/workspace/AccountBoundary';
+import Workspace from '@/src/features/workspace/Workspace';
+import { WorkspaceCommands } from '@/src/features/workspace/WorkspaceCommands';
+import { WorkspaceSession } from '@/src/features/workspace/WorkspaceSession';
+import { queryClient } from '@/src/lib/query';
+import { ThemeProvider } from '@/src/lib/theme';
+import { startWorkspaceEvents, useStore } from '@/src/store';
+import {
+  Link,
+  Outlet,
+  createRootRoute,
+  createRoute,
+  createRouter,
+} from '@tanstack/react-router';
+import { QueryClientProvider } from '@tanstack/react-query';
+import { useEffect, type ReactNode } from 'react';
+
+// The SPA route tree replaces the former Vinext pages one-to-one (plans/06 §4).
+// The account gate stays a single reactive boundary inside the root so boot,
+// session-expiry, and ?next redirects keep their exact loading visuals; the
+// router itself owns all client navigation.
+
+function AppShell({ children }: { children: ReactNode }) {
+  useEffect(() => {
+    const stop = startWorkspaceEvents();
+    void useStore.getState().boot();
+    return stop;
+  }, []);
+  useEffect(() => {
+    if (
+      process.env.NODE_ENV !== 'production' ||
+      !('serviceWorker' in navigator)
+    )
+      return;
+
+    void navigator.serviceWorker
+      .register('/sw.js', { scope: '/', updateViaCache: 'none' })
+      .then((registration) => registration.update())
+      .catch(() => {
+        // The app remains usable if service workers are unavailable.
+      });
+  }, []);
+  return children;
+}
+
+function RootLayout() {
+  return (
+    <AppShell>
+      <ThemeProvider>
+        <TooltipProvider>
+          <QueryClientProvider client={queryClient}>
+            <TaskScheduleProvider>
+              <AccountBoundary>
+                <WorkspaceSession>
+                  <WorkspaceCommands>
+                    <Outlet />
+                  </WorkspaceCommands>
+                </WorkspaceSession>
+              </AccountBoundary>
+            </TaskScheduleProvider>
+          </QueryClientProvider>
+          <Toaster
+            position="bottom-right"
+            offset={{ right: 16, bottom: 16 }}
+            mobileOffset={{
+              bottom: 'calc(76px + env(safe-area-inset-bottom))',
+              right: '12px',
+            }}
+            swipeDirections={['left', 'right']}
+            closeButton
+            toastOptions={{ className: 'font-sans text-[13px]' }}
+          />
+        </TooltipProvider>
+      </ThemeProvider>
+    </AppShell>
+  );
+}
+
+function NotFound() {
+  return (
+    <main className="mx-auto flex min-h-dvh max-w-[560px] flex-col justify-center gap-4 px-5">
+      <h1 className="text-xl font-semibold">Page not found</h1>
+      <p className="text-sm text-muted-foreground">
+        This page could not be found.
+      </p>
+      <Button asChild className="w-fit">
+        <Link to="/week">Back to your workspace</Link>
+      </Button>
+    </main>
+  );
+}
+
+const rootRoute = createRootRoute({
+  component: RootLayout,
+  notFoundComponent: NotFound,
+});
+
+const indexRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/',
+  // The account boundary redirects to sign-in or the workspace after checking
+  // the session.
+  component: () => null,
+});
+
+const signInRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/sign-in',
+  component: () => <Auth />,
+});
+
+const weekRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/week',
+  component: () => <Workspace />,
+});
+
+const somedayRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/someday',
+  component: () => <Workspace />,
+});
+
+const projectsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/projects',
+  component: () => <ProjectsPage />,
+});
+
+const projectRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/projects/$projectId',
+  component: () => <Workspace />,
+});
+
+const writingRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/writing',
+  component: () => <Workspace writing />,
+});
+
+const accountRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/account',
+  component: () => <AccountPage />,
+});
+
+const routeTree = rootRoute.addChildren([
+  indexRoute,
+  signInRoute,
+  weekRoute,
+  somedayRoute,
+  projectsRoute,
+  projectRoute,
+  writingRoute,
+  accountRoute,
+]);
+
+export function createAppRouter() {
+  return createRouter({ routeTree });
+}
+
+declare module '@tanstack/react-router' {
+  interface Register {
+    router: ReturnType<typeof createAppRouter>;
+  }
+}

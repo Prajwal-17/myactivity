@@ -1,5 +1,3 @@
-'use client';
-
 import {
   createContext,
   useContext,
@@ -7,7 +5,11 @@ import {
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { themeStorageKey as storageKey } from './theme-script';
+
+// Read the legacy key once while existing installations move to the new name.
+// The same key is applied before paint by the inline theme script in index.html.
+export const themeStorageKey = 'myactivity-theme';
+const storageKey = themeStorageKey;
 
 export type ThemePreference = 'light' | 'dark';
 let memoryPreference: ThemePreference = 'dark';

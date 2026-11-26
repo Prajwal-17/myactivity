@@ -1,5 +1,4 @@
-'use client';
-import Link from 'next/link';
+import { Link } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useStore } from '@/src/store';
 import { Archive, Hash, Plus, ChevronRight } from '@/src/components/ui/icons';
@@ -8,7 +7,6 @@ import { ProjectEditor } from '@/src/components/ProjectEditor';
 import { ArchivedProjects } from '@/src/components/ArchivedProjects';
 import { MobileNavigation } from '@/src/components/MobileNavigation';
 import { useWorkspaceNavigation } from '../workspace/navigation';
-import { workspaceHref } from '../workspace/routes';
 import { projectText } from '@/src/lib/project-colors';
 
 export function ProjectsPage() {
@@ -35,7 +33,8 @@ export function ProjectsPage() {
           {active.map((project) => (
             <Link
               key={project.id}
-              href={workspaceHref(`project:${project.id}`)}
+              to="/projects/$projectId"
+              params={{ projectId: project.id }}
               className="flex min-h-12 items-center gap-3 rounded-lg px-3 py-3 text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
             >
               <Hash

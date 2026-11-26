@@ -1,6 +1,5 @@
-'use client';
 import { useEffect, type ReactNode } from 'react';
-import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useStore } from '@/src/store';
 import { AppLoading } from '@/src/components/AppLoading';
 import { SessionLoading } from '@/src/components/SessionLoading';
@@ -13,11 +12,17 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
   const user = useStore((state) => state.user);
   const bootError = useStore((state) => state.bootError);
   const boot = useStore((state) => state.boot);
-  const pathname = usePathname() ?? '/';
-  const searchParams = useSearchParams();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const searchRecord = useRouterState({
+    select: (state) => state.location.search as Record<string, string | undefined>,
+  });
   const router = useRouter();
-  const search = searchParams.toString();
-  const destination = signInDestination(searchParams.get('next'));
+  const search = new URLSearchParams(
+    Object.entries(searchRecord).filter(
+      (entry): entry is [string, string] => entry[1] !== undefined,
+    ),
+  ).toString();
+  const destination = signInDestination(searchRecord.next ?? null);
   const redirectTo =
     mode === 'auth' && pathname !== '/sign-in'
       ? signInHref(pathname, search ? '?' + search : '')
@@ -28,7 +33,8 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
         : null;
 
   useEffect(() => {
-    if (redirectTo) router.replace(redirectTo);
+    if (redirectTo)
+      void router.navigate({ href: redirectTo, replace: true });
   }, [redirectTo, router]);
 
   if ((mode === 'loading' && !user) || (mode === 'auth' && redirectTo))
