@@ -2,27 +2,27 @@
 name: MyActivity
 description: A personal planner that is a calendar which happens to hold tasks.
 colors:
-  canvas: '#191d27'
-  rail: '#121620'
-  rail-fill: '#2a3040'
-  well: '#222837'
-  raised: '#292f3d'
+  canvas: '#1b2b49'
+  rail: '#142240'
+  rail-fill: '#293d60'
+  well: '#213451'
+  raised: '#24334f'
   ink: '#f6f8ff'
-  ink-secondary: '#c5d0e2'
-  ink-tertiary: '#a2b0c6'
-  accent: '#3857df'
+  ink-secondary: '#d2e1f8'
+  ink-tertiary: '#b0c6e5'
+  accent: '#415fec'
   on-accent: '#ffffff'
-  accent-soft: '#263d82'
-  hairline: '#ffffff14'
-  hairline-strong: '#ffffff24'
+  accent-soft: '#2b4db1'
+  hairline: '#bfd7ff26'
+  hairline-strong: '#bfd7ff40'
   now-line: '#e93850'
   completion: '#19d49b'
   destructive: 'oklch(0.5551 0.1762 21.65)'
-  project-violet: '#b08aff'
-  project-blue: '#419bff'
-  project-green: '#20d79b'
-  project-orange: '#ff9b3d'
-  project-rose: '#ff5b95'
+  project-violet: '#bd90ff'
+  project-blue: '#49b7ff'
+  project-green: '#12d6a1'
+  project-orange: '#ffac40'
+  project-rose: '#ff6f91'
 typography:
   display:
     fontFamily: 'Geist Variable, Geist, sans-serif'
@@ -108,7 +108,7 @@ components:
 MyActivity's web face is a dark, quiet calendar. Time is spatial: the primary
 object on screen is a grid of hours, and every task that has a when lives on it
 as a flat block or chip colored only by its project. The chrome around the grid
-— a sunken graphite rail holding the account, mini-month, counted navigation
+— a sunken cobalt rail holding the account, mini-month, counted navigation
 and a compact bottom action row — comes from Any.do's "My Day" framing; the
 grid keeps its compact calendar density, hairlines and type discipline. Depth is communicated by lightness steps between three
 planes (sunken rail < canvas < raised), never by boxes or shadows. Electric blue anchors actions and selection, while vivid project hues and status colors make a dense schedule easier to scan.
@@ -120,8 +120,8 @@ one quiet line and one action. Nothing bounces; drag is the only rich motion.
 
 **Key characteristics:**
 
-- Three planes by lightness: sunken rail `#121620`, canvas `#191d27`, raised `#292f3d`.
-- Hairlines (8%/14% white) instead of borders-plus-fills; one device per element.
+- Three planes by lightness: sunken rail `#142240`, canvas `#1b2b49`, raised `#24334f`.
+- Blue-tinted hairlines instead of borders-plus-fills; one device per element.
 - One accent (Electric Blue) reserved for today, selection, primary actions, focus.
 - Project colors are data: hue bars, dots, chips — never UI decoration.
 - Tabular numerals everywhere time appears.
@@ -129,13 +129,13 @@ one quiet line and one action. Nothing bounces; drag is the only rich motion.
 
 ## Colors
 
-The palette pairs soft graphite, subtly cool surfaces with saturated blue actions and vivid project hues. The default face is dark; a light theme remains
-token-complete (canvas `#ffffff`, chrome `#f2f5fc`, text `#101524`/`#4b5770`,
+The palette pairs deep cobalt surfaces with saturated blue actions and vivid project hues. The default face is dark; a light theme remains
+token-complete (canvas `#ffffff`, chrome `#eff5ff`, text `#101524`/`#344761`,
 accent `#3858e9`, same project hue families in their light variants).
 
 ### Primary
 
-- **Electric Blue** (`#3857df`, on-accent `#ffffff`): today's date circle, the
+- **Electric Blue** (`#415fec`, on-accent `#ffffff`): today's date circle, the
   Create/New-task button, primary buttons, selection rings, the focus ring base,
   and the accent period in the greeting. Light theme uses `#3858e9`.
 
@@ -148,21 +148,21 @@ accent `#3858e9`, same project hue families in their light variants).
 
 ### Neutral
 
-- **Sunken Rail** (`#121620`): sidebar; darker than the canvas.
-- **Rail Fill** (`#2a3040`): hover/active fills on the rail (selected nav).
-- **Well** (`#222837`): quiet wells on canvas, skeletons, count badges.
-- **Raised Plane** (`#292f3d`): menus, popovers, dialogs, quick-create,
+- **Sunken Rail** (`#142240`): sidebar; darker than the canvas.
+- **Rail Fill** (`#293d60`): hover/active fills on the rail (selected nav).
+- **Well** (`#213451`): quiet wells on canvas, skeletons, count badges.
+- **Raised Plane** (`#24334f`): menus, popovers, dialogs, quick-create,
   month chips.
 - **Ink** (`#f6f8ff`): titles, day numbers, event titles (Text 1).
-- **Ink Secondary** (`#c5d0e2`): times, secondary labels, counts (Text 2).
-- **Ink Tertiary** (`#a2b0c6`): disabled, out-of-month day numbers (Text 3).
-- **Hairline** (`rgba(255,255,255,0.08)`): grid lines, separators.
-- **Hairline Strong** (`rgba(255,255,255,0.14)`): input borders, chip outlines.
+- **Ink Secondary** (`#d2e1f8`): times, secondary labels, counts (Text 2).
+- **Ink Tertiary** (`#b0c6e5`): disabled, out-of-month day numbers (Text 3).
+- **Hairline** (`rgba(191,215,255,0.15)`): grid lines, separators.
+- **Hairline Strong** (`rgba(191,215,255,0.25)`): input borders, chip outlines.
 
 ### Project hues (data, not decoration)
 
-**Violet** `#b08aff` · **Blue** `#419bff` · **Green** `#20d79b` ·
-**Amber** `#ff9b3d` · **Rose** `#ff5b95` (dark values; light theme uses the
+**Violet** `#bd90ff` · **Blue** `#49b7ff` · **Green** `#12d6a1` ·
+**Amber** `#ffac40` · **Rose** `#ff6f91` (dark values; light theme uses the
 deeper, high-chroma variants). They appear in task fills, project labels, dots and filter toggles. Text on colored fills uses a high-contrast foreground.
 
 ### Named Rules
