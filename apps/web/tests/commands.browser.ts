@@ -177,20 +177,21 @@ try {
         .locator('[data-block-id="task-fixture"][aria-selected="true"]')
         .waitFor();
 
-      // "Go to date" parses day keys and weekday words, keeping the view.
+      // "Go to date" parses day keys and weekday words, keeping the current
+      // view and moving only the date.
       await page.keyboard.press('Control+k');
       await search.fill('2026-11-27');
       await option.filter({ hasText: 'Go to Fri, Nov 27' }).waitFor();
       await page.keyboard.press('Enter');
       await page.waitForURL((url) =>
-        url.href.includes(calendarUrl('week', '2026-11-27')),
+        url.href.includes(calendarUrl('day', '2026-11-27')),
       );
       await page.keyboard.press('Control+k');
       await search.fill('friday');
       await option.filter({ hasText: 'Go to Fri, Oct 16' }).waitFor();
       await page.keyboard.press('Enter');
       await page.waitForURL((url) =>
-        url.href.includes(calendarUrl('week', '2026-10-16')),
+        url.href.includes(calendarUrl('day', '2026-10-16')),
       );
 
       // View-switch commands drive the same view param as D/W/M/A.
@@ -337,9 +338,17 @@ try {
     await picker.click();
     await projectSearch.fill('relay');
     await page.getByRole('option', { name: 'Relay', exact: true }).click();
+    // The queued write drains a beat after the editor closes; wait for it.
+    const saveWrite = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'PATCH' &&
+        new URL(response.request().url()).pathname ===
+          '/api/tasks/task-fixture',
+    );
     await page
       .getByRole('button', { name: 'Save changes', exact: true })
       .click();
+    await saveWrite;
     await title.waitFor({ state: 'hidden' });
     assert.equal(writes, 1);
     assert.equal(tasks[0].projectId, 'relay');

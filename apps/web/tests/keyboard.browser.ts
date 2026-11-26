@@ -97,7 +97,16 @@ try {
               ? { projects: [] }
               : path.endsWith('/attachments')
                 ? { attachments: [] }
-                : null;
+                : path.startsWith('/api/weeks/')
+                  ? {
+                      week: {
+                        weekStart: path.split('/').at(-1),
+                        plan: '',
+                        review: '',
+                        updatedAt: null,
+                      },
+                    }
+                  : null;
       assert(json, `Unexpected fixture request: ${path}`);
       return route.fulfill({ json });
     });
