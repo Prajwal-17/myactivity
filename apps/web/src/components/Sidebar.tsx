@@ -13,13 +13,13 @@ import {
 } from '@/src/components/ui/icons';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
-import { MiniMonth, type MiniMonthDots } from '@/src/features/calendar/MiniMonth';
+import {
+  MiniMonth,
+  type MiniMonthDots,
+} from '@/src/features/calendar/MiniMonth';
 import { calendarUrl } from '@/src/features/calendar/view-state';
 import { useWorkspaceSession } from '@/src/features/workspace/WorkspaceSession';
-import {
-  dayKey,
-  shiftDay,
-} from '@myactivity/shared/domain/dates';
+import { dayKey, shiftDay } from '@myactivity/shared/domain/dates';
 import { projectFill } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { useShallow } from 'zustand/react/shallow';
@@ -112,8 +112,7 @@ export function Sidebar({
     return {
       today: open.filter((task) => task.date === today).length,
       next7: open.filter(
-        (task) =>
-          task.date && task.date >= today && task.date <= horizon,
+        (task) => task.date && task.date >= today && task.date <= horizon,
       ).length,
       all: open.length,
       inbox: open.filter((task) => !task.projectId).length,
@@ -152,8 +151,7 @@ export function Sidebar({
       icon: Sun,
       active: pathname === '/calendar' && calendarView === 'day',
       count: counts.today,
-      action: () =>
-        router.navigate({ href: calendarUrl('day', today) }),
+      action: () => router.navigate({ href: calendarUrl('day', today) }),
     },
     {
       id: 'next7',
@@ -161,7 +159,8 @@ export function Sidebar({
       icon: CalendarBlank,
       active: pathname === '/calendar' && calendarView === 'week',
       count: counts.next7,
-      action: () => router.navigate({ href: calendarUrl('week', selectedDate) }),
+      action: () =>
+        router.navigate({ href: calendarUrl('week', selectedDate) }),
     },
     {
       id: 'calendar',
@@ -178,8 +177,7 @@ export function Sidebar({
       icon: ListChecks,
       active: pathname === '/calendar' && calendarView === 'agenda',
       count: counts.all,
-      action: () =>
-        router.navigate({ href: calendarUrl('agenda', today) }),
+      action: () => router.navigate({ href: calendarUrl('agenda', today) }),
     },
   ] as const;
   return (
@@ -242,10 +240,7 @@ export function Sidebar({
         />
       </div>
       {/* Counted navigation */}
-      <nav
-        className="flex shrink-0 flex-col gap-0.5"
-        aria-label="Task lists"
-      >
+      <nav className="flex shrink-0 flex-col gap-0.5" aria-label="Task lists">
         {calendarNav.map((item) => (
           <NavItem
             key={item.id}
@@ -414,8 +409,7 @@ function NavItem({
       aria-current={active ? 'page' : undefined}
       title={name}
     >
-      {dot ??
-        (Icon ? <Icon size={18} /> : null)}
+      {dot ?? (Icon ? <Icon size={18} /> : null)}
       <span
         className={`min-w-0 flex-1 truncate ${dimmed ? 'text-subtle-foreground line-through decoration-subtle-foreground/60' : ''}`}
       >

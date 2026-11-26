@@ -202,9 +202,7 @@ export function useTaskDrag({
       if (placement.placement === 'inside')
         return `Add as a subtask of ${target.title}`;
       const direction = placement.placement === 'before' ? 'Before' : 'After';
-      const inBoard = view.startsWith('project:')
-        ? layout === 'board'
-        : false;
+      const inBoard = view.startsWith('project:') ? layout === 'board' : false;
       return `${direction} ${target.title}${inBoard ? ` · ${target.done ? 'Done' : 'To do'}` : ''}`;
     }
     if (placement?.kind === 'subtask') {

@@ -33,9 +33,7 @@ export function TopBar({
           variant="ghost"
           size="icon"
           className="size-8 shrink-0 rounded-full text-sidebar-foreground hover:bg-secondary hover:text-foreground"
-          aria-label={
-            sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
-          }
+          aria-label={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
           aria-controls="desktop-sidebar"
           aria-expanded={!sidebarCollapsed}
           onClick={toggleSidebar}

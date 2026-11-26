@@ -4,7 +4,13 @@ import { Inbox, X } from '@/src/components/ui/icons';
 /* Mount point for the Tasks panel (plans/03 §6): an overlay drawer opened from
  * the view toolbar. Phase 2 ships the mount + toolbar toggle; the unscheduled
  * tray content lands with the grid in Phase 4. */
-export function TasksPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function TasksPanel({
+  open,
+  onClose,
+}: {
+  open: boolean;
+  onClose: () => void;
+}) {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });

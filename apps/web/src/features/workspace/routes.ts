@@ -9,13 +9,9 @@ export function signInDestination(next: string | null): string {
     if (url.origin !== 'https://myactivity.invalid')
       return '/calendar?view=day';
     if (
-      [
-        '/calendar',
-        '/someday',
-        '/projects',
-        '/account',
-        '/writing',
-      ].includes(url.pathname) ||
+      ['/calendar', '/someday', '/projects', '/account', '/writing'].includes(
+        url.pathname,
+      ) ||
       /^\/projects\/[^/]+$/.test(url.pathname)
     )
       return url.pathname + url.search;
@@ -41,10 +37,7 @@ export function workspaceDate(value: string | null, fallback: string): string {
     : fallback;
 }
 
-export function workspaceUrl(
-  view: View,
-  layout: 'list' | 'board',
-): string {
+export function workspaceUrl(view: View, layout: 'list' | 'board'): string {
   const params = new URLSearchParams();
   if (layout === 'board') params.set('layout', layout);
   const search = params.toString();

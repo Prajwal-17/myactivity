@@ -146,7 +146,9 @@ export function WorkspaceHeader({
             </Dropdown.DropdownMenuLabel>
             <Dropdown.DropdownMenuRadioGroup
               value={pageLayout}
-              onValueChange={(nextLayout) => setLayout(nextLayout as 'list' | 'board')}
+              onValueChange={(nextLayout) =>
+                setLayout(nextLayout as 'list' | 'board')
+              }
             >
               {(['list', 'board'] as const).map((value) => {
                 const LayoutIcon = value === 'list' ? List : Columns3;
@@ -173,9 +175,7 @@ export function WorkspaceHeader({
             <Dropdown.DropdownMenuCheckboxItem
               className="gap-2.5 pl-2.5 pr-8 [&>span:first-child]:left-auto [&>span:first-child]:right-2.5"
               checked={hideCompleted}
-              onCheckedChange={(checked) =>
-                setHideCompleted(checked === true)
-              }
+              onCheckedChange={(checked) => setHideCompleted(checked === true)}
             >
               <SquareCheck className="size-4 text-muted-foreground" />
               <span className="flex-1">Hide completed</span>

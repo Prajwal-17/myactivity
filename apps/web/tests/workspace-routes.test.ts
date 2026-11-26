@@ -27,9 +27,9 @@ describe('workspace routes', () => {
   });
   it('keeps protected deep links through sign-in', () => {
     const destination = '/calendar?view=week&date=2026-10-07';
-    expect(
-      signInHref('/calendar', '?view=week&date=2026-10-07'),
-    ).toBe('/sign-in?next=' + encodeURIComponent(destination));
+    expect(signInHref('/calendar', '?view=week&date=2026-10-07')).toBe(
+      '/sign-in?next=' + encodeURIComponent(destination),
+    );
     expect(signInDestination(destination)).toBe(destination);
     expect(signInDestination('/writing')).toBe('/writing');
     expect(signInDestination('/projects/account%3Ademo')).toBe(

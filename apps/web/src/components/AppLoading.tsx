@@ -22,29 +22,27 @@ const navRows = [
   { active: false, width: 'w-[72px]' },
   { active: false, width: 'w-[62px]' },
 ];
-const blockRows: Array<Array<{ top: number; height: number; width: string }>> = [
+const blockRows: Array<Array<{ top: number; height: number; width: string }>> =
   [
-    { top: 8, height: 44, width: 'w-[78%]' },
-    { top: 14, height: 36, width: 'w-[60%]' },
-  ],
-  [{ top: 30, height: 56, width: 'w-[84%]' }],
-  [],
-  [
-    { top: 6, height: 30, width: 'w-[70%]' },
-    { top: 40, height: 46, width: 'w-[88%]' },
-    { top: 48, height: 34, width: 'w-[52%]' },
-  ],
-  [{ top: 20, height: 64, width: 'w-[74%]' }],
-  [],
-  [{ top: 12, height: 40, width: 'w-[66%]' }],
-];
+    [
+      { top: 8, height: 44, width: 'w-[78%]' },
+      { top: 14, height: 36, width: 'w-[60%]' },
+    ],
+    [{ top: 30, height: 56, width: 'w-[84%]' }],
+    [],
+    [
+      { top: 6, height: 30, width: 'w-[70%]' },
+      { top: 40, height: 46, width: 'w-[88%]' },
+      { top: 48, height: 34, width: 'w-[52%]' },
+    ],
+    [{ top: 20, height: 64, width: 'w-[74%]' }],
+    [],
+    [{ top: 12, height: 40, width: 'w-[66%]' }],
+  ];
 
 export function AppLoading() {
   return (
-    <div
-      className="min-h-dvh bg-background"
-      data-testid="workspace-loading"
-    >
+    <div className="min-h-dvh bg-background" data-testid="workspace-loading">
       <output className="sr-only" aria-live="polite" aria-busy="true">
         Loading your workspace…
       </output>
@@ -202,22 +200,18 @@ export function AppLoading() {
           data-loading-mobile-nav
           className="fixed inset-x-0 bottom-0 z-30 hidden grid-cols-5 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid"
         >
-          {[
-            'Today',
-            'Someday',
-            'Projects',
-            'Writing',
-            'Profile',
-          ].map((label, index) => (
-            <div
-              key={index}
-              data-loading-nav-item
-              className={`flex h-12 flex-col items-center justify-center gap-1 rounded-md text-[11px] font-medium ${index === 0 ? 'bg-accent text-primary-text' : 'text-muted-foreground'}`}
-            >
-              <Bar className="h-2 w-2" />
-              <span>{label}</span>
-            </div>
-          ))}
+          {['Today', 'Someday', 'Projects', 'Writing', 'Profile'].map(
+            (label, index) => (
+              <div
+                key={index}
+                data-loading-nav-item
+                className={`flex h-12 flex-col items-center justify-center gap-1 rounded-md text-[11px] font-medium ${index === 0 ? 'bg-accent text-primary-text' : 'text-muted-foreground'}`}
+              >
+                <Bar className="h-2 w-2" />
+                <span>{label}</span>
+              </div>
+            ),
+          )}
         </div>
       </div>
     </div>

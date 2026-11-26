@@ -1,4 +1,9 @@
-import { CalendarBlank, CalendarCheck, CalendarDays, ListChecks } from '@/src/components/ui/icons';
+import {
+  CalendarBlank,
+  CalendarCheck,
+  CalendarDays,
+  ListChecks,
+} from '@/src/components/ui/icons';
 import type { CalendarView } from './view-state';
 
 /* Phase 2 shell slots (plans/05 Phase 2): the calendar route renders one

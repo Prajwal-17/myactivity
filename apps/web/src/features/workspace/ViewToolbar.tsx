@@ -1,6 +1,10 @@
 import { WeeklyNotes } from '@/src/components/WeeklyNotes';
 import { Button } from '@/src/components/ui/button';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/src/components/ui/tooltip';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/src/components/ui/tooltip';
 import {
   ChevronLeft,
   ChevronRight,
@@ -68,20 +72,26 @@ export function ViewToolbar({
     view === 'day'
       ? format(date, { weekday: 'long', month: 'long', day: 'numeric' })
       : view === 'week'
-        ? `${format(weekStartDate, { month: 'short', day: 'numeric' })} – ${format(weekEndDate, {
-            month:
-              weekStartDate.slice(0, 7) === weekEndDate.slice(0, 7)
-                ? undefined
-                : 'short',
-            day: 'numeric',
-          })}`
+        ? `${format(weekStartDate, { month: 'short', day: 'numeric' })} – ${format(
+            weekEndDate,
+            {
+              month:
+                weekStartDate.slice(0, 7) === weekEndDate.slice(0, 7)
+                  ? undefined
+                  : 'short',
+              day: 'numeric',
+            },
+          )}`
         : view === 'month'
           ? format(startOfMonthKey(date), {
               month: 'long',
               year: 'numeric',
             })
           : 'Coming up';
-  const atToday = view === 'week' ? todayKey >= weekStartDate && todayKey <= weekEndDate : date === todayKey;
+  const atToday =
+    view === 'week'
+      ? todayKey >= weekStartDate && todayKey <= weekEndDate
+      : date === todayKey;
   return (
     <div
       data-view-toolbar
@@ -94,11 +104,7 @@ export function ViewToolbar({
           atToday && 'border-transparent bg-muted',
         )}
         onClick={() => onDate(todayKey)}
-        aria-label={
-          view === 'week'
-            ? 'Jump to this week'
-            : 'Go to today'
-        }
+        aria-label={view === 'week' ? 'Jump to this week' : 'Go to today'}
       >
         Today
       </Button>

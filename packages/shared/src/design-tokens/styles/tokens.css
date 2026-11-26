@@ -45,8 +45,7 @@
   --elevation-capture: 0 4px 16px #20212429;
   --shadow-2xs: 0 1px 2px 0 #2021240a;
   --shadow-xs: 0 1px 2px 0 #2021240d;
-  --shadow-subtle:
-    0 1px 3px 0 #2021240f, 0 1px 2px -1px #2021240a;
+  --shadow-subtle: 0 1px 3px 0 #2021240f, 0 1px 2px -1px #2021240a;
   --card-foreground: var(--foreground);
   --popover-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
@@ -103,6 +102,5 @@
   --elevation-capture: 0 6px 20px #00000073;
   --shadow-2xs: 0 1px 2px 0 #0000004d;
   --shadow-xs: 0 1px 2px 0 #00000059;
-  --shadow-subtle:
-    0 1px 3px 0 #0000004d, 0 1px 2px -1px #00000040;
+  --shadow-subtle: 0 1px 3px 0 #0000004d, 0 1px 2px -1px #00000040;
 }

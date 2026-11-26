@@ -106,7 +106,8 @@ function useSessionState() {
   const setProjectVisibility = useCallback(
     (projectId: string, visible: boolean) => {
       setHiddenState((previous) => {
-        if (previous.userId !== userId) previous = { userId, ids: readHiddenProjects(userId) };
+        if (previous.userId !== userId)
+          previous = { userId, ids: readHiddenProjects(userId) };
         const current = previous.ids;
         const next = visible
           ? current.filter((id) => id !== projectId)
@@ -114,10 +115,7 @@ function useSessionState() {
             ? current
             : [...current, projectId];
         try {
-          localStorage.setItem(
-            hiddenProjectsKey(userId),
-            JSON.stringify(next),
-          );
+          localStorage.setItem(hiddenProjectsKey(userId), JSON.stringify(next));
         } catch {
           // Filters stay session-only when storage is unavailable.
         }

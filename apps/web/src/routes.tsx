@@ -98,10 +98,7 @@ function NotFound() {
         This page could not be found.
       </p>
       <Button asChild className="w-fit">
-        <Link
-          to="/calendar"
-          search={{ view: 'week', date: dayKey() }}
-        >
+        <Link to="/calendar" search={{ view: 'week', date: dayKey() }}>
           Back to your workspace
         </Link>
       </Button>

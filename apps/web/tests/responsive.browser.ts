@@ -2,10 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser } from 'playwright';
-import {
-  checkPalette,
-  checkAppearance,
-} from './visual-checks.browser.ts';
+import { checkPalette, checkAppearance } from './visual-checks.browser.ts';
 
 const stamp = '2026-10-06T10:00:00Z';
 
@@ -476,10 +473,7 @@ export async function checkResponsiveWorkflows(
         waitUntil: 'domcontentloaded',
       });
       await page.locator('[data-calendar-view="week"]').waitFor();
-      assert.equal(
-        new URL(page.url()).searchParams.get('date'),
-        '2026-10-06',
-      );
+      assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-06');
       // Someday keeps its page options, including hide completed, in the new
       // shell.
       if (width > 760)

@@ -32,20 +32,17 @@ function DayCell({
       className={cn(
         'flex size-7 flex-col items-center justify-center gap-0.5 rounded-full text-[12px] leading-none hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring',
         today && !selected && 'bg-primary text-primary-foreground',
+        selected && !today && 'ring-1 ring-inset ring-primary text-foreground',
         selected &&
-          !today &&
-          'ring-1 ring-inset ring-primary text-foreground',
-        selected && today && 'bg-primary text-primary-foreground ring-2 ring-primary/50',
+          today &&
+          'bg-primary text-primary-foreground ring-2 ring-primary/50',
       )}
     >
       <span aria-hidden="true">{day.date.getDate()}</span>
       {hues.length > 0 && (
         <span className="flex h-1 items-center gap-0.5" aria-hidden="true">
           {hues.slice(0, 3).map((hue, index) => (
-            <span
-              key={index}
-              className={cn('size-1 rounded-full', hue)}
-            />
+            <span key={index} className={cn('size-1 rounded-full', hue)} />
           ))}
         </span>
       )}
