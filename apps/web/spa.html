@@ -1,0 +1,55 @@
+<!doctype html>
+<!--
+  SPA entry scaffolded ahead of the Vinext cutover (plans/06 §8). Named
+  spa.html — not index.html — because the Cloudflare dev middleware serves
+  root files before Vinext routes, so index.html would shadow `/` in dev.
+  Rename to index.html in the cutover step, once Vinext is removed.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      (() => {
+        let theme = 'dark';
+        try {
+          const saved =
+            localStorage.getItem('myactivity-theme') ??
+            localStorage.getItem('todo-theme');
+          if (saved === 'light' || saved === 'dark') theme = saved;
+        } catch {}
+        const dark = theme === 'dark';
+        document.documentElement.classList.toggle('dark', dark);
+        document.documentElement.style.colorScheme = theme;
+      })();
+    </script>
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#141414" />
+    <meta
+      name="description"
+      content="A focused place for your tasks and projects."
+    />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=3" />
+    <link
+      rel="icon"
+      sizes="16x16 32x32 48x48"
+      type="image/x-icon"
+      href="/favicon.ico?v=3"
+    />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="MyActivity" />
+    <meta
+      name="apple-mobile-web-app-status-bar-style"
+      content="black-translucent"
+    />
+    <title>MyActivity</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
