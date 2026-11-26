@@ -13,7 +13,7 @@ try {
   const page = await browser.newPage();
   async function render(size: number, maskable = false) {
     const svg = maskable
-      ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#141414"/><g transform="translate(8.8 8.8) scale(.56)">${source.replace(/<svg[^>]*>|<\/svg>/g, '')}</g></svg>`
+      ? `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" fill="#131314"/><g transform="translate(8.8 8.8) scale(.56)">${source.replace(/<svg[^>]*>|<\/svg>/g, '')}</g></svg>`
       : source;
     const bytes = await page.evaluate(
       async ({ svg, size }) => {
