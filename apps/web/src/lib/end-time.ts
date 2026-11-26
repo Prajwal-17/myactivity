@@ -20,7 +20,8 @@ export function parseTimeKey(value: string): number | null {
 }
 
 export function formatTimeKey(minutes: number): string {
-  const clamped = Math.max(0, Math.min(24 * 60, minutes));
+  // Spans are same-day only, so a stored key can never reach midnight.
+  const clamped = Math.max(0, Math.min(24 * 60 - 1, minutes));
   return (
     String(Math.floor(clamped / 60) % 24).padStart(2, '0') +
     ':' +

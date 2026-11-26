@@ -147,6 +147,25 @@
   }
 }
 
+/* Day grid (plans/03 §2.1): hairline hour lines at 8% and unlabeled half-hour
+   lines at 4% over the canvas, drawn as two repeating gradients so rows stay
+   static DOM while blocks move on transforms. */
+.time-grid-lines {
+  --grid-hour: 56px;
+  background-image:
+    repeating-linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--foreground) 8%, transparent) 0 1px,
+      transparent 1px var(--grid-hour)
+    ),
+    repeating-linear-gradient(
+      to bottom,
+      color-mix(in oklab, var(--foreground) 4%, transparent) 0 1px,
+      transparent 1px calc(var(--grid-hour) / 2)
+    );
+  background-position: 0 -1px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
