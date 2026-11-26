@@ -176,25 +176,26 @@ try {
       theme,
     );
     const f = await fixture(page, status);
-    const response = await page.goto(base + path, {
-      waitUntil: 'domcontentloaded',
-    });
-    const html = (await response?.text()) ?? '';
-    assert(
-      html.includes('Checking your session'),
-      'SSR must use the neutral session loader',
-    );
-    assert(
-      !html.includes('data-testid="workspace-loading"'),
-      'SSR must not show a Week skeleton',
-    );
-    assert(
-      !html.includes('Continue with Google'),
-      'SSR must not assume sign-out',
-    );
+    await page.goto(base + path, { waitUntil: 'domcontentloaded' });
+    // No SSR shell anymore: the neutral loader is rendered client-side before
+    // the session resolves, and nothing else may appear in its place.
     const sessionLoader = page.getByTestId('session-loading');
     await sessionLoader.waitFor();
-    assert.equal(await page.getByTestId('workspace-loading').count(), 0);
+    assert.match(
+      await sessionLoader.innerText(),
+      /Checking your session/,
+      'Startup must use the neutral session loader',
+    );
+    assert.equal(
+      await page.getByTestId('workspace-loading').count(),
+      0,
+      'Startup must not show a Week skeleton before the session resolves',
+    );
+    assert.equal(
+      await page.getByRole('button', { name: 'Continue with Google' }).count(),
+      0,
+      'Startup must not assume sign-out',
+    );
     assert.equal(
       f.requests.filter(
         (path) => path === '/api/projects' || path === '/api/tasks',

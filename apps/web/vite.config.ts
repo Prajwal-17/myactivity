@@ -1,4 +1,5 @@
 import tailwindcss from '@tailwindcss/postcss';
+import { fileURLToPath } from 'node:url';
 import { defineConfig, type ViteDevServer } from 'vite';
 import { expoDevOrigins } from './scripts/expo-dev-origins.ts';
 import { developmentApiOrigin } from '@myactivity/shared/api/development';
@@ -29,6 +30,14 @@ export default defineConfig(async ({ command, mode }) => {
       __DEV_CLIENT_ORIGINS__: JSON.stringify(devOrigins),
     },
     css: { postcss: { plugins: [tailwindcss()] } },
+    resolve: {
+      alias: {
+        // Vite does not read the tsconfig `paths` mapping (`@/*` → `./*`), so
+        // the dev server — including the Worker environment and its dependency
+        // scan — needs this alias to resolve `@/` imports.
+        '@': fileURLToPath(new URL('.', import.meta.url)),
+      },
+    },
     server: localDev
       ? {
           host: '127.0.0.1',

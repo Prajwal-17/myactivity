@@ -69,6 +69,6 @@ const handle = (c: { req: { raw: Request } }) =>
   });
 
 export const authRoutes = new Hono<{ Bindings: Cloudflare.Env }>().all(
-  '/{*}',
+  '*',
   handle,
 );
