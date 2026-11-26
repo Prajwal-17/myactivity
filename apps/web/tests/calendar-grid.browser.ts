@@ -221,6 +221,52 @@ try {
     'A 9:00 block must align with the 9:00 slot line',
   );
 
+  // Drag feedback previews the snapped range and Escape cancels the write.
+  const previewBlock = page.locator('[data-block-id="deep-work"]');
+  const previewBox = await previewBlock.boundingBox();
+  assert(previewBox);
+  await page.mouse.move(previewBox.x + previewBox.width / 2, previewBox.y + 8);
+  await page.mouse.down();
+  await page.mouse.move(
+    previewBox.x + previewBox.width / 2,
+    previewBox.y + 36,
+    { steps: 4 },
+  );
+  await page
+    .getByRole('status')
+    .filter({ hasText: 'Move · 10:30 AM – 11:30 AM' })
+    .waitFor();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  assert.equal(await page.locator('[data-time-drag-feedback]').count(), 0);
+  assert.equal(
+    writes.filter((write) => write.path === '/api/tasks/deep-work').length,
+    0,
+  );
+  const resizeBox = await previewBlock.boundingBox();
+  assert(resizeBox);
+  await page.mouse.move(
+    resizeBox.x + resizeBox.width / 2,
+    resizeBox.y + resizeBox.height - 3,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    resizeBox.x + resizeBox.width / 2,
+    resizeBox.y + resizeBox.height + 25,
+    { steps: 4 },
+  );
+  await page
+    .getByRole('status')
+    .filter({ hasText: 'Resize · 10:00 AM – 11:30 AM' })
+    .waitFor();
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  assert.equal(await page.locator('[data-time-drag-feedback]').count(), 0);
+  assert.equal(
+    writes.filter((write) => write.path === '/api/tasks/deep-work').length,
+    0,
+  );
+
   // --- Click create --------------------------------------------------------
   await page.locator('[data-slot="780"]').click(); // 13:00
   await page.locator('[data-quick-create]').waitFor();
