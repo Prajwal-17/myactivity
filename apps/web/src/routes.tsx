@@ -24,6 +24,7 @@ import {
 } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
+import { LucideProvider } from 'lucide-react';
 
 // The SPA route tree replaces the former Vinext pages one-to-one (plans/06 §4).
 // The account gate stays a single reactive boundary inside the root so boot,
@@ -55,37 +56,39 @@ function AppShell({ children }: { children: ReactNode }) {
 
 function RootLayout() {
   return (
-    <AppShell>
-      <ThemeProvider>
-        <TooltipProvider>
-          <QueryClientProvider client={queryClient}>
-            <TaskScheduleProvider>
-              <AccountBoundary>
-                <WorkspaceSession>
-                  {/* The realtime socket lives next to the sync schedule and
+    <LucideProvider strokeWidth={1.75}>
+      <AppShell>
+        <ThemeProvider>
+          <TooltipProvider>
+            <QueryClientProvider client={queryClient}>
+              <TaskScheduleProvider>
+                <AccountBoundary>
+                  <WorkspaceSession>
+                    {/* The realtime socket lives next to the sync schedule and
                       only exists while the workspace is ready (plans/07 §4). */}
-                  <RealtimeSync />
-                  <WorkspaceCommands>
-                    <Outlet />
-                  </WorkspaceCommands>
-                </WorkspaceSession>
-              </AccountBoundary>
-            </TaskScheduleProvider>
-          </QueryClientProvider>
-          <Toaster
-            position="bottom-right"
-            offset={{ right: 16, bottom: 16 }}
-            mobileOffset={{
-              bottom: 'calc(76px + env(safe-area-inset-bottom))',
-              right: '12px',
-            }}
-            swipeDirections={['left', 'right']}
-            closeButton
-            toastOptions={{ className: 'font-sans text-[13px]' }}
-          />
-        </TooltipProvider>
-      </ThemeProvider>
-    </AppShell>
+                    <RealtimeSync />
+                    <WorkspaceCommands>
+                      <Outlet />
+                    </WorkspaceCommands>
+                  </WorkspaceSession>
+                </AccountBoundary>
+              </TaskScheduleProvider>
+            </QueryClientProvider>
+            <Toaster
+              position="bottom-right"
+              offset={{ right: 16, bottom: 16 }}
+              mobileOffset={{
+                bottom: 'calc(76px + env(safe-area-inset-bottom))',
+                right: '12px',
+              }}
+              swipeDirections={['left', 'right']}
+              closeButton
+              toastOptions={{ className: 'font-sans text-[13px]' }}
+            />
+          </TooltipProvider>
+        </ThemeProvider>
+      </AppShell>
+    </LucideProvider>
   );
 }
 

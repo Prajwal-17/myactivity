@@ -1,6 +1,6 @@
 /* oxlint-disable next/no-img-element -- Favicons are remote site-owned assets with a local fallback. */
 import { useState } from 'react';
-import { GlobeIcon } from '@phosphor-icons/react';
+import { Globe as GlobeIcon } from 'lucide-react';
 
 /** Prefer the site's vector favicon, then its conventional raster favicon. */
 export function SiteIcon({ url }: { url: string }) {
