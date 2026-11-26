@@ -116,7 +116,8 @@ test('resource reads normalize compatible timestamp forms and keep rejecting the
   expect(row({ completedAt: '2026-11-26 04:00:00' }).completedAt).toBe(
     '2026-11-26T04:00:00.000Z',
   );
-  // Everything the canonical schema rejects stays rejected.
+  // Everything the canonical schema rejects stays rejected, with a masked
+  // shape so an unexpected form stays diagnosable without exposing data.
   for (const value of [
     '2026-11-26T14:30Z',
     '2026-11-26T14:30:00z',
@@ -124,8 +125,23 @@ test('resource reads normalize compatible timestamp forms and keep rejecting the
     'not-a-date',
     '2026-11-26T14:30:00.123456789012345Z ',
   ])
-    expect(taskResourceSchema.safeParse({ ...base, createdAt: value }).success)
-      .toBe(false);
+    expect(
+      taskResourceSchema.safeParse({ ...base, createdAt: value }).success,
+    ).toBe(false);
+  const rejected = taskResourceSchema.safeParse({
+    ...base,
+    createdAt: '2026-11-26T14:30Z',
+  });
+  expect(rejected.success).toBe(false);
+  if (!rejected.success) {
+    const issue = rejected.error.issues.find(
+      (candidate) => candidate.path[0] === 'createdAt',
+    );
+    expect(issue?.message).toBe(
+      'Invalid ISO datetime (received 9999-99-99T99:99Z)',
+    );
+    expect(issue?.message).not.toContain('2026');
+  }
   // The write schema keeps demanding the canonical form.
   expect(
     taskWriteSchema.safeParse({ ...base, completedAt: '2026-11-26 04:00:00' })
