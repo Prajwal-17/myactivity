@@ -1,4 +1,5 @@
 import type { TaskResource, Task, TaskSubtask } from './types';
+import { normalizeSchedule } from './types';
 function timestamp(value: string | null) {
   if (!value) return null;
   const parsed = Date.parse(value);
@@ -10,7 +11,7 @@ function taskView(record: TaskResource): Task {
   const completedAt = timestamp(record.completedAt);
   const createdAt = Date.parse(record.createdAt);
   return {
-    ...fields,
+    ...normalizeSchedule(fields),
     createdAt: Number.isFinite(createdAt) ? createdAt : Date.now(),
     completedAt,
     done: completedAt !== null,
@@ -28,6 +29,7 @@ function asSubtask(task: Task): TaskSubtask {
     parentId: task.parentId,
     date: task.date,
     time: task.time,
+    end_time: task.end_time,
     completedAt: task.completedAt,
     createdAt: task.createdAt,
     position: task.position,

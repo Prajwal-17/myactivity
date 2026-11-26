@@ -19,6 +19,7 @@ const task: Task = {
   projectId: 'project',
   date: null,
   time: null,
+  end_time: null,
   done: false,
   completedAt: null,
   createdAt: 1,

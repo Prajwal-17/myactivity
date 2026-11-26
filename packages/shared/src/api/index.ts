@@ -5,6 +5,7 @@ import type {
   User,
   WeeklyNote,
 } from '../domain/index';
+import { taskResourceSchema } from '../domain/types';
 import type { QueryFunctionContext } from '@tanstack/query-core';
 
 export class ApiError extends Error {
@@ -85,7 +86,12 @@ export function createApiClient(config: {
             position,
           }),
         ),
-        tasks: tasks.tasks,
+        // Read tolerance (plans/05 §4.3): unknown keys from newer writers are
+        // dropped and a missing `end_time` keeps old servers parseable.
+        tasks: tasks.tasks.map((row) => {
+          const parsed = taskResourceSchema.parse(row);
+          return { ...parsed, end_time: parsed.end_time ?? null };
+        }),
         hasAttachments: tasks.hasAttachments ?? {},
       };
     },

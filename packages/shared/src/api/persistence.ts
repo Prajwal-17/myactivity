@@ -1,4 +1,5 @@
 import type { Task, TaskSubtask, TaskResource } from '../domain/index';
+import { normalizeSchedule } from '../domain/types';
 import type { SyncWriter, WorkspaceChange } from '../domain/workspace-sync';
 type TaskWrite = Omit<TaskResource, 'createdAt' | 'updatedAt'>;
 
@@ -14,7 +15,7 @@ function taskWrite(
       ? new Date(task.completedAt).toISOString()
       : new Date().toISOString()
     : null;
-  return {
+  return normalizeSchedule({
     id: task.id,
     title: task.title.trim(),
     notes: task.notes ?? '',
@@ -22,9 +23,10 @@ function taskWrite(
     parentId,
     date: task.date ?? null,
     time: task.date ? (task.time ?? null) : null,
+    end_time: task.end_time ?? null,
     completedAt,
     position,
-  };
+  });
 }
 
 export const persistWorkspaceChange = async (

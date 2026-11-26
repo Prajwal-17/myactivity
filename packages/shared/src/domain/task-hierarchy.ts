@@ -103,6 +103,10 @@ export function moveTaskHierarchy(
             : targetParent.date
               ? (targetParent.time ?? null)
               : null,
+          // A promoted subtask keeps its own span only when its schedule
+          // (not the inherited one) provides it.
+          end_time:
+            child!.date && child!.time ? (child!.end_time ?? null) : null,
           createdAt: child!.createdAt ?? now,
           completedAt: child!.done ? (child!.completedAt ?? now) : null,
           position: 0,

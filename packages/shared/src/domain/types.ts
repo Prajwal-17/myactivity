@@ -4,6 +4,9 @@ export const colors = ['violet', 'blue', 'green', 'orange', 'rose'] as const;
 // Demo rows are namespaced with colons; keep IDs URL-safe while accepting them.
 const idSchema = z.string().regex(/^[a-zA-Z0-9_.~:-]{1,100}$/);
 
+const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
+export { timeSchema as taskTimeSchema };
+
 export const projectWriteSchema = z
   .object({
     id: idSchema,
@@ -22,10 +25,12 @@ const taskFieldsSchema = z
     projectId: idSchema.nullable(),
     parentId: idSchema.nullable(),
     date: z.iso.date().nullable(),
-    time: z
-      .string()
-      .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
-      .nullable(),
+    time: timeSchema.nullable(),
+    // `end_time` spans a timed block on the same day (plans/03 §1.1). Reads
+    // tolerate the field being absent so payloads from pre-`end_time` writers
+    // (old mobile binaries, old snapshots) keep parsing; only the write path
+    // stays strict about unknown keys.
+    end_time: timeSchema.nullish(),
     completedAt: z.iso.datetime().nullable(),
     position: z.number(),
   })
@@ -39,12 +44,58 @@ export const taskWriteSchema = taskFieldsSchema.superRefine((task, ctx) => {
       path: ['time'],
     });
   }
+  if (task.end_time && (!task.date || !task.time)) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'An end time requires a due date and a start time.',
+      path: ['end_time'],
+    });
+  } else if (
+    task.date &&
+    task.time &&
+    task.end_time &&
+    task.end_time <= task.time
+  ) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'An end time must come after the start time.',
+      path: ['end_time'],
+    });
+  }
 });
 
 export const taskPatchSchema = taskFieldsSchema
   .omit({ id: true })
   .partial()
   .strict();
+
+/** Read tolerance for task resources (plans/05 §4.3): unknown keys from newer
+ *  writers are dropped instead of rejected, and a missing `end_time` reads as
+ *  undefined so old servers stay parseable until the migration lands. */
+export const taskResourceSchema = taskFieldsSchema
+  .extend({
+    createdAt: z.iso.datetime(),
+    updatedAt: z.iso.datetime(),
+  })
+  .strip();
+
+/** One place for the schedule pairing rules: a time needs a date, and an end
+ *  time needs both. Every write path normalizes through this so queued and
+ *  confirmed rows always satisfy the D1 CHECK and the schema refine. */
+export function normalizeSchedule<
+  T extends {
+    date: string | null;
+    time: string | null;
+    end_time?: string | null;
+  },
+>(task: T): T {
+  const time = task.date ? (task.time ?? null) : null;
+  return {
+    ...task,
+    time,
+    end_time: task.date && time ? (task.end_time ?? null) : null,
+  };
+}
 
 export const weeklyNotePatchSchema = z
   .object({
@@ -69,6 +120,7 @@ export type TaskResource = {
   parentId: string | null;
   date: string | null;
   time: string | null;
+  end_time: string | null;
   completedAt: string | null;
   position: number;
   createdAt: string;

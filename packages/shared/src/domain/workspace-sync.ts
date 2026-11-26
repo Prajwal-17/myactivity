@@ -1,4 +1,5 @@
 import type { Project, Task, TaskSubtask, Workspace } from './types';
+import { normalizeSchedule } from './types';
 
 type Row = Omit<Task, 'subtasks'>;
 type Edit<T> = { id: string; before?: T; after?: T; patch?: Partial<T> };
@@ -154,7 +155,10 @@ export function normalizeOrder(
 
 function rows(tasks: Task[]): Row[] {
   return tasks.flatMap(({ subtasks, ...task }) => [
-    { ...task, parentId: null },
+    {
+      ...normalizeSchedule(task),
+      parentId: null,
+    },
     ...subtasks.map(
       (child): Row => ({
         id: child.id,
@@ -165,6 +169,7 @@ function rows(tasks: Task[]): Row[] {
         parentId: task.id,
         date: child.date ?? null,
         time: child.date ? (child.time ?? null) : null,
+        end_time: child.date && child.time ? (child.end_time ?? null) : null,
         completedAt: child.done ? (child.completedAt ?? task.createdAt) : null,
         createdAt: child.createdAt ?? task.createdAt,
         position: child.position ?? 0,

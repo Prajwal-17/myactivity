@@ -18,8 +18,8 @@ import {
 import { nestTasks } from '../domain/task-resources';
 import { dayKey, timeKey } from '../domain/dates';
 import { persistWorkspaceChange } from './persistence';
+import { parseLocalSnapshot } from './local-snapshot';
 import type { ApiClient } from './index';
-import { localSnapshotSchema } from './local-snapshot';
 
 export type LocalStorage = {
   get: () => Promise<string | null>;
@@ -44,7 +44,7 @@ type Write =
     };
 export type SyncFailure = { id: string; message: string; write: Write };
 type Snapshot = {
-  version: 1;
+  version: 2;
   account: string;
   ready: boolean;
   writing: WritingEntry[];
@@ -56,7 +56,7 @@ type Snapshot = {
   failures: SyncFailure[];
 };
 const empty = (account: string): Snapshot => ({
-  version: 1,
+  version: 2,
   account,
   ready: false,
   writing: [],
@@ -250,12 +250,15 @@ export class LocalWorkspace {
   private async read() {
     const raw = await this.storage.get();
     if (!raw) return empty(this.user.id);
-    // A damaged snapshot must not silently erase queued edits.
-    const parsed = localSnapshotSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success || parsed.data.account !== this.user.id)
+    // A damaged snapshot must not silently erase queued edits, and a v1
+    // snapshot migrates to v2 in place (plans/05 §4.2) so old payloads keep
+    // their queued writes and confirmed tasks across the `end_time` bump.
+    const parsed = parseLocalSnapshot(JSON.parse(raw));
+    if (!parsed.ok || (parsed.ok && parsed.data.account !== this.user.id))
       throw new Error(
         'The saved workspace could not be read. Local changes have been kept.',
       );
+    if (parsed.migrated) await this.storage.set(JSON.stringify(parsed.data));
     return parsed.data;
   }
   private transaction<T>(

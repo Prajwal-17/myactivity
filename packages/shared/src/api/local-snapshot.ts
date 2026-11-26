@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   projectWriteSchema,
   taskPatchSchema,
+  taskTimeSchema,
   weeklyNotePatchSchema,
   writingEntrySchema,
 } from '../domain/index';
@@ -16,6 +17,9 @@ const row = taskPatchSchema
     parentId: z.string().nullable(),
     date: z.string().nullable(),
     time: z.string().nullable(),
+    // A v2 snapshot always stores the field, but readers tolerate it missing
+    // so an old web build can still open a v2 payload (plans/05 §4.2).
+    end_time: taskTimeSchema.nullish().default(null),
     position: z.number(),
     createdAt: z.number(),
     completedAt: z.number().nullable(),
@@ -51,8 +55,11 @@ const write = z.discriminatedUnion('kind', [
     patch: weeklyNotePatchSchema,
   }),
 ]);
+
+/** The snapshot version every writer emits since `end_time` (plans/05 §4.2).
+ *  Task rows gained the optional field; everything else kept its shape. */
 export const localSnapshotSchema = z.object({
-  version: z.literal(1),
+  version: z.literal(2),
   account: z.string(),
   ready: z.boolean(),
   writing: z.array(writingEntrySchema).default([]),
@@ -80,3 +87,94 @@ export const localSnapshotSchema = z.object({
   queue: z.array(write),
   failures: z.array(z.object({ id: z.string(), message: z.string(), write })),
 });
+
+/** The v1 contract, kept so old payloads migrate instead of being rejected. */
+const localSnapshotV1Schema = z.object({
+  version: z.literal(1),
+  account: z.string(),
+});
+
+/** Diagnostic helper for tests and debugging: reports why a payload is not a
+ *  parseable snapshot. */
+export function snapshotIssues(raw: unknown): string[] {
+  const issues = localSnapshotSchema.safeParse(raw);
+  if (issues.success) return [];
+  return issues.error.issues.map(
+    (issue) => issue.path.join('.') + ': ' + issue.message,
+  );
+}
+
+/** Adds `end_time: null` to every task row and bumps the version. Queued
+ *  write rows keep their shape; missing fields read as null through the
+ *  tolerant row schema. Account isolation is checked by the caller. */
+type JsonRecord = Record<string, unknown>;
+const isRecord = (value: unknown): value is JsonRecord =>
+  Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+function migrateV1toV2(payload: JsonRecord): JsonRecord {
+  const addEndTime = (value: unknown): unknown => {
+    if (!isRecord(value)) return value;
+    const record = { ...value };
+    if (!('end_time' in record)) record.end_time = null;
+    if (Array.isArray(record.subtasks))
+      record.subtasks = record.subtasks.map(addEndTime);
+    return record;
+  };
+  const confirmed = isRecord(payload.confirmed) ? payload.confirmed : {};
+  const confirmedTasks = Array.isArray(confirmed.tasks) ? confirmed.tasks : [];
+  const queue = (Array.isArray(payload.queue) ? payload.queue : []).map(
+    (item) => {
+      if (
+        !isRecord(item) ||
+        item.kind !== 'workspace' ||
+        !isRecord(item.change)
+      )
+        return item;
+      const change = item.change;
+      const changeTasks = Array.isArray(change.tasks) ? change.tasks : [];
+      return {
+        ...item,
+        change: {
+          ...change,
+          tasks: changeTasks.map((edit) => {
+            if (!isRecord(edit)) return edit;
+            return {
+              ...edit,
+              ...(edit.before ? { before: addEndTime(edit.before) } : {}),
+              ...(edit.after ? { after: addEndTime(edit.after) } : {}),
+            };
+          }),
+        },
+      };
+    },
+  );
+  return {
+    ...payload,
+    version: 2,
+    confirmed: { ...confirmed, tasks: confirmedTasks.map(addEndTime) },
+    queue,
+  };
+}
+
+export type SnapshotParse =
+  | { ok: true; data: z.infer<typeof localSnapshotSchema>; migrated: boolean }
+  | { ok: false };
+
+/** Reads a stored snapshot: v2 directly, v1 migrated in place, anything else
+ *  unparsable. `migrated` tells the caller to persist the upgraded payload. */
+export function parseLocalSnapshot(raw: unknown): SnapshotParse {
+  const asV2 = localSnapshotSchema.safeParse(raw);
+  if (asV2.success) return { ok: true, data: asV2.data, migrated: false };
+  if (
+    raw &&
+    typeof raw === 'object' &&
+    localSnapshotV1Schema.safeParse(raw).success
+  ) {
+    const migrated = localSnapshotSchema.safeParse(
+      migrateV1toV2(raw as Record<string, unknown>),
+    );
+    if (migrated.success)
+      return { ok: true, data: migrated.data, migrated: true };
+  }
+  return { ok: false };
+}
