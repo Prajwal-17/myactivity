@@ -3,6 +3,7 @@ import { eq } from 'drizzle-orm';
 import { env } from 'cloudflare:workers';
 import { getDb } from '@/db';
 import { identity, route } from '../_lib/api';
+import { notifyWorkspaceChanged } from '../realtime';
 import { ApiError, readJson } from '../_lib/http';
 import {
   attachmentKeysForTaskTree,
@@ -54,10 +55,9 @@ export const taskRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
       const db = getDb(env.DB);
       const parsed = taskWriteSchema.safeParse(await readJson(c.req.raw));
       if (!parsed.success) throw new ApiError(400, 'Invalid task.');
-      return Response.json(
-        { task: await createTask(db, user.id, parsed.data) },
-        { status: 201 },
-      );
+      const task = await createTask(db, user.id, parsed.data);
+      notifyWorkspaceChanged(c, user.id);
+      return Response.json({ task }, { status: 201 });
     }),
   )
   .get('/:id', (c) =>
@@ -99,6 +99,7 @@ export const taskRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
         fields: Object.keys(parsed.data),
       });
       if (!saved) throw new ApiError(500, 'Task could not be saved.');
+      notifyWorkspaceChanged(c, user.id);
       return Response.json({ task: saved });
     }),
   )
@@ -113,6 +114,7 @@ export const taskRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
       if (objectKeys.length) await env.FILES.delete(objectKeys);
       if (!(await deleteTask(db, user.id, id)))
         throw new ApiError(404, 'Task not found.');
+      notifyWorkspaceChanged(c, user.id);
       return Response.json({ ok: true });
     }),
   )
@@ -188,6 +190,7 @@ export const taskRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
         await env.FILES.delete(objectKey);
         throw error;
       }
+      notifyWorkspaceChanged(c, user.id);
       return Response.json(
         {
           attachment: {

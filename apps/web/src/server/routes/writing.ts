@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { getDb } from '@/db';
 import { identity, route } from '../_lib/api';
 import { ApiError, readJson } from '../_lib/http';
+import { notifyWorkspaceChanged } from '../realtime';
 import {
   createWriting,
   deleteWriting,
@@ -30,10 +31,9 @@ export const writingRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
       const parsed = writingCreateSchema.safeParse(await readJson(c.req.raw));
       if (!parsed.success)
         throw new ApiError(400, 'Write between 1 and 10,000 characters.');
-      return Response.json(
-        { writing: await createWriting(getDb(env.DB), user.id, parsed.data) },
-        { status: 201 },
-      );
+      const writing = await createWriting(getDb(env.DB), user.id, parsed.data);
+      notifyWorkspaceChanged(c, user.id);
+      return Response.json({ writing }, { status: 201 });
     }),
   )
   .get('/:id', (c) =>
@@ -54,22 +54,23 @@ export const writingRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
       const parsed = writingPatchSchema.safeParse(await readJson(c.req.raw));
       if (!parsed.success)
         throw new ApiError(400, 'Write between 1 and 10,000 characters.');
-      return Response.json({
-        writing: await updateWriting(
-          getDb(env.DB),
-          user.id,
-          c.req.param('id'),
-          parsed.data.content,
-          parsed.data.date,
-          parsed.data.time,
-        ),
-      });
+      const writing = await updateWriting(
+        getDb(env.DB),
+        user.id,
+        c.req.param('id'),
+        parsed.data.content,
+        parsed.data.date,
+        parsed.data.time,
+      );
+      notifyWorkspaceChanged(c, user.id);
+      return Response.json({ writing });
     }),
   )
   .delete('/:id', (c) =>
     route(c.req.raw, async () => {
       const user = await identity(c.req.raw);
       await deleteWriting(getDb(env.DB), user.id, c.req.param('id'));
+      notifyWorkspaceChanged(c, user.id);
       return Response.json({ ok: true });
     }),
   );

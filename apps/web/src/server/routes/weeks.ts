@@ -3,6 +3,7 @@ import { getDb } from '@/db';
 import { identity, route } from '../_lib/api';
 import { ApiError, readJson } from '../_lib/http';
 import { findWeeklyNote, updateWeeklyNote } from '../_lib/resources';
+import { notifyWorkspaceChanged } from '../realtime';
 import { weekStart as startOfWeek } from '@myactivity/shared/domain/dates';
 import { weeklyNotePatchSchema } from '@myactivity/shared/domain';
 import { Hono } from 'hono';
@@ -34,8 +35,13 @@ export const weekRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
       const parsed = weeklyNotePatchSchema.safeParse(await readJson(c.req.raw));
       if (!parsed.success || Object.keys(parsed.data).length !== 1)
         throw new ApiError(400, 'Update either the weekly plan or review.');
-      return Response.json({
-        weeklyNote: await updateWeeklyNote(db, user.id, weekStart, parsed.data),
-      });
+      const weeklyNote = await updateWeeklyNote(
+        db,
+        user.id,
+        weekStart,
+        parsed.data,
+      );
+      notifyWorkspaceChanged(c, user.id);
+      return Response.json({ weeklyNote });
     }),
   );

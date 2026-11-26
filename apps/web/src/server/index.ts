@@ -7,6 +7,7 @@ import { weekRoutes } from './routes/weeks';
 import { writingRoutes } from './routes/writing';
 import { attachmentRoutes } from './routes/attachments';
 import { healthRoutes } from './routes/health';
+import { realtimeRoutes } from './realtime';
 
 // The API formerly served by src/app route.ts handlers now runs as a Hono app
 // in the same Worker (plans/06 §5). Handlers reuse the _lib helpers verbatim,
@@ -21,7 +22,8 @@ const app = new Hono<{ Bindings: Cloudflare.Env }>()
   .route('/weeks', weekRoutes)
   .route('/writing', writingRoutes)
   .route('/attachments', attachmentRoutes)
-  .route('/health', healthRoutes);
+  .route('/health', healthRoutes)
+  .route('/realtime', realtimeRoutes);
 
 // wrangler assets serves every non-/api request with the SPA fallback, so the
 // Worker is only invoked for /api/* (run_worker_first) and delegates the rest.
@@ -33,3 +35,7 @@ export default {
     return env.ASSETS.fetch(request);
   },
 } satisfies ExportedHandler<Cloudflare.Env>;
+
+// Durable Object classes must be exported from the Worker entry to be runnable
+// (plans/07 §3).
+export { WorkspaceRoom } from './workspace-room';

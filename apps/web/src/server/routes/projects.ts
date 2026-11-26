@@ -2,6 +2,7 @@ import { env } from 'cloudflare:workers';
 import { getDb } from '@/db';
 import { identity, route } from '../_lib/api';
 import { ApiError, readJson } from '../_lib/http';
+import { notifyWorkspaceChanged } from '../realtime';
 import {
   createProject,
   deleteProject,
@@ -31,10 +32,9 @@ export const projectRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
       const db = getDb(env.DB);
       const parsed = projectWriteSchema.safeParse(await readJson(c.req.raw));
       if (!parsed.success) throw new ApiError(400, 'Invalid project.');
-      return Response.json(
-        { project: await createProject(db, user.id, parsed.data) },
-        { status: 201 },
-      );
+      const project = await createProject(db, user.id, parsed.data);
+      notifyWorkspaceChanged(c, user.id);
+      return Response.json({ project }, { status: 201 });
     }),
   )
   .get('/:id', (c) =>
@@ -79,6 +79,7 @@ export const projectRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
         Object.keys(parsed.data),
       );
       if (!saved) throw new ApiError(500, 'Project could not be saved.');
+      notifyWorkspaceChanged(c, user.id);
       return Response.json({
         project: saved,
       });
@@ -90,6 +91,7 @@ export const projectRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
       const db = getDb(env.DB);
       if (!(await deleteProject(db, user.id, c.req.param('id'))))
         throw new ApiError(404, 'Project not found.');
+      notifyWorkspaceChanged(c, user.id);
       return Response.json({ ok: true });
     }),
   );

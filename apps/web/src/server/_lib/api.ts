@@ -6,11 +6,18 @@ import { ApiError, verifyAccount, verifyRequest } from './http';
 
 export type Identity = { id: string; email: string };
 
-export async function route(request: Request, action: () => Promise<Response>) {
+export async function route(
+  request: Request,
+  action: () => Promise<Response>,
+  options: { patchHeaders?: boolean } = {},
+) {
   try {
     verifyRequest(request);
     const response = await action();
-    response.headers.set('Cache-Control', 'no-store');
+    // The WebSocket upgrade returns a 101 with immutable headers; everything
+    // else is a JSON response that must never be cached.
+    if (options.patchHeaders !== false)
+      response.headers.set('Cache-Control', 'no-store');
     return response;
   } catch (error) {
     if (!(error instanceof ApiError)) {

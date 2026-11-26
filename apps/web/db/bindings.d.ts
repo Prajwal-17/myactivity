@@ -4,6 +4,7 @@ interface __BaseEnv_Env {
   FILES: R2Bucket;
   DB: D1Database;
   ASSETS: Fetcher;
+  WORKSPACE_ROOMS: DurableObjectNamespace;
   BETTER_AUTH_SECRET: string;
   BETTER_AUTH_URL: string;
   OWNER_EMAILS: string;
