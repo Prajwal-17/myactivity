@@ -11,6 +11,7 @@ import {
   Notebook,
   Plus,
   Sun,
+  UserRound,
 } from '@/src/components/ui/icons';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
@@ -41,9 +42,7 @@ import {
 import { Checkbox } from './ui/checkbox';
 import { Kbd } from './ui/kbd';
 
-/* Sidebar (plans/02 §1): the sunken rail inspired by Any.do — account block on
- * top, mini-month, counted navigation, projects with `+` and visibility
- * checkboxes, and the New task pill pinned to the bottom. */
+/* Sidebar: mini-month, task navigation and projects, with actions below. */
 
 function CountBadge({ count }: { count: number }) {
   if (count <= 0) return null;
@@ -199,51 +198,6 @@ export function Sidebar({
           <PanelLeftClose size={18} />
         </Button>
       </div>
-      {/* Account block */}
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <button
-            type="button"
-            className="flex shrink-0 items-center gap-2.5 rounded-full p-1.5 text-left hover:bg-secondary focus-visible:outline-2 focus-visible:outline-ring"
-            aria-label="Account menu"
-          >
-            <span
-              className="grid size-8 shrink-0 place-items-center rounded-full bg-secondary text-[13px] font-medium text-foreground"
-              aria-hidden="true"
-            >
-              {user?.email?.charAt(0).toUpperCase() || 'U'}
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-[14px] font-medium leading-5 text-foreground">
-                {user?.email?.split('@')[0] || 'Account'}
-              </span>
-              <span className="block truncate text-[11px] leading-4 text-subtle-foreground">
-                {user?.email}
-              </span>
-            </span>
-          </button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent side="bottom" align="start" sideOffset={8}>
-          <DropdownMenuLabel className="truncate text-[13px] font-medium">
-            {user?.email}
-          </DropdownMenuLabel>
-          <DropdownMenuSeparator />
-          <ThemeMenuItem />
-          <DropdownMenuItem
-            onSelect={onShortcuts}
-            className="gap-2.5 text-[13px]"
-          >
-            <Keyboard size={16} /> Keyboard shortcuts
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            disabled={pendingCount > 0}
-            onSelect={() => void logout()}
-            className="gap-2.5 text-[13px]"
-          >
-            <LogOut size={16} /> Sign out
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
       {/* Mini-month */}
       <div className="shrink-0 pb-1 pt-2">
         <MiniMonth
@@ -377,15 +331,49 @@ export function Sidebar({
             Alt N
           </Kbd>
         </Button>
-        <Button
-          variant="ghost"
-          className="mt-0.5 h-8 w-full justify-start gap-2.5 px-2.5 text-[12px] font-normal text-muted-foreground hover:text-foreground [&_[data-slot=kbd]]:ml-auto [&_[data-slot=kbd]]:border-0 [&_[data-slot=kbd]]:bg-transparent"
-          onClick={onShortcuts}
-        >
-          <Keyboard size={15} />
-          <span>Shortcuts</span>
-          <Kbd>Alt /</Kbd>
-        </Button>
+        <div className="mt-1 flex items-center gap-1">
+          <Button
+            variant="ghost"
+            className="h-8 min-w-0 flex-1 justify-start gap-2.5 px-2.5 text-[12px] font-normal text-muted-foreground hover:text-foreground [&_[data-slot=kbd]]:ml-auto [&_[data-slot=kbd]]:border-0 [&_[data-slot=kbd]]:bg-transparent"
+            onClick={onShortcuts}
+          >
+            <Keyboard size={15} />
+            <span>Shortcuts</span>
+            <Kbd>Alt /</Kbd>
+          </Button>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon"
+                className="size-8 shrink-0 text-muted-foreground hover:text-foreground"
+                aria-label="Account menu"
+              >
+                <UserRound size={16} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent side="top" align="start" sideOffset={8}>
+              <DropdownMenuLabel className="truncate text-[13px] font-medium">
+                {user?.email}
+              </DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              <ThemeMenuItem />
+              <DropdownMenuItem
+                onSelect={onShortcuts}
+                className="gap-2.5 text-[13px]"
+              >
+                <Keyboard size={16} /> Keyboard shortcuts
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={pendingCount > 0}
+                onSelect={() => void logout()}
+                className="gap-2.5 text-[13px]"
+              >
+                <LogOut size={16} /> Sign out
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
       </div>
       <ArchivedProjects
         open={archiveOpen}

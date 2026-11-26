@@ -50,12 +50,9 @@ export function AppLoading() {
         <div className="flex min-h-dvh">
           {/* Sidebar (sunken rail) */}
           <aside className="fixed inset-y-0 left-0 z-20 hidden w-[260px] flex-col gap-4 overflow-hidden bg-sidebar p-3 [border-right:1px_solid_var(--sidebar-border)] max-[760px]:hidden min-[761px]:flex">
-            <div className="flex items-center gap-2.5 px-2">
-              <span className="size-8 shrink-0 rounded-full bg-muted" />
-              <span className="flex flex-1 flex-col gap-1.5">
-                <Bar className="w-20" />
-                <Bar className="h-2 w-28" />
-              </span>
+            <div className="flex h-10 items-center justify-between px-1">
+              <Bar className="w-28" />
+              <span className="size-8 rounded-md bg-muted" />
             </div>
             <div className="grid grid-cols-7 gap-1.5 px-1">
               {Array.from({ length: 35 }, (_, index) => (

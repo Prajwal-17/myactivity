@@ -209,7 +209,7 @@ everything; larger sizes exist only for the Today header's two moments.
 
 The shell pairs a full-height sidebar with a flexible main area:
 
-- **Sidebar** (260px, collapsible to 0): account block, mini-month, counted
+- **Sidebar** (260px, collapsible to 0): mini-month, counted
   navigation (Today / Next 7 days / Calendar / All tasks / Someday / Writing,
   32px rows), Projects with `+`, bottom `＋ New task` pill, Shortcuts hint.
 - **Page controls**: sidebar toggle, sync status and theme control are integrated into the workspace headers.
