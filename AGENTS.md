@@ -4,7 +4,7 @@ MyActivity is a personal task planner with a web app and an Expo mobile app shar
 
 ## Workspace
 
-- `apps/web`: Vinext/React app, API routes, Better Auth, D1 migrations, and R2 storage.
+- `apps/web`: Vite SPA (React + TanStack Router) with a Hono API, Better Auth, D1 migrations, and R2 storage.
 - `apps/mobile`: Expo Router/React Native app.
 - `packages/shared/src/domain`: contracts, schemas, task trees, dates, ordering, and sync rules.
 - `packages/shared/src/api`: authenticated transport, query definitions, and persistence.

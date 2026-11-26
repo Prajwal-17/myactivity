@@ -1,6 +1,6 @@
 # MyActivity web
 
-Vinext and React on Cloudflare Workers, using Better Auth, D1, and R2.
+Vite SPA (React + TanStack Router) with a Hono API in the same Cloudflare Worker, using Better Auth, D1, and R2.
 
 From the repository root:
 
