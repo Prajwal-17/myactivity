@@ -6,6 +6,7 @@ import {
   timeKey,
   formatTime,
 } from './dates';
+import { instantReadSchema, instantSchema } from './types';
 
 export const WRITING_MAX_LENGTH = 10000;
 export const writingDateSchema = z.iso.date();
@@ -19,7 +20,7 @@ const writingFieldsSchema = z
   .object({
     id: z.string().regex(/^[a-zA-Z0-9_.~:-]{1,100}$/),
     content: writingContentSchema,
-    createdAt: z.iso.datetime(),
+    createdAt: instantSchema,
     date: writingDateSchema.optional(),
     time: writingTimeSchema.optional(),
   })
@@ -49,7 +50,10 @@ export const writingPatchSchema = z
   );
 export const writingEntrySchema = writingFieldsSchema
   .extend({
-    updatedAt: z.iso.datetime(),
+    // The entry resource is a read schema; like task resources, historical
+    // rows normalize to the canonical instant instead of breaking the load.
+    createdAt: instantReadSchema,
+    updatedAt: instantReadSchema,
   })
   .transform(withDate);
 export type WritingEntry = z.infer<typeof writingEntrySchema>;

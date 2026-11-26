@@ -7,6 +7,54 @@ const idSchema = z.string().regex(/^[a-zA-Z0-9_.~:-]{1,100}$/);
 const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 export { timeSchema as taskTimeSchema };
 
+/** Writers serialize instants canonically (`new Date().toISOString()`:
+ *  `YYYY-MM-DDTHH:MM:SS[.fff…]Z`). Persisted rows from older versions can
+ *  still hold compatible forms — SQLite's space-separated UTC text or an
+ *  explicit `±HH:MM` offset — so READ schemas below normalize those to the
+ *  canonical Z form instead of failing the whole workspace load. Write
+ *  schemas keep the canonical datetime so every new row stays uniform. */
+const instantPattern =
+  /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+-]\d{2}:[0-5]\d)?$/;
+
+function canonicalInstant(value: string): string | null {
+  const match = instantPattern.exec(value);
+  if (!match) return null;
+  const [, year, month, day, hour, minute, second, fraction, offset] = match;
+  // Without an offset the text is UTC (the D1/SQLite convention); with one,
+  // the instant is the wall time minus that offset. Fractions carry at most
+  // millisecond precision, matching `toISOString`.
+  const wall = Date.UTC(
+    Number(year),
+    Number(month) - 1,
+    Number(day),
+    Number(hour),
+    Number(minute),
+    Number(second),
+    fraction ? Number(fraction.slice(1, 4).padEnd(3, '0')) : 0,
+  );
+  const minutes = offset
+    ? Number(offset.slice(1, 3)) * 60 + Number(offset.slice(4, 6))
+    : 0;
+  const instant =
+    wall - (offset?.startsWith('-') ? -minutes : minutes) * 60_000;
+  return new Date(instant).toISOString();
+}
+
+export const instantSchema = z.iso.datetime();
+export const instantReadSchema = z.string().transform((value, ctx) => {
+  const canonical = canonicalInstant(value);
+  if (canonical === null) {
+    ctx.addIssue({
+      code: 'invalid_format',
+      format: 'datetime',
+      message: 'Invalid ISO datetime',
+      input: value,
+    });
+    return z.NEVER;
+  }
+  return canonical;
+});
+
 export const projectWriteSchema = z
   .object({
     id: idSchema,
@@ -74,8 +122,11 @@ export const taskPatchSchema = taskFieldsSchema
  *  undefined so old servers stay parseable until the migration lands. */
 export const taskResourceSchema = taskFieldsSchema
   .extend({
-    createdAt: z.iso.datetime(),
-    updatedAt: z.iso.datetime(),
+    // Read tolerance for timestamps too: historical rows keep parsing and
+    // land in the canonical form the view model expects.
+    createdAt: instantReadSchema,
+    updatedAt: instantReadSchema,
+    completedAt: instantReadSchema.nullable(),
   })
   .strip();
 

@@ -5,6 +5,7 @@ import {
   taskResourceSchema,
   taskWriteSchema,
 } from '../src/domain/index';
+import { writingEntrySchema } from '../src/domain/writing';
 
 const base = {
   id: 'task-1',
@@ -78,6 +79,67 @@ test('the resource read schema tolerates a missing end time', () => {
     updatedAt: '2026-11-26T04:00:00.000Z',
   });
   expect(parsed.end_time).toBeUndefined();
+});
+
+// Regression (user report): a workspace load failed with Zod invalid_format
+// datetime on ['createdAt']/['updatedAt'] because persisted rows held older
+// ISO forms — SQLite-style space-separated UTC and explicit offsets — while
+// the read schema demanded the canonical `…Z` only. Historical rows must
+// normalize at the API boundary instead of breaking the workspace; writes
+// stay canonical.
+test('resource reads normalize compatible timestamp forms and keep rejecting the rest', () => {
+  const row = (overrides: Record<string, unknown>) =>
+    taskResourceSchema.parse({
+      ...base,
+      createdAt: '2026-11-26T04:00:00.000Z',
+      updatedAt: '2026-11-26T04:00:00.000Z',
+      ...overrides,
+    });
+  // Canonical values pass through unchanged.
+  expect(row({}).createdAt).toBe('2026-11-26T04:00:00.000Z');
+  // SQLite/D1 space-separated UTC text.
+  expect(row({ createdAt: '2026-11-26 04:00:00' }).createdAt).toBe(
+    '2026-11-26T04:00:00.000Z',
+  );
+  // Explicit UTC offset.
+  expect(row({ updatedAt: '2026-11-26T04:00:00+00:00' }).updatedAt).toBe(
+    '2026-11-26T04:00:00.000Z',
+  );
+  // A real offset carries its instant across (14:30 at +05:30 is 09:00 UTC).
+  expect(row({ createdAt: '2026-11-26T14:30:00+05:30' }).createdAt).toBe(
+    '2026-11-26T09:00:00.000Z',
+  );
+  expect(row({ updatedAt: '2026-11-26T02:15:00.5-05:30' }).updatedAt).toBe(
+    '2026-11-26T07:45:00.500Z',
+  );
+  // A non-Z completedAt reads as a normalized instant.
+  expect(row({ completedAt: '2026-11-26 04:00:00' }).completedAt).toBe(
+    '2026-11-26T04:00:00.000Z',
+  );
+  // Everything the canonical schema rejects stays rejected.
+  for (const value of [
+    '2026-11-26T14:30Z',
+    '2026-11-26T14:30:00z',
+    '2026-11-26',
+    'not-a-date',
+    '2026-11-26T14:30:00.123456789012345Z ',
+  ])
+    expect(taskResourceSchema.safeParse({ ...base, createdAt: value }).success)
+      .toBe(false);
+  // The write schema keeps demanding the canonical form.
+  expect(
+    taskWriteSchema.safeParse({ ...base, completedAt: '2026-11-26 04:00:00' })
+      .success,
+  ).toBe(false);
+  // Writing entries normalize the same way at their read boundary.
+  expect(
+    writingEntrySchema.parse({
+      id: 'entry-1',
+      content: 'Idea',
+      createdAt: '2026-11-26T14:30:00+05:30',
+      updatedAt: '2026-11-26 09:00:00',
+    }).createdAt,
+  ).toBe('2026-11-26T09:00:00.000Z');
 });
 
 test('patches accept partial schedule updates', () => {
