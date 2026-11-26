@@ -97,6 +97,12 @@ test('resource reads normalize compatible timestamp forms and keep rejecting the
     });
   // Canonical values pass through unchanged.
   expect(row({}).createdAt).toBe('2026-11-26T04:00:00.000Z');
+  expect(
+    row({ createdAt: '2026-11-26', updatedAt: '2026-11-27' }),
+  ).toMatchObject({
+    createdAt: '2026-11-26T00:00:00.000Z',
+    updatedAt: '2026-11-27T00:00:00.000Z',
+  });
   // SQLite/D1 space-separated UTC text.
   expect(row({ createdAt: '2026-11-26 04:00:00' }).createdAt).toBe(
     '2026-11-26T04:00:00.000Z',
@@ -121,7 +127,8 @@ test('resource reads normalize compatible timestamp forms and keep rejecting the
   for (const value of [
     '2026-11-26T14:30Z',
     '2026-11-26T14:30:00z',
-    '2026-11-26',
+    '2026-02-30',
+    '9999-99-99',
     'not-a-date',
     '2026-11-26T14:30:00.123456789012345Z ',
   ])

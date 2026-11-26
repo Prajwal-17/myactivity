@@ -9,8 +9,8 @@ export { timeSchema as taskTimeSchema };
 
 /** Writers serialize instants canonically (`new Date().toISOString()`:
  *  `YYYY-MM-DDTHH:MM:SS[.fff…]Z`). Persisted rows from older versions can
- *  still hold compatible forms — SQLite's space-separated UTC text or an
- *  explicit `±HH:MM` offset — so READ schemas below normalize those to the
+ *  still hold compatible forms — date-only UTC, SQLite's space-separated UTC
+ *  text, or an explicit `±HH:MM` offset — so READ schemas normalize those to the
  *  canonical Z form instead of failing the whole workspace load. Write
  *  schemas keep the canonical datetime so every new row stays uniform. */
 const instantPattern =
@@ -20,9 +20,21 @@ const instantPattern =
  *  when the value is not one. Shared with the server so API responses emit
  *  canonical bytes for every client, not just this web build's parser. */
 export function canonicalInstantOrNull(value: string): string | null {
-  const match = instantPattern.exec(value);
+  const dateOnly = /^\d{4}-\d{2}-\d{2}$/.test(value);
+  const match = instantPattern.exec(dateOnly ? `${value}T00:00:00Z` : value);
   if (!match) return null;
   const [, year, month, day, hour, minute, second, fraction, offset] = match;
+  // Date.UTC otherwise silently rolls invalid calendar dates into another month.
+  const calendarDate = new Date(`${year}-${month}-${day}T00:00:00.000Z`);
+  if (
+    Number.isNaN(calendarDate.getTime()) ||
+    calendarDate.toISOString().slice(0, 10) !== `${year}-${month}-${day}` ||
+    Number(hour) > 23 ||
+    Number(minute) > 59 ||
+    Number(second) > 59 ||
+    (offset && offset !== 'Z' && Number(offset.slice(1, 3)) > 23)
+  )
+    return null;
   // Without an offset the text is UTC (the D1/SQLite convention); with one,
   // the instant is the wall time minus that offset. Fractions carry at most
   // millisecond precision, matching `toISOString`.
