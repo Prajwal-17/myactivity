@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
+const base = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE_PATH,
 });
@@ -13,7 +14,7 @@ try {
       permissions: ['clipboard-read', 'clipboard-write'],
     });
     const page = await context.newPage();
-    await page.goto('http://127.0.0.1:3000/sign-in');
+    await page.goto(base + '/sign-in');
     await page
       .getByLabel('Local workspace email')
       .fill(`copy-${Date.now()}@example.test`);

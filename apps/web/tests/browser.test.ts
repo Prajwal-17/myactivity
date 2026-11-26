@@ -218,6 +218,7 @@ describe('production browser', { concurrent: false }, () => {
     'pwa',
     'keyboard',
     'commands',
+    'calendar-grid',
     'calendar-month',
     'calendar-agenda',
   ]) {
@@ -286,6 +287,7 @@ describe('local browser', { concurrent: false }, () => {
     'local-dev',
     'local-features',
     'writing',
+    'copy-ui',
     'workspace-performance',
     'realtime',
   ]) {
