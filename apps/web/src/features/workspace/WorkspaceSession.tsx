@@ -40,7 +40,11 @@ function useSessionState() {
       state.location.search as Record<string, string | undefined>,
   });
   const userId = useStore((state) => state.user?.id ?? null);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    // The full shell opens expanded on wide screens (plans/02 §4); narrow
+    // desktops start collapsed behind the hamburger.
+    () => window.matchMedia('(max-width:1050px)').matches,
+  );
   const [savedLayout, saveLayout] = useState<Layout>('list');
   const [savedDate, saveDate] = useState(dayKey);
   const isCalendar = pathname === '/calendar';
