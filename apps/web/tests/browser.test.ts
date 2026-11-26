@@ -138,15 +138,6 @@ async function cleanup() {
         }),
     ),
   );
-  // SIGKILL cannot run Vinext's lock cleanup. Remove only this test server's
-  // lock; a different development server and its local data remain untouched.
-  const lockPath = path.join(root, '.vinext/dev/lock.json');
-  try {
-    const lock = JSON.parse(await readFile(lockPath, 'utf8'));
-    if (lock.appUrl === base) await rm(lockPath, { force: true });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-  }
   if (state) await rm(state, { recursive: true, force: true });
 }
 
@@ -284,9 +275,8 @@ describe('local browser', { concurrent: false }, () => {
         'pnpm',
         [
           'exec',
-          'vinext',
-          'dev',
-          '--hostname',
+          'vite',
+          '--host',
           '127.0.0.1',
           '--port',
           String(listenPort),

@@ -1,7 +1,7 @@
 {
   "$schema": "../node_modules/wrangler/config-schema.json",
   "name": "myactivity-local-only",
-  "main": "vinext/server/fetch-handler",
+  "main": "../src/server/index.ts",
   "compatibility_date": "2026-05-15",
   "compatibility_flags": ["nodejs_compat"],
   "d1_databases": [
@@ -20,5 +20,11 @@
       "remote": false,
     },
   ],
+  "assets": {
+    "directory": "../dist/client",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"],
+  },
   "vars": { "LOCAL_DEV_MODE": "isolated-local", "NODE_ENV": "development" },
 }

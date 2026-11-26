@@ -1,5 +1,4 @@
 import tailwindcss from '@tailwindcss/postcss';
-import vinext from 'vinext';
 import { defineConfig, type ViteDevServer } from 'vite';
 import { expoDevOrigins } from './scripts/expo-dev-origins.ts';
 import { developmentApiOrigin } from '@myactivity/shared/api/development';
@@ -41,12 +40,14 @@ export default defineConfig(async ({ command, mode }) => {
         }
       : { allowedHosts: ['myactivity-dev-tunnel.prajwal.sh'] },
     plugins: [
+      (await import('@vitejs/plugin-react')).default(),
       {
         name: 'myactivity-expo-dev-cors',
         apply: 'serve',
         configureServer(server: ViteDevServer) {
-          // Vinext supplies its own CORS defaults. Handle only the explicit
-          // local Expo API origins here, including credentialed preflights.
+          // The Worker API is same-origin in production. Handle only the
+          // explicit local Expo API origins here, including credentialed
+          // preflights; they must run before the Cloudflare Worker middleware.
           server.middlewares.use((request, response, next) => {
             const origin = request.headers.origin;
             if (
@@ -76,8 +77,10 @@ export default defineConfig(async ({ command, mode }) => {
           });
         },
       },
-      vinext(),
       cloudflare({
+        // Build the Worker into dist/server so the generated wrangler config
+        // keeps the same path the deploy and test scripts expect.
+        viteEnvironment: { name: 'server' },
         ...(localDev
           ? {
               configPath: 'dev-local/wrangler.jsonc',
@@ -87,7 +90,6 @@ export default defineConfig(async ({ command, mode }) => {
               },
             }
           : {}),
-        viteEnvironment: { name: 'rsc', childEnvironments: ['ssr'] },
       }),
     ],
   };

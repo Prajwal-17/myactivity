@@ -29,7 +29,7 @@ const migration = spawnSync(
 if (migration.status !== 0) process.exit(migration.status ?? 1);
 const server = spawnSync(
   'pnpm',
-  ['exec', 'vinext', 'dev', '--hostname', '127.0.0.1'],
+  ['exec', 'vite', '--host', '127.0.0.1'],
   {
     env,
     stdio: 'inherit',
