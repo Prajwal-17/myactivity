@@ -12,7 +12,6 @@ import { useWorkspaceSession } from '@/src/features/workspace/WorkspaceSession';
 import type { Task } from '@myactivity/shared/domain';
 import {
   dateLabel,
-  dateObject,
   dayKey as todayKey,
   formatTime,
 } from '@myactivity/shared/domain/dates';
@@ -351,7 +350,7 @@ export function TimeGridView({
       data-time-grid
       data-calendar-date={date}
     >
-      {isToday && <TodayHeader date={date} />}
+      {isToday && <TodayHeader />}
       <div
         ref={scroll}
         className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
@@ -363,38 +362,8 @@ export function TimeGridView({
                 GMT+5:30
               </span>
             </div>
-            <div className="flex min-w-0 flex-1 items-baseline gap-1.5 px-2 py-1">
-              <span className="text-[11px] font-medium uppercase tracking-[0.6px] text-muted-foreground">
-                {dateObject(date).toLocaleDateString('en-US', {
-                  weekday: 'short',
-                  timeZone: 'Asia/Kolkata',
-                })}
-              </span>
-              {isToday ? (
-                <span
-                  className="grid size-[22px] place-items-center rounded-full bg-primary text-[14px] font-medium leading-none text-primary-foreground tabular-nums"
-                  aria-current="date"
-                >
-                  {Number(date.slice(-2))}
-                </span>
-              ) : (
-                <span className="text-[14px] leading-none tabular-nums text-foreground">
-                  {Number(date.slice(-2))}
-                </span>
-              )}
-              <span className="text-[12px] text-muted-foreground">
-                {dateObject(date).toLocaleDateString('en-US', {
-                  month: 'short',
-                  timeZone: 'Asia/Kolkata',
-                })}
-              </span>
-            </div>
           </div>
-          <AllDayRow
-            date={date}
-            tasks={allDayTasks}
-            onOpenTask={onEdit}
-          />
+          <AllDayRow date={date} tasks={allDayTasks} onOpenTask={onEdit} />
         </div>
         <div
           ref={(element) => {

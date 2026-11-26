@@ -169,8 +169,14 @@ try {
   const grid = page.locator('[data-time-grid]');
   await grid.waitFor();
   assert.equal(await page.locator('[data-time-grid]').count(), 1);
-  // Today framing: greeting + date card above the grid.
+  // Today greeting is present; the date appears only in the toolbar.
   assert.ok(await page.locator('[data-today-header]').isVisible());
+  assert.equal(await page.locator('[data-date-card]').count(), 0);
+  assert.ok(
+    await page
+      .getByRole('heading', { name: 'Wednesday, October 7' })
+      .isVisible(),
+  );
   assert.equal(
     await page.getByText('Good afternoon', { exact: false }).count(),
     1,

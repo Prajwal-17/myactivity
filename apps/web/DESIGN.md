@@ -185,7 +185,6 @@ weight and gray level, never from color. compact calendar density with Geist let
 
 ### Hierarchy
 
-- **Display** (600, 34px/1.1): the date-card day number only (Today header).
 - **Greeting** (600, 24px/1.2): "Good afternoon." on the Today header only —
   the app's one display-size moment.
 - **Title** (600, 22px/1.25): view title in the toolbar ("November 2026").
@@ -250,7 +249,7 @@ Radii map to element scale: dialogs/unscheduled panel **16px**, menus/popovers
 and nav rows **12px**, inputs **8px**, event blocks **6px**, chips and all-day
 pills **4px**, every button a **pill**. Blocks carry a 3px solid project-hue
 bar on the left inside their radius. Grid lines are 1px; only the now-line is
-2px. The date card is a 12px-radius hairline-bordered canvas plane.
+2px.
 
 ## Components
 
