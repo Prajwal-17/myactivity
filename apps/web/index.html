@@ -6,6 +6,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#131314" />
     <script>
       (() => {
         let theme = 'dark';
@@ -18,13 +23,12 @@
         const dark = theme === 'dark';
         document.documentElement.classList.toggle('dark', dark);
         document.documentElement.style.colorScheme = theme;
+        // Keep the PWA chrome on the canvas plane for the applied theme.
+        document
+          .querySelector('meta[name="theme-color"]')
+          ?.setAttribute('content', dark ? '#131314' : '#ffffff');
       })();
     </script>
-    <meta
-      name="viewport"
-      content="width=device-width, initial-scale=1, viewport-fit=cover"
-    />
-    <meta name="theme-color" content="#141414" />
     <meta
       name="description"
       content="A focused place for your tasks and projects."

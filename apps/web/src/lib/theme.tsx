@@ -65,7 +65,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.style.colorScheme = preference;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', dark ? '#141414' : '#f6f6f4');
+      ?.setAttribute('content', dark ? '#131314' : '#ffffff');
   }, [preference]);
   return (
     <ThemeContext.Provider value={{ preference, setPreference }}>

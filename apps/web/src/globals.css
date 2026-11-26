@@ -3,7 +3,9 @@
 @import '@myactivity/shared/design-tokens/tokens.css';
 @custom-variant dark (&:is(.dark *));
 
-/* Electric lime brand signal with independent green completion on graphite surfaces; chromatic project hues. */
+/* GCal dark-first world: three planes (sunken rail < canvas < raised) expressed by
+   lightness steps, hairlines instead of boxes, and color that belongs to projects.
+   Accent blue is the only UI chroma; now-line red and green completion are functional. */
 @theme inline {
   --font-sans:
     'Geist Variable', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI',
@@ -41,6 +43,8 @@
   --color-control-border: var(--control-border);
   --color-ring: var(--ring);
   --color-subtle-foreground: var(--subtle-foreground);
+  --color-text-tertiary: var(--text-tertiary);
+  --color-now-line: var(--now-line);
   --color-task-hover: var(--task-hover);
   --color-project-violet: var(--project-violet);
   --color-project-blue: var(--project-blue);
