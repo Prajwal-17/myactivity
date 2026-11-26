@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { WeeklyNotes } from '@/src/components/WeeklyNotes';
 import { Button } from '@/src/components/ui/button';
 import {
@@ -39,6 +40,7 @@ const viewSwitcher: Array<{ view: CalendarView; label: string; hint: string }> =
   ];
 
 export function ViewToolbar({
+  controls,
   mobile,
   view,
   date,
@@ -50,6 +52,7 @@ export function ViewToolbar({
   tasksPanelOpen,
   toggleTasksPanel,
 }: {
+  controls: ReactNode;
   mobile: boolean;
   view: CalendarView;
   date: string;
@@ -223,6 +226,7 @@ export function ViewToolbar({
             ))}
           </nav>
         )}
+        {controls}
         <Kbd className="sr-only">D W M A switch views</Kbd>
       </div>
     </div>

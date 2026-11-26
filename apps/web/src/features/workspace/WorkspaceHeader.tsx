@@ -50,6 +50,7 @@ function MenuItem({
 }
 
 type HeaderProps = {
+  controls: ReactNode;
   copyTasks: Task[];
   hideCompletedSubtasks: boolean;
   mobile: boolean;
@@ -65,10 +66,9 @@ type HeaderProps = {
   openProject: (project?: Project) => void;
   setDeleteProject: (project: Project) => void;
 };
-/* List-view toolbar for Someday and project views (plans/02 §3: the old
- * WorkspaceHeader split into TopBar + ViewToolbar; the list surfaces keep this
- * compact header until the Phase 6 restyle sweep). */
+/* List-view toolbar for Someday and project views. */
 export function WorkspaceHeader({
+  controls,
   copyTasks,
   hideCompletedSubtasks,
   mobile,
@@ -99,6 +99,7 @@ export function WorkspaceHeader({
         <h1>{title}</h1>
       </div>
       <div className="page-controls flex shrink-0 items-center gap-2 max-[760px]:gap-1">
+        {controls}
         {showSubtaskToggle && (
           <Tooltip>
             <TooltipTrigger asChild>

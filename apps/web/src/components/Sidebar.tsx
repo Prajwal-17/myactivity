@@ -7,6 +7,7 @@ import {
   ListChecks,
   LogOut,
   Moon,
+  PanelLeftClose,
   Notebook,
   Plus,
   Sun,
@@ -26,6 +27,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { Project } from '@myactivity/shared/domain';
 import { useMemo, useState } from 'react';
 import { ArchivedProjects } from './ArchivedProjects';
+import { Logo } from './Logo';
 import { useTheme } from '@/src/lib/theme';
 import { Button } from './ui/button';
 import {
@@ -71,10 +73,12 @@ export function Sidebar({
   onAdd,
   onShortcuts,
   onProject,
+  onCollapse,
 }: {
   onAdd: () => void;
   onShortcuts: () => void;
   onProject: (project?: Project) => void;
+  onCollapse: () => void;
 }) {
   const {
     projects: allProjects,
@@ -182,6 +186,20 @@ export function Sidebar({
   ] as const;
   return (
     <div className="sidebar-body flex h-full min-h-0 flex-col gap-1 overflow-y-auto p-3">
+      <div className="flex h-10 shrink-0 items-center justify-between px-1">
+        <Logo small />
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 text-sidebar-foreground"
+          aria-label="Collapse sidebar"
+          aria-controls="desktop-sidebar"
+          aria-expanded
+          onClick={onCollapse}
+        >
+          <PanelLeftClose size={18} />
+        </Button>
+      </div>
       {/* Account block */}
       <DropdownMenu>
         <DropdownMenuTrigger asChild>

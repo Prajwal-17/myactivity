@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   groupWriting,
   writingDate,
@@ -15,7 +15,6 @@ import {
 import {
   ChevronDown,
   Notebook,
-  PanelLeftOpen,
   Pencil,
   Plus,
   Trash2,
@@ -32,12 +31,10 @@ import {
 
 export function WritingWorkspace({
   mobile,
-  sidebarCollapsed,
-  toggleSidebar,
+  controls,
 }: {
   mobile: boolean;
-  sidebarCollapsed: boolean;
-  toggleSidebar: () => void;
+  controls: ReactNode;
 }) {
   const entries = useStore((state) => state.writing);
   const ready = useStore((state) => state.writingReady);
@@ -98,16 +95,6 @@ export function WritingWorkspace({
   return (
     <>
       <header className="mb-6 flex min-h-9 items-center gap-3 max-[760px]:min-h-11">
-        {!mobile && sidebarCollapsed && (
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label="Expand sidebar"
-            onClick={toggleSidebar}
-          >
-            <PanelLeftOpen className="size-5" />
-          </Button>
-        )}
         <Notebook
           className={`size-5 text-muted-foreground ${searchOpen ? 'max-[760px]:hidden' : ''}`}
         />
@@ -119,6 +106,7 @@ export function WritingWorkspace({
         <div
           className={`ml-auto flex min-w-0 items-center gap-2 ${searchOpen ? 'max-[760px]:flex-1' : ''}`}
         >
+          {controls}
           <WritingSearch
             query={query}
             onChange={setQuery}

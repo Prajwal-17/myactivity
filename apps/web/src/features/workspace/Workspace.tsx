@@ -14,7 +14,7 @@ import { Kbd } from '@/src/components/ui/kbd';
 import { ShortcutsDialog } from '@/src/features/workspace/ShortcutsDialog';
 import { useTaskDrag } from '@/src/features/workspace/useTaskDrag';
 import { useWorkspaceShortcuts } from './useWorkspaceShortcuts';
-import { TopBar } from './TopBar';
+import { WorkspaceControls } from './WorkspaceControls';
 import { ViewToolbar } from './ViewToolbar';
 import {
   TimeGridView,
@@ -183,6 +183,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
   });
   const navigation = (
     <Sidebar
+      onCollapse={toggleSidebar}
       onAdd={() => {
         setInlineAdd(false);
         setCreating(true);
@@ -212,17 +213,12 @@ export default function App({ writing = false }: { writing?: boolean }) {
       }}
     >
       <div className="app-shell min-h-[100dvh] [--sidebar-width:260px] max-[1050px]:[--sidebar-width:232px]">
-        <TopBar
-          mobile={mobile}
-          sidebarCollapsed={sidebarCollapsed}
-          toggleSidebar={toggleSidebar}
-        />
         {!mobile && (
           <aside
             id="desktop-sidebar"
             aria-hidden={sidebarCollapsed}
             inert={sidebarCollapsed}
-            className={`sidebar fixed bottom-0 left-0 top-12 z-[20] w-[var(--sidebar-width)] overflow-hidden bg-sidebar [border-right:1px_solid_var(--sidebar-border)] transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none -translate-x-full opacity-0' : 'translate-x-0 opacity-100'}`}
+            className={`sidebar fixed bottom-0 left-0 top-0 z-[20] w-[var(--sidebar-width)] overflow-hidden bg-sidebar [border-right:1px_solid_var(--sidebar-border)] transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none -translate-x-full opacity-0' : 'translate-x-0 opacity-100'}`}
           >
             {navigation}
           </aside>
@@ -239,24 +235,36 @@ export default function App({ writing = false }: { writing?: boolean }) {
         )}
 
         <div
-          className={`main-shell min-w-0 pt-12 transition-[margin-left,width] duration-200 ease-out motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:w-full ${sidebarCollapsed || mobile ? 'ml-0 w-full' : 'ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))]'}`}
+          className={`main-shell min-w-0 transition-[margin-left,width] duration-200 ease-out motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:w-full ${sidebarCollapsed || mobile ? 'ml-0 w-full' : 'ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))]'}`}
         >
           <main
             className={
               isCalendar
-                ? 'workspace-content flex min-h-[calc(100dvh-48px)] w-full flex-col'
-                : 'workspace-content mx-auto flex min-h-[calc(100dvh-48px)] w-full max-w-[840px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px]'
+                ? 'workspace-content flex min-h-[100dvh] w-full flex-col'
+                : 'workspace-content mx-auto flex min-h-[100dvh] w-full max-w-[840px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px]'
             }
           >
             {writing ? (
               <WritingWorkspace
                 mobile={mobile}
-                sidebarCollapsed={sidebarCollapsed}
-                toggleSidebar={toggleSidebar}
+                controls={
+                  <WorkspaceControls
+                    mobile={mobile}
+                    sidebarCollapsed={sidebarCollapsed}
+                    toggleSidebar={toggleSidebar}
+                  />
+                }
               />
             ) : isCalendar ? (
               <>
                 <ViewToolbar
+                  controls={
+                    <WorkspaceControls
+                      mobile={mobile}
+                      sidebarCollapsed={sidebarCollapsed}
+                      toggleSidebar={toggleSidebar}
+                    />
+                  }
                   mobile={mobile}
                   view={calendarView}
                   date={selectedDate}
@@ -314,6 +322,13 @@ export default function App({ writing = false }: { writing?: boolean }) {
             ) : (
               <>
                 <WorkspaceHeader
+                  controls={
+                    <WorkspaceControls
+                      mobile={mobile}
+                      sidebarCollapsed={sidebarCollapsed}
+                      toggleSidebar={toggleSidebar}
+                    />
+                  }
                   copyTasks={filtered}
                   hideCompletedSubtasks={hideCompleted}
                   mobile={mobile}

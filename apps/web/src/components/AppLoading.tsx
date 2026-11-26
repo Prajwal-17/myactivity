@@ -1,4 +1,4 @@
-import { PanelLeftOpen, Plus, UserRound } from '@/src/components/ui/icons';
+import { Plus } from '@/src/components/ui/icons';
 import { cn } from '@/src/lib/utils';
 
 /* Cold-boot skeleton shaped like the calendar shell (plans/01, plans/02 §1):
@@ -47,32 +47,9 @@ export function AppLoading() {
         Loading your workspace…
       </output>
       <div aria-hidden="true">
-        {/* Top bar (rail plane) */}
-        <header
-          data-loading-header
-          className="fixed inset-x-0 top-0 z-30 flex h-12 items-center gap-3 bg-sidebar px-3 [border-bottom:1px_solid_var(--sidebar-border)]"
-        >
-          <span className="grid size-8 shrink-0 place-items-center rounded-full text-sidebar-foreground">
-            <PanelLeftOpen size={18} />
-          </span>
-          <span className="text-[15px] font-[650] tracking-[-0.3px] text-foreground">
-            MyActivity
-          </span>
-          <span className="mx-auto hidden h-9 w-[min(560px,42vw)] items-center rounded-full bg-muted px-4 min-[761px]:flex">
-            <Bar className="w-28" />
-          </span>
-          <span className="ms-auto flex items-center gap-2 min-[761px]:ms-0">
-            <span className="grid size-8 place-items-center rounded-full bg-muted">
-              <Bar className="w-4" />
-            </span>
-            <span className="grid size-8 place-items-center rounded-full bg-muted text-sidebar-foreground">
-              <UserRound size={16} />
-            </span>
-          </span>
-        </header>
-        <div className="flex min-h-dvh pt-12">
+        <div className="flex min-h-dvh">
           {/* Sidebar (sunken rail) */}
-          <aside className="fixed inset-y-0 left-0 top-12 z-20 hidden w-[260px] flex-col gap-4 overflow-hidden bg-sidebar p-3 [border-right:1px_solid_var(--sidebar-border)] max-[760px]:hidden min-[761px]:flex">
+          <aside className="fixed inset-y-0 left-0 z-20 hidden w-[260px] flex-col gap-4 overflow-hidden bg-sidebar p-3 [border-right:1px_solid_var(--sidebar-border)] max-[760px]:hidden min-[761px]:flex">
             <div className="flex items-center gap-2.5 px-2">
               <span className="size-8 shrink-0 rounded-full bg-muted" />
               <span className="flex flex-1 flex-col gap-1.5">
