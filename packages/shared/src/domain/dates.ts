@@ -70,6 +70,16 @@ export function endOfMonthKey(key: string) {
   return shiftDay(shiftMonth(key, 1), -1);
 }
 
+/** The month's calendar matrix (plans/04 §1.1): six Monday-first week rows of
+ *  day keys covering the whole month, out-of-month days included, so every
+ *  month view renders a complete 6×7 grid. */
+export function monthMatrix(key: string): string[][] {
+  const gridStart = weekStart(startOfMonthKey(key));
+  return Array.from({ length: 6 }, (_, week) =>
+    Array.from({ length: 7 }, (_, day) => shiftDay(gridStart, week * 7 + day)),
+  );
+}
+
 export function weekStart(key: string) {
   const [year, month, day] = key.split('-').map(Number);
   const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();

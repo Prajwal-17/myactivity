@@ -237,6 +237,7 @@ export function Sidebar({
             router.navigate({ href: calendarUrl('day', date) })
           }
           dots={dots}
+          droppable
         />
       </div>
       {/* Counted navigation */}

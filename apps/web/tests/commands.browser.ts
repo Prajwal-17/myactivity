@@ -45,7 +45,8 @@ try {
         projectId: null as string | null,
         parentId: null,
         date: '2026-10-12',
-        time: null,
+        time: '14:00',
+        end_time: null,
         completedAt: null,
         position: 0,
         createdAt: stamp,
@@ -84,17 +85,26 @@ try {
       assert(json, `Unexpected API request: ${path}`);
       return route.fulfill({ json });
     });
+    // The old /week URL still lands on the calendar's week view.
     await page.goto(base + '/week');
-    await page.getByRole('heading', { name: 'Week 42', exact: true }).waitFor();
+    await page
+      .getByRole('heading', { name: /Next 7 days/ })
+      .first()
+      .waitFor();
     const search = page.getByRole('combobox', {
-      name: 'Search projects, weeks, and commands',
+      name: 'Search tasks, projects, weeks, and commands',
     });
     const dialog = page.getByRole('dialog', { name: 'Search and commands' });
     const trigger = page.getByRole('button', {
-      name: 'Search and commands',
+      name: 'Search tasks and commands',
       exact: true,
     });
     const option = page.getByRole('option');
+    const calendarUrl = (view: string, date?: string) => {
+      const params = new URLSearchParams({ view });
+      if (date) params.set('date', date);
+      return '/calendar?' + params.toString();
+    };
 
     if (width > 760) {
       await trigger.click();
@@ -128,6 +138,7 @@ try {
 
       await page.keyboard.press('Control+k');
       await search.waitFor();
+      assert.equal(await search.inputValue(), '');
       await search.fill('voxtype');
       assert.equal(await option.count(), 1);
       await page.keyboard.press('Enter');
@@ -138,37 +149,65 @@ try {
 
       await page.keyboard.press('Meta+k');
       await search.waitFor();
-      assert.equal(await search.inputValue(), '');
       await search.fill('week 1 2027');
       await option.filter({ hasText: 'Week 1' }).waitFor();
       await page.keyboard.press('Enter');
-      await page.waitForURL(
-        (url) =>
-          url.pathname === '/week' &&
-          url.searchParams.get('date') === '2027-01-04',
+      await page.waitForURL((url) =>
+        url.href.includes(calendarUrl('week', '2027-01-04')),
       );
-      await page
-        .getByRole('heading', { name: 'Week 1', exact: true })
-        .waitFor();
       await page.keyboard.press('Control+k');
       await search.fill('2026-W42');
       await page.keyboard.press('Enter');
-      await page.waitForURL(
-        (url) => url.searchParams.get('date') === '2026-10-12',
+      await page.waitForURL((url) =>
+        url.href.includes(calendarUrl('week', '2026-10-12')),
       );
-      await page
-        .getByRole('heading', { name: 'Week 42', exact: true })
-        .waitFor();
 
+      // Task search: a title hit jumps to the Day view and selects the block.
       await page.keyboard.press('Control+k');
       await search.fill('Refine the weekly workspace');
+      const taskHit = option.filter({
+        hasText: 'Refine the weekly workspace',
+      });
+      await taskHit.waitFor();
+      await page.keyboard.press('Enter');
+      await page.waitForURL((url) =>
+        url.href.includes(calendarUrl('day', '2026-10-12')),
+      );
       await page
-        .getByText('No results. Try a project name or “week 42”.', {
+        .locator('[data-block-id="task-fixture"][aria-selected="true"]')
+        .waitFor();
+
+      // "Go to date" parses day keys and weekday words, keeping the view.
+      await page.keyboard.press('Control+k');
+      await search.fill('2026-11-27');
+      await option.filter({ hasText: 'Go to Fri, Nov 27' }).waitFor();
+      await page.keyboard.press('Enter');
+      await page.waitForURL((url) =>
+        url.href.includes(calendarUrl('week', '2026-11-27')),
+      );
+      await page.keyboard.press('Control+k');
+      await search.fill('friday');
+      await option.filter({ hasText: 'Go to Fri, Oct 16' }).waitFor();
+      await page.keyboard.press('Enter');
+      await page.waitForURL((url) =>
+        url.href.includes(calendarUrl('week', '2026-10-16')),
+      );
+
+      // View-switch commands drive the same view param as D/W/M/A.
+      await page.keyboard.press('Control+k');
+      await search.fill('month view');
+      await page.keyboard.press('Enter');
+      await page.waitForURL((url) =>
+        url.href.includes(calendarUrl('month', '2026-10-16')),
+      );
+
+      await page.keyboard.press('Control+k');
+      await search.fill('archived studio');
+      await page
+        .getByText('No results. Try a task, a project name, or “week 42”.', {
           exact: true,
         })
         .waitFor();
-      await search.fill('archived studio');
-      assert.equal(await option.count(), 0);
       await search.fill('shortcut');
       await option.filter({ hasText: 'Keyboard shortcuts' }).click();
       await page.getByRole('dialog', { name: 'Keyboard shortcuts' }).waitFor();
@@ -197,9 +236,10 @@ try {
       await page.keyboard.press('Control+k');
       await search.fill('this week');
       await page.keyboard.press('Enter');
-      await page.waitForURL((url) => url.pathname === '/week');
+      await page.waitForURL((url) => url.pathname === '/calendar');
       await page
-        .getByRole('heading', { name: 'Week 42', exact: true })
+        .getByRole('heading', { name: /Next 7 days/ })
+        .first()
         .waitFor();
 
       if (width === 1280) {
@@ -232,6 +272,8 @@ try {
     }
 
     // Project filtering and keyboard selection work in the task editor at every width.
+    await page.goto(base + '/someday');
+    await page.getByRole('heading', { name: 'Someday', exact: true }).waitFor();
     await page
       .getByRole('button', {
         name: 'Task: Refine the weekly workspace',
@@ -303,7 +345,7 @@ try {
     assert.equal(tasks[0].projectId, 'relay');
     assert.deepEqual(errors, []);
     console.log(
-      `PASS commands ${width}px: palette gating/navigation/actions/weeks and searchable project selection`,
+      `PASS commands ${width}px: palette gating/navigation/actions/weeks/task search/go-to-date and searchable project selection`,
     );
     await context.close();
   }

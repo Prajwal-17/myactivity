@@ -4,16 +4,50 @@ import {
   dayKey as todayKey,
 } from '@myactivity/shared/domain/dates';
 import { ChevronLeftIcon, ChevronRightIcon } from '@/src/components/ui/icons';
-import { DayPicker, type DayButtonProps } from 'react-day-picker';
+import {
+  DayPicker,
+  type DayButtonProps,
+  type DayProps,
+} from 'react-day-picker';
 import { cn } from '@/src/lib/utils';
+import { useDroppable } from '@dnd-kit/core';
 import { useMemo } from 'react';
 
 /** Sidebar mini-month (plans/02 §1.2, plans/03 §5): react-day-picker restyled —
  *  no borders, 28px cells, today filled with the accent, selected ring, and
  *  project-hued dots under days that have tasks. Month chevrons only move the
- *  mini-month; the main view stays put (GCal behavior). */
+ *  mini-month; the main view stays put (GCal behavior). Day cells double as
+ *  drop targets: a dragged calendar chip or panel row reschedules onto the
+ *  dropped date. */
 
 export type MiniMonthDots = ReadonlyMap<string, string[]>;
+
+/** The day gridcell wrapper: registers the cell as a `date` drop target for
+ *  the workspace's shared DndContext (outside days stay disabled). */
+function DayCellWrapper({
+  day,
+  droppable,
+  modifiers,
+  ...tdProps
+}: DayProps & { droppable?: boolean }) {
+  const key = calendarDayKey(day.date);
+  const { setNodeRef, isOver } = useDroppable({
+    id: `mini-month:${key}`,
+    data: { kind: 'date', date: key },
+    disabled: !droppable || modifiers.outside,
+  });
+  return (
+    <td
+      {...tdProps}
+      ref={setNodeRef}
+      data-mini-month-day={key}
+      className={cn(
+        tdProps.className,
+        isOver && 'rounded-full bg-primary-soft/50',
+      )}
+    />
+  );
+}
 
 function DayCell({
   day,
@@ -56,12 +90,15 @@ export function MiniMonth({
   selectedDate,
   onSelect,
   dots,
+  droppable = false,
 }: {
   month: string;
   onMonthChange: (month: string) => void;
   selectedDate: string;
   onSelect: (date: string) => void;
   dots: MiniMonthDots;
+  /** Registers the day cells as date drop targets (plans/03 §5). */
+  droppable?: boolean;
 }) {
   const monthDate = useMemo(() => calendarDate(month), [month]);
   return (
@@ -94,6 +131,9 @@ export function MiniMonth({
         hidden: 'invisible',
       }}
       components={{
+        Day: droppable
+          ? (props) => <DayCellWrapper {...props} droppable />
+          : undefined,
         DayButton: (props) => <DayCell {...props} dots={dots} />,
         Chevron: ({ className, orientation }) =>
           orientation === 'left' ? (

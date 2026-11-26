@@ -218,6 +218,8 @@ describe('production browser', { concurrent: false }, () => {
     'pwa',
     'keyboard',
     'commands',
+    'calendar-month',
+    'calendar-agenda',
   ]) {
     test(
       suite,

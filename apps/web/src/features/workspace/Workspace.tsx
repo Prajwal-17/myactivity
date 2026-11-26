@@ -21,7 +21,8 @@ import {
   type NewTaskPrefill,
 } from '@/src/features/calendar/TimeGridView';
 import { WeekColumns } from '@/src/features/calendar/WeekColumns';
-import { CalendarViewPlaceholder } from '@/src/features/calendar/CalendarViewPlaceholder';
+import { MonthGrid } from '@/src/features/calendar/MonthGrid';
+import { AgendaView } from '@/src/features/calendar/AgendaView';
 import { TasksPanel } from '@/src/features/calendar/TasksPanel';
 import { calendarUrl } from '@/src/features/calendar/view-state';
 import { dayKey } from '@myactivity/shared/domain/dates';
@@ -288,10 +289,18 @@ export default function App({ writing = false }: { writing?: boolean }) {
                       mobile={mobile}
                       onEdit={editTask}
                     />
-                  ) : (
-                    <CalendarViewPlaceholder
-                      view={calendarView}
+                  ) : calendarView === 'month' ? (
+                    <MonthGrid
                       date={selectedDate}
+                      mobile={mobile}
+                      onEdit={editTask}
+                    />
+                  ) : (
+                    <AgendaView
+                      date={selectedDate}
+                      onEdit={editTask}
+                      onComplete={complete}
+                      dropHint={dropHint}
                     />
                   )}
                 </div>

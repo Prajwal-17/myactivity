@@ -22,26 +22,32 @@ import {
   CommandEmpty,
 } from '@/src/components/ui/command';
 import {
+  CalendarBlank,
   CalendarDays,
+  CalendarPlus,
   FolderKanban,
   Hash,
   Inbox,
   Notebook,
   Keyboard,
+  ListChecks,
   PanelLeftOpen,
   Plus,
   SquareCheck,
+  Sun,
 } from '@/src/components/ui/icons';
 import { Kbd } from '@/src/components/ui/kbd';
 import { TaskEditor } from '@/src/components/TaskEditor';
-import { projectText } from '@/src/lib/project-colors';
-import { dayKey, weekNumber } from '@myactivity/shared/domain/dates';
+import { projectFill, projectText } from '@/src/lib/project-colors';
+import { dayKey, dateLabel, weekNumber } from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { workspaceUrl } from './routes';
 import { calendarUrl } from '@/src/features/calendar/view-state';
 import { useWorkspaceSession } from './WorkspaceSession';
 import { commandWeeks } from './command-weeks';
+import { goToDateLabel, parseGoToDate } from './go-to-date';
+import { useCalendarUI } from '@/src/features/calendar/calendar-ui';
 
 const CommandContext = createContext<(() => void) | null>(null);
 export function useWorkspaceCommands() {
@@ -53,6 +59,7 @@ export function useWorkspaceCommands() {
 export function WorkspaceCommands({ children }: { children: ReactNode }) {
   const mode = useStore((state) => state.mode);
   const projects = useStore((state) => state.projects);
+  const tasks = useStore((state) => state.tasks);
   const router = useRouter();
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
@@ -142,8 +149,32 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       href: calendarUrl('week', date),
     });
   }
+  function goCalendar(view: 'day' | 'week' | 'month' | 'agenda', date: string) {
+    void router.navigate({ href: calendarUrl(view, date) });
+  }
+  /** Task search (plans/03 §9): local prefix/substring over the snapshot.
+   *  Enter jumps to the Day view at the task's date and selects its block —
+   *  undated tasks land in Someday instead. */
+  function goTask(taskId: string) {
+    const task = useStore.getState().tasks.find((item) => item.id === taskId);
+    if (!task) return;
+    if (task.date) {
+      goCalendar('day', task.date);
+      useCalendarUI.getState().select({ kind: 'block', id: taskId });
+    } else {
+      void router.navigate({ href: '/someday' });
+    }
+  }
   const today = dayKey();
   const weeks = commandWeeks(query, today);
+  const gotoDate = parseGoToDate(query, today);
+  const searchResults = query.trim()
+    ? tasks
+        .filter((task) =>
+          task.title.toLowerCase().includes(query.trim().toLowerCase()),
+        )
+        .slice(0, 6)
+    : [];
   const commands = [
     {
       label: 'Add task',
@@ -204,6 +235,34 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       keywords: ['completed', 'shortcut', 'h'],
       action: () => setHideCompleted(!hideCompleted),
     },
+    {
+      label: 'Day view',
+      icon: Sun,
+      keys: ['D'],
+      keywords: ['view', 'switch', 'calendar'],
+      action: () => goCalendar('day', selectedDate),
+    },
+    {
+      label: 'Week view',
+      icon: CalendarBlank,
+      keys: ['W'],
+      keywords: ['view', 'switch', 'calendar'],
+      action: () => goCalendar('week', selectedDate),
+    },
+    {
+      label: 'Month view',
+      icon: CalendarDays,
+      keys: ['M'],
+      keywords: ['view', 'switch', 'calendar'],
+      action: () => goCalendar('month', selectedDate),
+    },
+    {
+      label: 'Agenda view',
+      icon: ListChecks,
+      keys: ['A'],
+      keywords: ['view', 'switch', 'calendar', 'all tasks'],
+      action: () => goCalendar('agenda', selectedDate),
+    },
   ];
 
   return (
@@ -224,14 +283,14 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
         >
           <DialogTitle className="sr-only">Search and commands</DialogTitle>
           <DialogDescription className="sr-only">
-            Search projects, week numbers, and actions. Use Up and Down to
+            Search tasks, projects, weeks, and actions. Use Up and Down to
             choose a result and Enter to open it.
           </DialogDescription>
-          <Command loop label="Search projects, weeks, and commands">
+          <Command loop label="Search tasks, projects, weeks, and commands">
             <div className="relative [&>div]:pr-16">
               <CommandInput
-                aria-label="Search projects, weeks, and commands"
-                placeholder="Search projects, weeks, commands…"
+                aria-label="Search tasks, projects, weeks, and commands"
+                placeholder="Search tasks, projects, weeks, commands…"
                 value={query}
                 onValueChange={setQuery}
                 className="h-14 text-[14px]"
@@ -247,7 +306,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
             </div>
             <CommandList className="max-h-[min(340px,55dvh)] p-2">
               <CommandEmpty>
-                No results. Try a project name or “week 42”.
+                No results. Try a task, a project name, or “week 42”.
               </CommandEmpty>
               <CommandGroup heading="Quick actions">
                 {commands
@@ -272,6 +331,74 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                     </CommandItem>
                   ))}
               </CommandGroup>
+              {searchResults.length > 0 && (
+                <CommandGroup heading="Tasks">
+                  {searchResults.map((task) => {
+                    const project = projects.find(
+                      (item) => item.id === task.projectId,
+                    );
+                    return (
+                      <CommandItem
+                        key={task.id}
+                        value={`task:${task.id}`}
+                        keywords={[task.title, 'task', 'search']}
+                        onSelect={() => run(() => goTask(task.id))}
+                        className="min-h-11"
+                      >
+                        <span className="grid size-7 shrink-0 place-items-center">
+                          {project ? (
+                            <span
+                              aria-hidden="true"
+                              className={`size-2.5 rounded-full ${projectFill[project.color as keyof typeof projectFill]}`}
+                            />
+                          ) : (
+                            <Inbox
+                              className="text-muted-foreground"
+                              aria-hidden="true"
+                            />
+                          )}
+                        </span>
+                        <span className="min-w-0 flex-1 truncate">
+                          {task.title}
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          {task.date ? dateLabel(task.date) : 'Someday'}
+                        </span>
+                      </CommandItem>
+                    );
+                  })}
+                </CommandGroup>
+              )}
+              {gotoDate && (
+                <CommandGroup heading="Go to date">
+                  <CommandItem
+                    value={`goto:${gotoDate}`}
+                    keywords={['go to date', gotoDate, query]}
+                    onSelect={() =>
+                      run(() => {
+                        // On the calendar the current view is kept (the date
+                        // param just moves); anywhere else the Day view opens.
+                        if (pathname === '/calendar') setSelectedDate(gotoDate);
+                        else
+                          void router.navigate({
+                            href: calendarUrl('day', gotoDate),
+                          });
+                      })
+                    }
+                    className="min-h-11"
+                  >
+                    <span className="grid size-7 shrink-0 place-items-center text-muted-foreground">
+                      <CalendarPlus aria-hidden="true" />
+                    </span>
+                    <span className="flex-1">
+                      Go to {goToDateLabel(gotoDate, today)}
+                    </span>
+                    <span className="text-[11px] tabular-nums text-muted-foreground">
+                      {gotoDate}
+                    </span>
+                  </CommandItem>
+                </CommandGroup>
+              )}
               {projects.some((project) => !project.archived) && (
                 <CommandGroup heading="Projects">
                   {projects
@@ -340,7 +467,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                 <Kbd className="ml-2">↵</Kbd>
                 <span>Open</span>
               </span>
-              <span>Type a week number to jump</span>
+              <span>Type a week number or a date to jump</span>
             </div>
           </Command>
         </DialogContent>
