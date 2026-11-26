@@ -116,12 +116,16 @@ export function useTaskDrag({
         ...args,
         droppableContainers,
       });
-      // Panel drags prefer schedule targets over any row underneath; the
-      // panel itself wins first so dropping back inside is a no-op.
-      const kinds =
-        args.active.data.current?.source === 'panel'
-          ? ['panel', 'time-grid', 'all-day', 'week-column', 'date']
-          : ['subtask', 'task', 'panel', 'project', 'board', 'date'];
+      const kinds = [
+        'subtask',
+        'task',
+        'time-grid',
+        'all-day',
+        'week-column',
+        'project',
+        'board',
+        'date',
+      ];
       for (const kind of kinds) {
         const preferred = hits.find(
           (hit) =>
@@ -260,7 +264,6 @@ export function useTaskDrag({
         return `Schedule on ${dateLabel(String(over.data.current?.date))}`;
       return `Schedule ${formatTime(keyFromMinutes(drop.minutes))} on ${dateLabel(drop.date)}`;
     }
-    if (kind === 'panel') return 'Keep in the tasks panel';
     if (kind === 'project') {
       const projectId = over.data.current?.projectId as string | null;
       return `Move to ${projects.find((project) => project.id === projectId)?.name || 'Someday'}`;
@@ -286,10 +289,9 @@ export function useTaskDrag({
     const overKind = over.data.current?.kind;
 
     // Schedule drops (plans/03 §2.3, §8): one commit each, inheriting the
-    // outbox's optimistic rollback. Dropping back into the panel is a no-op.
-    if (isSchedulingKind(overKind) || overKind === 'panel') {
+    // outbox's optimistic rollback.
+    if (isSchedulingKind(overKind)) {
       if (!dragged) return;
-      if (overKind === 'panel') return;
       if (overKind === 'time-grid') {
         const drop = resolveGridDrop(
           over.data.current as never,

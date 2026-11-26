@@ -77,8 +77,7 @@ try {
   }
 
   // Calendar keymap (plans/03 §10): D/W/M/A switch views, T returns to
-  // today, J/K step periods, C opens the grid quick-create and Alt T toggles
-  // the Tasks panel.
+  // today, J/K step periods and C opens the grid quick-create.
   {
     const context = await browser.newContext({
       viewport: { width: 1280, height: 900 },
@@ -131,12 +130,8 @@ try {
     await page.locator('[data-quick-create]').waitFor();
     await page.keyboard.press('Escape');
     await page.locator('[data-quick-create]').waitFor({ state: 'hidden' });
-    // Alt T toggles the Tasks panel.
-    await page.keyboard.press('Alt+KeyT');
-    await page.locator('[data-tasks-panel]').waitFor();
-    await page.keyboard.press('Alt+KeyT');
-    await page.locator('[data-tasks-panel]').waitFor({ state: 'hidden' });
-    console.log('PASS calendar keyboard: D/W/M/A, T, J/K, C, Alt T');
+    assert.equal(await page.locator('[data-tasks-panel]').count(), 0);
+    console.log('PASS calendar keyboard: D/W/M/A, T, J/K, C');
     await context.close();
   }
 } finally {

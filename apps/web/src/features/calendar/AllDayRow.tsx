@@ -24,10 +24,10 @@ export function AllDayRow({
   const { setNodeRef, isOver } = useAllDayDroppable(date);
   const projects = useStore((state) => state.projects);
   const [open, setOpen] = useState(false);
-  const limit = compact ? 2 : 4;
+  const limit = compact ? 2 : 3;
   const shown = tasks.slice(0, limit);
   const remaining = tasks.length - shown.length;
-  function chip(task: Task) {
+  function chip(task: Task, expanded = false) {
     const project = projects.find((item) => item.id === task.projectId);
     return (
       <button
@@ -45,7 +45,8 @@ export function AllDayRow({
             : undefined
         }
         className={cn(
-          'min-w-0 max-w-full truncate rounded-md px-2 py-1 text-left text-[12px] font-medium leading-4',
+          'min-w-0 truncate rounded-md px-2 py-1 text-left text-[12px] font-medium leading-4',
+          expanded ? 'w-full' : compact ? 'w-full' : 'max-w-48 flex-1',
           project
             ? 'text-white dark:text-background'
             : 'bg-secondary text-foreground hover:bg-accent',
@@ -76,10 +77,10 @@ export function AllDayRow({
       <div
         className={cn(
           'flex min-w-0 flex-1 gap-1.5',
-          compact ? 'flex-col' : 'flex-wrap',
+          compact ? 'flex-col' : 'items-center',
         )}
       >
-        {shown.map(chip)}
+        {shown.map((task) => chip(task))}
         {remaining > 0 && (
           <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger asChild>
@@ -87,7 +88,7 @@ export function AllDayRow({
                 type="button"
                 data-all-day-overflow={date}
                 aria-label={`${remaining} more all-day tasks on ${date}`}
-                className="w-fit rounded-md px-2 py-1 text-left text-xs font-medium text-primary-text hover:bg-accent"
+                className="w-fit shrink-0 rounded-md px-2 py-1 text-left text-xs font-medium text-primary-text hover:bg-accent"
               >
                 {remaining} more
               </button>
@@ -97,7 +98,7 @@ export function AllDayRow({
                 All-day tasks · {date}
               </p>
               <div className="flex max-h-80 flex-col gap-1.5 overflow-y-auto">
-                {tasks.map(chip)}
+                {tasks.map((task) => chip(task, true))}
               </div>
             </PopoverContent>
           </Popover>

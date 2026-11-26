@@ -59,12 +59,6 @@ export function ShortcutsDialog({
             <Kbd>C</Kbd>
           </span>
         </div>
-        <div className="max-[760px]:hidden!">
-          <span>Toggle the Tasks panel</span>
-          <span>
-            <Kbd>Alt</Kbd> <Kbd>T</Kbd>
-          </span>
-        </div>
         <div>
           <span>Show these shortcuts</span>
           <span>

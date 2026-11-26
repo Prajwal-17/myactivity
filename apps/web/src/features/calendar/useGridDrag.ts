@@ -10,13 +10,11 @@ import { MINUTE_HEIGHT, minutesFromGridPoint } from './time-grid';
 export type GridDropData =
   | { kind: 'time-grid'; date: string }
   | { kind: 'all-day'; date: string }
-  | { kind: 'week-column'; date: string }
-  | { kind: 'panel' };
+  | { kind: 'week-column'; date: string };
 
 export const gridDroppableId = (date: string) => `time-grid:${date}`;
 export const allDayDroppableId = (date: string) => `all-day:${date}`;
 export const weekColumnDroppableId = (date: string) => `week-column:${date}`;
-export const panelDroppableId = 'tasks-panel';
 
 /** The day column: one droppable for the whole scrollable grid body; the
  *  pointer's Y decides the slot, so (column, minutes) resolves to a single
@@ -41,14 +39,6 @@ export function useWeekColumnDroppable(date: string, disabled = false) {
   return useDroppable({
     id: weekColumnDroppableId(date),
     data: { kind: 'week-column', date } satisfies GridDropData,
-    disabled,
-  });
-}
-
-export function usePanelDroppable(disabled = false) {
-  return useDroppable({
-    id: panelDroppableId,
-    data: { kind: 'panel' } satisfies GridDropData,
     disabled,
   });
 }

@@ -1,5 +1,5 @@
 // Day-grid behavior suite (plans/05 Phase 4): create by click/span, move,
-// resize, drop from the Tasks panel, all-day drops, now-line presence and
+// resize, all-day overflow, now-line presence and
 // grid keyboard. Run against pnpm dev. All API traffic is mocked; no account
 // data is modified.
 import assert from 'node:assert/strict';
@@ -93,6 +93,14 @@ try {
       updatedAt: stamp,
     },
   ];
+  tasks.push(
+    ...Array.from({ length: 4 }, (_, index) => ({
+      ...tasks[2],
+      id: `all-day-${index}`,
+      title: `All-day task ${index + 1}`,
+      position: 4096 + index * 1024,
+    })),
+  );
   const findTask = (id: string) =>
     tasks.find((task) => task.id === id) as FixtureTask | undefined;
 
@@ -190,6 +198,18 @@ try {
   await page.locator('[data-block-id="gym"]').waitFor();
   await page.locator('[data-block-id="deep-work"]').waitFor();
   assert.equal(await page.locator('[data-all-day-chip="read"]').count(), 1);
+  assert.equal(
+    await page.locator('[data-all-day-row] [data-all-day-chip]').count(),
+    3,
+  );
+  const overflow = page.getByRole('button', {
+    name: '2 more all-day tasks on 2026-10-07',
+  });
+  await overflow.click();
+  assert.ok(
+    await page.getByRole('button', { name: /All-day task 4/ }).isVisible(),
+  );
+  await overflow.click();
   const gymTop = await page
     .locator('[data-block-id="gym"]')
     .evaluate((node) => node.getBoundingClientRect().top);
@@ -358,83 +378,7 @@ try {
     '19:30',
   );
 
-  // --- Tasks panel: someday drop onto the all-day row ----------------------
-  await page.getByRole('button', { name: 'Open Tasks panel' }).click();
-  await page.locator('[data-tasks-panel]').waitFor();
-  assert.ok(
-    await page
-      .locator('[data-tasks-panel]')
-      .getByText('Without time', { exact: true })
-      .isVisible(),
-  );
-  assert.ok(
-    await page
-      .locator('[data-tasks-panel]')
-      .getByText('Plan the sprint', { exact: true })
-      .isVisible(),
-  );
-  const panelRow = await page
-    .locator('[data-panel-task="plan-sprint"]')
-    .boundingBox();
-  const allDay = await page.locator('[data-all-day-row]').boundingBox();
-  assert(panelRow && allDay, 'The panel row and all-day row must be visible');
-  await page.mouse.move(
-    panelRow.x + panelRow.width / 2,
-    panelRow.y + panelRow.height / 2,
-  );
-  await page.mouse.down();
-  await page.mouse.move(
-    allDay.x + allDay.width / 2,
-    allDay.y + allDay.height / 2,
-    { steps: 10 },
-  );
-  await page.mouse.up();
-  const allDayWrite = writes.find(
-    (write) =>
-      write.method === 'PATCH' && write.path === '/api/tasks/plan-sprint',
-  );
-  assert(allDayWrite, 'The all-day drop must save a date-only change');
-  assert.deepEqual(
-    (allDayWrite.body as Record<string, unknown>).date,
-    '2026-10-07',
-  );
-  assert.deepEqual(
-    Object.keys(allDayWrite.body as Record<string, unknown>).sort(),
-    ['date'],
-    'An all-day drop must not touch other fields',
-  );
-
-  // --- Tasks panel: drop onto the grid schedules date + time ---------------
-  const gridTarget = await page
-    .locator('[data-slot="840"]') // 14:00
-    .evaluate((node) => node.getBoundingClientRect());
-  const panelAgain = await page
-    .locator('[data-panel-task="plan-sprint"]')
-    .boundingBox();
-  assert(panelAgain, 'The scheduled row stays in the panel as a dated stub');
-  await page.mouse.move(
-    panelAgain.x + panelAgain.width / 2,
-    panelAgain.y + panelAgain.height / 2,
-  );
-  await page.mouse.down();
-  await page.mouse.move(gridTarget.x + 40, gridTarget.y + 8, { steps: 12 });
-  await page.mouse.up();
-  const scheduleWrite = writes
-    .filter(
-      (write) =>
-        write.method === 'PATCH' && write.path === '/api/tasks/plan-sprint',
-    )
-    .at(-1);
-  assert(scheduleWrite, 'Dropping from the panel must schedule the task');
-  assert.deepEqual(
-    (scheduleWrite.body as Record<string, unknown>).time,
-    '14:00',
-  );
-  assert.deepEqual(
-    (scheduleWrite.body as Record<string, unknown>).end_time,
-    '14:30',
-    'Panel drops gain the default 30-minute end',
-  );
+  assert.equal(await page.locator('[data-tasks-panel]').count(), 0);
 
   // --- Grid keyboard -------------------------------------------------------
   await page.locator('[data-slot="900"]').focus();

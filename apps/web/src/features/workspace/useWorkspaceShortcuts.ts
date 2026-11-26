@@ -18,7 +18,6 @@ export function useWorkspaceShortcuts({
   setInlineAdd,
   setCreating,
   setShortcuts,
-  setTasksPanelOpen,
 }: {
   mode: string;
   mobile: boolean;
@@ -26,7 +25,6 @@ export function useWorkspaceShortcuts({
   setInlineAdd: (open: boolean) => void;
   setCreating: (open: boolean | NewTaskPrefill) => void;
   setShortcuts: (open: boolean) => void;
-  setTasksPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
   const { view } = useWorkspaceNavigation();
   const router = useRouter();
@@ -111,20 +109,6 @@ export function useWorkspaceShortcuts({
         return;
       }
 
-      if (
-        !event.repeat &&
-        event.code === 'KeyT' &&
-        event.altKey &&
-        !event.shiftKey &&
-        !event.metaKey &&
-        !event.ctrlKey &&
-        pathname === '/calendar'
-      ) {
-        event.preventDefault();
-        setTasksPanelOpen((open) => !open);
-        return;
-      }
-
       // Calendar view keys (plans/03 §10): D/W/M/A switch, T returns to
       // today, J/K and ←/→ step periods, C quick-creates on the grid.
       // Keyboard actions never animate.
@@ -202,7 +186,6 @@ export function useWorkspaceShortcuts({
     setInlineAdd,
     setCreating,
     setShortcuts,
-    setTasksPanelOpen,
     setSidebarCollapsed,
     setSelectedDate,
     setHideCompleted,

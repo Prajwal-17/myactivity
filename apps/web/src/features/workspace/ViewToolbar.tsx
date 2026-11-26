@@ -9,7 +9,6 @@ import {
 import {
   ChevronLeft,
   ChevronRight,
-  PanelRight,
   SquareCheck,
 } from '@/src/components/ui/icons';
 import { Kbd } from '@/src/components/ui/kbd';
@@ -28,8 +27,7 @@ import {
 } from '@/src/features/calendar/view-state';
 
 /* View toolbar (plans/02 §1): Today + period stepping on the left, the period
- * label center-left, and the D W M A view switcher, Tasks panel toggle and
- * hide-completed toggle on the right. Canvas plane, above the main content. */
+ * label center-left, and the D W M A view switcher and hide-completed toggle on the right. Canvas plane, above the main content. */
 
 const viewSwitcher: Array<{ view: CalendarView; label: string; hint: string }> =
   [
@@ -50,8 +48,6 @@ export function ViewToolbar({
   onDate,
   hideCompleted,
   setHideCompleted,
-  tasksPanelOpen,
-  toggleTasksPanel,
 }: {
   controls: ReactNode;
   boardPage?: boolean;
@@ -63,8 +59,6 @@ export function ViewToolbar({
   onDate: (date: string) => void;
   hideCompleted: boolean;
   setHideCompleted: (hidden: boolean) => void;
-  tasksPanelOpen: boolean;
-  toggleTasksPanel: () => void;
 }) {
   const weekStartDate = weekStart(date);
   const weekEndDate = shiftDay(weekStartDate, 6);
@@ -167,27 +161,6 @@ export function ViewToolbar({
         </>
       )}
       <div className="ms-auto flex items-center gap-1">
-        {!boardPage && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-8 rounded-full text-muted-foreground hover:bg-accent hover:text-foreground data-[state=closed]:text-muted-foreground"
-                aria-label={
-                  tasksPanelOpen ? 'Close Tasks panel' : 'Open Tasks panel'
-                }
-                aria-pressed={tasksPanelOpen}
-                onClick={toggleTasksPanel}
-              >
-                <PanelRight className="size-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="bottom" sideOffset={6}>
-              Tasks panel (Alt T)
-            </TooltipContent>
-          </Tooltip>
-        )}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button

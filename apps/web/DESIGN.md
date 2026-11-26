@@ -152,7 +152,7 @@ accent `#3858e9`, same project hue families in their light variants).
 - **Rail Fill** (`#292a33`): hover/active fills on the rail (selected nav).
 - **Well** (`#22232a`): quiet wells on canvas, skeletons, count badges.
 - **Raised Plane** (`#292a32`): menus, popovers, dialogs, quick-create,
-  unscheduled panel, month chips.
+  month chips.
 - **Ink** (`#f2f2f7`): titles, day numbers, event titles (Text 1).
 - **Ink Secondary** (`#b1b3c0`): times, secondary labels, counts (Text 2).
 - **Ink Tertiary** (`#858896`): disabled, out-of-month day numbers (Text 3).
@@ -245,7 +245,7 @@ page (drag) or is a modal surface.
 
 ## Shapes
 
-Radii map to element scale: dialogs/unscheduled panel **16px**, menus/popovers
+Radii map to element scale: dialogs **16px**, menus/popovers
 and nav rows **12px**, inputs **8px**, event blocks **6px**, chips and all-day
 pills **4px**, every button a **pill**. Blocks carry a 3px solid project-hue
 bar on the left inside their radius. Grid lines are 1px; only the now-line is

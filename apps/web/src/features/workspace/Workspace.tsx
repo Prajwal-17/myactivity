@@ -24,7 +24,6 @@ import { WeekColumns } from '@/src/features/calendar/WeekColumns';
 import { WeekTimeGrid } from '@/src/features/calendar/WeekTimeGrid';
 import { MonthGrid } from '@/src/features/calendar/MonthGrid';
 import { AgendaView } from '@/src/features/calendar/AgendaView';
-import { TasksPanel } from '@/src/features/calendar/TasksPanel';
 import { calendarUrl } from '@/src/features/calendar/view-state';
 import { dayKey } from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
@@ -81,7 +80,6 @@ export default function App({ writing = false }: { writing?: boolean }) {
     (open: boolean | NewTaskPrefill) => setCreatingRaw(open ? open : null),
     [],
   );
-  const [tasksPanelOpen, setTasksPanelOpen] = useState(false);
   const [inlineAddState, setInlineAddState] = useState({
     view,
     open: false,
@@ -189,7 +187,6 @@ export default function App({ writing = false }: { writing?: boolean }) {
     setInlineAdd,
     setCreating,
     setShortcuts,
-    setTasksPanelOpen,
   });
   const navigation = (
     <Sidebar
@@ -287,8 +284,6 @@ export default function App({ writing = false }: { writing?: boolean }) {
                   onDate={setSelectedDate}
                   hideCompleted={hideCompleted}
                   setHideCompleted={setHideCompleted}
-                  tasksPanelOpen={tasksPanelOpen}
-                  toggleTasksPanel={() => setTasksPanelOpen((open) => !open)}
                 />
                 <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 max-[760px]:px-3">
                   {isWeekBoard ? (
@@ -331,14 +326,6 @@ export default function App({ writing = false }: { writing?: boolean }) {
                     />
                   )}
                 </div>
-                {!isWeekBoard && (
-                  <TasksPanel
-                    open={tasksPanelOpen}
-                    onClose={() => setTasksPanelOpen(false)}
-                    view={calendarView}
-                    date={selectedDate}
-                  />
-                )}
               </>
             ) : (
               <>

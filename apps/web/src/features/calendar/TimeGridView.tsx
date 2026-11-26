@@ -38,7 +38,7 @@ import {
 /** Day view — the GCal-style time grid (plans/03 §2.1–2.4). Custom grid: a
  *  static DOM of hairlines and half-hour slots, absolutely-positioned blocks
  *  packed by `layout.ts`, a now-line on a minute interval, click + drag-span
- *  creation, and drop-to-schedule from the Tasks panel. */
+ *  creation, and drop-to-schedule. */
 
 const GUTTER_CLASS = 'w-14'; // 56px time gutter
 const SLOTS = 48; // half-hour slots per day
