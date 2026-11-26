@@ -95,10 +95,6 @@ try {
       name: 'Search tasks, projects, weeks, and commands',
     });
     const dialog = page.getByRole('dialog', { name: 'Search and commands' });
-    const trigger = page.getByRole('button', {
-      name: 'Search tasks and commands',
-      exact: true,
-    });
     const option = page.getByRole('option');
     const calendarUrl = (view: string, date?: string) => {
       const params = new URLSearchParams({ view });
@@ -107,7 +103,7 @@ try {
     };
 
     if (width > 760) {
-      await trigger.click();
+      await page.keyboard.press('Control+k');
       await search.waitFor();
       assert(await search.evaluate((node) => node === document.activeElement));
       await search.click();
@@ -134,7 +130,6 @@ try {
       );
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
-      assert(await trigger.evaluate((node) => node === document.activeElement));
 
       await page.keyboard.press('Control+k');
       await search.waitFor();
@@ -262,7 +257,6 @@ try {
         assert.equal(await dialog.count(), 0);
       }
     } else {
-      assert.equal(await trigger.count(), 0);
       await page.keyboard.press('Control+k');
       await page.keyboard.press('Meta+k');
       assert.equal(

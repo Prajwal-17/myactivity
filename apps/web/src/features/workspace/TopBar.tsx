@@ -1,18 +1,12 @@
 import { Logo } from '@/src/components/Logo';
 import { ThemeControl } from '@/src/components/ThemeControl';
 import { Button } from '@/src/components/ui/button';
-import { Kbd } from '@/src/components/ui/kbd';
-import {
-  MagnifyingGlass,
-  PanelLeftClose,
-  PanelLeftOpen,
-} from '@/src/components/ui/icons';
+import { PanelLeftClose, PanelLeftOpen } from '@/src/components/ui/icons';
 import { SyncStatus } from './SyncStatus';
-import { useWorkspaceCommands } from './WorkspaceCommands';
 
 /* Top bar (plans/02 §1): the rail plane's horizontal arm. Hamburger + wordmark
- * on the left, the ⌘K search well centered, sync status and theme on the
- * right. The account entry lives in the sidebar's account block. */
+ * on the left, sync status and theme on the right. The account entry lives
+ * in the sidebar's account block. */
 export function TopBar({
   mobile,
   sidebarCollapsed,
@@ -22,7 +16,6 @@ export function TopBar({
   sidebarCollapsed: boolean;
   toggleSidebar: () => void;
 }) {
-  const openCommands = useWorkspaceCommands();
   return (
     <header
       data-top-bar
@@ -46,19 +39,7 @@ export function TopBar({
         </Button>
       )}
       <Logo small />
-      {!mobile && (
-        <button
-          type="button"
-          className="mx-auto hidden h-9 w-[min(560px,42vw)] items-center gap-2.5 rounded-full bg-secondary px-4 text-left text-[13px] text-muted-foreground transition-colors duration-feedback hover:bg-accent min-[761px]:flex"
-          onClick={openCommands}
-          aria-label="Search tasks and commands"
-        >
-          <MagnifyingGlass className="size-4" />
-          <span className="flex-1 truncate">Search tasks…</span>
-          <Kbd className="border-0 bg-transparent">⌘K</Kbd>
-        </button>
-      )}
-      <div className="flex shrink-0 items-center gap-1 min-[761px]:ml-auto">
+      <div className="ml-auto flex shrink-0 items-center gap-1">
         <SyncStatus />
         <ThemeControl />
       </div>
