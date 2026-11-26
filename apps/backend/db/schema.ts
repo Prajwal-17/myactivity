@@ -138,11 +138,13 @@ export const tasks = sqliteTable(
     dueDate: text('due_date'),
     dueTime: text('due_time'),
     completedAt: text('completed_at'),
+    deletedAt: text('deleted_at'),
     position: real('position').notNull().default(0),
     createdAt: text('created_at').notNull(),
     updatedAt: text('updated_at').notNull(),
   },
   (table) => [
+    index('tasks_user_deleted').on(table.userId, table.deletedAt),
     index('tasks_user_parent_position_created').on(
       table.userId,
       table.parentId,
@@ -164,7 +166,16 @@ export const tasks = sqliteTable(
   ],
 );
 
-// Retain the retired feature tables so schema migrations preserve existing data.
+export const trashFiles = sqliteTable(
+  'trash_files',
+  {
+    userId: text('user_id').notNull(),
+    objectKey: text('object_key').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.objectKey] })],
+);
+
+// Retain legacy weekly notes data.
 export const weeklyNotes = sqliteTable(
   'weekly_notes',
   {
@@ -182,34 +193,6 @@ export const weeklyNotes = sqliteTable(
     check(
       'weekly_notes_week_start_valid',
       sql.raw("week_start GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'"),
-    ),
-  ],
-);
-
-export const writing = sqliteTable(
-  'writing',
-  {
-    id: text('id').primaryKey(),
-    userId: text('user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
-    content: text('content').notNull(),
-    date: text('entry_date').notNull(),
-    time: text('entry_time').notNull().default('00:00'),
-    createdAt: text('created_at').notNull(),
-    updatedAt: text('updated_at').notNull(),
-  },
-  (table) => [
-    index('writing_user_created_id').on(
-      table.userId,
-      table.date,
-      table.time,
-      table.createdAt,
-      table.id,
-    ),
-    check(
-      'writing_content_valid',
-      sql.raw('length(trim(content)) > 0 AND length(content) <= 10000'),
     ),
   ],
 );

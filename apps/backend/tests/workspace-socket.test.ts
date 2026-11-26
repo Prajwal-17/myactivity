@@ -5,6 +5,8 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, expect, test } from 'vitest';
 import { unstable_dev, type Unstable_DevWorker } from 'wrangler';
 import WebSocket from 'ws';
+import { dayKey, shiftDay } from '@myactivity/shared/domain/dates';
+import type { TaskListView } from '@myactivity/shared/domain/task-lists';
 import {
   workspaceMessageSchema,
   workspaceSocketPath,
@@ -226,6 +228,130 @@ test('authenticated workspaces broadcast edits, retain data on reconnect, and is
   ).toMatchObject({ status: 401 });
 }, 15_000);
 
+test('task list filters agree across HTTP and WebSocket and preserve the selected task trees', async () => {
+  const account = await signIn('task-lists@example.test');
+  const headers = { Origin: origin, Cookie: account.cookie };
+  const socket = connect(account.id, headers);
+  const client = asClient(socket);
+  await client.ready();
+
+  for (const [id, archived] of [
+    ['lists-active', false],
+    ['lists-archived', true],
+  ] as const) {
+    expect(
+      await client.call({
+        operation: 'projectCreate',
+        params: {},
+        body: { id, name: id, color: 'blue', archived },
+      }),
+    ).toMatchObject({ status: 201 });
+  }
+
+  const today = dayKey();
+  const yesterday = shiftDay(today, -1);
+  const tomorrow = shiftDay(today, 1);
+  const later = shiftDay(today, 14);
+  const fixtures = {
+    'lists-evening': { date: today, time: '18:00' },
+    'lists-finished': { date: today, completedAt: `${today}T08:00:00.000Z` },
+    'lists-child': { parentId: 'lists-finished' },
+    'lists-earlier': {
+      date: yesterday,
+      completedAt: `${yesterday}T08:00:00.000Z`,
+      projectId: 'lists-archived',
+    },
+    'lists-next': { date: tomorrow },
+    'lists-later': { date: later },
+    'lists-unassigned': { projectId: null },
+    'lists-archived-task': { projectId: 'lists-archived' },
+    'lists-unassigned-today': { projectId: null, date: today },
+  };
+  for (const [position, [id, fields]] of Object.entries(fixtures).entries()) {
+    expect(
+      await client.call({
+        operation: 'taskCreate',
+        params: {},
+        body: {
+          id,
+          title: id,
+          projectId: 'lists-active',
+          notes: '',
+          parentId: null,
+          date: null,
+          time: null,
+          completedAt: null,
+          position,
+          ...fields,
+        },
+      }),
+    ).toMatchObject({ status: 201 });
+  }
+
+  const cases: { view: TaskListView; date?: string; ids: string[] }[] = [
+    { view: 'inbox', ids: ['lists-unassigned'] },
+    {
+      view: 'today',
+      ids: [
+        'lists-evening',
+        'lists-finished',
+        'lists-child',
+        'lists-unassigned-today',
+      ],
+    },
+    { view: 'upcoming', ids: ['lists-next', 'lists-later'] },
+    { view: 'upcoming', date: later, ids: ['lists-later'] },
+    { view: 'anytime', ids: ['lists-unassigned'] },
+    { view: 'someday', ids: ['lists-unassigned'] },
+    {
+      view: 'all',
+      ids: [
+        'lists-evening',
+        'lists-finished',
+        'lists-child',
+        'lists-next',
+        'lists-later',
+        'lists-unassigned',
+        'lists-unassigned-today',
+      ],
+    },
+    {
+      view: 'logbook',
+      ids: ['lists-finished', 'lists-child', 'lists-earlier'],
+    },
+    { view: 'trash', ids: [] },
+  ];
+  for (const { view, date, ids } of cases) {
+    const query = new URLSearchParams({ view, ...(date ? { date } : {}) });
+    const response = await fetch(`${origin}/api/tasks?${query}`, { headers });
+    expect(response.status).toBe(200);
+    const data = (await response.json()) as { tasks: { id: string }[] };
+    expect(data.tasks.map(({ id }) => id)).toEqual(ids);
+    expect(
+      await client.call({ operation: 'taskList', params: { view, date } }),
+    ).toMatchObject({ status: 200, data });
+  }
+
+  for (const query of [
+    'view=unknown',
+    'view=upcoming&date=2026-02-30',
+    'view=logbook&date=2026-12-03',
+  ]) {
+    expect(
+      (await fetch(`${origin}/api/tasks?${query}`, { headers })).status,
+    ).toBe(400);
+  }
+  const other = await signIn('empty-task-lists@example.test');
+  const isolated = await fetch(`${origin}/api/tasks?view=logbook`, {
+    headers: { Origin: origin, Cookie: other.cookie },
+  });
+  expect(await isolated.json()).toMatchObject({
+    tasks: [],
+    hasAttachments: {},
+  });
+  socket.close();
+}, 20_000);
+
 test('the upgrade rejects anonymous, wrong-account, and cross-origin clients', async () => {
   const account = await signIn('origin@example.test');
   const cases = [
@@ -271,3 +397,242 @@ test('retired workspace routes and commands are unavailable', async () => {
     await expect(closed).resolves.toBe(1008);
   }
 });
+
+test('Trash retains task trees and files, restores by destination, and purges only the owner’s trash', async () => {
+  const account = await signIn('task-trash@example.test');
+  const other = await signIn('other-trash@example.test');
+  const headers = { Origin: origin, Cookie: account.cookie };
+  const socket = connect(account.id, headers);
+  const client = asClient(socket);
+  await client.ready();
+
+  const put = (id: string, parentId: string | null) =>
+    client.call({
+      operation: 'taskCreate',
+      params: {},
+      body: {
+        id,
+        parentId,
+        title: id,
+        notes: 'Saved notes',
+        date: dayKey(),
+        time: '18:00',
+        completedAt: null,
+        projectId: null,
+        position: 10,
+      },
+    });
+  for (const [id, parent] of [
+    ['trash-root', null],
+    ['trash-child', 'trash-root'],
+    ['trash-separate', 'trash-root'],
+    ['trash-keep', null],
+  ] as const) {
+    expect(await put(id, parent)).toMatchObject({ status: 201 });
+  }
+  const uploaded = await fetch(
+    origin + '/api/tasks/trash-child/attachments?filename=notes.txt',
+    {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'text/plain' },
+      body: 'saved file',
+    },
+  );
+  expect(uploaded.status).toBe(201);
+  const { attachment } = (await uploaded.json()) as {
+    attachment: { id: string };
+  };
+  const trash = () =>
+    client.call({ operation: 'taskList', params: { view: 'trash' } });
+  const remove = (id: string) =>
+    client.call({ operation: 'taskDelete', params: { id } });
+  expect(await remove('trash-separate')).toMatchObject({ status: 200 });
+  expect(await remove('trash-root')).toMatchObject({ status: 200 });
+  expect(
+    await client.call({ operation: 'taskList', params: {} }),
+  ).toMatchObject({
+    status: 200,
+    data: { tasks: [{ id: 'trash-keep' }] },
+  });
+  const contents = await trash();
+  expect(contents).toMatchObject({
+    status: 200,
+    data: {
+      hasAttachments: { 'trash-child': true },
+      tasks: expect.arrayContaining([
+        expect.objectContaining({
+          id: 'trash-root',
+          notes: 'Saved notes',
+          date: dayKey(),
+          time: '18:00',
+        }),
+        expect.objectContaining({
+          id: 'trash-child',
+          parentId: 'trash-root',
+          deletedAt: null,
+        }),
+        expect.objectContaining({ id: 'trash-separate', parentId: null }),
+      ]),
+    },
+  });
+  const { tasks } = contents.data as {
+    tasks: { id: string; deletedAt: string }[];
+  };
+  const target = {
+    destination: 'inbox',
+    deletedAt: tasks.find(({ id }) => id === 'trash-root')!.deletedAt,
+  };
+  const otherHeaders = { Origin: origin, Cookie: other.cookie };
+  const foreign = await fetch(origin + '/api/tasks/trash-root/restore', {
+    method: 'POST',
+    headers: { ...otherHeaders, 'Content-Type': 'application/json' },
+    body: JSON.stringify(target),
+  });
+  expect(foreign.status).toBe(404);
+  expect(
+    await client.call({
+      operation: 'taskRestore',
+      params: { id: 'trash-root' },
+      body: target,
+    }),
+  ).toMatchObject({ status: 200 });
+  expect(
+    await client.call({ operation: 'taskList', params: { view: 'inbox' } }),
+  ).toMatchObject({
+    status: 200,
+    data: {
+      tasks: [
+        expect.objectContaining({
+          id: 'trash-root',
+          date: null,
+          time: null,
+          notes: 'Saved notes',
+        }),
+        expect.objectContaining({ id: 'trash-child', parentId: 'trash-root' }),
+      ],
+    },
+  });
+  const file = () =>
+    fetch(origin + '/api/attachments/' + attachment.id + '/download', {
+      headers,
+    });
+  expect(await (await file()).text()).toBe('saved file');
+  expect(await trash()).toMatchObject({
+    data: { tasks: [{ id: 'trash-separate' }] },
+  });
+  expect(
+    await client.call({
+      operation: 'taskRestore',
+      params: { id: 'trash-separate' },
+      body: { destination: 'original' },
+    }),
+  ).toMatchObject({ status: 200 });
+  expect(
+    await client.call({
+      operation: 'taskGet',
+      params: { id: 'trash-separate' },
+    }),
+  ).toMatchObject({
+    data: { task: { parentId: 'trash-root', time: '18:00' } },
+  });
+  expect(
+    await client.call({
+      operation: 'projectCreate',
+      params: {},
+      body: { id: 'trash-project', name: 'Recovered tasks', color: 'blue' },
+    }),
+  ).toMatchObject({ status: 201 });
+  expect(await remove('trash-root')).toMatchObject({ status: 200 });
+  const deleted = (await trash()).data as {
+    tasks: { id: string; deletedAt: string }[];
+  };
+  expect(
+    await client.call({
+      operation: 'taskRestore',
+      params: { id: 'trash-root' },
+      body: {
+        destination: 'project',
+        projectId: 'trash-project',
+        deletedAt: deleted.tasks.find(({ id }) => id === 'trash-root')!
+          .deletedAt,
+      },
+    }),
+  ).toMatchObject({ status: 200 });
+  expect(
+    await client.call({
+      operation: 'taskList',
+      params: { projectId: 'trash-project' },
+    }),
+  ).toMatchObject({
+    data: {
+      tasks: expect.arrayContaining([
+        expect.objectContaining({
+          id: 'trash-root',
+          projectId: 'trash-project',
+        }),
+        expect.objectContaining({
+          id: 'trash-child',
+          parentId: 'trash-root',
+          projectId: 'trash-project',
+        }),
+      ]),
+    },
+  });
+  expect(
+    await client.call({
+      operation: 'taskUpdate',
+      params: { id: 'trash-root' },
+      body: { date: dayKey(), time: '18:00' },
+    }),
+  ).toMatchObject({ status: 200 });
+  expect(await remove('trash-root')).toMatchObject({ status: 200 });
+  const somedayTrash = (await trash()).data as {
+    tasks: { id: string; deletedAt: string }[];
+  };
+  expect(
+    await client.call({
+      operation: 'taskRestore',
+      params: { id: 'trash-root' },
+      body: {
+        destination: 'someday',
+        deletedAt: somedayTrash.tasks.find(({ id }) => id === 'trash-root')!
+          .deletedAt,
+      },
+    }),
+  ).toMatchObject({ status: 200 });
+  expect(
+    await client.call({
+      operation: 'taskGet',
+      params: { id: 'trash-root' },
+    }),
+  ).toMatchObject({
+    data: { task: { projectId: null, date: null, time: null } },
+  });
+  expect(await remove('trash-root')).toMatchObject({ status: 200 });
+  expect(
+    (
+      await fetch(origin + '/api/tasks/trash/items', {
+        method: 'DELETE',
+        headers: otherHeaders,
+      })
+    ).status,
+  ).toBe(200);
+  expect(await trash()).toMatchObject({
+    data: {
+      tasks: expect.arrayContaining([
+        expect.objectContaining({ id: 'trash-root' }),
+      ]),
+    },
+  });
+  expect(
+    await client.call({ operation: 'taskTrashEmpty', params: {} }),
+  ).toMatchObject({ status: 200 });
+  expect(await trash()).toMatchObject({
+    data: { tasks: [], hasAttachments: {} },
+  });
+  expect((await file()).status).toBe(404);
+  expect(
+    await client.call({ operation: 'taskGet', params: { id: 'trash-keep' } }),
+  ).toMatchObject({ status: 200 });
+  socket.close();
+}, 20_000);

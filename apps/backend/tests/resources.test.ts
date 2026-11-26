@@ -27,6 +27,7 @@ const migrationPaths = [
   resolve(root, 'drizzle/0002_minor_mastermind.sql'),
   resolve(root, 'drizzle/0003_fearless_silvermane.sql'),
   resolve(root, 'drizzle/0004_huge_goblin_queen.sql'),
+  resolve(root, 'drizzle/0005_amusing_galactus.sql'),
 ];
 
 class TestStatement {
@@ -162,10 +163,10 @@ describe('resources', () => {
         'rate_limit',
         'session',
         'tasks',
+        'trash_files',
         'user',
         'verification',
         'weekly_notes',
-        'writing',
       ]);
 
       const taskColumns = (
@@ -176,6 +177,7 @@ describe('resources', () => {
       expect(taskColumns).toEqual([
         'completed_at',
         'created_at',
+        'deleted_at',
         'due_date',
         'due_time',
         'id',
@@ -376,7 +378,9 @@ describe('resources', () => {
       expect(
         (await resources.findTask(db, 'alice', 'alice-task'))!.projectId,
       ).toBe(null);
-      expect(await resources.deleteTask(db, 'alice', 'alice-task')).toBe(true);
+      expect(await resources.trashTask(db, 'alice', 'alice-task')).toEqual({
+        id: 'alice-task',
+      });
       expect(await resources.findTask(db, 'alice', 'alice-task')).toBe(null);
     } finally {
       database.close();
@@ -508,7 +512,9 @@ describe('resources', () => {
           position: 0,
         }),
       ).rejects.toMatchObject({ status: 400 });
-      expect(await resources.deleteTask(db, 'alice', 'root-b')).toBe(true);
+      expect(await resources.trashTask(db, 'alice', 'root-b')).toEqual({
+        id: 'root-b',
+      });
       expect(await resources.findTask(db, 'alice', 'child')).toBe(null);
 
       await resources.createTask(
@@ -537,6 +543,47 @@ describe('resources', () => {
       expect(
         (await resources.findTask(db, 'alice', 'grandchild-c'))!.parentId,
       ).toBe('root-a');
+    } finally {
+      database.close();
+    }
+  });
+
+  it('retains purged attachment keys until storage cleanup succeeds', async () => {
+    const { database, db } = await createDatabase();
+    try {
+      addUser(database, 'alice', 'alice@example.com');
+      await resources.createTask(db, 'alice', taskData('parent'));
+      await resources.createTask(
+        db,
+        'alice',
+        taskData('child', { parentId: 'parent' }),
+      );
+      await resources.createAttachment(db, 'alice', 'child', {
+        id: 'file',
+        objectKey: 'attachments/file',
+        fileName: 'notes.txt',
+        size: 10,
+        contentType: 'text/plain',
+        createdAt: resources.nowIso(),
+      });
+      await resources.trashTask(db, 'alice', 'parent');
+      await resources.emptyTaskTrash(db, 'alice');
+      expect(await resources.findAttachment(db, 'alice', 'file')).toBeNull();
+      const keys = ['attachments/file'];
+      let attempts = 0;
+      const bucket = {
+        delete: async (objects: string[]) => {
+          attempts++;
+          expect(objects).toEqual(keys);
+          if (attempts === 1) throw new Error('Storage unavailable');
+        },
+      } as unknown as Parameters<typeof resources.cleanTrashFiles>[1];
+      await expect(
+        resources.cleanTrashFiles(db, bucket, 'alice'),
+      ).rejects.toThrow('Storage unavailable');
+      await resources.cleanTrashFiles(db, bucket, 'alice');
+      await resources.cleanTrashFiles(db, bucket, 'alice');
+      expect(attempts).toBe(2);
     } finally {
       database.close();
     }

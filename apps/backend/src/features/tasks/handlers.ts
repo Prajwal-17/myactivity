@@ -1,32 +1,76 @@
 import {
-  attachmentKeysForTaskTree,
-  deleteTask,
+  createTask,
+  emptyTaskTrash,
   findTask,
+  listProjects,
+  listTasks,
+  listTrashedTasks,
+  restoreTask,
+  trashTask,
   updateTask,
 } from '@/src/data/resources';
 import { ApiError } from '@/src/http';
 import { attachments } from '@/db/schema';
-import { createTask, listTasks } from '@/src/data/resources';
 import { eq } from 'drizzle-orm';
+import { z } from 'zod';
 import { getDb } from '@/db';
 import { taskPatchSchema, taskWriteSchema } from '@myactivity/shared/domain';
+import { dayKey } from '@myactivity/shared/domain/dates';
+import {
+  matchesTaskList,
+  orderTaskList,
+  upcomingRange,
+} from '@myactivity/shared/domain/task-lists';
+import { nestTasks } from '@myactivity/shared/domain/task-resources';
 import type { FeatureHandler } from '@/src/feature-handler';
 
 export const taskList: FeatureHandler = async ({ env, user, params }) => {
   const db = getDb(env.DB);
-  const projectId = params.projectId ?? null;
-  const [rows, attachmentRows] = await Promise.all([
-    listTasks(db, user.id, projectId),
+  const { projectId, view, date } = params;
+  if (date && view !== 'upcoming')
+    throw new ApiError(400, 'The date filter requires the Upcoming list.');
+  const [rows, attachmentRows, projects] = await Promise.all([
+    view === 'trash'
+      ? listTrashedTasks(db, user.id, projectId)
+      : listTasks(db, user.id, projectId ?? null),
     db
       .select({ taskId: attachments.taskId })
       .from(attachments)
       .where(eq(attachments.userId, user.id))
       .groupBy(attachments.taskId),
+    view && view !== 'logbook' && view !== 'trash'
+      ? listProjects(db, user.id)
+      : [],
   ]);
+  let selectedRows = rows;
+  if (view && view !== 'trash') {
+    const today = dayKey();
+    const { start, end } = upcomingRange(today, date);
+    const archived = new Set(
+      projects
+        .filter((project) => project.archived)
+        .map((project) => project.id),
+    );
+    const filtered = nestTasks(rows).filter(
+      (task) =>
+        (!task.projectId || !archived.has(task.projectId)) &&
+        matchesTaskList(task, view, today, start, end),
+    );
+    orderTaskList(filtered, view);
+    const byId = new Map(rows.map((row) => [row.id, row]));
+    const ids = filtered.flatMap((task) => [
+      task.id,
+      ...task.subtasks.map((subtask) => subtask.id),
+    ]);
+    selectedRows = ids.map((id) => byId.get(id)!);
+  }
+  const included = view ? new Set(selectedRows.map((row) => row.id)) : null;
   return Response.json({
-    tasks: rows,
+    tasks: selectedRows,
     hasAttachments: Object.fromEntries(
-      attachmentRows.map((item) => [item.taskId, true]),
+      attachmentRows
+        .filter(({ taskId }) => !included || included.has(taskId))
+        .map(({ taskId }) => [taskId, true]),
     ),
   });
 };
@@ -92,11 +136,43 @@ export const taskDelete: FeatureHandler = async ({
   params: { id },
 }) => {
   const db = getDb(env.DB);
-  const current = await findTask(db, user.id, id);
-  if (!current) throw new ApiError(404, 'Task not found.');
-  const objectKeys = await attachmentKeysForTaskTree(db, user.id, id);
-  if (objectKeys.length) await env.FILES.delete(objectKeys);
-  if (!(await deleteTask(db, user.id, id)))
+  if (!(await trashTask(db, user.id, id)))
     throw new ApiError(404, 'Task not found.');
+  return Response.json({ ok: true });
+};
+
+const restoreSchema = z.union([
+  z.strictObject({ destination: z.literal('original') }),
+  z.strictObject({
+    destination: z.enum(['inbox', 'today', 'upcoming', 'anytime', 'someday']),
+    deletedAt: z.iso.datetime(),
+  }),
+  z.strictObject({
+    destination: z.literal('project'),
+    projectId: taskWriteSchema.shape.projectId.unwrap(),
+    deletedAt: z.iso.datetime(),
+  }),
+]);
+
+export const taskRestore: FeatureHandler = async ({
+  env,
+  user,
+  params: { id },
+  body,
+}) => {
+  const parsed = restoreSchema.safeParse(body);
+  if (!parsed.success)
+    throw new ApiError(400, 'Choose a destination to restore this task.');
+  await restoreTask(
+    getDb(env.DB),
+    user.id,
+    id,
+    parsed.data.destination === 'original' ? 'original' : parsed.data,
+  );
+  return Response.json({ ok: true });
+};
+
+export const taskTrashEmpty: FeatureHandler = async ({ env, user }) => {
+  await emptyTaskTrash(getDb(env.DB), user.id);
   return Response.json({ ok: true });
 };

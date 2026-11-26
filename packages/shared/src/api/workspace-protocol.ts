@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { taskListViews } from '@myactivity/shared/domain/task-lists';
 
 export const workspaceSocketPath = '/workspace/socket';
 export const maxWorkspaceMessageBytes = 1024 * 1024;
@@ -14,6 +15,8 @@ export const workspaceOperations = {
   taskGet: { method: 'GET', path: '/tasks/:id' },
   taskUpdate: { method: 'PATCH', path: '/tasks/:id' },
   taskDelete: { method: 'DELETE', path: '/tasks/:id' },
+  taskRestore: { method: 'POST', path: '/tasks/:id/restore' },
+  taskTrashEmpty: { method: 'DELETE', path: '/tasks/trash/items' },
   projectList: { method: 'GET', path: '/projects' },
   projectCreate: { method: 'POST', path: '/projects' },
   projectGet: { method: 'GET', path: '/projects/:id' },
@@ -32,9 +35,14 @@ export const needsBody = (method: Route['method']) =>
   method === 'POST' || method === 'PATCH';
 
 const resourceId = z.string().min(1).max(100);
-const paramsSchema = z.strictObject({
-  id: resourceId.optional(),
+export const taskListQuerySchema = z.object({
   projectId: resourceId.optional(),
+  view: z.enum(taskListViews).optional(),
+  date: z.iso.date().optional(),
+});
+const paramsSchema = z.strictObject({
+  ...taskListQuerySchema.shape,
+  id: resourceId.optional(),
 });
 const requestId = z.string().min(1).max(64);
 
@@ -54,12 +62,18 @@ export const workspaceCallSchema = z
         path: ['params', 'id'],
         message: 'Invalid resource ID.',
       });
-    if (call.params.projectId !== undefined && call.operation !== 'taskList')
-      context.addIssue({
-        code: 'custom',
-        path: ['params', 'projectId'],
-        message: 'Unexpected project ID.',
-      });
+    if (call.operation !== 'taskList') {
+      for (const key of Object.keys(
+        taskListQuerySchema.shape,
+      ) as (keyof typeof taskListQuerySchema.shape)[]) {
+        if (call.params[key] !== undefined)
+          context.addIssue({
+            code: 'custom',
+            path: ['params', key],
+            message: 'Unexpected task list filter.',
+          });
+      }
+    }
     if (needsBody(route.method) !== (call.body !== undefined))
       context.addIssue({
         code: 'custom',
@@ -109,12 +123,16 @@ export function workspaceCommand(
     if (route.method !== method) continue;
     const match = route.match.exec(url.pathname);
     if (!match) continue;
-    const projectId = url.searchParams.get('projectId');
+    const filter =
+      route.operation === 'taskList'
+        ? taskListQuerySchema.safeParse(Object.fromEntries(url.searchParams))
+        : undefined;
+    if (filter && !filter.success) return undefined;
     return {
       operation: route.operation,
       params: {
         ...(match[1] ? { id: decodeURIComponent(match[1]) } : {}),
-        ...(route.operation === 'taskList' && projectId ? { projectId } : {}),
+        ...filter?.data,
       },
     };
   }

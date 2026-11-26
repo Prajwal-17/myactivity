@@ -112,7 +112,8 @@ export const attachmentDelete: FeatureHandler = async ({
 }) => {
   const db = getDb(env.DB);
   const attachment = await findAttachment(db, user.id, id);
-  if (!attachment) throw new ApiError(404, 'Attachment not found.');
+  if (!attachment || !(await findTask(db, user.id, attachment.taskId)))
+    throw new ApiError(404, 'Attachment not found.');
   await env.FILES.delete(attachment.objectKey);
   if (!(await deleteAttachment(db, user.id, id)))
     throw new ApiError(404, 'Attachment not found.');

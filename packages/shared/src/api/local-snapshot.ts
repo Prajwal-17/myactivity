@@ -25,7 +25,7 @@ const edit = <T extends z.ZodRawShape>(schema: z.ZodObject<T>) =>
     patch: schema.partial().optional(),
   });
 const change = z.object({
-  tasks: z.array(edit(row)),
+  tasks: z.array(edit(row).extend({ restore: z.boolean().optional() })),
   projects: z.array(edit(project)),
 });
 const write = z.object({

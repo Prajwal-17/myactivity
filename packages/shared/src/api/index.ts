@@ -41,18 +41,26 @@ export function createApiClient(config: {
       headers.set('Content-Type', 'application/json');
     const signal = options.signal ?? AbortSignal.timeout(30000);
     const command = config.channel && workspaceCommand(path, options.method);
-    let status: number;
+    let status = 0;
     let data: unknown;
+    let useHttp = !config.channel || !command;
     if (config.channel && command) {
       const body =
         typeof options.body === 'string'
           ? (JSON.parse(options.body) as Record<string, unknown>)
           : undefined;
-      ({ status, data } = await config.channel.call(
-        { ...command, body },
-        signal,
-      ));
-    } else {
+      try {
+        ({ status, data } = await config.channel.call(
+          { ...command, body },
+          signal,
+        ));
+      } catch (error) {
+        if (command.operation !== 'attachmentList' || signal.aborted)
+          throw error;
+        useHttp = true;
+      }
+    }
+    if (useHttp) {
       const response = await send(base + path, {
         ...options,
         headers,

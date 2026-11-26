@@ -14,6 +14,7 @@ import {
 } from '@myactivity/shared/api/workspace-protocol';
 import { isAllowedUser } from '../auth/owner';
 import { workspaceHandlers } from './commands';
+import { cleanTrashFiles } from '@/src/data/resources';
 
 function send(socket: WebSocket, message: WorkspaceMessage) {
   try {
@@ -99,6 +100,15 @@ export class WorkspaceObject extends DurableObject<Cloudflare.Env> {
     this.#broadcast();
   }
 
+  async alarm() {
+    const account = this.ctx.id.name;
+    if (!account) return;
+    await this.#serialize(async () => {
+      if (await cleanTrashFiles(getDb(this.env.DB), this.env.FILES, account))
+        await this.ctx.storage.setAlarm(Date.now() + 1000);
+    });
+  }
+
   #broadcast(except?: WebSocket) {
     for (const socket of this.ctx.getWebSockets())
       if (socket !== except) send(socket, { type: 'changed' });
@@ -112,6 +122,8 @@ export class WorkspaceObject extends DurableObject<Cloudflare.Env> {
     const run = async (): Promise<WorkspaceResult> => {
       try {
         const account = await this.#activeAccount(credential);
+        if (command.operation === 'taskTrashEmpty')
+          await this.ctx.storage.setAlarm(Date.now() + 1000);
         const response = await workspaceHandlers[command.operation]({
           env: this.env,
           user: account,
@@ -129,6 +141,10 @@ export class WorkspaceObject extends DurableObject<Cloudflare.Env> {
         return apiFailure(error, { operation: command.operation });
       }
     };
+    return this.#serialize(run);
+  }
+
+  #serialize<T>(run: () => Promise<T>) {
     // D1 remains authoritative. Serialize commands so related writes in a
     // workspace cannot overlap across tabs, devices, or older HTTP clients.
     const result = this.#tail.then(run);

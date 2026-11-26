@@ -32,6 +32,30 @@ function harness() {
   return { channel, sockets, open };
 }
 
+test('attachment reads fall back to authenticated HTTP during a connection interruption', async () => {
+  const { channel } = harness();
+  const fetch = vi
+    .fn<typeof globalThis.fetch>()
+    .mockResolvedValue(Response.json({ attachments: [{ id: 'file' }] }));
+  const api = createApiClient({
+    baseURL: 'https://app.test/api',
+    channel,
+    fetch,
+    headers: () => ({ 'X-MyActivity-Account': 'owner' }),
+  });
+  expect(await api.attachments('task')).toEqual({
+    attachments: [{ id: 'file' }],
+  });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(
+    new Headers(fetch.mock.calls[0][1]?.headers).get('X-MyActivity-Account'),
+  ).toBe('owner');
+  const controller = new AbortController();
+  controller.abort();
+  await expect(api.attachments('task', controller.signal)).rejects.toThrow();
+  expect(fetch).toHaveBeenCalledOnce();
+});
+
 test('workspace requests use a correlated WebSocket call and HTTP remains available for sessions', async () => {
   const { channel, sockets, open } = harness();
   const fetch = vi
