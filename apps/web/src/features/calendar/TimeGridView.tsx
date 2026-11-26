@@ -367,6 +367,7 @@ export function TimeGridView({
               <span className="text-[11px] font-medium uppercase tracking-[0.6px] text-muted-foreground">
                 {dateObject(date).toLocaleDateString('en-US', {
                   weekday: 'short',
+                  timeZone: 'Asia/Kolkata',
                 })}
               </span>
               {isToday ? (
@@ -384,6 +385,7 @@ export function TimeGridView({
               <span className="text-[12px] text-muted-foreground">
                 {dateObject(date).toLocaleDateString('en-US', {
                   month: 'short',
+                  timeZone: 'Asia/Kolkata',
                 })}
               </span>
             </div>

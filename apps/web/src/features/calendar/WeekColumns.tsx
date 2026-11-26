@@ -28,7 +28,7 @@ import {
 } from '@/src/components/ui/icons';
 import { projectFill } from '@/src/lib/project-colors';
 import { cn } from '@/src/lib/utils';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
 /** Week view — Any.do-style "Next 7 days" card columns (plans/03 §2.5): seven
@@ -56,6 +56,14 @@ export function WeekColumns({
       !hiddenProjects.includes(task.projectId ?? '') &&
       (!hideCompleted || !task.done),
   );
+  const columnRefs = useRef(new Map<string, HTMLElement>());
+  // Mobile shows one day-card at a time; the selected date leads.
+  useEffect(() => {
+    if (!mobile) return;
+    columnRefs.current
+      .get(date)
+      ?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [mobile, date]);
 
   return (
     <div
@@ -87,6 +95,10 @@ export function WeekColumns({
                 return true;
               }}
               mobile={mobile}
+              registerRef={(node) => {
+                if (node) columnRefs.current.set(day, node);
+                else columnRefs.current.delete(day);
+              }}
             />
           );
         })}
@@ -101,12 +113,14 @@ function WeekColumn({
   onEdit,
   onAdd,
   mobile,
+  registerRef,
 }: {
   date: string;
   tasks: Task[];
   onEdit: (task: Task) => void;
   onAdd: (title: string) => Promise<boolean>;
   mobile: boolean;
+  registerRef?: (node: HTMLElement | null) => void;
 }) {
   const { setNodeRef, isOver } = useWeekColumnDroppable(date);
   const isToday = date === todayKey();
@@ -153,29 +167,21 @@ function WeekColumn({
     </>
   );
 
-  if (mobile)
-    return (
-      <div
-        ref={setNodeRef}
-        data-week-column={date}
-        className={cn(
-          'flex min-h-0 w-full flex-1 snap-center flex-col rounded-2xl bg-card [border:1px_solid_var(--border)]',
-          isOver && 'ring-2 ring-primary/40',
-        )}
-      >
-        {body}
-      </div>
-    );
+  const shell = cn(
+    'flex min-h-0 flex-col rounded-2xl bg-card [border:1px_solid_var(--border)]',
+    mobile ? 'w-full flex-1 snap-center' : 'min-w-[240px] flex-1',
+    isToday && !mobile && 'ring-1 ring-primary/30',
+    isOver && 'ring-2 ring-primary/40',
+  );
 
   return (
     <div
-      ref={setNodeRef}
+      ref={(node) => {
+        setNodeRef(node);
+        registerRef?.(node);
+      }}
       data-week-column={date}
-      className={cn(
-        'flex min-h-0 min-w-[240px] flex-1 flex-col rounded-2xl bg-card [border:1px_solid_var(--border)]',
-        isToday && 'ring-1 ring-primary/30',
-        isOver && 'ring-2 ring-primary/40',
-      )}
+      className={shell}
     >
       {body}
     </div>
