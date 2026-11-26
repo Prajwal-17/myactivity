@@ -23,11 +23,11 @@ import { useCalendarUI } from './calendar-ui';
 import { calendarUrl } from './view-state';
 
 /** Month view (plans/03 §3): six Monday-first week rows of day cells, each
- *  holding up to four completable chips, an "+N more" overflow popover, day
+ *  holding up to three completable chips, a "+N more" overflow popover, day
  *  navigation to the Day view and chip drag that reschedules by date. Mobile
  *  compacts to project-hued dots per plans/02 §4. */
 
-const MAX_CHIPS = 4;
+const MAX_CHIPS = 3;
 
 export function MonthGrid({
   date,
@@ -109,7 +109,7 @@ export function MonthGrid({
       }}
     >
       <div
-        className="grid grid-cols-7 border-b border-border"
+        className="sticky top-0 z-10 grid shrink-0 grid-cols-7 border-b border-border bg-background"
         /* Month cells are div-grid columns, not a data table; the linter's
            tr/th mapping would break the layout. */
         /* eslint-disable-next-line jsx-a11y/prefer-tag-over-role */
@@ -134,11 +134,11 @@ export function MonthGrid({
           );
         })}
       </div>
-      <div className="flex min-h-0 flex-1 flex-col">
+      <div className="flex flex-1 flex-col">
         {weeks.map((week) => (
           <div
             key={week[0]}
-            className="grid min-h-[76px] flex-1 grid-cols-7 border-b border-border max-[760px]:min-h-[44px]"
+            className="grid min-h-[152px] flex-1 grid-cols-7 border-b border-border max-[760px]:min-h-[52px]"
           >
             {week.map((day) => (
               <MonthDay
@@ -222,7 +222,7 @@ function MonthDay({
       // are the keyboard surface; this only mirrors the cell's pointer click.
       tabIndex={-1}
       className={cn(
-        'relative flex min-w-0 flex-col gap-0.5 border-l border-border px-1 pt-0.5 focus-visible:outline-2 focus-visible:outline-ring',
+        'relative flex min-w-0 flex-col gap-1 border-l border-border px-1.5 py-1 focus-visible:outline-2 focus-visible:outline-ring',
         !inMonth && 'bg-background/60',
         isOver && 'ring-1 ring-inset ring-primary/40',
       )}

@@ -112,7 +112,7 @@ export function MonthChip({
         )}
         <span
           className={cn(
-            'min-w-0 flex-1 truncate text-[12px] leading-[18px]',
+            'min-w-0 flex-1 truncate text-[13px] leading-5',
             task.done && 'line-through',
           )}
         >

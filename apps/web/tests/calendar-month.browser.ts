@@ -149,17 +149,26 @@ try {
     1,
   );
 
-  // --- Chips: four per cell plus the overflow ------------------------------
+  // --- Chips: three per cell plus the overflow -----------------------------
   await page.locator('[data-month-chip="day-task-0"]').waitFor();
   assert.equal(
     await page.locator(`[data-month-day="${today}"] [data-month-chip]`).count(),
-    4,
-    'Only four chips render in a day cell',
+    3,
+    'Only three chips render in a day cell',
   );
   assert.equal(
     await page.locator('[data-month-grid] [data-month-overflow]').textContent(),
-    '+1 more',
+    '+2 more',
   );
+  const containment = await page
+    .locator(`[data-month-day="${today}"]`)
+    .evaluate((cell) => {
+      const bounds = cell.getBoundingClientRect();
+      return Array.from(
+        cell.querySelectorAll('[data-month-chip], [data-month-overflow]'),
+      ).every((item) => item.getBoundingClientRect().bottom <= bounds.bottom);
+    });
+  assert.ok(containment, 'Day contents must stay inside their week row');
   // A timed chip carries its time prefix; all-day chips do not.
   assert.ok(
     await page
@@ -218,11 +227,11 @@ try {
   await page
     .getByPlaceholder('What needs to be done?')
     .waitFor({ state: 'hidden' });
-  await page.locator('[data-month-chip="day-task-3"]').click();
+  await page.locator('[data-month-chip="day-task-1"]').click();
   await page.keyboard.press('Delete');
   await page.getByRole('button', { name: 'Undo' }).waitFor();
   const deleteWrite = writes.find((write) => write.method === 'DELETE');
-  assert.equal(deleteWrite?.path, '/api/tasks/day-task-3');
+  assert.equal(deleteWrite?.path, '/api/tasks/day-task-1');
 
   // --- Chip drag reschedules by date ---------------------------------------
   const dragChip = await page
