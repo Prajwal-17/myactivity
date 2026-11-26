@@ -198,9 +198,6 @@ export default function App({ writing = false }: { writing?: boolean }) {
         setInlineAdd(false);
         setCreating(true);
       }}
-      onShortcuts={() => {
-        setShortcuts(true);
-      }}
       onProject={(project) => {
         openProject(project);
       }}
@@ -262,6 +259,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
                     mobile={mobile}
                     sidebarCollapsed={sidebarCollapsed}
                     toggleSidebar={toggleSidebar}
+                    onShortcuts={() => setShortcuts(true)}
                   />
                 }
               />
@@ -274,6 +272,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
                       mobile={mobile}
                       sidebarCollapsed={sidebarCollapsed}
                       toggleSidebar={toggleSidebar}
+                      onShortcuts={() => setShortcuts(true)}
                     />
                   }
                   mobile={mobile}
@@ -349,6 +348,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
                       mobile={mobile}
                       sidebarCollapsed={sidebarCollapsed}
                       toggleSidebar={toggleSidebar}
+                      onShortcuts={() => setShortcuts(true)}
                     />
                   }
                   copyTasks={filtered}

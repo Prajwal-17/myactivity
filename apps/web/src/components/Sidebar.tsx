@@ -3,7 +3,6 @@ import {
   CalendarBlank,
   CalendarDays,
   Inbox,
-  Keyboard,
   ListChecks,
   LogOut,
   Moon,
@@ -70,12 +69,10 @@ function ThemeMenuItem() {
 
 export function Sidebar({
   onAdd,
-  onShortcuts,
   onProject,
   onCollapse,
 }: {
   onAdd: () => void;
-  onShortcuts: () => void;
   onProject: (project?: Project) => void;
   onCollapse: () => void;
 }) {
@@ -331,16 +328,7 @@ export function Sidebar({
             Alt N
           </Kbd>
         </Button>
-        <div className="mt-1 flex items-center gap-1">
-          <Button
-            variant="ghost"
-            className="h-8 min-w-0 flex-1 justify-start gap-2.5 px-2.5 text-[12px] font-normal text-muted-foreground hover:text-foreground [&_[data-slot=kbd]]:ml-auto [&_[data-slot=kbd]]:border-0 [&_[data-slot=kbd]]:bg-transparent"
-            onClick={onShortcuts}
-          >
-            <Keyboard size={15} />
-            <span>Shortcuts</span>
-            <Kbd>Alt /</Kbd>
-          </Button>
+        <div className="mt-1 flex items-center justify-end">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -358,12 +346,6 @@ export function Sidebar({
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <ThemeMenuItem />
-              <DropdownMenuItem
-                onSelect={onShortcuts}
-                className="gap-2.5 text-[13px]"
-              >
-                <Keyboard size={16} /> Keyboard shortcuts
-              </DropdownMenuItem>
               <DropdownMenuItem
                 disabled={pendingCount > 0}
                 onSelect={() => void logout()}
