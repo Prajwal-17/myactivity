@@ -285,6 +285,7 @@ describe('local browser', { concurrent: false }, () => {
     'local-features',
     'writing',
     'workspace-performance',
+    'realtime',
   ]) {
     test(
       suite,
