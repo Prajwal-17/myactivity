@@ -25,7 +25,7 @@ import {
   Paperclip,
   Plus,
 } from '@/src/components/ui/icons';
-import { projectFill } from '@/src/lib/project-colors';
+import { projectFill, projectText } from '@/src/lib/project-colors';
 import { cn } from '@/src/lib/utils';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -343,7 +343,6 @@ function WeekCard({
       className={cn(
         'group relative flex items-start gap-1 rounded-xl px-2 py-2 text-left hover:bg-accent/60',
         isDragging && 'opacity-30',
-        task.done && 'opacity-40',
       )}
     >
       <button
@@ -368,7 +367,12 @@ function WeekCard({
         onClick={() => onEdit(task)}
       >
         {project && (
-          <span className="flex items-center gap-1 text-[11px] leading-4 text-muted-foreground">
+          <span
+            className={cn(
+              'flex items-center gap-1 text-[11px] font-medium leading-4',
+              projectText[project.color as keyof typeof projectText],
+            )}
+          >
             <span
               aria-hidden="true"
               className={cn(

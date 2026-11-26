@@ -355,11 +355,7 @@ function MonthDay({
                               {task.time}
                             </span>
                           )}
-                          <span
-                            className={cn(
-                              task.done && 'line-through opacity-60',
-                            )}
-                          >
+                          <span className={cn(task.done && 'line-through')}>
                             {task.title}
                           </span>
                         </button>

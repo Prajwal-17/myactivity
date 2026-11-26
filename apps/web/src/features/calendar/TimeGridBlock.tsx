@@ -196,7 +196,6 @@ export function TimeGridBlock({
           : 'bg-secondary text-foreground hover:bg-accent',
         selected && 'ring-2 ring-primary/60',
         gesture && 'z-30 cursor-grabbing shadow-floating',
-        task.done && 'opacity-60',
       )}
       style={{
         top,

@@ -2,23 +2,23 @@
 name: MyActivity
 description: A personal planner that is a calendar which happens to hold tasks.
 colors:
-  canvas: '#1a1b20'
-  rail: '#14151a'
-  rail-fill: '#292a33'
-  well: '#22232a'
-  raised: '#292a32'
-  ink: '#f2f2f7'
-  ink-secondary: '#b1b3c0'
-  ink-tertiary: '#858896'
-  accent: '#435fe8'
+  canvas: '#191d27'
+  rail: '#121620'
+  rail-fill: '#2a3040'
+  well: '#222837'
+  raised: '#292f3d'
+  ink: '#f6f8ff'
+  ink-secondary: '#c5d0e2'
+  ink-tertiary: '#a2b0c6'
+  accent: '#3857df'
   on-accent: '#ffffff'
-  accent-soft: '#222e68'
+  accent-soft: '#263d82'
   hairline: '#ffffff14'
   hairline-strong: '#ffffff24'
   now-line: '#e93850'
-  completion: '#00845b'
+  completion: '#19d49b'
   destructive: 'oklch(0.5551 0.1762 21.65)'
-  project-violet: '#a079ff'
+  project-violet: '#b08aff'
   project-blue: '#419bff'
   project-green: '#20d79b'
   project-orange: '#ff9b3d'
@@ -120,7 +120,7 @@ one quiet line and one action. Nothing bounces; drag is the only rich motion.
 
 **Key characteristics:**
 
-- Three planes by lightness: sunken rail `#14151a`, canvas `#1a1b20`, raised `#292a32`.
+- Three planes by lightness: sunken rail `#121620`, canvas `#191d27`, raised `#292f3d`.
 - Hairlines (8%/14% white) instead of borders-plus-fills; one device per element.
 - One accent (Electric Blue) reserved for today, selection, primary actions, focus.
 - Project colors are data: hue bars, dots, chips — never UI decoration.
@@ -130,12 +130,12 @@ one quiet line and one action. Nothing bounces; drag is the only rich motion.
 ## Colors
 
 The palette pairs soft graphite, subtly cool surfaces with saturated blue actions and vivid project hues. The default face is dark; a light theme remains
-token-complete (canvas `#ffffff`, chrome `#f4f4f8`, text `#18181b`/`#626577`,
+token-complete (canvas `#ffffff`, chrome `#f2f5fc`, text `#101524`/`#4b5770`,
 accent `#3858e9`, same project hue families in their light variants).
 
 ### Primary
 
-- **Electric Blue** (`#435fe8`, on-accent `#ffffff`): today's date circle, the
+- **Electric Blue** (`#3857df`, on-accent `#ffffff`): today's date circle, the
   Create/New-task button, primary buttons, selection rings, the focus ring base,
   and the accent period in the greeting. Light theme uses `#3858e9`.
 
@@ -143,28 +143,27 @@ accent `#3858e9`, same project hue families in their light variants).
 
 - **Now Red** (`#e93850`): exclusively the current-time indicator (2px line +
   gutter dot). Never decorative.
-- **Done Green** (`#00845b`, white check): completion checkmarks and
+- **Done Green** (`#19d49b`, dark check on the dark theme): completion checkmarks and
   completed affordances — the one retained moment of delight.
 
 ### Neutral
 
-- **Sunken Rail** (`#14151a`): sidebar; darker than the canvas.
-- **Rail Fill** (`#292a33`): hover/active fills on the rail (selected nav).
-- **Well** (`#22232a`): quiet wells on canvas, skeletons, count badges.
-- **Raised Plane** (`#292a32`): menus, popovers, dialogs, quick-create,
+- **Sunken Rail** (`#121620`): sidebar; darker than the canvas.
+- **Rail Fill** (`#2a3040`): hover/active fills on the rail (selected nav).
+- **Well** (`#222837`): quiet wells on canvas, skeletons, count badges.
+- **Raised Plane** (`#292f3d`): menus, popovers, dialogs, quick-create,
   month chips.
-- **Ink** (`#f2f2f7`): titles, day numbers, event titles (Text 1).
-- **Ink Secondary** (`#b1b3c0`): times, secondary labels, counts (Text 2).
-- **Ink Tertiary** (`#858896`): disabled, out-of-month day numbers (Text 3).
+- **Ink** (`#f6f8ff`): titles, day numbers, event titles (Text 1).
+- **Ink Secondary** (`#c5d0e2`): times, secondary labels, counts (Text 2).
+- **Ink Tertiary** (`#a2b0c6`): disabled, out-of-month day numbers (Text 3).
 - **Hairline** (`rgba(255,255,255,0.08)`): grid lines, separators.
 - **Hairline Strong** (`rgba(255,255,255,0.14)`): input borders, chip outlines.
 
 ### Project hues (data, not decoration)
 
-**Violet** `#a079ff` · **Blue** `#419bff` · **Green** `#20d79b` ·
+**Violet** `#b08aff` · **Blue** `#419bff` · **Green** `#20d79b` ·
 **Amber** `#ff9b3d` · **Rose** `#ff5b95` (dark values; light theme uses the
-deeper, high-chroma variants). They appear as block hue bars, dots, chips and
-filter toggles — and nowhere else.
+deeper, high-chroma variants). They appear in task fills, project labels, dots and filter toggles. Text on colored fills uses a high-contrast foreground.
 
 ### Named Rules
 
@@ -174,6 +173,10 @@ loses its meaning. The accent is used on ≤ a handful of elements per screen.
 
 **The One-Device Rule.** An element gets a hairline _or_ a fill _or_ a shadow —
 never two. Depth is a lightness step; shadows are reserved for floating layers.
+
+## Icons
+
+Lucide icons use a 1.75 stroke by default, with explicit weights reserved for functional details such as checkmarks.
 
 ## Typography
 

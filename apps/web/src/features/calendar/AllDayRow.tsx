@@ -50,7 +50,7 @@ export function AllDayRow({
           project
             ? 'text-white dark:text-background'
             : 'bg-secondary text-foreground hover:bg-accent',
-          task.done && 'opacity-60 line-through',
+          task.done && 'line-through',
         )}
       >
         {task.title}

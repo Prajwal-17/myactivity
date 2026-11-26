@@ -2,7 +2,6 @@ import type { Task } from '@myactivity/shared/domain';
 import { formatTime } from '@myactivity/shared/domain/dates';
 import { Checkbox } from '@/src/components/ui/checkbox';
 import { cn } from '@/src/lib/utils';
-import { projectFill } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { useDraggable } from '@dnd-kit/core';
 import { toast } from 'sonner';
@@ -66,11 +65,18 @@ export function MonthChip({
       data-month-chip={task.id}
       data-month-chip-title={task.title}
       data-month-chip-selected={selected || undefined}
+      style={
+        project
+          ? { backgroundColor: `var(--project-${project.color})` }
+          : undefined
+      }
       className={cn(
-        'group/chip flex min-h-[20px] min-w-0 items-center gap-1 rounded-md bg-card px-1 py-px text-left shadow-xs [border:1px_solid_var(--border)] hover:bg-accent/60',
+        'group/chip flex min-h-[20px] min-w-0 items-center gap-1 rounded-md px-1.5 py-px text-left',
+        project
+          ? 'text-white dark:text-background'
+          : 'bg-secondary text-foreground hover:bg-accent',
         selected && 'ring-1 ring-inset ring-primary/60',
         isDragging && 'opacity-30',
-        task.done && 'opacity-40',
       )}
     >
       <button
@@ -101,15 +107,6 @@ export function MonthChip({
         }}
         aria-label={`Task: ${task.title}`}
       >
-        {project && (
-          <span
-            aria-hidden="true"
-            className={cn(
-              'size-1.5 shrink-0 rounded-full',
-              projectFill[project.color as keyof typeof projectFill],
-            )}
-          />
-        )}
         <span
           className={cn(
             'min-w-0 flex-1 truncate text-[13px] leading-5',
@@ -117,7 +114,7 @@ export function MonthChip({
           )}
         >
           {task.time && (
-            <span className="mr-1 tabular-nums text-muted-foreground">
+            <span className="mr-1 tabular-nums text-inherit opacity-85">
               {formatTime(task.time).replace(':00', '')}
             </span>
           )}
@@ -130,7 +127,10 @@ export function MonthChip({
         disabled={completing}
         onCheckedChange={() => void toggleDone()}
         aria-label={`${task.done ? 'Reopen' : 'Complete'} task: ${task.title}`}
-        className="relative mr-px size-[14px] min-w-[14px] shrink-0 rounded-full shadow-none [&::before]:[content:''] [&::before]:absolute [&::before]:inset-[-4px]"
+        className={cn(
+          'relative mr-px size-[14px] min-w-[14px] shrink-0 rounded-full shadow-none [&::before]:[content:""] [&::before]:absolute [&::before]:inset-[-4px]',
+          project && 'border-current',
+        )}
       />
     </div>
   );
