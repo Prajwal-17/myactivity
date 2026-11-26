@@ -66,6 +66,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
   });
   const {
     selectedDate,
+    setSelectedDate,
     layout,
     setSidebarCollapsed,
     hideCompleted,

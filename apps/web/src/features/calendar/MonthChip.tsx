@@ -72,12 +72,12 @@ export function MonthChip({
         isDragging && 'opacity-30',
         task.done && 'opacity-40',
       )}
-      onClick={(event) => event.stopPropagation()}
     >
-      <span
+      <button
+        type="button"
         {...attributes}
         {...listeners}
-        className="flex min-w-0 flex-1 cursor-grab touch-none items-center gap-1 active:cursor-grabbing"
+        className="flex min-w-0 flex-1 cursor-grab touch-none items-center gap-1 text-left active:cursor-grabbing"
         onPointerDown={handlePointerDown}
         onClick={(event) => {
           event.stopPropagation();
@@ -99,8 +99,6 @@ export function MonthChip({
             onOpen();
           }
         }}
-        tabIndex={0}
-        role="button"
         aria-label={`Task: ${task.title}`}
       >
         {project && (
@@ -125,7 +123,7 @@ export function MonthChip({
           )}
           {task.title}
         </span>
-      </span>
+      </button>
       <Checkbox
         data-no-drag
         checked={task.done || completing}

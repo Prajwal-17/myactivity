@@ -98,6 +98,7 @@ export function MonthGrid({
       data-calendar-view="month"
       role="grid"
       aria-label="Month view"
+      tabIndex={0}
       className="flex min-h-0 flex-1 flex-col overflow-y-auto"
       onKeyDown={(event) => {
         if (event.key === 'Escape') select(null);
@@ -107,12 +108,21 @@ export function MonthGrid({
         }
       }}
     >
-      <div className="grid grid-cols-7 border-b border-border" role="row">
+      <div
+        className="grid grid-cols-7 border-b border-border"
+        /* Month cells are div-grid columns, not a data table; the linter's
+           tr/th mapping would break the layout. */
+        /* eslint-disable-next-line jsx-a11y/prefer-tag-over-role */
+        role="row"
+      >
         {Array.from({ length: 7 }, (_, index) => {
           const day = weeks[0][index];
           return (
             <span
               key={index}
+              /* Month cells are div-grid columns, not a data table; the
+                 linter's tr/th mapping would break the layout. */
+              /* eslint-disable-next-line jsx-a11y/prefer-tag-over-role */
               role="columnheader"
               className="py-1.5 text-center text-[11px] font-medium uppercase tracking-[0.6px] text-muted-foreground"
             >
@@ -186,19 +196,21 @@ function MonthDay({
   const [overflowOpen, setOverflowOpen] = useState(false);
   const shown = mobile ? tasks : tasks.slice(0, MAX_CHIPS);
   const overflow = tasks.length - shown.length;
-  const hues = useMemo(() => {
-    if (!mobile) return [];
-    return tasks
-      .map(
-        (task) =>
-          projects.find((item) => item.id === task.projectId)?.color ?? null,
-      )
-      .filter((color): color is string => color !== null);
-  }, [mobile, tasks, projects]);
+  const hues = useMemo(
+    () =>
+      tasks.flatMap((task) => {
+        const project = projects.find((item) => item.id === task.projectId);
+        return project ? [project.color] : [];
+      }),
+    [tasks, projects],
+  );
 
   return (
     <div
       ref={setNodeRef}
+      /* Month cells are div-grid cells, not table cells; the linter's td
+         suggestion does not apply. */
+      /* eslint-disable-next-line jsx-a11y/prefer-tag-over-role */
       role="gridcell"
       data-month-day={day}
       aria-label={`${dateObject(day).toLocaleDateString('en-US', {
@@ -206,8 +218,11 @@ function MonthDay({
         day: 'numeric',
         timeZone: 'Asia/Kolkata',
       })}${inMonth ? '' : ' (outside month)'}`}
+      // Cells stay out of the tab order: the day-number button and the chips
+      // are the keyboard surface; this only mirrors the cell's pointer click.
+      tabIndex={-1}
       className={cn(
-        'relative flex min-w-0 flex-col gap-0.5 border-l border-border px-1 pt-0.5',
+        'relative flex min-w-0 flex-col gap-0.5 border-l border-border px-1 pt-0.5 focus-visible:outline-2 focus-visible:outline-ring',
         !inMonth && 'bg-background/60',
         isOver && 'ring-1 ring-inset ring-primary/40',
       )}
@@ -219,6 +234,12 @@ function MonthDay({
           event.target.closest('[data-month-chip], [data-month-overflow]')
         )
           return;
+        onOpenDay();
+      }}
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        if (event.target !== event.currentTarget) return;
+        event.preventDefault();
         onOpenDay();
       }}
     >

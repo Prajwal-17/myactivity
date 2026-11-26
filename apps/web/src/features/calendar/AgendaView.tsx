@@ -14,7 +14,7 @@ import {
 } from '@dnd-kit/sortable';
 import { TaskRow } from '@/src/components/TaskRow';
 import type { HierarchyTarget } from '@myactivity/shared/domain/task-hierarchy';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 /** Agenda view — "All tasks" (plans/03 §4): one continuous grouped list
  *  forward from the viewed date. Days carry sticky headers; empty days show a
@@ -37,14 +37,17 @@ export function AgendaView({
 }) {
   const tasks = useStore((state) => state.tasks);
   const { hiddenProjects, hideCompleted } = useWorkspaceSession();
+  const [windowedDate, setWindowedDate] = useState(date);
   const [days, setDays] = useState(WINDOW_DAYS);
   const sentinel = useRef<HTMLDivElement>(null);
 
-  // Reset the window count when the start date moves (toolbar J/K or a
-  // direct jump), so the view always covers its first 30 days.
-  useEffect(() => {
+  // A moved start date (toolbar J/K or a direct jump) re-arms the 30-day
+  // window during render, so the view always covers its first 30 days and a
+  // grown window never survives a date change.
+  if (windowedDate !== date) {
+    setWindowedDate(date);
     setDays(WINDOW_DAYS);
-  }, [date]);
+  }
 
   useEffect(() => {
     const node = sentinel.current;

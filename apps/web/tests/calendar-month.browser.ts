@@ -262,7 +262,9 @@ try {
   await page.goBack();
   await page.locator('[data-month-grid]').waitFor();
 
-  assert.deepEqual(errors, []);
+  // A copy: assert.deepEqual's assertion narrows its actual to never[],
+  // which would break the mobile section's shared pushes below.
+  assert.deepEqual([...errors], []);
   console.log(
     'PASS month view: 6×7 grid, chips, overflow, completion, drag reschedule, day navigation',
   );
