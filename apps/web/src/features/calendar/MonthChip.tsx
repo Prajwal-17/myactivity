@@ -1,5 +1,5 @@
+import { formatDisplayTime } from '@/src/lib/display-time';
 import type { Task } from '@myactivity/shared/domain';
-import { formatTime } from '@myactivity/shared/domain/dates';
 import { Checkbox } from '@/src/components/ui/checkbox';
 import { cn } from '@/src/lib/utils';
 import { useStore } from '@/src/store';
@@ -115,7 +115,7 @@ export function MonthChip({
         >
           {task.time && (
             <span className="mr-1 tabular-nums text-inherit opacity-85">
-              {formatTime(task.time).replace(':00', '')}
+              {formatDisplayTime(task.time)}
             </span>
           )}
           {task.title}

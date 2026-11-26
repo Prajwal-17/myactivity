@@ -214,7 +214,7 @@ try {
   assert.ok(
     await page
       .locator('[data-task-id="today-am"]')
-      .getByText('9:00 AM', { exact: true })
+      .getByText('9 AM', { exact: true })
       .isVisible(),
   );
   assert.equal(

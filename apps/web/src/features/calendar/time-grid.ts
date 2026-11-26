@@ -1,10 +1,10 @@
+import { formatDisplayTime } from '@/src/lib/display-time';
 /** Grid math for the Day time grid (plans/03 §2): minutes ↔ pixels with a
  *  fixed hour height, 15-minute snapping, and block spans derived from the
  *  `time`/`end_time` schedule. A task without `end_time` renders as a fixed
  *  30-minute stub — the default lives with the pairing rules in
  *  `src/lib/end-time.ts`. */
 import { DEFAULT_BLOCK_MINUTES, parseTimeKey } from '@/src/lib/end-time';
-import { formatTime } from '@myactivity/shared/domain/dates';
 
 export const HOUR_HEIGHT = 56;
 export const MINUTE_HEIGHT = HOUR_HEIGHT / 60;
@@ -86,7 +86,7 @@ export function gridYFromMinutes(minutes: number): number {
 
 /** "1:00 PM – 2:30 PM" for tooltips and live announcements. */
 export function formatSpanLabel(span: GridSpan): string {
-  return `${formatTime(keyFromMinutes(span.start))} – ${formatTime(keyFromMinutes(span.end))}`;
+  return `${formatDisplayTime(keyFromMinutes(span.start))} – ${formatDisplayTime(keyFromMinutes(span.end))}`;
 }
 
 export function spanMinutes(span: GridSpan): number {

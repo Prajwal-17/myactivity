@@ -1,5 +1,5 @@
+import { formatDisplayTime } from '@/src/lib/display-time';
 import { Clock, X } from '@/src/components/ui/icons';
-import { formatTime } from '@myactivity/shared/domain/dates';
 import { cn } from '@/src/lib/utils';
 import { Button } from './ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -134,10 +134,12 @@ export function TimePicker({
           variant="outline"
           disabled={disabled}
           className={cn('justify-start', className)}
-          aria-label={value ? `${label}: ${formatTime(value)}` : 'Set time'}
+          aria-label={
+            value ? `${label}: ${formatDisplayTime(value)}` : 'Set time'
+          }
         >
           <Clock className="size-3.5" />
-          {value ? formatTime(value) : 'Set time'}
+          {value ? formatDisplayTime(value) : 'Set time'}
         </Button>
       </PopoverTrigger>
       <PopoverContent

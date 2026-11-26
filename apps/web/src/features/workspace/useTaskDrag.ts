@@ -1,8 +1,8 @@
+import { formatDisplayTime } from '@/src/lib/display-time';
 import { taskDropPlacement } from './drop-placement';
 import type { DragStartEvent } from '@dnd-kit/core';
 import { completionTimestamp } from '@myactivity/shared/domain/completion';
 import { dateLabel } from '@myactivity/shared/domain/dates';
-import { formatTime } from '@myactivity/shared/domain/dates';
 import {
   moveTaskHierarchy,
   type HierarchySource,
@@ -262,7 +262,7 @@ export function useTaskDrag({
       );
       if (!drop)
         return `Schedule on ${dateLabel(String(over.data.current?.date))}`;
-      return `Schedule ${formatTime(keyFromMinutes(drop.minutes))} on ${dateLabel(drop.date)}`;
+      return `Schedule ${formatDisplayTime(keyFromMinutes(drop.minutes))} on ${dateLabel(drop.date)}`;
     }
     if (kind === 'project') {
       const projectId = over.data.current?.projectId as string | null;
@@ -309,7 +309,7 @@ export function useTaskDrag({
           })
         )
           toast.success(
-            `Scheduled for ${formatTime(time)} · ${dateLabel(drop.date)}`,
+            `Scheduled for ${formatDisplayTime(time)} · ${dateLabel(drop.date)}`,
           );
         return;
       }

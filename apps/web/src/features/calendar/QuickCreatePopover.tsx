@@ -1,4 +1,4 @@
-import { formatTime } from '@myactivity/shared/domain/dates';
+import { formatDisplayTime } from '@/src/lib/display-time';
 import type { QuickCreateRequest } from './calendar-ui';
 import { keyFromMinutes } from './time-grid';
 import { useStore } from '@/src/store';
@@ -145,8 +145,10 @@ export function QuickCreatePopover({
               className="truncate text-[11px] tabular-nums text-muted-foreground"
               aria-live="polite"
             >
-              {formatTime(time)}
-              {isValidSpan(time, endTime) ? ` – ${formatTime(endTime)}` : ''}
+              {formatDisplayTime(time)}
+              {isValidSpan(time, endTime)
+                ? ` – ${formatDisplayTime(endTime)}`
+                : ''}
             </span>
             <Button
               type="button"

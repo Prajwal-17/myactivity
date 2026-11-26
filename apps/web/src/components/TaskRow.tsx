@@ -1,3 +1,4 @@
+import { formatDisplayTime } from '@/src/lib/display-time';
 import { taskTitleParts } from '@myactivity/shared/domain/task-links';
 import { TaskTitle } from '@/src/features/tasks/TaskTitle';
 import { SubtaskComposer } from '@/src/features/tasks/SubtaskComposer';
@@ -9,7 +10,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from '@/src/components/ui/collapsible';
-import { formatTime, taskDateLabel } from '@myactivity/shared/domain/dates';
+import { taskDateLabel } from '@myactivity/shared/domain/dates';
 import { projectText } from '@/src/lib/project-colors';
 import type { HierarchyTarget } from '@myactivity/shared/domain/task-hierarchy';
 import { useStore } from '@/src/store';
@@ -238,8 +239,8 @@ export const TaskRow = memo(function TaskRow({
                       }
                     >
                       {hideDate
-                        ? formatTime(task.time!)
-                        : `${taskDateLabel(task.date)}${task.time ? ` · ${formatTime(task.time)}` : ''}`}
+                        ? formatDisplayTime(task.time!)
+                        : `${taskDateLabel(task.date)}${task.time ? ` · ${formatDisplayTime(task.time)}` : ''}`}
                     </Button>
                   </TaskSchedule>
                 )}

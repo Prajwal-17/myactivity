@@ -1,5 +1,5 @@
+import { formatDisplayTime } from '@/src/lib/display-time';
 import { projectFill } from '@/src/lib/project-colors';
-import { formatTime } from '@myactivity/shared/domain/dates';
 import type { Project, Task } from '@myactivity/shared/domain';
 import { ListChecks } from '@/src/components/ui/icons';
 import { cn } from '@/src/lib/utils';
@@ -260,7 +260,7 @@ export function TimeGridBlock({
         <span className="pointer-events-none flex min-w-0 flex-col gap-0.5 py-[3px] pl-2 pr-1">
           {timeLabel && (
             <span className="truncate text-[11px] leading-none text-inherit opacity-80">
-              {formatTime(keyFromMinutes(shown.start))}
+              {formatDisplayTime(keyFromMinutes(shown.start))}
             </span>
           )}
           <span

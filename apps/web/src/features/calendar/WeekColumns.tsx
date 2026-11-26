@@ -1,3 +1,4 @@
+import { formatDisplayTime } from '@/src/lib/display-time';
 import { useRouter } from '@tanstack/react-router';
 import {
   SortableContext,
@@ -13,7 +14,6 @@ import {
   APP_TIME_ZONE,
   dateObject,
   dayKey as todayKey,
-  formatTime,
   shiftDay,
   weekStart,
 } from '@myactivity/shared/domain/dates';
@@ -394,7 +394,7 @@ function WeekCard({
         <span className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-4 text-muted-foreground">
           {task.time && (
             <span className="rounded-md bg-primary-soft px-1 text-primary-text tabular-nums">
-              {formatTime(task.time)}
+              {formatDisplayTime(task.time)}
             </span>
           )}
           {task.subtasks.length > 0 && (
