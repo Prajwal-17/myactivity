@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { devClientOrigins, isDevClientOrigin } from '../lib/dev-origins';
-import { verifyRequest } from '../src/app/api/_lib/http';
+import { verifyRequest } from '../src/server/_lib/http';
 
 const expoOrigin = 'http://192.168.31.224:8081';
 const request = (origin: string) =>
@@ -44,7 +44,7 @@ describe('Expo development origin boundary', () => {
 });
 
 it('a queued write cannot follow browser cookies into another account', async () => {
-  const { verifyAccount } = await import('../src/app/api/_lib/http');
+  const { verifyAccount } = await import('../src/server/_lib/http');
   const user = { id: 'owner', email: 'owner@example.test' };
   const request = (id: string) =>
     new Request('https://myactivity.prajwal.sh/api/tasks', {

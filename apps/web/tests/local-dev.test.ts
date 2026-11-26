@@ -4,8 +4,8 @@ import {
   localIdentity,
   localSignIn,
   localSignOut,
-} from '../src/app/api/_lib/local-dev';
-import { verifyRequest } from '../src/app/api/_lib/http';
+} from '../src/server/_lib/local-dev';
+import { verifyRequest } from '../src/server/_lib/http';
 
 const env = {
   LOCAL_DEV_MODE: 'isolated-local',

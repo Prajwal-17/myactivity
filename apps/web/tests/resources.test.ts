@@ -3,8 +3,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getDb } from '../db/index';
-import * as resources from '../src/app/api/_lib/resources';
-import * as writingResources from '../src/app/api/_lib/writing';
+import * as resources from '../src/server/_lib/resources';
+import * as writingResources from '../src/server/_lib/writing';
 import { isAllowedUser, ownerEmails } from '../lib/owner';
 import { moveTaskHierarchy } from '@myactivity/shared/domain/task-hierarchy';
 import {
@@ -15,7 +15,7 @@ import {
   taskDateLabel,
 } from '@myactivity/shared/domain/dates';
 import { projectWriteSchema, taskWriteSchema } from '@myactivity/shared/domain';
-import * as uploads from '../src/app/api/_lib/uploads';
+import * as uploads from '../src/server/_lib/uploads';
 import {
   MAX_ATTACHMENT_SIZE,
   isPreviewableImageType,

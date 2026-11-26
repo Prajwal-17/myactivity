@@ -1,15 +1,19 @@
+import { Hono } from 'hono';
+import { route } from '../_lib/api';
+import { readBytes, ApiError } from '../_lib/http';
+import { getAuth } from '../_lib/auth';
 import {
   localDevEnabled,
   localSignIn,
   localSignOut,
-} from '../../_lib/local-dev';
+} from '../_lib/local-dev';
 import { env } from 'cloudflare:workers';
-import { getAuth } from '../../_lib/auth';
-import { route } from '../../_lib/api';
-import { ApiError, readBytes } from '../../_lib/http';
 
-const auth = (request: Request) =>
-  route(request, async () => {
+// The request URL keeps the full /api/auth/... path, so Better Auth and the
+// local dev gates see exactly the paths they did under the former route.ts.
+const handle = (c: { req: { raw: Request } }) =>
+  route(c.req.raw, async () => {
+    const request = c.req.raw;
     const path = new URL(request.url).pathname;
     if (path === '/api/auth/local') {
       if (typeof __LOCAL_DEV__ === 'undefined' || !__LOCAL_DEV__)
@@ -68,5 +72,7 @@ const auth = (request: Request) =>
     }
   });
 
-export const GET = auth;
-export const POST = auth;
+export const authRoutes = new Hono<{ Bindings: Cloudflare.Env }>().all(
+  '/{*}',
+  handle,
+);
