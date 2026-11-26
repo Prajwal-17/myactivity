@@ -1,50 +1,39 @@
-import { useWorkspaceShortcuts } from './useWorkspaceShortcuts';
 import { Hash, CalendarDays, Inbox } from '@/src/components/ui/icons';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { KanbanBoard } from '@/src/components/KanbanBoard';
 import { MobileNavigation } from '@/src/components/MobileNavigation';
-import { Navigation } from '@/src/components/Navigation';
 import { ProjectEditor } from '@/src/components/ProjectEditor';
 import { ProjectTaskList } from '@/src/components/ProjectTaskList';
-import { SyncStatus } from '@/src/components/SyncStatus';
+import { Sidebar } from '@/src/components/Sidebar';
 import { TaskComposer } from '@/src/components/TaskComposer';
 import { TaskEditor } from '@/src/components/TaskEditor';
 import { Badge } from '@/src/components/ui/badge';
 import { Button } from '@/src/components/ui/button';
 import { Layers, Plus } from '@/src/components/ui/icons';
 import { Kbd } from '@/src/components/ui/kbd';
-import { Upcoming } from '@/src/components/Upcoming';
 import { ShortcutsDialog } from '@/src/features/workspace/ShortcutsDialog';
 import { useTaskDrag } from '@/src/features/workspace/useTaskDrag';
-import {
-  APP_TIME_ZONE,
-  dateObject,
-  dayKey,
-  shiftDay,
-  weekNumber,
-  weekStart,
-} from '@myactivity/shared/domain/dates';
+import { useWorkspaceShortcuts } from './useWorkspaceShortcuts';
+import { TopBar } from './TopBar';
+import { ViewToolbar } from './ViewToolbar';
+import { CalendarViewPlaceholder } from '@/src/features/calendar/CalendarViewPlaceholder';
+import { TasksPanel } from '@/src/features/calendar/TasksPanel';
+import { calendarUrl } from '@/src/features/calendar/view-state';
+import { dayKey } from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
 import { type Project, type Task } from '@myactivity/shared/domain';
-import { DndContext, DragOverlay, type Modifier } from '@dnd-kit/core';
+import { DndContext, DragOverlay } from '@dnd-kit/core';
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';
 import { WorkspaceHeader } from './WorkspaceHeader';
 import { useWorkspaceSession } from './WorkspaceSession';
 import { WritingWorkspace } from '@/src/features/writing/WritingWorkspace';
-const weekRailOverlayModifiers: Modifier[] = [
-  ({ activeNodeRect, over, transform }) =>
-    activeNodeRect && String(over?.id).startsWith('week-day:')
-      ? {
-          ...transform,
-          x: over!.rect.right + 16 - activeNodeRect.left,
-        }
-      : transform,
-];
-const viewNames = {
+
+const viewNames: Record<string, string> = {
   inbox: 'Someday',
-  upcoming: 'Week',
+  calendar: 'Calendar',
 };
 export default function App({ writing = false }: { writing?: boolean }) {
   const tasks = useStore((state) => state.tasks);
@@ -52,6 +41,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
   const mode = useStore((state) => state.mode);
   const updateTask = useStore((state) => state.updateTask);
   const removeProject = useStore((state) => state.removeProject);
+  const router = useRouter();
   const { view, navigate } = useWorkspaceNavigation();
   const {
     sidebarCollapsed,
@@ -60,13 +50,11 @@ export default function App({ writing = false }: { writing?: boolean }) {
     setLayout,
     selectedDate,
     setSelectedDate,
-    upcomingLayout,
-    setUpcomingLayout,
+    calendarView,
     hideCompleted,
     setHideCompleted,
     subtasksExpanded,
     setSubtasksExpanded,
-    weekScrollPositions,
   } = useWorkspaceSession();
   function toggleSidebar() {
     setSidebarCollapsed((collapsed) => !collapsed);
@@ -76,6 +64,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
   );
   const [editor, setEditor] = useState<{ task: Task } | null>(null);
   const [creating, setCreating] = useState(false);
+  const [tasksPanelOpen, setTasksPanelOpen] = useState(false);
   const [inlineAddState, setInlineAddState] = useState({
     view,
     open: false,
@@ -97,39 +86,10 @@ export default function App({ writing = false }: { writing?: boolean }) {
     return () => media.removeEventListener('change', change);
   }, []);
 
-  const pageLayout = view === 'upcoming' ? upcomingLayout : layout;
-  const showBoard = view !== 'upcoming' && layout === 'board';
+  const showBoard = view !== 'calendar' && layout === 'board';
   const currentProject = projects.find((p) => view === `project:${p.id}`);
-  const title =
-    currentProject?.name ||
-    (view === 'upcoming'
-      ? `Week ${weekNumber(selectedDate)}`
-      : viewNames[view as keyof typeof viewNames] || 'Someday');
-  const selectedWeekStart = weekStart(selectedDate);
-  const selectedWeekEnd = shiftDay(selectedWeekStart, 6);
-  const selectedWeekRange = `${dateObject(selectedWeekStart).toLocaleDateString(
-    'en-US',
-    {
-      month: 'short',
-      day: 'numeric',
-      timeZone: APP_TIME_ZONE,
-    },
-  )} – ${dateObject(selectedWeekEnd).toLocaleDateString('en-US', {
-    month:
-      selectedWeekStart.slice(0, 7) === selectedWeekEnd.slice(0, 7)
-        ? undefined
-        : 'short',
-    day: 'numeric',
-    timeZone: APP_TIME_ZONE,
-  })}`;
-  const selectedWeekCompactRange =
-    selectedWeekStart.slice(0, 7) === selectedWeekEnd.slice(0, 7)
-      ? `${dateObject(selectedWeekStart).toLocaleDateString('en-US', {
-          month: 'short',
-          timeZone: APP_TIME_ZONE,
-        })} ${Number(selectedWeekStart.slice(-2))}–${Number(selectedWeekEnd.slice(-2))}`
-      : selectedWeekRange.replace(' – ', '–');
-  const currentWeek = selectedWeekStart === weekStart(dayKey());
+  const isCalendar = !writing && view === 'calendar';
+  const title = currentProject?.name || viewNames[view] || 'Someday';
   function inView(task: Task) {
     if (view.startsWith('project:'))
       return `project:${task.projectId}` === view;
@@ -140,24 +100,12 @@ export default function App({ writing = false }: { writing?: boolean }) {
     (task) => inView(task) && (!hideCompleted || !task.done),
   );
   const showSubtaskToggle =
-    pageLayout !== 'board' &&
-    (view === 'upcoming'
-      ? tasks.filter(
-          (task) =>
-            task.date &&
-            task.date >= selectedWeekStart &&
-            task.date <= selectedWeekEnd,
-        )
-      : filtered
-    ).some((task) =>
+    layout !== 'board' &&
+    filtered.some((task) =>
       task.subtasks.some((subtask) => !hideCompleted || !subtask.done),
     );
-  const groupingActive = view === 'upcoming' && pageLayout !== 'board';
-  const ViewIcon = currentProject
-    ? Hash
-    : view === 'upcoming'
-      ? CalendarDays
-      : Inbox;
+  const groupingActive = false;
+  const ViewIcon = currentProject ? Hash : view === 'inbox' ? Inbox : CalendarDays;
   function openProject(p?: Project) {
     setProjectEditor(p || {});
   }
@@ -199,10 +147,8 @@ export default function App({ writing = false }: { writing?: boolean }) {
   } = useTaskDrag({
     view,
     layout,
-    upcomingLayout,
     showBoard,
     groupingActive,
-    hideCompleted,
     filtered,
     inView,
   });
@@ -213,12 +159,10 @@ export default function App({ writing = false }: { writing?: boolean }) {
     setInlineAdd,
     setCreating,
     setShortcuts,
+    setTasksPanelOpen,
   });
   const navigation = (
-    <Navigation
-      collapsed={false}
-      mobile={mobile}
-      onCollapse={toggleSidebar}
+    <Sidebar
       onAdd={() => {
         setInlineAdd(false);
         setCreating(true);
@@ -247,14 +191,18 @@ export default function App({ writing = false }: { writing?: boolean }) {
         },
       }}
     >
-      <SyncStatus />
-      <div className="app-shell flex min-h-[100dvh] [--sidebar-width:248px] max-[1050px]:[--sidebar-width:232px] min-[1500px]:[--sidebar-width:260px]">
+      <div className="app-shell min-h-[100dvh] [--sidebar-width:260px] max-[1050px]:[--sidebar-width:232px]">
+        <TopBar
+          mobile={mobile}
+          sidebarCollapsed={sidebarCollapsed}
+          toggleSidebar={toggleSidebar}
+        />
         {!mobile && (
           <aside
             id="desktop-sidebar"
             aria-hidden={sidebarCollapsed}
             inert={sidebarCollapsed}
-            className={`sidebar fixed inset-[0_auto_0_0] z-[20] w-[var(--sidebar-width)] overflow-hidden bg-sidebar [border-right:1px_solid_var(--sidebar-border)] transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none -translate-x-full opacity-0' : 'translate-x-0 opacity-100'}`}
+            className={`sidebar fixed bottom-0 left-0 top-12 z-[20] w-[var(--sidebar-width)] overflow-hidden bg-sidebar [border-right:1px_solid_var(--sidebar-border)] transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none -translate-x-full opacity-0' : 'translate-x-0 opacity-100'}`}
           >
             {navigation}
           </aside>
@@ -271,48 +219,59 @@ export default function App({ writing = false }: { writing?: boolean }) {
         )}
 
         <div
-          className={`main-shell min-w-0 transition-[margin-left,width] duration-200 ease-out motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:w-full ${sidebarCollapsed ? 'ml-0 w-full' : 'ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))]'}`}
+          className={`main-shell min-w-0 pt-12 transition-[margin-left,width] duration-200 ease-out motion-reduce:transition-none max-[760px]:ml-0 max-[760px]:w-full ${sidebarCollapsed || mobile ? 'ml-0 w-full' : 'ml-[var(--sidebar-width)] w-[calc(100%_-_var(--sidebar-width))]'}`}
         >
-          <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[840px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px] [&:has(.upcoming-board)]:max-w-[1400px]">
+          <main
+            className={
+              isCalendar
+                ? 'workspace-content flex min-h-[calc(100dvh-48px)] w-full flex-col'
+                : 'workspace-content mx-auto flex min-h-[calc(100dvh-48px)] w-full max-w-[840px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px]'
+            }
+          >
             {writing ? (
               <WritingWorkspace
                 mobile={mobile}
                 sidebarCollapsed={sidebarCollapsed}
                 toggleSidebar={toggleSidebar}
               />
+            ) : isCalendar ? (
+              <>
+                <ViewToolbar
+                  mobile={mobile}
+                  view={calendarView}
+                  date={selectedDate}
+                  todayKey={dayKey()}
+                  onView={(next) =>
+                    void router.navigate({
+                      href: calendarUrl(next, selectedDate),
+                    })
+                  }
+                  onDate={setSelectedDate}
+                  hideCompleted={hideCompleted}
+                  setHideCompleted={setHideCompleted}
+                  tasksPanelOpen={tasksPanelOpen}
+                  toggleTasksPanel={() => setTasksPanelOpen((open) => !open)}
+                />
+                <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 max-[760px]:px-3">
+                  <CalendarViewPlaceholder
+                    view={calendarView}
+                    date={selectedDate}
+                  />
+                </div>
+                <TasksPanel
+                  open={tasksPanelOpen}
+                  onClose={() => setTasksPanelOpen(false)}
+                />
+              </>
             ) : (
               <>
                 <WorkspaceHeader
-                  copyTasks={
-                    view === 'upcoming' && pageLayout === 'board'
-                      ? tasks
-                          .filter(
-                            (task) =>
-                              task.date &&
-                              task.date >= selectedWeekStart &&
-                              task.date <= selectedWeekEnd &&
-                              !projects.find(
-                                (project) => project.id === task.projectId,
-                              )?.archived &&
-                              (!hideCompleted || !task.done),
-                          )
-                          .sort((a, b) => a.date!.localeCompare(b.date!))
-                      : filtered
-                  }
+                  copyTasks={filtered}
                   hideCompletedSubtasks={hideCompleted}
                   mobile={mobile}
-                  sidebarCollapsed={sidebarCollapsed}
-                  toggleSidebar={toggleSidebar}
                   currentProject={currentProject}
                   title={title}
-                  selectedDate={selectedDate}
-                  setSelectedDate={setSelectedDate}
-                  selectedWeekStart={selectedWeekStart}
-                  selectedWeekRange={selectedWeekRange}
-                  selectedWeekCompactRange={selectedWeekCompactRange}
-                  currentWeek={currentWeek}
-                  pageLayout={pageLayout}
-                  setUpcomingLayout={setUpcomingLayout}
+                  pageLayout={layout}
                   setLayout={setLayout}
                   showSubtaskToggle={showSubtaskToggle}
                   subtasksExpanded={subtasksExpanded}
@@ -322,32 +281,11 @@ export default function App({ writing = false }: { writing?: boolean }) {
                   openProject={openProject}
                   setDeleteProject={setDeleteProject}
                 />
-                {view === 'upcoming' && (
-                  <Upcoming
-                    selected={selectedDate}
-                    onSelect={setSelectedDate}
-                    layout={upcomingLayout}
-                    scrollPositions={weekScrollPositions}
-                    tasks={tasks.filter(
-                      (task) =>
-                        !projects.find(
-                          (project) => project.id === task.projectId,
-                        )?.archived,
-                    )}
-                    projects={projects}
-                    hideCompleted={hideCompleted}
-                    mobile={mobile}
-                    onEdit={editTask}
-                    onComplete={complete}
-                    draggable
-                    dropHint={dropHint}
-                    subtasksExpanded={subtasksExpanded}
-                  />
-                )}
-                {view === 'upcoming' ? null : showBoard ? (
+                {showBoard ? (
                   <KanbanBoard
                     tasks={tasks.filter(
-                      (task) => inView(task) && (!hideCompleted || !task.done),
+                      (task) =>
+                        inView(task) && (!hideCompleted || !task.done),
                     )}
                     onEdit={editTask}
                     onComplete={complete}
@@ -381,7 +319,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
                     />
                     {!filtered.length && (!inlineAdd || mobile) && (
                       <div className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]">
-                        <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-primary-text bg-primary-soft rounded-[17px] mb-[17px]">
+                        <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-primary-text bg-primary-soft rounded-full mb-[17px]">
                           <ViewIcon size={30} strokeWidth={1.3} />
                         </div>
                         <h2>No tasks</h2>
@@ -399,7 +337,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
                     {!mobile && filtered.length > 0 && !inlineAdd && (
                       <Button
                         variant="ghost"
-                        className="inline-add-trigger flex items-center [justify-content:flex-start] gap-[11px] text-muted-foreground p-[18px_0] text-[14px] w-full h-[36px] [text-align:left] font-[400] [&_svg]:text-primary-text [&:hover]:text-primary-text [&:hover]:bg-[transparent] [&_[data-slot=kbd]]:opacity-[0] [&_[data-slot=kbd]]:ml-auto [&:hover_[data-slot=kbd]]:opacity-[1] min-h-[36px] mt-[4px] pl-[28px]"
+                        className="inline-add-trigger flex items-center [justify-content:flex-start] gap-[11px] text-muted-foreground p-[18px_0] text-[14px] w-full h-[36px] [text-align:left] font-[400] [&_svg]:text-primary-text [&:hover]:text-primary-text [&:hover]:bg-[transparent] [&_[data-slot=kbd]]:opacity-[0] [&_[data-slot=kbd]]:ml-auto [&:hover_[data-slot=kbd]]:opacity-[1] min-h-[36px] mt-[4px] pl-[28px] rounded-full"
                         onClick={() => setInlineAdd(true)}
                       >
                         <Plus size={19} />
@@ -431,7 +369,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
           task={editor?.task}
           projectId={null}
           mobile={mobile}
-          defaultDate={view === 'upcoming' ? selectedDate : ''}
+          defaultDate={isCalendar ? selectedDate : ''}
         />
         <TaskEditor
           key={creating ? 'new-task-open' : 'new-task-closed'}
@@ -439,7 +377,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
           onClose={() => setCreating(false)}
           projectId={null}
           mobile={mobile}
-          defaultDate={view === 'upcoming' ? selectedDate : ''}
+          defaultDate={isCalendar ? selectedDate : ''}
         />
         <ProjectEditor
           key={projectEditor?.id ?? (projectEditor ? 'new' : 'closed')}
@@ -465,10 +403,10 @@ export default function App({ writing = false }: { writing?: boolean }) {
         />
         <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
       </div>
-      <DragOverlay dropAnimation={null} modifiers={weekRailOverlayModifiers}>
+      <DragOverlay dropAnimation={null}>
         {draggingId && (
           <div
-            className="task-drag-preview flex min-w-0 flex-col gap-2 rounded-[9px] bg-popover p-3 text-[14px] text-foreground shadow-floating [&_svg]:text-primary-text"
+            className="task-drag-preview flex min-w-0 flex-col gap-2 rounded-2xl bg-popover p-3 text-[14px] text-foreground shadow-floating [&_svg]:text-primary-text"
             style={{
               width: draggingWidth ? `${draggingWidth}px` : undefined,
               maxWidth: 'calc(100vw - 24px)',

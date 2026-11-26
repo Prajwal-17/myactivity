@@ -39,6 +39,7 @@ import { dayKey, weekNumber } from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
 import { ShortcutsDialog } from './ShortcutsDialog';
 import { workspaceUrl } from './routes';
+import { calendarUrl } from '@/src/features/calendar/view-state';
 import { useWorkspaceSession } from './WorkspaceSession';
 import { commandWeeks } from './command-weeks';
 
@@ -58,7 +59,6 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
   });
   const {
     selectedDate,
-    upcomingLayout,
     layout,
     setSidebarCollapsed,
     hideCompleted,
@@ -139,7 +139,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
   }
   function goWeek(date: string) {
     void router.navigate({
-      href: workspaceUrl('upcoming', date, upcomingLayout),
+      href: calendarUrl('week', date),
     });
   }
   const today = dayKey();
@@ -159,7 +159,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       keywords: ['inbox', 'unscheduled', 'go'],
       action: () =>
         void router.navigate({
-          href: workspaceUrl('inbox', selectedDate, layout),
+          href: workspaceUrl('inbox', layout),
         }),
     },
     {
@@ -287,7 +287,6 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                               void router.navigate({
                                 href: workspaceUrl(
                                   `project:${project.id}`,
-                                  selectedDate,
                                   layout,
                                 ),
                               }),
@@ -352,7 +351,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
           onClose={() => setCreating(false)}
           projectId={null}
           mobile={!desktop}
-          defaultDate={pathname === '/week' ? selectedDate : ''}
+          defaultDate={pathname === '/calendar' ? selectedDate : ''}
         />
       )}
       {shortcuts && <ShortcutsDialog open onOpenChange={setShortcuts} />}

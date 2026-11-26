@@ -1,16 +1,34 @@
 import { dayKey } from '@myactivity/shared/domain/dates';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { workspaceDate } from './routes';
+import { parseCalendarSearch } from '@/src/features/calendar/view-state';
+import { useStore } from '@/src/store';
 import {
   createContext,
   useCallback,
   useContext,
-  useRef,
   useState,
   type ReactNode,
 } from 'react';
 
 type Layout = 'list' | 'board';
+
+function hiddenProjectsKey(userId: string | null): string {
+  // Per-account visibility filters (plans/02 §4: project toggles filter the
+  // calendar views; state lives in localStorage per account).
+  return `myactivity-hidden-projects:${userId ?? 'anonymous'}`;
+}
+
+function readHiddenProjects(userId: string | null): string[] {
+  try {
+    const raw = localStorage.getItem(hiddenProjectsKey(userId));
+    const parsed = raw ? (JSON.parse(raw) as unknown) : [];
+    return Array.isArray(parsed)
+      ? parsed.filter((id): id is string => typeof id === 'string')
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 function useSessionState() {
   const router = useRouter();
@@ -21,25 +39,25 @@ function useSessionState() {
     select: (state) =>
       state.location.search as Record<string, string | undefined>,
   });
+  const userId = useStore((state) => state.user?.id ?? null);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [savedLayout, saveLayout] = useState<Layout>('list');
   const [savedDate, saveDate] = useState(dayKey);
-  const [savedUpcomingLayout, saveUpcomingLayout] = useState<Layout>('list');
-  const isWeek = pathname === '/week';
+  const isCalendar = pathname === '/calendar';
   const isTaskPage =
     pathname === '/someday' || pathname?.startsWith('/projects/');
   const urlLayout = search.layout === 'board' ? 'board' : 'list';
-  const selectedDate = isWeek
-    ? workspaceDate(search.date ?? null, dayKey())
-    : savedDate;
-  const upcomingLayout = isWeek ? urlLayout : savedUpcomingLayout;
   const layout = isTaskPage ? urlLayout : savedLayout;
+
+  // The calendar route owns its view/date in the URL (zod-validated with
+  // defaults); other destinations keep their remembered date.
+  const calendarSearch = parseCalendarSearch(search);
+  const selectedDate = isCalendar ? calendarSearch.date : savedDate;
 
   // Remember URL selections for navigation to another destination. Adjusting
   // this provider's state during render avoids committing stale preferences.
-  if (isWeek && selectedDate !== savedDate) saveDate(selectedDate);
-  if (isWeek && upcomingLayout !== savedUpcomingLayout)
-    saveUpcomingLayout(upcomingLayout);
+  if (isCalendar && calendarSearch.date !== savedDate)
+    saveDate(calendarSearch.date);
   if (isTaskPage && layout !== savedLayout) saveLayout(layout);
 
   // The router owns the URL. UI-only selections stay instant and preserve
@@ -62,13 +80,6 @@ function useSessionState() {
     },
     [updateUrl],
   );
-  const setUpcomingLayout = useCallback(
-    (next: Layout) => {
-      saveUpcomingLayout(next);
-      updateUrl('layout', next);
-    },
-    [updateUrl],
-  );
   const setLayout = useCallback(
     (next: Layout) => {
       saveLayout(next);
@@ -76,11 +87,43 @@ function useSessionState() {
     },
     [updateUrl],
   );
+  const [hiddenState, setHiddenState] = useState(() => ({
+    userId,
+    ids: readHiddenProjects(userId),
+  }));
+  // Account switches re-read that account's saved filters during render so a
+  // reload mid-session never shows another account's toggles.
+  if (hiddenState.userId !== userId)
+    setHiddenState({ userId, ids: readHiddenProjects(userId) });
+  const hiddenProjects =
+    hiddenState.userId === userId
+      ? hiddenState.ids
+      : readHiddenProjects(userId);
+  const setProjectVisibility = useCallback(
+    (projectId: string, visible: boolean) => {
+      setHiddenState((previous) => {
+        if (previous.userId !== userId) previous = { userId, ids: readHiddenProjects(userId) };
+        const current = previous.ids;
+        const next = visible
+          ? current.filter((id) => id !== projectId)
+          : current.includes(projectId)
+            ? current
+            : [...current, projectId];
+        try {
+          localStorage.setItem(
+            hiddenProjectsKey(userId),
+            JSON.stringify(next),
+          );
+        } catch {
+          // Filters stay session-only when storage is unavailable.
+        }
+        return { userId, ids: next };
+      });
+    },
+    [userId],
+  );
   const [hideCompleted, setHideCompleted] = useState(false);
   const [subtasksExpanded, setSubtasksExpanded] = useState(true);
-  const weekScrollPositions = useRef<
-    Partial<Record<Layout, { top: number; left: number }>>
-  >({});
   return {
     sidebarCollapsed,
     setSidebarCollapsed,
@@ -88,13 +131,13 @@ function useSessionState() {
     setLayout,
     selectedDate,
     setSelectedDate,
-    upcomingLayout,
-    setUpcomingLayout,
+    calendarView: calendarSearch.view,
+    hiddenProjects,
+    setProjectVisibility,
     hideCompleted,
     setHideCompleted,
     subtasksExpanded,
     setSubtasksExpanded,
-    weekScrollPositions,
   };
 }
 

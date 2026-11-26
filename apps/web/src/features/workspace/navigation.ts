@@ -10,17 +10,13 @@ export function useWorkspaceNavigation() {
     select: (state) => state.location.pathname,
   });
   const router = useRouter();
-  const { selectedDate, layout, upcomingLayout } = useWorkspaceSession();
+  const { layout } = useWorkspaceSession();
   const navigate = useCallback(
     (view: View) =>
       void router.navigate({
-        href: workspaceUrl(
-          view,
-          selectedDate,
-          view === 'upcoming' ? upcomingLayout : layout,
-        ),
+        href: workspaceUrl(view, layout),
       }),
-    [router, selectedDate, upcomingLayout, layout],
+    [router, layout],
   );
-  return { view: workspaceView(pathname ?? '/week'), navigate };
+  return { view: workspaceView(pathname ?? '/calendar'), navigate };
 }

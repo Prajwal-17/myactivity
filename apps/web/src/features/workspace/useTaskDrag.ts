@@ -44,19 +44,15 @@ const keyboardSensorOptions = {
 export function useTaskDrag({
   view,
   layout,
-  upcomingLayout,
   showBoard,
   groupingActive,
-  hideCompleted,
   filtered,
   inView,
 }: {
   view: View;
   layout: 'list' | 'board';
-  upcomingLayout: 'list' | 'board';
   showBoard: boolean;
   groupingActive: boolean;
-  hideCompleted: boolean;
   filtered: Task[];
   inView: (task: Task) => boolean;
 }) {
@@ -200,24 +196,15 @@ export function useTaskDrag({
     const over = event.over;
     if (!over) return null;
     const kind = over.data.current?.kind;
-    const sourceTask = tasks.find(
-      (task) => task.id === String(event.active.id),
-    );
     if (placement?.kind === 'task') {
       const target = tasks.find((task) => task.id === placement.taskId);
       if (!target) return null;
       if (placement.placement === 'inside')
         return `Add as a subtask of ${target.title}`;
-      if (
-        view === 'upcoming' &&
-        target.date &&
-        sourceTask?.date !== target.date
-      )
-        return `Move to ${dateLabel(target.date)}`;
       const direction = placement.placement === 'before' ? 'Before' : 'After';
       const inBoard = view.startsWith('project:')
         ? layout === 'board'
-        : view === 'upcoming' && upcomingLayout === 'board';
+        : false;
       return `${direction} ${target.title}${inBoard ? ` · ${target.done ? 'Done' : 'To do'}` : ''}`;
     }
     if (placement?.kind === 'subtask') {
@@ -315,7 +302,6 @@ export function useTaskDrag({
         task.id === dragged.id
           ? {
               ...task,
-              date: view === 'upcoming' ? target.date : task.date,
               projectId: groupingActive ? target.projectId : task.projectId,
               ...(showBoard
                 ? {
@@ -349,37 +335,7 @@ export function useTaskDrag({
         projectId !== undefined &&
         projectId !== dragged.projectId
       ) {
-        const date =
-          view === 'upcoming'
-            ? over.data.current?.date || target?.date
-            : undefined;
-        await updateTask(dragged.id, {
-          projectId,
-          ...(date ? { date } : {}),
-        });
-        return;
-      }
-    }
-    if (view === 'upcoming' && dragged) {
-      const date =
-        (over.data.current?.date as string | undefined) || target?.date;
-      if (date) {
-        if (date !== dragged.date) {
-          await updateTask(dragged.id, { date });
-        } else if (target && dragged.id !== target.id) {
-          await reorderTasks(
-            tasks
-              .filter(
-                (task) =>
-                  (!hideCompleted || !task.done) &&
-                  task.date === date &&
-                  (!groupingActive || task.projectId === dragged.projectId),
-              )
-              .map((task) => task.id),
-            dragged.id,
-            target.id,
-          );
-        }
+        await updateTask(dragged.id, { projectId });
         return;
       }
     }

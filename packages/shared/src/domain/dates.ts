@@ -51,6 +51,25 @@ export function shiftDay(key: string, amount: number) {
   return dayKey(date);
 }
 
+export function startOfMonthKey(key: string) {
+  return key.slice(0, 7) + '-01';
+}
+
+export function shiftMonth(key: string, amount: number) {
+  const [year, month] = key.split('-').map(Number);
+  const date = new Date(Date.UTC(year, month - 1 + amount, 1, 12));
+  return (
+    date.getUTCFullYear() +
+    '-' +
+    String(date.getUTCMonth() + 1).padStart(2, '0') +
+    '-01'
+  );
+}
+
+export function endOfMonthKey(key: string) {
+  return shiftDay(shiftMonth(key, 1), -1);
+}
+
 export function weekStart(key: string) {
   const [year, month, day] = key.split('-').map(Number);
   const weekday = new Date(Date.UTC(year, month - 1, day)).getUTCDay();

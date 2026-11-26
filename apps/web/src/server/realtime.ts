@@ -2,7 +2,6 @@ import { env } from 'cloudflare:workers';
 import type { Context } from 'hono';
 import { Hono } from 'hono';
 import { identity, route } from './_lib/api';
-import { ApiError } from './_lib/http';
 import type { WorkspaceRoom } from './workspace-room';
 
 // The Worker cannot upgrade a WebSocket itself; it validates the session and

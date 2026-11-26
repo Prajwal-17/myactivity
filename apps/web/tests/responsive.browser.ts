@@ -5,7 +5,6 @@ import { chromium, type Browser } from 'playwright';
 import {
   checkPalette,
   checkAppearance,
-  chooseAppearance,
 } from './visual-checks.browser.ts';
 
 const stamp = '2026-10-06T10:00:00Z';
@@ -445,342 +444,85 @@ export async function checkResponsiveWorkflows(
       if (width > 760)
         await page
           .getByRole('navigation', { name: 'Task lists' })
-          .getByRole('button', { name: /^Week 41/ })
+          .getByRole('button', { name: 'Next 7 days' })
           .click();
       else
         await page
           .getByRole('navigation', { name: 'Mobile navigation' })
-          .getByRole('button', { name: 'Week 41', exact: true })
+          .getByRole('button', { name: 'Today', exact: true })
           .click();
+      // Calendar shell (plans/05 Phase 2): the counted nav lands on the
+      // calendar route's week view with the shell chrome around it.
+      await page.locator('[data-calendar-view="week"]').waitFor();
+      assert.equal(new URL(page.url()).pathname, '/calendar');
+      assert.equal(new URL(page.url()).searchParams.get('view'), 'week');
       await screenshot(width > 760 ? 'desktop-week' : 'mobile-week');
-      const weekList = page.locator('.upcoming-day-list');
-      await weekList
-        .getByRole('button', {
-          name: 'Task: Send the weekly progress update',
-          exact: true,
-        })
-        .waitFor();
-      assert.deepEqual(
-        await weekList
-          .locator('.sortable-task')
-          .evaluateAll((rows) =>
-            rows.map((row) => row.getAttribute('data-task-id')),
-          ),
-        width > 760
-          ? ['fourth', 'first', 'project-task', 'completed-week']
-          : ['first', 'fourth', 'project-task', 'completed-week'],
-      );
-      assert.deepEqual(
-        await weekList
-          .getByRole('button', { name: /^Change scheduled date for / })
-          .allInnerTexts(),
-        width > 760
-          ? ['5:00 PM', '9:30 AM', '11:45 AM']
-          : ['9:30 AM', '5:00 PM', '11:45 AM'],
-      );
-      assert.equal(await page.locator('.completed-toggle').count(), 0);
-      const dayTabs = page.getByRole('tab');
-      assert.equal(await dayTabs.count(), 7);
-      for (const label of await dayTabs.allInnerTexts())
-        assert.equal(
-          label.trim().split(/\s+/).length,
-          2,
-          `Day tab contains more than day and date: ${label}`,
-        );
-      const tuesday = page.getByRole('tab', {
-        name: 'Tuesday, October 6, 4 tasks',
-        exact: true,
-      });
-      assert.equal(await tuesday.getAttribute('aria-selected'), 'true');
-      assert.equal(await tuesday.getAttribute('aria-current'), 'date');
-      assert.equal(
-        await tuesday.locator('[data-selected-underline]').count(),
-        width <= 760 ? 1 : 0,
-      );
-      assert.equal(await tuesday.locator('[data-today-dot]').count(), 0);
-      assert.match(
-        (await weekList.getAttribute('aria-label')) ?? '',
-        /Tuesday, October 6, 2026 tasks/,
-      );
-      assert.equal(await page.locator('.upcoming-editorial-header').count(), 0);
-      const weekNavigator = page.locator('[data-week-navigator]');
-      const weekSwipe = page.locator('[data-week-swipe]');
-      await weekSwipe.waitFor();
-      if (width > 760) await weekNavigator.waitFor();
-      else {
-        assert.equal(await weekNavigator.isHidden(), true);
-        const stripBox = await weekSwipe.boundingBox();
-        assert(stripBox, 'Mobile week strip is not measurable');
-        assert(
-          stripBox.width <= width - 40,
-          `Mobile week strip is too wide: ${stripBox.width}px`,
-        );
-        assert(
-          stripBox.height <= 66,
-          `Mobile week strip is too tall: ${stripBox.height}px`,
-        );
-        const dayBox = await tuesday.boundingBox();
-        assert(dayBox, 'Mobile day tab is not measurable');
-        assert(
-          dayBox.height >= 44,
-          `Mobile day tab is shorter than 44px: ${dayBox.height}px`,
-        );
-      }
-      assert.equal(
-        await page
-          .locator('.upcoming-calendar')
-          .getByRole('button', { name: 'Next week', exact: true })
-          .count(),
-        0,
-        'Week navigation should not consume a second row',
-      );
       if (width > 760) {
-        const workspaceWidth = await page
-          .locator('.workspace-content')
-          .evaluate((element) => element.getBoundingClientRect().width);
-        assert(
-          workspaceWidth <= 840,
-          `List workspace is wider than 840px: ${workspaceWidth}px`,
-        );
-      }
-      assert(
-        await page.evaluate(
-          () => document.documentElement.scrollWidth <= window.innerWidth,
-        ),
-        `Upcoming list overflows horizontally at ${width}px`,
-      );
-      await chooseAppearance(page, 'Light');
-      await screenshot(
-        width > 760
-          ? 'desktop-week-editorial-light'
-          : 'mobile-week-editorial-light',
-      );
-      await chooseAppearance(page, 'Dark');
-      await screenshot(
-        width > 760
-          ? 'desktop-week-editorial-dark'
-          : 'mobile-week-editorial-dark',
-      );
-      const completedWeek = weekList.getByRole('checkbox', {
-        name: 'Reopen task: Send the weekly progress update',
-        exact: true,
-      });
-      await completedWeek.click();
-      await waitForGate('PATCH:completed-week');
-      gates.get('PATCH:completed-week')?.(true);
-      gates.delete('PATCH:completed-week');
-      await weekList
-        .getByRole('checkbox', {
-          name: 'Complete task: Send the weekly progress update',
-          exact: true,
-        })
-        .click();
-      await waitForGate('PATCH:completed-week');
-      gates.get('PATCH:completed-week')?.(true);
-      if (width > 760)
-        await weekNavigator
-          .getByRole('button', { name: 'Next week', exact: true })
+        // Toolbar switcher, keyboard and period stepping share one URL state.
+        await page
+          .getByRole('button', { name: 'Month view', exact: true })
           .click();
-      else {
-        const box = await weekSwipe.boundingBox();
-        assert(box, 'Mobile week strip is not measurable');
-        await page.mouse.move(box.x + box.width * 0.75, box.y + box.height / 2);
-        await page.mouse.down();
-        await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2, {
-          steps: 8,
-        });
-        await page.mouse.up();
+        await page.locator('[data-calendar-view="month"]').waitFor();
+        await page.keyboard.press('d');
+        await page.locator('[data-calendar-view="day"]').waitFor();
+        await page
+          .getByRole('button', { name: 'Next period', exact: true })
+          .click();
+        await page.waitForURL(/date=\d{4}-\d{2}-\d{2}/);
+        await screenshot('desktop-calendar-day');
       }
+      // Old /week bookmarks keep working through the redirect (plans/05 §4.5).
+      await page.goto(baseURL + '/week?date=2026-10-06', {
+        waitUntil: 'domcontentloaded',
+      });
+      await page.locator('[data-calendar-view="week"]').waitFor();
+      assert.equal(
+        new URL(page.url()).searchParams.get('date'),
+        '2026-10-06',
+      );
+      // Someday keeps its page options, including hide completed, in the new
+      // shell.
+      if (width > 760)
+        await page
+          .getByRole('navigation', { name: 'Task lists' })
+          .getByRole('button', { name: /^Someday/ })
+          .click();
+      else
+        await page
+          .getByRole('navigation', { name: 'Mobile navigation' })
+          .getByRole('button', { name: 'Someday', exact: true })
+          .click();
       await page
-        .getByRole('tab', {
-          name: 'Tuesday, October 13, 0 tasks',
+        .getByRole('button', {
+          name: 'Task: Write the migration notes',
           exact: true,
         })
         .waitFor();
-      if (width > 760)
-        await weekNavigator
-          .getByRole('button', { name: 'Previous week', exact: true })
-          .click();
-      else {
-        const box = await page.locator('[data-week-swipe]').boundingBox();
-        assert(box, 'Mobile week strip is not measurable');
-        await page.mouse.move(box.x + box.width * 0.2, box.y + box.height / 2);
-        await page.mouse.down();
-        await page.mouse.move(
-          box.x + box.width * 0.75,
-          box.y + box.height / 2,
-          {
-            steps: 8,
-          },
-        );
-        await page.mouse.up();
-      }
-      await tuesday.waitFor();
-      await tuesday.focus();
-      await page.keyboard.press('ArrowRight');
-      const wednesday = page.getByRole('tab', {
-        name: 'Wednesday, October 7, 0 tasks',
-        exact: true,
-      });
-      await wednesday.waitFor();
-      assert.equal(await wednesday.getAttribute('aria-selected'), 'true');
-      await wednesday.focus();
-      await page.keyboard.press('ArrowRight');
-      const thursday = page.getByRole('tab', {
-        name: 'Thursday, October 8, 0 tasks',
-        exact: true,
-      });
-      await thursday.waitFor();
-      assert.equal(await thursday.getAttribute('aria-selected'), 'true');
-      assert.equal(await tuesday.locator('[data-today-dot]').count(), 0);
-      await page
-        .getByText('No tasks scheduled for Oct 8.', { exact: true })
-        .waitFor();
-      await screenshot(
-        width > 760 ? 'desktop-week-empty' : 'mobile-week-empty',
-      );
-      if (width > 760)
-        await weekNavigator
-          .getByRole('button', { name: /Jump to today, Oct 5 – 11/ })
-          .click();
-      else await tuesday.click(); // Mobile returns through its current-day tab.
-      await tuesday.waitFor();
-      assert.equal(await tuesday.getAttribute('aria-selected'), 'true');
       await page
         .getByRole('button', { name: 'More page options', exact: true })
         .click();
+      await page
+        .getByRole('menuitemcheckbox', { name: 'Hide completed', exact: true })
+        .click();
+      await page
+        .getByRole('button', {
+          name: 'Task: Write the migration notes',
+          exact: true,
+        })
+        .waitFor({ state: 'hidden' });
       await screenshot(
-        width > 760 ? 'desktop-view-options' : 'mobile-view-options',
-      );
-      const menuLabelXs = await page
-        .locator(
-          '[role="menuitem"], [role="menuitemradio"], [role="menuitemcheckbox"]',
-        )
-        .evaluateAll((items) =>
-          items.map((item) => {
-            // Labels may be wrapped in a span; measure their text, not the
-            // whole menu item (which includes its icon and padding).
-            const walker = document.createTreeWalker(
-              item,
-              NodeFilter.SHOW_TEXT,
-            );
-            let text = walker.nextNode();
-            while (text && !text.textContent?.trim()) text = walker.nextNode();
-            const range = document.createRange();
-            range.selectNodeContents(text ?? item);
-            return Math.round(range.getBoundingClientRect().x);
-          }),
-        );
-      assert(
-        Math.max(...menuLabelXs) - Math.min(...menuLabelXs) <= 1,
-        `Page option labels are not aligned: ${menuLabelXs.join(', ')}`,
-      );
-      assert.equal(
-        await page
-          .getByRole('menuitemcheckbox', {
-            name: 'Group by project',
-            exact: true,
-          })
-          .count(),
-        0,
+        width > 760 ? 'desktop-completed-hidden' : 'mobile-completed-hidden',
       );
       await page.keyboard.press('Escape');
       await page
-        .locator('section[aria-label="Personal workspace tasks"]')
-        .waitFor();
-      await page.locator('section[aria-label="Someday tasks"]').waitFor();
-      assert.equal(
-        await page
-          .locator('section[aria-label="Personal workspace tasks"] > header')
-          .innerText(),
-        'Personal workspace',
-      );
-      assert.equal(
-        await page
-          .locator('section[aria-label="Someday tasks"] > header')
-          .innerText(),
-        'Someday',
-      );
-      await page
-        .getByRole('button', {
-          name: 'Subtask: Verify the saved filters',
-          exact: true,
-        })
-        .waitFor();
-      await screenshot(
-        width > 760 ? 'desktop-week-grouped' : 'mobile-week-grouped',
-      );
-      await page
         .getByRole('button', { name: 'More page options', exact: true })
         .click();
       await page
-        .getByRole('menuitemcheckbox', {
-          name: 'Hide completed',
-          exact: true,
-        })
+        .getByRole('menuitemcheckbox', { name: 'Hide completed', exact: true })
         .click();
       await page
         .getByRole('button', {
-          name: 'Task: Send the weekly progress update',
-          exact: true,
-        })
-        .waitFor({ state: 'hidden' });
-      await page
-        .getByRole('button', {
-          name: 'Subtask: Verify the saved filters',
-          exact: true,
-        })
-        .waitFor({ state: 'hidden' });
-      await page
-        .getByRole('button', {
-          name: 'Subtask: Check keyboard navigation',
-          exact: true,
-        })
-        .waitFor();
-      await screenshot(
-        width > 760
-          ? 'desktop-week-completed-hidden'
-          : 'mobile-week-completed-hidden',
-      );
-      assert.equal(
-        await page
-          .getByRole('button', {
-            name: 'Task: Send the weekly progress update',
-            exact: true,
-          })
-          .count(),
-        0,
-      );
-      assert.equal(
-        await page
-          .getByRole('button', {
-            name: 'Subtask: Verify the saved filters',
-            exact: true,
-          })
-          .count(),
-        0,
-      );
-      assert.equal(
-        await page
-          .getByRole('button', {
-            name: 'Subtask: Check keyboard navigation',
-            exact: true,
-          })
-          .count(),
-        1,
-      );
-      await page
-        .getByRole('button', { name: 'More page options', exact: true })
-        .click();
-      await page
-        .getByRole('menuitemcheckbox', {
-          name: 'Hide completed',
-          exact: true,
-        })
-        .click();
-      await page
-        .getByRole('button', {
-          name: 'Subtask: Verify the saved filters',
+          name: 'Task: Write the migration notes',
           exact: true,
         })
         .waitFor();

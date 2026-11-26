@@ -1,7 +1,13 @@
 import { useEffect } from 'react';
-import { shiftDay } from '@myactivity/shared/domain/dates';
 import { useWorkspaceNavigation } from './navigation';
 import { useWorkspaceSession } from './WorkspaceSession';
+import { useRouter, useRouterState } from '@tanstack/react-router';
+import {
+  calendarUrl,
+  stepCalendarDate,
+  type CalendarView,
+} from '@/src/features/calendar/view-state';
+import { dayKey as todayKey } from '@myactivity/shared/domain/dates';
 
 export function useWorkspaceShortcuts({
   mode,
@@ -10,6 +16,7 @@ export function useWorkspaceShortcuts({
   setInlineAdd,
   setCreating,
   setShortcuts,
+  setTasksPanelOpen,
 }: {
   mode: string;
   mobile: boolean;
@@ -17,13 +24,19 @@ export function useWorkspaceShortcuts({
   setInlineAdd: (open: boolean) => void;
   setCreating: (open: boolean) => void;
   setShortcuts: (open: boolean) => void;
+  setTasksPanelOpen: React.Dispatch<React.SetStateAction<boolean>>;
 }) {
   const { view } = useWorkspaceNavigation();
+  const router = useRouter();
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
   const {
     setSidebarCollapsed,
     selectedDate,
     setSelectedDate,
     setHideCompleted,
+    calendarView,
   } = useWorkspaceSession();
   useEffect(() => {
     function key(event: KeyboardEvent) {
@@ -97,6 +110,57 @@ export function useWorkspaceShortcuts({
       }
 
       if (
+        !event.repeat &&
+        event.code === 'KeyT' &&
+        event.altKey &&
+        !event.shiftKey &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        pathname === '/calendar'
+      ) {
+        event.preventDefault();
+        setTasksPanelOpen((open) => !open);
+        return;
+      }
+
+      // Calendar view keys (plans/03 §10): D/W/M/A switch, T returns to
+      // today, J/K and ←/→ step periods. Keyboard actions never animate.
+      if (noModifiers && pathname === '/calendar' && !event.repeat) {
+        const views: Record<string, CalendarView> = {
+          KeyD: 'day',
+          KeyW: 'week',
+          KeyM: 'month',
+          KeyA: 'agenda',
+        };
+        if (views[event.code]) {
+          event.preventDefault();
+          void router.navigate({
+            href: calendarUrl(views[event.code], selectedDate),
+          });
+          return;
+        }
+        if (event.code === 'KeyT') {
+          event.preventDefault();
+          setSelectedDate(todayKey());
+          return;
+        }
+        if (
+          event.code === 'KeyJ' ||
+          event.code === 'KeyK' ||
+          event.key === 'ArrowLeft' ||
+          event.key === 'ArrowRight'
+        ) {
+          event.preventDefault();
+          const direction =
+            event.code === 'KeyJ' || event.key === 'ArrowRight' ? 1 : -1;
+          setSelectedDate(
+            stepCalendarDate(calendarView, selectedDate, direction),
+          );
+          return;
+        }
+      }
+
+      if (
         noModifiers &&
         taskButton &&
         (event.key === 'ArrowUp' || event.key === 'ArrowDown')
@@ -112,31 +176,6 @@ export function useWorkspaceShortcuts({
         next.focus();
         return;
       }
-
-      if (
-        noModifiers &&
-        view === 'upcoming' &&
-        (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-      ) {
-        event.preventDefault();
-        const focusedDate =
-          taskButton?.closest<HTMLElement>('[data-date]')?.dataset.date;
-        const nextDate = shiftDay(
-          focusedDate ?? selectedDate,
-          event.key === 'ArrowRight' ? 1 : -1,
-        );
-        setSelectedDate(nextDate);
-        const returnToTaskList = Boolean(taskButton);
-        window.requestAnimationFrame(() => {
-          const nextTask = document.querySelector<HTMLButtonElement>(
-            `[data-date="${nextDate}"] [data-task-main]`,
-          );
-          const nextDateTab = document.querySelector<HTMLButtonElement>(
-            `[data-week-date="${nextDate}"]`,
-          );
-          (returnToTaskList ? (nextTask ?? nextDateTab) : nextDateTab)?.focus();
-        });
-      }
     }
     if (mode === 'account') window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -145,10 +184,14 @@ export function useWorkspaceShortcuts({
     mobile,
     dragging,
     view,
+    pathname,
+    router,
+    calendarView,
     selectedDate,
     setInlineAdd,
     setCreating,
     setShortcuts,
+    setTasksPanelOpen,
     setSidebarCollapsed,
     setSelectedDate,
     setHideCompleted,

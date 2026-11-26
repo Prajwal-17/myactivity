@@ -13,12 +13,15 @@ import { queryClient } from '@/src/lib/query';
 import { ThemeProvider } from '@/src/lib/theme';
 import { RealtimeSync } from '@/src/features/workspace/RealtimeSync';
 import { startWorkspaceEvents, useStore } from '@/src/store';
+import { parseCalendarSearch } from '@/src/features/calendar/view-state';
+import { dayKey } from '@myactivity/shared/domain/dates';
 import {
   Link,
   Outlet,
   createRootRoute,
   createRoute,
   createRouter,
+  redirect,
 } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
@@ -95,7 +98,12 @@ function NotFound() {
         This page could not be found.
       </p>
       <Button asChild className="w-fit">
-        <Link to="/week">Back to your workspace</Link>
+        <Link
+          to="/calendar"
+          search={{ view: 'week', date: dayKey() }}
+        >
+          Back to your workspace
+        </Link>
       </Button>
     </main>
   );
@@ -120,10 +128,27 @@ const signInRoute = createRoute({
   component: () => <Auth />,
 });
 
+const calendarRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/calendar',
+  // Zod-validated view/date state (plans/02 §2): bad or missing params fall
+  // back to the week view at today instead of erroring.
+  validateSearch: parseCalendarSearch,
+  component: () => <Workspace />,
+});
+
 const weekRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/week',
-  component: () => <Workspace />,
+  // Old /week URLs keep working (plans/05 §4.5): they redirect into the
+  // calendar's week view, preserving a valid ?date= value.
+  beforeLoad: ({ search }) => {
+    const { view, date } = parseCalendarSearch({
+      view: 'week',
+      ...(search as Record<string, string | undefined>),
+    });
+    throw redirect({ href: `/calendar?view=${view}&date=${date}` });
+  },
 });
 
 const somedayRoute = createRoute({
@@ -160,6 +185,7 @@ const routeTree = rootRoute.addChildren([
   indexRoute,
   signInRoute,
   weekRoute,
+  calendarRoute,
   somedayRoute,
   projectsRoute,
   projectRoute,

@@ -55,6 +55,7 @@ export {
   XCircleIcon as OctagonXIcon,
   SidebarSimpleIcon as PanelLeftClose,
   SidebarSimpleIcon as PanelLeftOpen,
+  SidebarSimpleIcon as PanelRight,
   PaperclipIcon as Paperclip,
   PencilIcon as Pencil,
   PlusIcon as Plus,

@@ -7,10 +7,13 @@ import {
   UserRound,
   Notebook,
 } from '@/src/components/ui/icons';
-import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
-import { dayKey, weekNumber } from '@myactivity/shared/domain/dates';
+import { calendarUrl } from '@/src/features/calendar/view-state';
+import { dayKey } from '@myactivity/shared/domain/dates';
 import type { View } from '@myactivity/shared/domain';
 import { Button } from './ui/button';
+
+/* Mobile bottom nav (plans/02 §3): Today (calendar) / Someday / Projects /
+ * Writing / Account, with the FAB opening quick-create. */
 export function MobileNavigation({
   onAdd,
   hideAdd = false,
@@ -24,7 +27,9 @@ export function MobileNavigation({
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
-  const { view } = useWorkspaceNavigation();
+  const today = dayKey();
+  const tabClass =
+    'flex h-12 flex-col items-center justify-center gap-1 rounded-md text-[11px] text-muted-foreground';
   return (
     <>
       {!hideAdd && (
@@ -38,41 +43,31 @@ export function MobileNavigation({
         </Button>
       )}
       <nav
-        className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-5 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid max-[760px]:[&_button]:flex max-[760px]:[&_button]:h-12 max-[760px]:[&_button]:flex-col max-[760px]:[&_button]:gap-1 max-[760px]:[&_button]:rounded-md max-[760px]:[&_button]:text-[11px] max-[760px]:[&_button]:text-muted-foreground max-[760px]:[&_button.active]:bg-accent max-[760px]:[&_button.active]:text-primary-text"
+        className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-5 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid max-[760px]:[&_button.active]:bg-accent max-[760px]:[&_button.active]:text-primary-text"
         aria-label="Mobile navigation"
       >
-        {[
-          { id: 'inbox', label: 'Someday', icon: Inbox },
-          {
-            id: 'upcoming',
-            label: `Week ${weekNumber(dayKey())}`,
-            icon: CalendarDays,
-          },
-        ].map((item) => (
-          <Button
-            key={item.id}
-            variant="ghost"
-            className={
-              pathname !== '/projects' &&
-              pathname !== '/account' &&
-              pathname !== '/writing' &&
-              view === item.id
-                ? 'active [&_.nav-count]:text-primary-text'
-                : ''
-            }
-            onClick={() => onNavigate(item.id as 'inbox' | 'upcoming')}
-          >
-            <item.icon size={20} />
-            <span>{item.label}</span>
-          </Button>
-        ))}
         <Button
           variant="ghost"
-          className={
-            pathname.startsWith('/projects')
-              ? 'active [&_.nav-count]:text-primary-text'
-              : ''
-          }
+          className={`${tabClass} ${pathname === '/calendar' ? 'active' : ''}`}
+          aria-current={pathname === '/calendar' ? 'page' : undefined}
+          onClick={() => router.navigate({ href: calendarUrl('day', today) })}
+        >
+          <CalendarDays size={20} />
+          <span>Today</span>
+        </Button>
+        <Button
+          variant="ghost"
+          className={`${tabClass} ${pathname === '/someday' ? 'active' : ''}`}
+          aria-current={pathname === '/someday' ? 'page' : undefined}
+          onClick={() => onNavigate('inbox')}
+        >
+          <Inbox size={20} />
+          <span>Someday</span>
+        </Button>
+        <Button
+          variant="ghost"
+          className={`${tabClass} ${pathname.startsWith('/projects') ? 'active' : ''}`}
+          aria-current={pathname.startsWith('/projects') ? 'page' : undefined}
           onClick={() => router.navigate({ href: '/projects' })}
         >
           <Folder size={20} />
@@ -80,7 +75,7 @@ export function MobileNavigation({
         </Button>
         <Button
           variant="ghost"
-          className={pathname === '/writing' ? 'active' : ''}
+          className={`${tabClass} ${pathname === '/writing' ? 'active' : ''}`}
           aria-current={pathname === '/writing' ? 'page' : undefined}
           onClick={() => router.navigate({ href: '/writing' })}
         >
@@ -89,7 +84,7 @@ export function MobileNavigation({
         </Button>
         <Button
           variant="ghost"
-          className={pathname === '/account' ? 'active' : ''}
+          className={`${tabClass} ${pathname === '/account' ? 'active' : ''}`}
           aria-current={pathname === '/account' ? 'page' : undefined}
           onClick={() => router.navigate({ href: '/account' })}
         >

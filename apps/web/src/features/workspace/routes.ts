@@ -2,21 +2,27 @@ import type { View } from '@myactivity/shared/domain';
 
 /** Only allow return destinations that are pages inside this app. */
 export function signInDestination(next: string | null): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//')) return '/week';
+  if (!next || !next.startsWith('/') || next.startsWith('//'))
+    return '/calendar?view=day';
   try {
     const url = new URL(next, 'https://myactivity.invalid');
-    if (url.origin !== 'https://myactivity.invalid') return '/week';
+    if (url.origin !== 'https://myactivity.invalid')
+      return '/calendar?view=day';
     if (
-      ['/week', '/someday', '/projects', '/account', '/writing'].includes(
-        url.pathname,
-      ) ||
+      [
+        '/calendar',
+        '/someday',
+        '/projects',
+        '/account',
+        '/writing',
+      ].includes(url.pathname) ||
       /^\/projects\/[^/]+$/.test(url.pathname)
     )
       return url.pathname + url.search;
   } catch {
-    // Invalid return destinations use the default workspace page.
+    // Invalid return destinations use the default calendar page.
   }
-  return '/week';
+  return '/calendar?view=day';
 }
 
 export function signInHref(pathname: string, search = ''): string {
@@ -37,11 +43,9 @@ export function workspaceDate(value: string | null, fallback: string): string {
 
 export function workspaceUrl(
   view: View,
-  date: string,
   layout: 'list' | 'board',
 ): string {
   const params = new URLSearchParams();
-  if (view === 'upcoming') params.set('date', date);
   if (layout === 'board') params.set('layout', layout);
   const search = params.toString();
   return workspaceHref(view) + (search ? '?' + search : '');
@@ -49,7 +53,7 @@ export function workspaceUrl(
 
 export function workspaceHref(view: View): string {
   if (view === 'inbox') return '/someday';
-  if (view === 'upcoming') return '/week';
+  if (view === 'calendar') return '/calendar';
   return '/projects/' + encodeURIComponent(view.slice('project:'.length));
 }
 
@@ -57,5 +61,5 @@ export function workspaceView(pathname: string): View {
   if (pathname === '/someday') return 'inbox';
   if (pathname.startsWith('/projects/'))
     return `project:${decodeURIComponent(pathname.slice('/projects/'.length))}`;
-  return 'upcoming';
+  return 'calendar';
 }
