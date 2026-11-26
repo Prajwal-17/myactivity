@@ -2,19 +2,19 @@
 name: MyActivity
 description: A personal planner that is a calendar which happens to hold tasks.
 colors:
-  canvas: '#1b2b49'
-  rail: '#142240'
-  rail-fill: '#293d60'
-  well: '#213451'
-  raised: '#24334f'
-  ink: '#f6f8ff'
-  ink-secondary: '#d2e1f8'
-  ink-tertiary: '#b0c6e5'
+  canvas: '#1c1c1f'
+  rail: '#141416'
+  rail-fill: '#303035'
+  well: '#242427'
+  raised: '#29292d'
+  ink: '#f5f5f5'
+  ink-secondary: '#d0d0d5'
+  ink-tertiary: '#aaaab3'
   accent: '#415fec'
   on-accent: '#ffffff'
   accent-soft: '#2b4db1'
-  hairline: '#bfd7ff26'
-  hairline-strong: '#bfd7ff40'
+  hairline: '#ffffff1f'
+  hairline-strong: '#ffffff33'
   now-line: '#e93850'
   completion: '#19d49b'
   destructive: 'oklch(0.5551 0.1762 21.65)'
@@ -103,7 +103,7 @@ components:
 MyActivity's web face is a dark, quiet calendar. Time is spatial: the primary
 object on screen is a grid of hours, and every task that has a when lives on it
 as a flat block or chip colored only by its project. The chrome around the grid
-— a sunken cobalt rail holding the account, mini-month, counted navigation
+— a sunken graphite rail holding the account, mini-month, counted navigation
 and a compact bottom action row — comes from Any.do's "My Day" framing; the
 grid keeps its compact calendar density, hairlines and type discipline. Depth is communicated by lightness steps between three
 planes (sunken rail < canvas < raised), never by boxes or shadows. Electric blue anchors actions and selection, while vivid project hues and status colors make a dense schedule easier to scan.
@@ -115,8 +115,8 @@ one quiet line and one action. Nothing bounces; drag is the only rich motion.
 
 **Key characteristics:**
 
-- Three planes by lightness: sunken rail `#142240`, canvas `#1b2b49`, raised `#24334f`.
-- Blue-tinted hairlines instead of borders-plus-fills; one device per element.
+- Three planes by lightness: sunken rail `#141416`, canvas `#1c1c1f`, raised `#29292d`.
+- Neutral hairlines instead of borders-plus-fills; one device per element.
 - One accent (Electric Blue) reserved for today, selection, primary actions, focus.
 - Project colors are data: hue bars, dots, chips — never UI decoration.
 - Tabular numerals everywhere time appears.
@@ -124,8 +124,8 @@ one quiet line and one action. Nothing bounces; drag is the only rich motion.
 
 ## Colors
 
-The palette pairs deep cobalt surfaces with saturated blue actions and vivid project hues. The default face is dark; a light theme remains
-token-complete (canvas `#ffffff`, chrome `#eff5ff`, text `#101524`/`#344761`,
+The palette pairs neutral graphite surfaces with saturated blue actions and vivid project hues. The default face is dark; a light theme remains
+token-complete (canvas `#ffffff`, chrome `#f4f4f5`, text `#18181b`/`#52525b`,
 accent `#3858e9`, same project hue families in their light variants).
 
 ### Primary
@@ -143,16 +143,16 @@ accent `#3858e9`, same project hue families in their light variants).
 
 ### Neutral
 
-- **Sunken Rail** (`#142240`): sidebar; darker than the canvas.
-- **Rail Fill** (`#293d60`): hover/active fills on the rail (selected nav).
-- **Well** (`#213451`): quiet wells on canvas, skeletons, count badges.
-- **Raised Plane** (`#24334f`): menus, popovers, dialogs, quick-create,
+- **Sunken Rail** (`#141416`): sidebar; darker than the canvas.
+- **Rail Fill** (`#303035`): hover/active fills on the rail (selected nav).
+- **Well** (`#242427`): quiet wells on canvas, skeletons, count badges.
+- **Raised Plane** (`#29292d`): menus, popovers, dialogs, quick-create,
   month chips.
-- **Ink** (`#f6f8ff`): titles, day numbers, event titles (Text 1).
-- **Ink Secondary** (`#d2e1f8`): times, secondary labels, counts (Text 2).
-- **Ink Tertiary** (`#b0c6e5`): disabled, out-of-month day numbers (Text 3).
-- **Hairline** (`rgba(191,215,255,0.15)`): grid lines, separators.
-- **Hairline Strong** (`rgba(191,215,255,0.25)`): input borders, chip outlines.
+- **Ink** (`#f5f5f5`): titles, day numbers, event titles (Text 1).
+- **Ink Secondary** (`#d0d0d5`): times, secondary labels, counts (Text 2).
+- **Ink Tertiary** (`#aaaab3`): disabled, out-of-month day numbers (Text 3).
+- **Hairline** (`rgba(255,255,255,0.12)`): grid lines, separators.
+- **Hairline Strong** (`rgba(255,255,255,0.20)`): input borders, chip outlines.
 
 ### Project hues (data, not decoration)
 
