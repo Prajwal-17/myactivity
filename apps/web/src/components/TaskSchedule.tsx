@@ -28,6 +28,7 @@ import { Calendar } from './ui/calendar';
 import { Popover, PopoverAnchor, PopoverContent } from './ui/popover';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from './ui/sheet';
 import { TimePicker } from './TimePicker';
+import { isValidSpan } from '@/src/lib/end-time';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 const mobileQuery = '(max-width: 760px)';
@@ -141,9 +142,16 @@ function SchedulePanel({
     if (saving) return;
     setSaving(true);
     setError(false);
+    // The schedule popover has no end-time control: keep a span that still
+    // holds, and clear one the new start would invalidate (plans/03 §1.1).
+    const keptEnd =
+      date && time && isValidSpan(time, task.end_time ?? '')
+        ? task.end_time
+        : null;
     const saved = await updateTask(task.id, {
       date: date || null,
       time: date ? time || null : null,
+      end_time: keptEnd,
     });
     setSaving(false);
     if (saved) {

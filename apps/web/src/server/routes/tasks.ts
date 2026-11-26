@@ -55,7 +55,10 @@ export const taskRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
       const db = getDb(env.DB);
       const parsed = taskWriteSchema.safeParse(await readJson(c.req.raw));
       if (!parsed.success) throw new ApiError(400, 'Invalid task.');
-      const task = await createTask(db, user.id, parsed.data);
+      const task = await createTask(db, user.id, {
+        ...parsed.data,
+        end_time: parsed.data.end_time ?? null,
+      });
       notifyWorkspaceChanged(c, user.id);
       return Response.json({ task }, { status: 201 });
     }),
@@ -88,16 +91,25 @@ export const taskRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
         parentId: current.parentId,
         date: current.date,
         time: current.time,
+        end_time: current.end_time ?? null,
         completedAt: current.completedAt,
         position: current.position,
         ...parsed.data,
       });
       if (!merged.success) throw new ApiError(400, 'Invalid task update.');
-      const task = merged.data;
-      const saved = await updateTask(db, user.id, id, task, {
-        current,
-        fields: Object.keys(parsed.data),
-      });
+      const saved = await updateTask(
+        db,
+        user.id,
+        id,
+        {
+          ...merged.data,
+          end_time: merged.data.end_time ?? null,
+        },
+        {
+          current,
+          fields: Object.keys(parsed.data),
+        },
+      );
       if (!saved) throw new ApiError(500, 'Task could not be saved.');
       notifyWorkspaceChanged(c, user.id);
       return Response.json({ task: saved });

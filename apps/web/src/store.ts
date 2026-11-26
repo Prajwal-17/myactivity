@@ -25,6 +25,7 @@ import {
   applyWorkspaceChange,
   workspaceChange,
 } from '@myactivity/shared/domain/workspace-sync';
+import { normalizeSchedule } from '@myactivity/shared/domain/types';
 import type {
   Project,
   Task,
@@ -295,6 +296,7 @@ export const useStore = create<Store>((set, get) => ({
       done: data.done ?? false,
       date: data.date ?? null,
       time: data.date ? (data.time ?? null) : null,
+      end_time: data.date && data.time ? (data.end_time ?? null) : null,
       createdAt: data.createdAt ?? Date.now(),
       completedAt: data.done ? (data.completedAt ?? Date.now()) : null,
       position:
@@ -310,16 +312,27 @@ export const useStore = create<Store>((set, get) => ({
   updateTask: async (id, patch) => {
     const { subtasks: nextSubtasks, ...fields } = patch;
     const tasks = get().tasks.map((task) => {
-      if (task.id === id)
-        return {
+      if (task.id === id) {
+        const next = {
           ...task,
           ...fields,
           id: task.id,
           subtasks: nextSubtasks ?? task.subtasks,
         };
-      const children = task.subtasks.map((subtask) =>
-        subtask.id === id ? { ...subtask, ...fields, id: subtask.id } : subtask,
-      );
+        return normalizeSchedule(next);
+      }
+      const children = task.subtasks.map((subtask) => {
+        if (subtask.id !== id) return subtask;
+        const nextChild = {
+          ...subtask,
+          ...fields,
+          id: subtask.id,
+          date: fields.date ?? subtask.date ?? null,
+          time: fields.time ?? subtask.time ?? null,
+          end_time: fields.end_time ?? subtask.end_time ?? null,
+        };
+        return normalizeSchedule(nextChild);
+      });
       return children.some((subtask, index) => subtask !== task.subtasks[index])
         ? { ...task, subtasks: children }
         : task;

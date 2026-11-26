@@ -2,6 +2,7 @@ import type { Database } from '@/db';
 import { and, asc, eq, max, or } from 'drizzle-orm';
 import { attachments, projects, tasks, weeklyNotes } from '@/db/schema';
 import type { TaskResource, WeeklyNote } from '@myactivity/shared/domain';
+import { normalizeSchedule } from '@myactivity/shared/domain';
 import { ApiError } from './http';
 
 export type ProjectResource = {
@@ -32,6 +33,7 @@ const taskSelection = {
   parentId: tasks.parentId,
   date: tasks.dueDate,
   time: tasks.dueTime,
+  end_time: tasks.endTime,
   completedAt: tasks.completedAt,
   position: tasks.position,
   createdAt: tasks.createdAt,
@@ -157,6 +159,7 @@ export async function createTask(
   task: Omit<TaskResource, 'createdAt' | 'updatedAt'>,
 ) {
   await validateTaskRelations(db, userId, task);
+  const schedule = normalizeSchedule(task);
   const now = nowIso();
   await db.insert(tasks).values({
     id: task.id,
@@ -165,8 +168,9 @@ export async function createTask(
     parentId: task.parentId,
     title: task.title,
     notes: task.notes,
-    dueDate: task.date,
-    dueTime: task.time,
+    dueDate: schedule.date,
+    dueTime: schedule.time,
+    endTime: schedule.end_time,
     completedAt: task.completedAt,
     position: task.position,
     createdAt: now,
@@ -195,13 +199,27 @@ export async function updateTask(
   const now = nowIso();
   const shouldUpdate = (field: string) =>
     !options.fields || options.fields.includes(field);
+  const schedule = normalizeSchedule({
+    ...task,
+    end_time: task.end_time ?? null,
+  });
   const fields: Partial<typeof tasks.$inferInsert> = { updatedAt: now };
   if (shouldUpdate('projectId')) fields.projectId = task.projectId;
   if (shouldUpdate('parentId')) fields.parentId = task.parentId;
   if (shouldUpdate('title')) fields.title = task.title;
   if (shouldUpdate('notes')) fields.notes = task.notes;
-  if (shouldUpdate('date')) fields.dueDate = task.date;
-  if (shouldUpdate('time')) fields.dueTime = task.time;
+  if (shouldUpdate('date')) fields.dueDate = schedule.date;
+  if (shouldUpdate('time')) fields.dueTime = schedule.time;
+  if (shouldUpdate('end_time')) fields.endTime = schedule.end_time;
+  // A partial schedule patch must carry the dependent columns along, or the
+  // stored row would violate the pairing CHECKs (plans/05 §4.1).
+  if (
+    (shouldUpdate('date') || shouldUpdate('time')) &&
+    !shouldUpdate('end_time')
+  )
+    fields.endTime = schedule.end_time;
+  if (shouldUpdate('date') && !shouldUpdate('time') && schedule.date === null)
+    fields.dueTime = null;
   if (shouldUpdate('completedAt')) fields.completedAt = task.completedAt;
   if (shouldUpdate('position')) fields.position = task.position;
 

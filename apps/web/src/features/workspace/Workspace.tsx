@@ -105,7 +105,11 @@ export default function App({ writing = false }: { writing?: boolean }) {
       task.subtasks.some((subtask) => !hideCompleted || !subtask.done),
     );
   const groupingActive = false;
-  const ViewIcon = currentProject ? Hash : view === 'inbox' ? Inbox : CalendarDays;
+  const ViewIcon = currentProject
+    ? Hash
+    : view === 'inbox'
+      ? Inbox
+      : CalendarDays;
   function openProject(p?: Project) {
     setProjectEditor(p || {});
   }
@@ -284,8 +288,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
                 {showBoard ? (
                   <KanbanBoard
                     tasks={tasks.filter(
-                      (task) =>
-                        inView(task) && (!hideCompleted || !task.done),
+                      (task) => inView(task) && (!hideCompleted || !task.done),
                     )}
                     onEdit={editTask}
                     onComplete={complete}

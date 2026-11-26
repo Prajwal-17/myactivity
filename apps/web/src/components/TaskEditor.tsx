@@ -12,6 +12,7 @@ import { MarkdownPreview, toggleMarkdownTask } from './MarkdownPreview';
 import { Input } from '@/src/components/ui/input';
 import { Label } from '@/src/components/ui/label';
 import { Textarea } from '@/src/components/ui/textarea';
+import { isValidSpan, pairEndTime } from '@/src/lib/end-time';
 import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { toast } from 'sonner';
 import { useStore } from '../store';
@@ -61,6 +62,7 @@ export function TaskEditor({
   const [notes, setNotes] = useState(task?.notes || '');
   const [date, setDate] = useState(task?.date || defaultDate);
   const [time, setTime] = useState(task?.time || '');
+  const [endTime, setEndTime] = useState(task?.end_time || '');
   const [project, setProject] = useState<string | null>(
     task?.projectId ?? projectId,
   );
@@ -100,6 +102,7 @@ export function TaskEditor({
       notes: notes.trim(),
       date: date || null,
       time: date ? time || null : null,
+      end_time: date && time && isValidSpan(time, endTime) ? endTime : null,
       projectId: project,
       subtasks: cleanedSubtasks,
     };
@@ -110,6 +113,25 @@ export function TaskEditor({
       if (mounted.current) onClose();
       toast.success(task ? 'Task updated' : 'Task added');
     }
+  }
+
+  function changeDate(value: string) {
+    setDate(value);
+    if (!value) {
+      setTime('');
+      setEndTime('');
+    }
+  }
+
+  /** Moving the start keeps a stored end paired to it; a start move that
+   *  invalidates the span re-pairs 30 minutes after the new start. */
+  function changeTime(value: string) {
+    setTime(value);
+    if (!value) setEndTime('');
+    else
+      setEndTime((current) =>
+        current ? (pairEndTime(value, current) ?? '') : '',
+      );
   }
 
   function addSubtask() {
@@ -175,6 +197,7 @@ export function TaskEditor({
         projectId: task.projectId,
         date: task.date,
         time: task.time,
+        end_time: task.end_time,
         done: false,
         completedAt: null,
         subtasks: subtasks.map((subtask) => ({
@@ -296,14 +319,18 @@ export function TaskEditor({
                 onChange={setProject}
                 className="min-w-0 [&>svg]:shrink-0 [&]:truncate"
               />
-              <DatePicker
-                value={date}
-                onChange={(value) => {
-                  setDate(value);
-                  if (!value) setTime('');
-                }}
-              />
-              {date && <TimePicker value={time} onChange={setTime} compact />}
+              <DatePicker value={date} onChange={changeDate} />
+              {date && (
+                <TimePicker value={time} onChange={changeTime} compact />
+              )}
+              {date && time && (
+                <TimePicker
+                  value={endTime}
+                  onChange={setEndTime}
+                  compact
+                  label="End time"
+                />
+              )}
             </fieldset>
             <section className="mt-6">
               <div className="mb-1 flex items-center justify-between gap-2">

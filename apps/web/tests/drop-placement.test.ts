@@ -12,6 +12,7 @@ const task = (id: string): Task => ({
   parentId: null,
   date: null,
   time: null,
+  end_time: null,
   done: false,
   completedAt: null,
   createdAt: 1,

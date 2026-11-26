@@ -17,6 +17,7 @@ const task = (i: number): Task => ({
   parentId: null,
   date: '2026-10-07',
   time: null,
+  end_time: null,
   done: false,
   completedAt: null,
   createdAt: 1000,

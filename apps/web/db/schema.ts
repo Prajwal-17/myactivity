@@ -137,6 +137,7 @@ export const tasks = sqliteTable(
     notes: text('notes').notNull().default(''),
     dueDate: text('due_date'),
     dueTime: text('due_time'),
+    endTime: text('end_time'),
     completedAt: text('completed_at'),
     position: real('position').notNull().default(0),
     createdAt: text('created_at').notNull(),
@@ -160,6 +161,12 @@ export const tasks = sqliteTable(
     check(
       'tasks_time_requires_date',
       sql.raw('due_time IS NULL OR due_date IS NOT NULL'),
+    ),
+    check(
+      'tasks_end_time_requires_schedule',
+      sql.raw(
+        'end_time IS NULL OR (due_date IS NOT NULL AND due_time IS NOT NULL)',
+      ),
     ),
   ],
 );

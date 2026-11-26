@@ -28,6 +28,7 @@ const migrationPaths = [
   resolve(root, 'drizzle/0002_minor_mastermind.sql'),
   resolve(root, 'drizzle/0003_fearless_silvermane.sql'),
   resolve(root, 'drizzle/0004_huge_goblin_queen.sql'),
+  resolve(root, 'drizzle/0005_kind_toxin.sql'),
 ];
 
 class TestStatement {
@@ -139,6 +140,7 @@ function taskData(id: string, overrides: Record<string, unknown> = {}) {
     parentId: null,
     date: null,
     time: null,
+    end_time: null,
     completedAt: null,
     position: 0,
     ...overrides,
@@ -179,6 +181,7 @@ describe('resources', () => {
         'created_at',
         'due_date',
         'due_time',
+        'end_time',
         'id',
         'notes',
         'parent_id',
@@ -477,6 +480,7 @@ describe('resources', () => {
               notes: child.notes,
               date: child.date,
               time: child.time,
+              end_time: child.end_time,
               completedAt: null,
               createdAt: 2,
               position: 0,
@@ -507,6 +511,7 @@ describe('resources', () => {
         parentId: 'root-b',
         date: child.date,
         time: child.time,
+        end_time: child.end_time,
         completedAt: child.completedAt,
         position: 0,
       });
@@ -524,6 +529,7 @@ describe('resources', () => {
           parentId: 'root-b',
           date: child.date,
           time: child.time,
+          end_time: child.end_time,
           completedAt: child.completedAt,
           position: 0,
         }),
@@ -536,6 +542,7 @@ describe('resources', () => {
           parentId: 'bob-root',
           date: child.date,
           time: child.time,
+          end_time: child.end_time,
           completedAt: child.completedAt,
           position: 0,
         }),
@@ -563,6 +570,7 @@ describe('resources', () => {
         parentId: 'root-a',
         date: null,
         time: null,
+        end_time: null,
         completedAt: null,
         position: 0,
       });
