@@ -29,11 +29,6 @@ typography:
     fontSize: '34px'
     fontWeight: 600
     lineHeight: 1.1
-  greeting:
-    fontFamily: 'Geist Variable, Geist, sans-serif'
-    fontSize: '24px'
-    fontWeight: 600
-    lineHeight: 1.2
   title:
     fontFamily: 'Geist Variable, Geist, sans-serif'
     fontSize: '22px'
@@ -137,7 +132,7 @@ accent `#3858e9`, same project hue families in their light variants).
 
 - **Electric Blue** (`#415fec`, on-accent `#ffffff`): today's date circle, the
   Create/New-task button, primary buttons, selection rings, the focus ring base,
-  and the accent period in the greeting. Light theme uses `#3858e9`.
+  and focus. Light theme uses `#3858e9`.
 
 ### Secondary
 
@@ -188,8 +183,6 @@ weight and gray level, never from color. compact calendar density with Geist let
 
 ### Hierarchy
 
-- **Greeting** (600, 24px/1.2): "Good afternoon." on the Today header only —
-  the app's one display-size moment.
 - **Title** (600, 22px/1.25): view title in the toolbar ("November 2026").
 - **Section label** (500, 15px): dialog titles, sidebar section labels.
 - **Body** (400, 14px / 400–500, 13px): nav items, buttons, day headers, list
@@ -205,7 +198,7 @@ weight and gray level, never from color. compact calendar density with Geist let
 numerals; jittering digits are a bug.
 
 **The Small-Type Rule.** The app is scanned, not read: 11–14px carries almost
-everything; larger sizes exist only for the Today header's two moments.
+everything, with larger headings reserved for page titles.
 
 ## Layout
 

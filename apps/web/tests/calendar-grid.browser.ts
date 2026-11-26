@@ -177,8 +177,8 @@ try {
   const grid = page.locator('[data-time-grid]');
   await grid.waitFor();
   assert.equal(await page.locator('[data-time-grid]').count(), 1);
-  // Today greeting is present; the date appears only in the toolbar.
-  assert.ok(await page.locator('[data-today-header]').isVisible());
+  // The date appears only in the toolbar, without a greeting or timezone label.
+  assert.equal(await page.locator('[data-today-header]').count(), 0);
   assert.equal(await page.locator('[data-date-card]').count(), 0);
   assert.ok(
     await page
@@ -187,7 +187,7 @@ try {
   );
   assert.equal(
     await page.getByText('Good afternoon', { exact: false }).count(),
-    1,
+    0,
   );
   // The gutter labels hours; the now-line sits on today only.
   assert.ok(

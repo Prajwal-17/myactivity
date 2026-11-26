@@ -93,9 +93,7 @@ export function WeekTimeGrid({
         <div className="min-w-[840px]">
           <div className="sticky top-0 z-20 bg-background">
             <div className="flex border-b border-border">
-              <div className="w-14 shrink-0 self-end px-1 pb-2 text-[10px] text-muted-foreground">
-                GMT+5:30
-              </div>
+              <div className="w-14 shrink-0" aria-hidden="true" />
               {days.map((day) => (
                 <div
                   key={day}

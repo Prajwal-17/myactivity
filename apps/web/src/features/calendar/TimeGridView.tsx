@@ -19,7 +19,6 @@ import { cn } from '@/src/lib/utils';
 import { AllDayRow } from './AllDayRow';
 import { QuickCreatePopover } from './QuickCreatePopover';
 import { TimeGridBlock } from './TimeGridBlock';
-import { TodayHeader } from './TodayHeader';
 import { AddTaskBar } from './AddTaskBar';
 import { useCalendarUI } from './calendar-ui';
 import { useGridDroppable } from './useGridDrag';
@@ -351,19 +350,11 @@ export function TimeGridView({
       data-time-grid
       data-calendar-date={date}
     >
-      {isToday && <TodayHeader />}
       <div
         ref={scroll}
         className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
       >
         <div className="sticky top-0 z-20 bg-background">
-          <div className="flex border-b border-border">
-            <div className={cn(GUTTER_CLASS, 'shrink-0')}>
-              <span className="block px-1 pt-0.5 text-[9px] font-medium text-text-tertiary">
-                GMT+5:30
-              </span>
-            </div>
-          </div>
           <AllDayRow date={date} tasks={allDayTasks} onOpenTask={onEdit} />
         </div>
         <div
