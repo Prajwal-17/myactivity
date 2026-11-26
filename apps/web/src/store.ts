@@ -1,3 +1,4 @@
+import { createId } from '@myactivity/shared/domain/ids';
 import { authClient } from '@/lib/auth-client';
 import { toast } from 'sonner';
 import { create } from 'zustand';
@@ -103,7 +104,7 @@ async function openWorkspace(user: User) {
     user,
     workspaceStorage(user.id),
     apiClient,
-    () => crypto.randomUUID(),
+    () => createId(),
   );
   local = cache;
   const shown = new Set<string>();
@@ -288,7 +289,7 @@ export const useStore = create<Store>((set, get) => ({
   },
   addTask: async (data) => {
     const newTask: Task = {
-      id: crypto.randomUUID(),
+      id: createId(),
       title: data.title.trim(),
       notes: data.notes ?? '',
       projectId: data.projectId ?? null,

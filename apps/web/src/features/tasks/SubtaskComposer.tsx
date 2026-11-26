@@ -1,3 +1,4 @@
+import { createId } from '@myactivity/shared/domain/ids';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/src/components/ui/button';
 import { Input } from '@/src/components/ui/input';
@@ -31,7 +32,7 @@ export function SubtaskComposer({
     const saved = await store.updateTask(taskId, {
       subtasks: [
         ...task.subtasks,
-        { id: crypto.randomUUID(), title: title.trim(), done: false },
+        { id: createId(), title: title.trim(), done: false },
       ],
     });
     pending.current = false;

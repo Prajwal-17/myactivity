@@ -8,6 +8,25 @@ import {
   isDevelopmentApiOrigin,
 } from '@myactivity/shared/api/development';
 
+function isTailscaleOrigin(origin: string) {
+  try {
+    const url = new URL(origin);
+    if (url.protocol !== 'http:' || url.origin !== origin) return false;
+    const octets = url.hostname.split('.').map(Number);
+    return (
+      octets.length === 4 &&
+      octets.every(
+        (value) => Number.isInteger(value) && value >= 0 && value <= 255,
+      ) &&
+      octets[0] === 100 &&
+      octets[1] >= 64 &&
+      octets[1] <= 127
+    );
+  } catch {
+    return false;
+  }
+}
+
 // Vite replaces this with false for EVERY build, irrespective of env flags.
 // It is true only for the explicitly selected local development server.
 export function localDevEnabled(
@@ -21,12 +40,22 @@ export function localDevEnabled(
     env.LOCAL_DEV_MODE === 'isolated-local' &&
     env.NODE_ENV === 'development' &&
     (isDevelopmentApiOrigin(url.origin) ||
+      isTailscaleOrigin(url.origin) ||
       // A local tunnel proxy may terminate TLS before forwarding to Vite.
       url.origin === developmentApiOrigin.replace('https:', 'http:'))
   );
 }
 
 const cookieName = 'myactivity-local-session';
+function randomId() {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  bytes[6] = (bytes[6]! & 0x0f) | 0x40;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0'));
+  return `${hex.slice(0, 4).join('')}-${hex.slice(4, 6).join('')}-${hex
+    .slice(6, 8)
+    .join('')}-${hex.slice(8, 10).join('')}-${hex.slice(10).join('')}`;
+}
 function token(request: Request) {
   const bearer = request.headers.get('authorization');
   if (bearer?.startsWith('Bearer ')) return bearer.slice(7);
@@ -71,7 +100,7 @@ export async function localSignIn(env: Cloudflare.Env, request: Request) {
   await db
     .insert(user)
     .values({
-      id: crypto.randomUUID(),
+      id: randomId(),
       email,
       name: email,
       emailVerified: false,
@@ -85,11 +114,11 @@ export async function localSignIn(env: Cloudflare.Env, request: Request) {
     .where(eq(user.email, email))
     .get();
   if (!account) throw new Error('Local account creation failed.');
-  const value = crypto.randomUUID() + crypto.randomUUID();
+  const value = randomId() + randomId();
   const old = token(request);
   if (old) await db.delete(session).where(eq(session.token, old));
   await db.insert(session).values({
-    id: crypto.randomUUID(),
+    id: randomId(),
     token: value,
     userId: account.id,
     createdAt: now,

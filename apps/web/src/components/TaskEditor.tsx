@@ -1,3 +1,4 @@
+import { createId } from '@myactivity/shared/domain/ids';
 import { CopyTextButton } from './CopyTextButton';
 import { TaskLinkFields } from '@/src/features/tasks/TaskLinkFields';
 import {
@@ -97,7 +98,7 @@ export function TaskEditor({
       .filter((subtask) => subtask.title);
     if (subtaskTitle.trim())
       cleanedSubtasks.push({
-        id: crypto.randomUUID(),
+        id: createId(),
         title: subtaskTitle.trim(),
         done: false,
       });
@@ -143,7 +144,7 @@ export function TaskEditor({
     setSubtasks([
       ...subtasks,
       {
-        id: crypto.randomUUID(),
+        id: createId(),
         title: subtaskTitle.trim(),
         done: false,
       },
@@ -206,7 +207,7 @@ export function TaskEditor({
         completedAt: null,
         subtasks: subtasks.map((subtask) => ({
           ...subtask,
-          id: crypto.randomUUID(),
+          id: createId(),
         })),
       })
     ) {

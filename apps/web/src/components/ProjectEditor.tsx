@@ -1,3 +1,4 @@
+import { createId } from '@myactivity/shared/domain/ids';
 import { Check, Shuffle } from '@/src/components/ui/icons';
 import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
 import { projectColorNames, projectFill } from '@/src/lib/project-colors';
@@ -34,7 +35,7 @@ export function ProjectEditor({
     e.preventDefault();
     if (saving || !name.trim()) return;
     setSaving(true);
-    const id = project?.id || crypto.randomUUID();
+    const id = project?.id || createId();
     const saved = await store.saveProject({
       id,
       name: name.trim(),

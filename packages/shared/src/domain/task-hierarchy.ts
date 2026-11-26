@@ -1,4 +1,5 @@
 import type { Task } from './types';
+import { createId } from './ids';
 
 export type HierarchyTarget =
   | { kind: 'task'; taskId: string; placement: 'before' | 'after' | 'inside' }
@@ -72,7 +73,7 @@ export function moveTaskHierarchy(
             id: targetParent.subtasks.some(
               (item) => item.id === sourceParent.id,
             )
-              ? crypto.randomUUID()
+              ? createId()
               : sourceParent.id,
             title: sourceParent.title,
             done: sourceParent.done,
@@ -90,7 +91,7 @@ export function moveTaskHierarchy(
       ? sourceParent
       : ({
           id: working.some((task) => task.id === child!.id)
-            ? crypto.randomUUID()
+            ? createId()
             : child!.id,
           title: child!.title,
           notes: child!.notes ?? '',

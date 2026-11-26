@@ -1,3 +1,4 @@
+import { createId } from '@myactivity/shared/domain/ids';
 import { TaskLinkFields } from '@/src/features/tasks/TaskLinkFields';
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { AlignLeft, ListChecks, Plus, X } from '@/src/components/ui/icons';
@@ -35,7 +36,7 @@ export function TaskComposer({
   const subtaskInputs = useRef<Map<string, HTMLInputElement>>(new Map());
   function addSubtask() {
     if (subtasks.length >= 100) return;
-    const id = crypto.randomUUID();
+    const id = createId();
     setSubtasks((items) => [...items, { id, title: '', done: false }]);
     requestAnimationFrame(() => subtaskInputs.current.get(id)?.focus());
   }
