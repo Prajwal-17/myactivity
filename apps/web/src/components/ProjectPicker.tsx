@@ -16,10 +16,12 @@ export function ProjectPicker({
   value,
   onChange,
   className,
+  side = 'bottom',
 }: {
   value: string | null;
   onChange: (id: string | null) => void;
   className?: string;
+  side?: 'top' | 'right' | 'bottom' | 'left';
 }) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
@@ -58,6 +60,7 @@ export function ProjectPicker({
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        side={side}
         align="start"
         collisionPadding={12}
         sideOffset={6}

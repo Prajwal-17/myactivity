@@ -116,28 +116,29 @@ export function QuickCreatePopover({
             data-lpignore="true"
             onChange={(event) => setTitle(event.target.value)}
           />
-          <div className="flex items-center gap-1.5">
+          <div className="flex min-w-0 flex-col items-start gap-2">
             <ProjectPicker
               value={project}
               onChange={setProject}
-              className="h-7 max-w-[46%] gap-1 border-transparent bg-transparent px-1.5 text-[12px] font-normal shadow-none"
+              side="right"
+              className="h-8 max-w-full gap-2 border-transparent bg-secondary px-2 text-[12px] font-normal shadow-none"
             />
-            <span className="ms-auto flex items-center gap-1">
+            <div className="flex max-w-full flex-wrap items-center gap-2">
               <TimePicker
                 value={time}
                 onChange={changeTime}
                 compact
-                className="h-7"
+                className="h-8"
                 label="Task time"
               />
               <TimePicker
                 value={endTime}
                 onChange={setEndTime}
                 compact
-                className="h-7"
+                className="h-8"
                 label="End time"
               />
-            </span>
+            </div>
           </div>
           <div className="flex items-center gap-1">
             <span
