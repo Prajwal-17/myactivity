@@ -11,9 +11,7 @@ node_modules
 # testing
 /coverage
 
-# next.js
-.next/
-.vinext/
+# build leftovers
 /out/
 
 # misc
@@ -31,7 +29,6 @@ yarn-error.log*
 
 # deployment and generated files
 .vercel
-next-env.d.ts
 dist/
 .wrangler/
 /outputs/
