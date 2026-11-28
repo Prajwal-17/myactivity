@@ -16,6 +16,10 @@ try {
       hasTouch: width < 760,
       acceptDownloads: true,
     });
+    if (width < 760)
+      await context.addInitScript(() =>
+        Object.defineProperty(navigator, 'locks', { value: undefined }),
+      );
     const page = await context.newPage();
     page.on('pageerror', (error) => console.error('PAGE ERROR', error.message));
     page.setDefaultTimeout(30000);
@@ -29,10 +33,10 @@ try {
     await page
       .getByRole('button', { name: 'Open local workspace', exact: true })
       .click();
-    await page.waitForURL('**/week');
+    await page.waitForURL('**/today');
     await page.goto(base + '/projects');
     await page
-      .getByRole('button', { name: 'Add project', exact: true })
+      .getByRole('button', { name: 'New project', exact: true })
       .first()
       .click();
     await page
@@ -40,11 +44,10 @@ try {
       .fill('Canceled project');
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await page
-      .getByRole('button', { name: 'Add project', exact: true })
+      .getByRole('button', { name: 'New project', exact: true })
       .first()
       .click();
     await page.getByLabel('Project name', { exact: true }).fill(project);
-    await page.getByRole('button', { name: 'Random', exact: true }).click();
     await page.getByRole('button', { name: 'Blue', exact: true }).click();
     await page
       .getByRole('button', { name: 'Create project', exact: true })
@@ -69,7 +72,7 @@ try {
       .getByRole('heading', { name: project + ' edited', exact: true })
       .waitFor();
     await menu('Archive project');
-    await page.waitForURL('**/inbox');
+    await page.getByText('Archived', { exact: true }).waitFor();
     await page.goto(base + '/projects');
     assert.equal(
       await page
@@ -77,13 +80,17 @@ try {
         .count(),
       0,
     );
+    await page.getByRole('link', { name: 'Archived', exact: true }).click();
     await page
-      .getByRole('button', { name: 'Archived projects', exact: true })
+      .getByRole('button', {
+        name: 'Restore ' + project + ' edited',
+        exact: true,
+      })
       .click();
-    await page.getByRole('button', { name: 'Restore', exact: true }).click();
     await page.getByText('No archived projects', { exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
+    await page.getByRole('link', { name: 'Active', exact: true }).click();
     await page
+      .locator('main')
       .getByRole('link', { name: project + ' edited', exact: true })
       .click();
     await page
@@ -97,12 +104,6 @@ try {
       .getByPlaceholder('What needs to be done?')
       .fill('QA attachment and duplication');
     await page.getByLabel('Notes', { exact: true }).fill('Local fixture notes');
-    await page
-      .getByRole('button', { name: 'Move to project', exact: true })
-      .click();
-    await page
-      .getByRole('option', { name: project + ' edited', exact: true })
-      .click();
     await page
       .getByRole('button', { name: 'Create task', exact: true })
       .click();
@@ -166,31 +167,31 @@ try {
       .getByRole('button', { name: 'Delete task', exact: true })
       .click();
     await duplicate.waitFor({ state: 'hidden' });
-    if (width > 760) {
-      await page.getByRole('button', { name: 'Undo', exact: true }).click();
-      await duplicate.waitFor();
+    if (width < 760) {
       await page.reload();
-      await duplicate.waitFor();
-    } else {
-      await page.reload();
+      await duplicate.waitFor({ state: 'hidden' });
       await page
         .getByRole('button', {
-          name: 'Task: QA attachment and duplication',
+          name: 'Sync details · Task deleted',
           exact: true,
         })
-        .waitFor();
-      await duplicate.waitFor({ state: 'hidden' });
+        .filter({ visible: true })
+        .first()
+        .click();
     }
+    await page
+      .getByRole('button', { name: 'Undo', exact: true })
+      .filter({ visible: true })
+      .first()
+      .click();
+    await duplicate.waitFor();
+    await page.reload();
+    await duplicate.waitFor();
     await page.screenshot({
       path: `outputs/local-dev/${width}-project.png`,
       fullPage: true,
     });
-    if (width > 760) {
-      await page.getByRole('button', { name: 'Account menu' }).click();
-      await page.getByRole('menuitem', { name: 'Keyboard shortcuts' }).click();
-    } else {
-      await page.keyboard.press('Alt+/');
-    }
+    await page.keyboard.press('Alt+/');
     await page.getByRole('dialog').waitFor();
     await page.getByRole('button', { name: 'Close', exact: true }).click();
     await menu('Delete project');
@@ -214,7 +215,7 @@ try {
       200,
       'Project deletion with task reassignment must succeed',
     );
-    await page.waitForURL('**/inbox');
+    await page.waitForURL('**/projects');
     await page.goto(base + '/projects');
     assert.equal(
       await page
@@ -225,13 +226,13 @@ try {
     const remainingTasks = (await (
       await context.request.get(base + '/api/tasks')
     ).json()) as { tasks: { title: string; projectId: string | null }[] };
-    assert.equal(remainingTasks.tasks.length, width > 760 ? 2 : 1);
+    assert.equal(remainingTasks.tasks.length, 2);
     assert(
       remainingTasks.tasks.every((task) => task.projectId === null),
       'Deleting a project must preserve its tasks in Inbox',
     );
     // Synthetic local fixtures expose pagination without touching real records.
-    for (let index = 0; index < 24; index++) {
+    for (let index = 0; index < 25; index++) {
       const response = await context.request.post(base + '/api/projects', {
         headers: { Origin: base },
         data: {
@@ -243,51 +244,26 @@ try {
       });
       assert.equal(response.status(), 201);
     }
-    if (width > 760) {
-      await page.goto(base + '/inbox');
-      await page
-        .getByRole('button', { name: 'Expand sidebar', exact: true })
-        .click();
-      const previous = page.getByRole('button', {
-        name: 'Previous projects',
-        exact: true,
-      });
-      const next = page.getByRole('button', {
-        name: 'Next projects',
-        exact: true,
-      });
-      assert(await previous.isDisabled());
-      let pages = 0;
-      while (await next.isEnabled()) {
-        await next.click();
-        assert(++pages < 10);
-      }
-      assert(pages > 0);
-      while (await previous.isEnabled()) await previous.click();
-      await page
-        .getByRole('button', { name: 'Pagination 00', exact: true })
-        .waitFor();
-    } else {
-      await page.reload();
-      const directory = page.getByRole('navigation', {
-        name: 'Projects',
-        exact: true,
-      });
-      await directory
-        .getByRole('link', { name: 'Pagination 00', exact: true })
-        .waitFor();
-      assert.equal(await directory.getByRole('link').count(), 24);
-      await directory
-        .getByRole('link', { name: 'Pagination 00', exact: true })
-        .click();
-      await page
-        .getByRole('heading', { name: 'Pagination 00', exact: true })
-        .waitFor();
-      await page.goBack();
-      await directory
-        .getByRole('link', { name: 'Pagination 00', exact: true })
-        .waitFor();
-    }
+    await page.reload();
+    await page
+      .getByRole('link', { name: 'Pagination 00', exact: false })
+      .filter({ visible: true })
+      .last()
+      .waitFor();
+    const pagination = page.getByRole('button', { name: 'Show more projects' });
+    await pagination.click();
+    await pagination.waitFor({ state: 'hidden' });
+    await page
+      .locator('main')
+      .getByRole('link', { name: 'Pagination 24', exact: false })
+      .click();
+    await page
+      .getByRole('heading', { name: 'Pagination 24', exact: true })
+      .waitFor();
+    await page.goBack();
+    await page
+      .getByRole('heading', { name: 'Projects', exact: true })
+      .waitFor();
     console.log(
       `PASS local features ${width}px: project cancel/create/colors/edit/archive/restore/delete, attachment upload/download/cancel/delete, task duplicate/delete/undo/reload, shortcuts, sidebar and project pagination/directory`,
     );

@@ -2,12 +2,10 @@ import type { View } from '@myactivity/shared/domain';
 
 /** Only allow return destinations that are pages inside this app. */
 export function signInDestination(next: string | null): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//'))
-    return '/calendar?view=day';
+  if (!next || !next.startsWith('/') || next.startsWith('//')) return '/today';
   try {
     const url = new URL(next, 'https://myactivity.invalid');
-    if (url.origin !== 'https://myactivity.invalid')
-      return '/calendar?view=day';
+    if (url.origin !== 'https://myactivity.invalid') return '/today';
     if (
       [
         '/calendar',
@@ -17,14 +15,20 @@ export function signInDestination(next: string | null): string {
         '/someday',
         '/projects',
         '/account',
+        '/notes',
       ].includes(url.pathname) ||
+      /^\/notes\/[^/]+$/.test(url.pathname) ||
       /^\/projects\/[^/]+$/.test(url.pathname)
     )
-      return url.pathname + url.search;
+      return (
+        (url.pathname === '/someday' ? '/inbox' : url.pathname) +
+        url.search +
+        url.hash
+      );
   } catch {
-    // Invalid return destinations use the default calendar page.
+    // Invalid return destinations use the default planner page.
   }
-  return '/calendar?view=day';
+  return '/today';
 }
 
 export function signInHref(pathname: string, search = ''): string {
@@ -41,13 +45,6 @@ export function workspaceDate(value: string | null, fallback: string): string {
     date.toISOString().slice(0, 10) === value
     ? value
     : fallback;
-}
-
-export function workspaceUrl(view: View, layout: 'list' | 'board'): string {
-  const params = new URLSearchParams();
-  if (layout === 'board') params.set('layout', layout);
-  const search = params.toString();
-  return workspaceHref(view) + (search ? '?' + search : '');
 }
 
 export function workspaceHref(view: View): string {

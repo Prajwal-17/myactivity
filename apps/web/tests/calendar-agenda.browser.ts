@@ -138,8 +138,10 @@ try {
     const json =
       path === '/api/me'
         ? { user: { id: 'agenda', email: 'agenda@example.test' } }
-        : path === '/api/projects'
+        : path === '/api/sync'
           ? {
+              cursor: 1,
+              tasks,
               projects: [
                 {
                   id: 'work',
@@ -214,7 +216,8 @@ try {
   assert.ok(
     await page
       .locator('[data-task-id="today-am"]')
-      .getByText('9 AM', { exact: true })
+      .getByText('9:00 AM', { exact: true })
+      .filter({ visible: true })
       .isVisible(),
   );
   assert.equal(
@@ -227,9 +230,15 @@ try {
   );
 
   // --- Completion in place --------------------------------------------------
+  const completedWrite = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      response.url().endsWith('/api/tasks/today-am'),
+  );
   await page
     .getByRole('checkbox', { name: 'Complete task: Today morning task' })
     .click();
+  await completedWrite;
   const completeWrite = writes.find(
     (write) => write.method === 'PATCH' && write.path === '/api/tasks/today-am',
   );

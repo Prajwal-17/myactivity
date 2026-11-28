@@ -2,29 +2,29 @@
 name: MyActivity
 description: A personal planner that is a calendar which happens to hold tasks.
 colors:
-  canvas: '#0a0a0a'
-  rail: '#000000'
-  rail-fill: '#202020'
-  well: '#111111'
-  raised: '#181818'
-  card: '#111111'
-  grid-line: '#202020'
+  canvas: '#141414'
+  rail: '#090909'
+  rail-fill: '#2a2a2a'
+  well: '#1b1b1b'
+  raised: '#222222'
+  card: '#1b1b1b'
+  grid-line: '#2a2a2a'
   ink: '#f5f5f5'
   ink-secondary: '#b5b5b5'
   ink-tertiary: '#929292'
   accent: '#346bf1'
   on-accent: '#ffffff'
-  accent-soft: '#172642'
-  hairline: '#242424'
-  hairline-strong: '#686868'
+  accent-soft: '#20294a'
+  hairline: '#303030'
+  hairline-strong: '#737373'
   now-line: '#ff5776'
   completion: '#47dfa0'
   destructive: '#ad3048'
-  project-violet: '#c5a5ff'
-  project-blue: '#67b9ff'
+  project-violet: '#cbaaff'
+  project-blue: '#74c2ff'
   project-green: '#50d99c'
   project-orange: '#ffb76c'
-  project-rose: '#ff8fb1'
+  project-rose: '#ffa2c0'
 typography:
   display:
     fontFamily: 'Geist Variable, Geist, sans-serif'
@@ -108,7 +108,7 @@ as a flat block or chip colored only by its project. The chrome around the grid
 — a sunken graphite rail holding the account, counted navigation
 and a compact bottom action row — comes from Any.do's "My Day" framing; the
 grid keeps its compact calendar density, hairlines and type discipline. Depth is communicated by lightness steps between three
-planes (sunken rail < canvas < raised), never by boxes or shadows. Each palette gives actions and selection a vivid accent, while project hues and status colors make a dense schedule easier to scan.
+planes (sunken rail < canvas < raised), never by boxes or shadows. One vivid blue accent gives actions and selection their emphasis, while project hues and status colors make a dense schedule easier to scan.
 
 Restraint is the carry-over from the app's previous identity: Geist Variable,
 the green completion with its check-draw animation, the shared spacing/motion
@@ -119,24 +119,25 @@ one quiet line and one action. Nothing bounces; drag is the only rich motion.
 
 - A sunken rail, a calendar canvas, and raised cards and overlays.
 - Neutral separators follow their surfaces. Control outlines are brighter than grid lines.
-- One accent per palette for today, selection, primary actions, and focus.
+- One blue accent for today, selection, primary actions, and focus.
 - Project colors are data: hue bars, dots, chips — never UI decoration.
 - Tabular numerals everywhere time appears.
 - Keyboard-complete: `D W M A`, `T`, `J`/`K`, `C`, `⌥T`, `⌘K`, `Del`, `Esc`.
 
 ## Colors
 
-T3 Code’s default dark theme anchors the black rail, near-black canvas, and blue
-action color. All five options share grayscale surfaces, borders, and text. The
-overlay previews Blue, Cyan, Purple, Orange, or Green on actions, selections,
-and focus indicators.
+T3 Code’s default dark theme anchors the graphite rail, canvas, and blue
+action color. Blue is the only palette: surfaces keep the rail < canvas < card
+< popover depth ramp with one vivid accent for today, selection, actions, and
+focus. Text ramps stay bright enough for 4.5:1 contrast on the lightest raised
+surface.
 
 | Role                | Color     |
 | ------------------- | --------- |
-| Rail                | `#000000` |
-| Canvas              | `#0a0a0a` |
-| Overlay             | `#181818` |
-| Separator           | `#242424` |
+| Canvas              | `#141414` |
+| Rail                | `#090909` |
+| Overlay             | `#222222` |
+| Separator           | `#303030` |
 | Default blue accent | `#346bf1` |
 
 ### Named Rules

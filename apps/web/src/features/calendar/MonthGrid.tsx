@@ -197,7 +197,9 @@ export function MonthGrid({
                 onOpen={onEdit}
                 onToggleDone={toggleMonthTask}
                 onOpenDay={() =>
-                  void router.navigate({ href: calendarUrl('day', day) })
+                  void router.navigate({
+                    href: calendarUrl('day', day),
+                  })
                 }
               />
             ))}
@@ -367,6 +369,10 @@ function MonthDay({
                 collisionPadding={12}
                 className="w-[min(280px,calc(100vw-24px))] p-2"
                 aria-label={`All tasks on ${day}`}
+                // The popover is portaled, but React still bubbles synthetic
+                // clicks up the component tree to this day cell, whose onClick
+                // would navigate to the Day view. Stop the portal clicks here.
+                onClick={(event) => event.stopPropagation()}
               >
                 <p className="px-1 pb-1.5 text-[11px] font-medium uppercase tracking-[0.5px] text-muted-foreground">
                   {tasks.length} tasks · {day}

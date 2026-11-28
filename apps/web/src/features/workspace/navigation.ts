@@ -2,21 +2,19 @@ import type { View } from '@myactivity/shared/domain';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useCallback } from 'react';
 
-import { workspaceUrl, workspaceView } from './routes';
-import { useWorkspaceSession } from './WorkspaceSession';
+import { workspaceHref, workspaceView } from './routes';
 
 export function useWorkspaceNavigation() {
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
   });
   const router = useRouter();
-  const { layout } = useWorkspaceSession();
   const navigate = useCallback(
     (view: View) =>
       void router.navigate({
-        href: workspaceUrl(view, layout),
+        href: workspaceHref(view),
       }),
-    [router, layout],
+    [router],
   );
   return { view: workspaceView(pathname ?? '/calendar'), navigate };
 }

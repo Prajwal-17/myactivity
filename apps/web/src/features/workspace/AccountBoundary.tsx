@@ -41,12 +41,7 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
   if ((mode === 'loading' && !user) || (mode === 'auth' && redirectTo))
     return <SessionLoading />;
   if (mode === 'loading' || redirectTo)
-    return pathname === '/week' ||
-      redirectTo?.startsWith('/week') ||
-      pathname === '/calendar' ||
-      redirectTo?.startsWith('/calendar') ? (
-      // The calendar route gets the calendar-shell skeleton; other surfaces
-      // keep the compact workspace loader until Phase 6 restyles them.
+    return pathname === '/calendar' || redirectTo?.startsWith('/calendar') ? (
       <AppLoading />
     ) : (
       <SessionLoading workspace />

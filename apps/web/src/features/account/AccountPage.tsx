@@ -1,64 +1,72 @@
-import { MobileNavigation } from '@/src/components/MobileNavigation';
-import { useWorkspaceNavigation } from '../workspace/navigation';
-import { Link } from '@tanstack/react-router';
 import { useStore } from '@/src/store';
-import { ArrowLeft, LogOut, UserRound } from '@/src/components/ui/icons';
+import { Check, LogOut, Settings2 } from '@/src/components/ui/icons';
 import { Button } from '@/src/components/ui/button';
-import { ThemeControl } from '@/src/components/ThemeControl';
+import { useTheme, type ThemePreference } from '@/src/lib/theme';
+
+const appearance: { value: ThemePreference; label: string }[] = [
+  { value: 'light', label: 'Light' },
+  { value: 'dark', label: 'Dark' },
+  { value: 'system', label: 'System' },
+];
 
 export function AccountPage() {
-  const { navigate } = useWorkspaceNavigation();
-  const { user, logout, pendingCount } = useStore();
+  const { user, logout, pendingCount, failures } = useStore();
+  const { preference, setPreference } = useTheme();
   return (
-    <>
-      <main className="mx-auto min-h-dvh max-w-[560px] px-5 pb-28 pt-6 sm:px-10">
-        <header className="mb-8 flex min-h-10 items-center gap-3">
-          <Button
-            asChild
-            variant="ghost"
-            size="icon"
-            aria-label="Back to projects"
-          >
-            <Link to="/projects">
-              <ArrowLeft className="size-5" />
-            </Link>
-          </Button>
-          <h1 className="text-[18px] font-semibold leading-6">Account</h1>
-        </header>
-        <div className="flex items-center gap-3 border-y border-border py-4">
-          <span className="grid size-10 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
-            <UserRound className="size-5" />
-          </span>
-          <div className="min-w-0">
-            <p className="mb-1 text-xs text-muted-foreground">Signed in as</p>
-            <p className="break-all text-sm font-medium">{user?.email}</p>
-          </div>
+    <main className="mx-auto max-w-[560px] px-4 py-6 sm:px-8">
+      <h1 className="mb-6 flex items-center gap-2 text-2xl font-semibold tracking-tight">
+        <Settings2 className="size-5 text-muted-foreground" /> Settings
+      </h1>
+      <fieldset>
+        <legend className="mb-2 text-sm font-medium">Appearance</legend>
+        <div className="flex flex-col gap-2 min-[360px]:flex-row">
+          {appearance.map(({ value, label }) => (
+            <label
+              key={value}
+              className="relative flex min-h-11 cursor-pointer items-center gap-2 rounded-lg border border-border px-3 text-sm has-checked:bg-accent has-focus-visible:outline-2 has-focus-visible:outline-ring min-[1100px]:min-h-9"
+            >
+              <input
+                type="radio"
+                name="appearance"
+                value={value}
+                checked={preference === value}
+                onChange={() => setPreference(value)}
+                className="sr-only"
+              />
+              <Check
+                size={14}
+                className={
+                  preference === value ? 'text-primary-text' : 'invisible'
+                }
+                aria-hidden="true"
+              />
+              {label}
+            </label>
+          ))}
         </div>
-        <div className="mb-4 flex items-center justify-between border-b border-border py-3">
-          <div>
-            <p className="text-sm font-medium">Appearance</p>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Choose your theme
-            </p>
-          </div>
-          <ThemeControl />
-        </div>
+      </fieldset>
+      <section className="mt-6 border-t border-border pt-6">
+        <h2 className="text-sm text-muted-foreground">Signed in as</h2>
+        <p className="mt-1 break-all text-sm font-medium">{user?.email}</p>
         <Button
           variant="ghost"
-          disabled={pendingCount > 0}
+          disabled={pendingCount > 0 || failures.length > 0}
           onClick={() => void logout()}
-          className="h-11 w-full justify-start gap-3 text-destructive-foreground"
+          className="mt-3 min-h-11 justify-start gap-2 text-destructive-foreground"
         >
-          <LogOut className="size-4" />
-          Sign out
+          <LogOut size={16} /> Sign out
         </Button>
         {pendingCount > 0 && (
           <output className="mt-2 block text-xs text-muted-foreground">
-            Saving your changes before you sign out…
+            Your pending changes need to sync before sign out.
           </output>
         )}
-      </main>
-      <MobileNavigation hideAdd onAdd={() => {}} onNavigate={navigate} />
-    </>
+        {failures.length > 0 && (
+          <output className="mt-2 block text-xs text-muted-foreground">
+            Review your unsynced changes before signing out.
+          </output>
+        )}
+      </section>
+    </main>
   );
 }

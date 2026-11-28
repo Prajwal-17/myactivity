@@ -1,7 +1,8 @@
+import { dayPartLabels } from '@/src/components/DayPartPicker';
+import type { DayPart } from '@myactivity/shared/domain';
 import { formatDisplayTime } from '@/src/lib/display-time';
 import { taskDropPlacement } from './drop-placement';
 import type { DragStartEvent } from '@dnd-kit/core';
-import { completionTimestamp } from '@myactivity/shared/domain/completion';
 import { dateLabel } from '@myactivity/shared/domain/dates';
 import {
   moveTaskHierarchy,
@@ -34,7 +35,6 @@ import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
-import type { View } from '@myactivity/shared/domain';
 const mouseSensorOptions = { activationConstraint: { distance: 6 } };
 const touchSensorOptions = {
   activationConstraint: { delay: 250, tolerance: 8 },
@@ -60,19 +60,11 @@ const isSchedulingKind = (kind: unknown): kind is SchedulingKind =>
   schedulingKinds.includes(kind as SchedulingKind);
 
 export function useTaskDrag({
-  view,
-  layout,
-  showBoard,
-  groupingActive,
+  today,
   filtered,
-  inView,
 }: {
-  view: View;
-  layout: 'list' | 'board';
-  showBoard: boolean;
-  groupingActive: boolean;
+  today: string | null;
   filtered: Task[];
-  inView: (task: Task) => boolean;
 }) {
   const { tasks, projects, commit, updateTask, reorderTasks } = useStore(
     useShallow((state) => ({
@@ -92,6 +84,9 @@ export function useTaskDrag({
   const [dropHint, setDropHint] = useState<HierarchyTarget | null>(null);
   const [dropFeedback, setDropFeedback] = useState<string | null>(null);
   const dragPointer = useRef<{ x: number; y: number } | null>(null);
+  // Drag moves fire at pointer frequency; a hint that reads the same as the
+  // last one must not re-render the workspace tree per frame.
+  const lastDrop = useRef('');
   useEffect(() => {
     const pointer = (event: PointerEvent) => {
       dragPointer.current = { x: event.clientX, y: event.clientY };
@@ -140,8 +135,8 @@ export function useTaskDrag({
         'all-day',
         'time-grid',
         'week-column',
+        'planner-part',
         'project',
-        'board',
         'date',
       ];
       for (const kind of kinds) {
@@ -161,7 +156,8 @@ export function useTaskDrag({
         (c) =>
           c.data.current?.kind === 'task' ||
           c.data.current?.kind === 'subtask' ||
-          c.data.current?.kind === 'board' ||
+          c.data.current?.kind === 'planner-part' ||
+          c.data.current?.kind === 'project' ||
           c.data.current?.kind === 'date' ||
           c.data.current?.kind === 'week-column' ||
           c.data.current?.kind === 'all-day' ||
@@ -270,8 +266,7 @@ export function useTaskDrag({
       if (placement.placement === 'inside')
         return `Add as a subtask of ${target.title}`;
       const direction = placement.placement === 'before' ? 'Before' : 'After';
-      const inBoard = view.startsWith('project:') ? layout === 'board' : false;
-      return `${direction} ${target.title}${inBoard ? ` · ${target.done ? 'Done' : 'To do'}` : ''}`;
+      return `${direction} ${target.title}`;
     }
     if (placement?.kind === 'subtask') {
       const parent = tasks.find((task) => task.id === placement.taskId);
@@ -283,8 +278,6 @@ export function useTaskDrag({
       );
       return `${placement.placement === 'before' ? 'Before' : 'After'} ${target?.title || 'subtask'}${parent ? ` in ${parent.title}` : ''}`;
     }
-    if (kind === 'board')
-      return `Move to ${over.data.current?.status === 'done' ? 'Done' : 'To do'}`;
     if (kind === 'date')
       return `Move to ${dateLabel(String(over.data.current?.date))}`;
     if (kind === 'week-column')
@@ -301,18 +294,38 @@ export function useTaskDrag({
         return `Schedule on ${dateLabel(String(over.data.current?.date))}`;
       return `Schedule ${formatDisplayTime(keyFromMinutes(drop.minutes))} on ${dateLabel(drop.date)}`;
     }
+    if (kind === 'planner-part') {
+      const part = over.data.current?.part as DayPart | null;
+      return `Move to ${part ? dayPartLabels[part] : 'Any time'}`;
+    }
     if (kind === 'project') {
       const projectId = over.data.current?.projectId as string | null;
       return `Move to ${projects.find((project) => project.id === projectId)?.name || 'Inbox'}`;
     }
     return null;
   }
+  function dropKey(
+    placement: HierarchyTarget | null,
+    feedback: string | null,
+  ): string {
+    const target = placement
+      ? `${placement.kind}:${placement.taskId}:${placement.placement}:${
+          placement.kind === 'subtask' ? placement.subtaskId : ''
+        }`
+      : '';
+    return `${target}|${feedback ?? ''}`;
+  }
   function updateDropFeedback(event: DragMoveEvent | DragEndEvent) {
     const placement = placementFor(event);
+    const feedback = feedbackFor(event, placement);
+    const key = dropKey(placement, feedback);
+    if (lastDrop.current === key) return;
+    lastDrop.current = key;
     setDropHint(placement);
-    setDropFeedback(feedbackFor(event, placement));
+    setDropFeedback(feedback);
   }
   async function handleDragEnd(event: DragEndEvent) {
+    lastDrop.current = '';
     setDraggingId(null);
     setDraggingTitle(null);
     setDraggingWidth(null);
@@ -326,6 +339,17 @@ export function useTaskDrag({
     const dragged = tasks.find((task) => task.id === draggedId);
     const overKind = over.data.current?.kind;
 
+    if (overKind === 'planner-part') {
+      const part = over.data.current?.part as DayPart | null;
+      if (
+        dragged &&
+        active.data.current?.kind === 'task' &&
+        dragged.date === today &&
+        (dragged.dayPart ?? null) !== part
+      )
+        await updateTask(dragged.id, { dayPart: part });
+      return;
+    }
     // Schedule drops (plans/03 §2.3, §8): one commit each, inheriting the
     // outbox's optimistic rollback.
     if (isSchedulingKind(overKind)) {
@@ -406,6 +430,19 @@ export function useTaskDrag({
           ? { kind: 'task', taskId: draggedId }
           : null;
     const placement = placementFor(event);
+    if (today && source && placement) {
+      const origin = tasks.find((task) => task.id === source.taskId);
+      const destination = tasks.find((task) => task.id === placement.taskId);
+      if (!origin || !destination || origin.date !== destination.date) return;
+      if (
+        origin.date === today &&
+        (origin.dayPart ?? null) !== (destination.dayPart ?? null)
+      ) {
+        if (source.kind === 'task' && placement.kind === 'task')
+          await updateTask(origin.id, { dayPart: destination.dayPart ?? null });
+        return;
+      }
+    }
     if (
       source &&
       placement &&
@@ -443,71 +480,13 @@ export function useTaskDrag({
       return;
     }
     const target = tasks.find((t) => t.id === String(over.id));
-    const boardStatus =
-      over.data.current?.kind === 'board'
-        ? over.data.current.status
-        : showBoard && target
-          ? target.done
-            ? 'done'
-            : 'todo'
-          : null;
     if (dragged && target && placement?.kind === 'task') {
-      const scheduled = tasks.map((task) =>
-        task.id === dragged.id
-          ? {
-              ...task,
-              projectId: groupingActive ? target.projectId : task.projectId,
-              ...(showBoard
-                ? {
-                    done: target.done,
-                    completedAt: completionTimestamp(
-                      target.done,
-                      task.done,
-                      task.completedAt,
-                    ),
-                  }
-                : {}),
-            }
-          : task,
-      );
       const next = moveTaskHierarchy(
-        scheduled,
+        tasks,
         { kind: 'task', taskId: dragged.id },
         placement,
       );
       if (next) await commit({ projects, tasks: next }, dragged.id);
-      return;
-    }
-    if (groupingActive && dragged) {
-      const overProject = over.data.current?.kind === 'project';
-      const hasProjectTarget = overProject || Boolean(target);
-      const projectId = overProject
-        ? (over.data.current?.projectId as string | null)
-        : target?.projectId;
-      if (
-        hasProjectTarget &&
-        projectId !== undefined &&
-        projectId !== dragged.projectId
-      ) {
-        await updateTask(dragged.id, { projectId });
-        return;
-      }
-    }
-    if (boardStatus && dragged) {
-      await updateTask(dragged.id, {
-        done: boardStatus === 'done',
-        completedAt: completionTimestamp(
-          boardStatus === 'done',
-          dragged.done,
-          dragged.completedAt,
-        ),
-      });
-      if (target && dragged.id !== target.id)
-        await reorderTasks(
-          tasks.filter(inView).map((t) => t.id),
-          dragged.id,
-          target.id,
-        );
       return;
     }
     if (over.data.current?.kind === 'project') {
@@ -524,11 +503,7 @@ export function useTaskDrag({
     } else if (dragged && active.id !== over.id) {
       if (
         await reorderTasks(
-          filtered
-            .filter(
-              (task) => !groupingActive || task.projectId === dragged.projectId,
-            )
-            .map((t) => t.id),
+          filtered.map((task) => task.id),
           String(active.id),
           String(over.id),
         )
@@ -538,6 +513,7 @@ export function useTaskDrag({
   }
 
   function handleDragStart({ active }: DragStartEvent) {
+    lastDrop.current = '';
     if (active.data.current?.kind) dragPointer.current = null;
     setDraggingId(String(active.id));
     setDraggingTitle(String(active.data.current?.title || 'Task'));
@@ -562,6 +538,7 @@ export function useTaskDrag({
     } else setDraggingPreview(null);
   }
   function handleDragCancel() {
+    lastDrop.current = '';
     setDraggingId(null);
     setDraggingTitle(null);
     setDraggingWidth(null);

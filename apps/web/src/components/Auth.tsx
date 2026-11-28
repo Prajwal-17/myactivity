@@ -21,7 +21,7 @@ export function Auth() {
     '/sign-in?' +
     new URLSearchParams({
       error: 'google',
-      ...(destination !== '/week' ? { next: destination } : {}),
+      ...(destination !== '/today' ? { next: destination } : {}),
     }).toString();
 
   async function signInLocal() {
@@ -68,26 +68,26 @@ export function Auth() {
   }
 
   return (
-    <main className="auth-page flex min-h-[100dvh] items-center justify-center px-6 py-12">
+    <main className="auth-page flex min-h-[100dvh] items-center justify-center px-4 py-12 sm:px-6">
       <div className="absolute right-5 top-5">
         <ThemeControl />
       </div>
-      <div className="w-full max-w-[400px] rounded-xl border border-border bg-card p-6 sm:p-8">
+      <div className="w-full max-w-[360px]">
         <div className="flex">
           <Logo />
         </div>
-        <div className="mt-8 border-t border-border pt-6 text-left">
-          <h1 className="text-[20px] font-semibold tracking-[-0.3px]">
+        <div className="mt-6 text-left">
+          <h1 className="text-2xl font-semibold tracking-tight">
             Sign in to MyActivity
           </h1>
-          <p className="mt-2 text-[13px] leading-6 text-muted-foreground">
+          <p className="mt-2 text-sm leading-5 text-muted-foreground">
             {local
               ? 'Local development only. Your data stays in this local workspace.'
               : 'Use your Google account to continue.'}
           </p>
           {local ? (
             <form
-              className="mt-7 space-y-3 text-left"
+              className="mt-5 space-y-3 text-left"
               onSubmit={(event) => {
                 event.preventDefault();
                 void signInLocal();
@@ -113,7 +113,7 @@ export function Auth() {
           ) : (
             <Button
               variant="outline"
-              className="mt-7 h-11 w-full gap-2.5 bg-card text-[14px] font-medium hover:bg-accent"
+              className="mt-5 h-11 w-full gap-2.5 bg-card text-[14px] font-medium hover:bg-accent"
               disabled={loading}
               onClick={() => void signIn()}
             >

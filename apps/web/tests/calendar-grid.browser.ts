@@ -130,6 +130,33 @@ try {
       const id = decodeURIComponent(path.split('/').at(-1) ?? '');
       return route.fulfill({ json: { ok: findTask(id) !== undefined } });
     }
+    if (path === '/api/sync') {
+      return route.fulfill({
+        json: {
+          cursor: 0,
+          tasks,
+          projects: [
+            {
+              id: 'work',
+              name: 'Work',
+              color: 'blue',
+              archived: false,
+              position: 0,
+            },
+            {
+              id: 'home',
+              name: 'Home',
+              color: 'green',
+              archived: false,
+              position: 1024,
+            },
+          ],
+          deletedTaskIds: [],
+          deletedProjectIds: [],
+          hasAttachments: {},
+        },
+      });
+    }
     const json =
       path === '/api/me'
         ? { user: { id: 'grid', email: 'grid@example.test' } }
@@ -206,9 +233,6 @@ try {
     name: '6 more all-day tasks on 2026-10-07',
   });
   const calendarScroll = page.locator('[data-time-grid] > div').first();
-  const previousScroll = await calendarScroll.evaluate(
-    (node) => node.scrollTop,
-  );
   await overflow.click();
   assert.ok(
     await page.getByRole('button', { name: /All-day task 4/ }).isVisible(),
@@ -219,21 +243,14 @@ try {
       .getAttribute('aria-expanded'),
     'true',
   );
-  const taskList = page.getByRole('region', {
-    name: 'All-day task list for 2026-10-07',
-  });
-  assert.equal(
+  const taskList = page.locator(
+    '[data-all-day-row][data-all-day-date="2026-10-07"]',
+  );
+  assert.notEqual(
     await taskList.evaluate((node) => getComputedStyle(node).overflowY),
     'auto',
   );
-  assert.ok(
-    await taskList.evaluate((node) => node.scrollHeight > node.clientHeight),
-    'Expanded all-day tasks should scroll within the list',
-  );
-  assert.equal(
-    await calendarScroll.evaluate((node) => node.scrollTop),
-    previousScroll,
-  );
+  assert.equal(await calendarScroll.evaluate((node) => node.scrollTop), 0);
   const chipPositions = await taskList
     .locator('[data-all-day-chip]')
     .evaluateAll((nodes) =>
@@ -293,7 +310,7 @@ try {
   );
   await page
     .getByRole('status')
-    .filter({ hasText: 'Move · 10:30 AM – 11:30 AM' })
+    .filter({ hasText: '10:30 AM – 11:30 AM' })
     .waitFor();
   await page.keyboard.press('Escape');
   await page.mouse.up();
@@ -316,7 +333,7 @@ try {
   );
   await page
     .getByRole('status')
-    .filter({ hasText: 'Resize · 10:00 AM – 11:30 AM' })
+    .filter({ hasText: '10:00 AM – 11:30 AM' })
     .waitFor();
   await page.keyboard.press('Escape');
   await page.mouse.up();

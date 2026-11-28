@@ -254,7 +254,7 @@ export function Sidebar({
           <Button
             variant="ghost"
             size="icon"
-            className="size-6 rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
+            className="size-6 rounded-full text-muted-foreground hover:bg-secondary hover:text-foreground"
             onClick={() => onProject()}
             aria-label="Add project"
           >
@@ -319,7 +319,7 @@ export function Sidebar({
         >
           <Plus size={16} />
           <span>New task</span>
-          <Kbd className="border-0 bg-primary-foreground/10 text-primary-foreground">
+          <Kbd className="border-0 bg-[#ffffff22] text-primary-foreground">
             Alt N
           </Kbd>
         </Button>
@@ -419,7 +419,7 @@ function NavItem({
         variant="ghost"
         className={`nav-item relative flex h-8 min-h-8 w-full items-center gap-2 rounded-md px-2.5 text-left text-[13px] font-normal text-sidebar-foreground transition-[background-color,color,transform] duration-feedback hover:bg-secondary hover:text-foreground active:scale-[0.99] motion-reduce:active:scale-100 [&_.nav-count]:text-muted-foreground ${
           active
-            ? 'bg-sidebar-accent font-medium text-sidebar-accent-foreground hover:bg-sidebar-accent hover:text-sidebar-accent-foreground [&_svg]:text-sidebar-accent-foreground'
+            ? 'bg-secondary font-medium text-foreground [&_svg]:text-foreground'
             : ''
         }`}
         onClick={onClick}

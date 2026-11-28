@@ -13,24 +13,35 @@
     <meta name="theme-color" content="#0a0a0a" />
     <script>
       (() => {
-        let theme = 'dark';
+        let preference = 'system';
         try {
           const saved =
             localStorage.getItem('myactivity-theme') ??
             localStorage.getItem('todo-theme');
-          if (saved === 'light' || saved === 'dark') theme = saved;
+          if (saved === 'light' || saved === 'dark' || saved === 'system')
+            preference = saved;
         } catch {}
+        const theme =
+          preference === 'system'
+            ? window.matchMedia('(prefers-color-scheme: dark)').matches
+              ? 'dark'
+              : 'light'
+            : preference;
         const dark = theme === 'dark';
+        const planner =
+          /^\/(today|inbox|someday|week|projects|account)(?:\/|$)/.test(
+            window.location.pathname,
+          );
+        document.documentElement.toggleAttribute('data-planner-theme', planner);
         document.documentElement.classList.toggle('dark', dark);
         document.documentElement.style.colorScheme = theme;
-        try {
-          document.documentElement.dataset.palette =
-            localStorage.getItem('myactivity-dark-palette') || 'graphite';
-        } catch {}
         // Keep the PWA chrome on the canvas plane for the applied theme.
         document
           .querySelector('meta[name="theme-color"]')
-          ?.setAttribute('content', dark ? '#0a0a0a' : '#ffffff');
+          ?.setAttribute(
+            'content',
+            dark ? (planner ? '#1c222b' : '#141414') : '#ffffff',
+          );
       })();
     </script>
     <meta

@@ -130,6 +130,45 @@ try {
   console.log(
     'PASS PWA icon decoding, shared logo, cache update, and offline route/sign-in refresh',
   );
+  await context.setOffline(false);
+  await page.unroute('**/api/**');
+  let offline = false;
+  const note = {
+    id: 'offline-note',
+    title: 'Saved note',
+    body: 'Cached content',
+    createdAt: '2026-10-07T09:00:00Z',
+    updatedAt: '2026-10-07T09:00:00Z',
+    revision: 1,
+  };
+  await page.route('**/api/**', (route) => {
+    if (offline) return route.abort('internetdisconnected');
+    const path = new URL(route.request().url()).pathname;
+    if (path === '/api/me')
+      return route.fulfill({
+        json: { user: { id: 'pwa-notes', email: 'pwa@example.test' } },
+      });
+    if (path === '/api/sync')
+      return route.fulfill({
+        json: { tasks: [], projects: [], notes: [note], cursor: 1 },
+      });
+    return route.fulfill({ status: 404, json: { error: 'Not found' } });
+  });
+  await page.goto(base + '/notes');
+  await page.getByRole('link', { name: /Saved note/ }).waitFor();
+  offline = true;
+  await context.setOffline(true);
+  await page.goto(base + '/notes/' + note.id);
+  await page.getByLabel('Title', { exact: true }).waitFor();
+  assert.equal(await page.getByLabel('Note body').inputValue(), note.body);
+  await page.getByLabel('Note body').fill('Offline edit');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByText('Offline edit', { exact: true }).waitFor();
+  await page.reload();
+  await page.getByText('Offline edit', { exact: true }).waitFor();
+  console.log(
+    'PASS PWA offline note route, explicit save, and reload from the account cache',
+  );
   await context.close();
 } finally {
   await browser.close();

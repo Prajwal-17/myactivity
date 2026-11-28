@@ -9,6 +9,7 @@
     "yarn.lock",
     "bun.lock",
     "bun.lockb",
-    "**/uniwind-types.d.ts"
+    "**/uniwind-types.d.ts",
+    "task-composer-mockups.html"
   ]
 }

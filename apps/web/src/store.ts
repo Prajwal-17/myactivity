@@ -28,6 +28,7 @@ import {
 } from '@myactivity/shared/domain/workspace-sync';
 import { normalizeSchedule } from '@myactivity/shared/domain/types';
 import type {
+  Note,
   Project,
   Task,
   User,
@@ -39,6 +40,8 @@ const empty: Workspace = { tasks: [], projects: [] };
 export const api = request;
 type Store = Workspace & {
   weeks: Record<string, WeeklyNote>;
+  notes: Note[];
+  notesReady: boolean;
   remoteTaskIds: string[];
   hasAttachments: Record<string, boolean>;
   user: User | null;
@@ -48,6 +51,7 @@ type Store = Workspace & {
   pendingCount: number;
   online: boolean;
   failures: SyncFailure[];
+  stagedDeletes: { id: string; title: string; notBefore: number }[];
   boot: () => Promise<void>;
   refresh: () => Promise<void>;
   logout: () => Promise<void>;
@@ -64,10 +68,13 @@ type Store = Workspace & {
   removeProject: (id: string) => Promise<boolean>;
 };
 let local: LocalWorkspace | null = null;
+let workspaceChannel: BroadcastChannel | null = null;
 let schedule: ReturnType<typeof createSyncSchedule> | null = null;
 let booting: Promise<void> | null = null;
 let epoch = 0;
 function stop() {
+  workspaceChannel?.close();
+  workspaceChannel = null;
   schedule?.stop();
   schedule = null;
   local?.dispose();
@@ -82,12 +89,15 @@ function expire() {
   useStore.setState({
     ...empty,
     weeks: {},
+    notes: [],
+    notesReady: false,
     remoteTaskIds: [],
     hasAttachments: {},
     user: null,
     mode: 'auth',
     pendingCount: 0,
     failures: [],
+    stagedDeletes: [],
     syncError: null,
   });
 }
@@ -95,14 +105,28 @@ setUnauthorizedHandler(expire);
 async function openWorkspace(user: User) {
   stop();
   setRequestAccount(user.id);
+  const channel =
+    typeof BroadcastChannel === 'function'
+      ? new BroadcastChannel(`myactivity.workspace:${user.id}`)
+      : null;
+  workspaceChannel = channel;
   const cache = new LocalWorkspace(
     user,
-    workspaceStorage(user.id),
+    workspaceStorage(user.id, () => {
+      if (workspaceChannel === channel) channel?.postMessage(null);
+    }),
     apiClient,
     () => createId(),
+    () => document.visibilityState !== 'hidden' && navigator.onLine,
+    true,
   );
   local = cache;
+  if (channel)
+    channel.onmessage = () => {
+      void cache.restore().catch(() => {});
+    };
   const shown = new Set<string>();
+  const undoToasts = new Set<string>();
   cache.subscribe(() => {
     if (local !== cache) return;
     const state = cache.state;
@@ -110,17 +134,45 @@ async function openWorkspace(user: User) {
       projects: state.projects,
       tasks: state.tasks,
       weeks: state.weeks,
+      notes: state.notes,
+      notesReady: state.notesReady,
       remoteTaskIds: state.remoteTaskIds,
       hasAttachments: state.hasAttachments,
       pendingCount: state.pending,
       failures: state.failures,
+      stagedDeletes: state.stagedDeletes,
       syncError: state.error,
       mode: state.ready ? 'account' : state.error ? 'error' : 'loading',
       bootError: state.error,
       user,
     });
+    const staged = new Set(state.stagedDeletes.map((deletion) => deletion.id));
+    for (const id of undoToasts) {
+      if (staged.has(id)) continue;
+      toast.dismiss('task-delete:' + id);
+      undoToasts.delete(id);
+    }
+    for (const deletion of state.stagedDeletes) {
+      const duration = deletion.notBefore - Date.now();
+      if (duration <= 0 || undoToasts.has(deletion.id)) continue;
+      undoToasts.add(deletion.id);
+      toast('Task deleted', {
+        id: 'task-delete:' + deletion.id,
+        duration,
+        action: {
+          label: 'Undo',
+          onClick: () => void undoPlannerDeletion(deletion.id),
+        },
+      });
+    }
     for (const failure of state.failures)
-      if (!shown.has(failure.id)) {
+      if (failure.write.kind === 'note') {
+        if (!shown.has(failure.id))
+          toast.error(
+            'A note needs review. Open Notes to see the saved draft.',
+          );
+        shown.add(failure.id);
+      } else if (!shown.has(failure.id)) {
         shown.add(failure.id);
         toast.error(failure.message, {
           description:
@@ -137,9 +189,13 @@ async function openWorkspace(user: User) {
   });
   await cache.restore();
   if (local !== cache) return;
-  schedule = createSyncSchedule(async () => {
-    await cache.sync();
-  });
+  schedule = createSyncSchedule(
+    async () => {
+      await cache.sync();
+    },
+    60_000,
+    () => (cache.error ? null : cache.nextWriteAt),
+  );
   cache.onChange = () => schedule?.request();
   schedule.setState(document.visibilityState !== 'hidden', navigator.onLine);
 }
@@ -158,10 +214,13 @@ export function startWorkspaceEvents() {
         ...empty,
         user: null,
         weeks: {},
+        notes: [],
+        notesReady: false,
         remoteTaskIds: [],
         hasAttachments: {},
         pendingCount: 0,
         failures: [],
+        stagedDeletes: [],
         mode: 'loading',
       });
       if (previousBoot)
@@ -191,6 +250,8 @@ export const getLocalWorkspace = () => {
 export const useStore = create<Store>((set, get) => ({
   ...empty,
   weeks: {},
+  notes: [],
+  notesReady: false,
   remoteTaskIds: [],
   hasAttachments: {},
   user: null,
@@ -199,6 +260,7 @@ export const useStore = create<Store>((set, get) => ({
   syncError: null,
   pendingCount: 0,
   failures: [],
+  stagedDeletes: [],
   online: true,
   boot: () => {
     if (booting) return booting;
@@ -213,6 +275,9 @@ export const useStore = create<Store>((set, get) => ({
           queryClient.clear();
           set({
             ...empty,
+            notes: [],
+            notesReady: false,
+            stagedDeletes: [],
             user,
             mode: 'loading',
           });
@@ -292,6 +357,7 @@ export const useStore = create<Store>((set, get) => ({
       parentId: null,
       done: data.done ?? false,
       date: data.date ?? null,
+      ...(data.dayPart !== undefined ? { dayPart: data.dayPart } : {}),
       time: data.date ? (data.time ?? null) : null,
       end_time: data.date && data.time ? (data.end_time ?? null) : null,
       createdAt: data.createdAt ?? Date.now(),
@@ -303,7 +369,7 @@ export const useStore = create<Store>((set, get) => ({
     };
     return get().commit({
       projects: get().projects,
-      tasks: [...get().tasks, newTask],
+      tasks: [...get().tasks, normalizeSchedule(newTask)],
     });
   },
   updateTask: async (id, patch) => {
@@ -324,9 +390,14 @@ export const useStore = create<Store>((set, get) => ({
           ...subtask,
           ...fields,
           id: subtask.id,
-          date: fields.date ?? subtask.date ?? null,
-          time: fields.time ?? subtask.time ?? null,
-          end_time: fields.end_time ?? subtask.end_time ?? null,
+          date:
+            fields.date === undefined ? (subtask.date ?? null) : fields.date,
+          time:
+            fields.time === undefined ? (subtask.time ?? null) : fields.time,
+          end_time:
+            fields.end_time === undefined
+              ? (subtask.end_time ?? null)
+              : fields.end_time,
         };
         return normalizeSchedule(nextChild);
       });
@@ -381,3 +452,24 @@ export const useStore = create<Store>((set, get) => ({
       })),
     }),
 }));
+
+export async function undoPlannerDeletion(id: string) {
+  try {
+    if (await local?.undoTaskDelete(id)) toast.success('Task restored');
+  } catch {
+    toast.error('Could not undo this deletion.');
+  }
+}
+
+export async function deletePlannerTask(id: string) {
+  try {
+    if (!useStore.getState().notesReady) {
+      toast.error('Connect to sync before deleting a task in the planner.');
+      return false;
+    }
+    return Boolean(await local?.stageTaskDelete(id));
+  } catch {
+    toast.error('Could not save this deletion on this device.');
+    return false;
+  }
+}

@@ -6,14 +6,11 @@ import {
   Archive,
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
-  Check,
-  Columns3,
   Hash,
   Inbox,
-  List,
   MoreHorizontal,
   Pencil,
-  SquareCheck,
+  Plus,
   Sun,
   Trash2,
   UserRound,
@@ -33,7 +30,6 @@ import {
 } from '@myactivity/shared/domain/dates';
 import { type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { useWorkspaceNavigation } from './navigation';
 
 function MenuItem({
   children,
@@ -57,6 +53,7 @@ function MenuItem({
 
 type HeaderProps = {
   controls: ReactNode;
+  onAddTask?: () => void;
   leading?: ReactNode;
   today?: boolean;
   copyTasks: Task[];
@@ -64,19 +61,16 @@ type HeaderProps = {
   mobile: boolean;
   currentProject: Project | undefined;
   title: string;
-  pageLayout: 'list' | 'board';
-  setLayout: (layout: 'list' | 'board') => void;
   showSubtaskToggle: boolean;
   subtasksExpanded: boolean;
   setSubtasksExpanded: React.Dispatch<React.SetStateAction<boolean>>;
-  hideCompleted: boolean;
-  setHideCompleted: (hidden: boolean) => void;
   openProject: (project?: Project) => void;
   setDeleteProject: (project: Project) => void;
 };
 /* List-view toolbar for Inbox and project views. */
 export function WorkspaceHeader({
   controls,
+  onAddTask,
   leading,
   today = false,
   copyTasks,
@@ -84,19 +78,14 @@ export function WorkspaceHeader({
   mobile,
   currentProject,
   title,
-  pageLayout,
-  setLayout,
   showSubtaskToggle,
   subtasksExpanded,
   setSubtasksExpanded,
-  hideCompleted,
-  setHideCompleted,
   openProject,
   setDeleteProject,
 }: HeaderProps) {
   const store = useStore();
   const router = useRouter();
-  const { navigate } = useWorkspaceNavigation();
   const ViewIcon = today ? Sun : currentProject ? Hash : Inbox;
   return (
     <div className="flex min-h-12 items-center justify-between gap-[16px] border-b border-border pb-4 max-[760px]:gap-[8px] max-[760px]:mb-0 max-[760px]:pb-4">
@@ -109,6 +98,14 @@ export function WorkspaceHeader({
         </span>
         <div className="min-w-0">
           <h1>{title}</h1>
+          {!today && !currentProject && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              Tasks without a project
+            </p>
+          )}
+          {currentProject?.archived && (
+            <p className="mt-1 text-sm text-muted-foreground">Archived</p>
+          )}
           {today && (
             <p className="mt-1 text-[13px] text-muted-foreground">
               {dateObject(dayKey()).toLocaleDateString('en-US', {
@@ -122,6 +119,14 @@ export function WorkspaceHeader({
         </div>
       </div>
       <div className="page-controls flex shrink-0 items-center gap-2 max-[760px]:gap-1">
+        {onAddTask && (
+          <Button
+            onClick={onAddTask}
+            className="hidden min-[768px]:inline-flex"
+          >
+            <Plus size={16} /> New task
+          </Button>
+        )}
         {controls}
         {showSubtaskToggle && (
           <Tooltip>
@@ -165,52 +170,6 @@ export function WorkspaceHeader({
             align="end"
             sideOffset={7}
           >
-            {!today && (
-              <>
-                <Dropdown.DropdownMenuLabel className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-muted-foreground">
-                  Layout
-                </Dropdown.DropdownMenuLabel>
-                <Dropdown.DropdownMenuRadioGroup
-                  value={pageLayout}
-                  onValueChange={(nextLayout) =>
-                    setLayout(nextLayout as 'list' | 'board')
-                  }
-                >
-                  {(['list', 'board'] as const).map((value) => {
-                    const LayoutIcon = value === 'list' ? List : Columns3;
-                    const label = value === 'list' ? 'List' : 'Kanban';
-                    return (
-                      <Dropdown.DropdownMenuRadioItem
-                        key={value}
-                        value={value}
-                        className="gap-2.5 pl-2.5 pr-2.5 [&>span:first-child]:hidden"
-                      >
-                        <LayoutIcon className="size-4 text-muted-foreground" />
-                        <span className="flex-1">{label}</span>
-                        {pageLayout === value && (
-                          <Check
-                            className="size-4 text-foreground"
-                            aria-hidden="true"
-                          />
-                        )}
-                      </Dropdown.DropdownMenuRadioItem>
-                    );
-                  })}
-                </Dropdown.DropdownMenuRadioGroup>
-                <Dropdown.DropdownMenuSeparator className="mx-1 my-1.5" />
-                <Dropdown.DropdownMenuCheckboxItem
-                  className="gap-2.5 pl-2.5 pr-8 [&>span:first-child]:left-auto [&>span:first-child]:right-2.5"
-                  checked={hideCompleted}
-                  onCheckedChange={(checked) =>
-                    setHideCompleted(checked === true)
-                  }
-                >
-                  <SquareCheck className="size-4 text-muted-foreground" />
-                  <span className="flex-1">Hide completed</span>
-                </Dropdown.DropdownMenuCheckboxItem>
-                <Dropdown.DropdownMenuSeparator />
-              </>
-            )}
             <CopyTaskMenuItems
               tasks={copyTasks}
               hideCompletedSubtasks={hideCompletedSubtasks}
@@ -235,7 +194,6 @@ export function WorkspaceHeader({
                           ? 'Project restored'
                           : 'Project archived',
                       );
-                      navigate('inbox');
                     }
                   }}
                 >

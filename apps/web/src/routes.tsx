@@ -4,6 +4,7 @@ import { Toaster } from '@/src/components/ui/sonner';
 import { TooltipProvider } from '@/src/components/ui/tooltip';
 import { AccountBoundary } from '@/src/features/workspace/AccountBoundary';
 import Workspace from '@/src/features/workspace/Workspace';
+import { PlannerShell } from '@/src/features/workspace/PlannerShell';
 import { WorkspaceCommands } from '@/src/features/workspace/WorkspaceCommands';
 import { WorkspaceSession } from '@/src/features/workspace/WorkspaceSession';
 import { queryClient } from '@/src/lib/query';
@@ -14,7 +15,6 @@ import {
   parseCalendarSearch,
   parseWeekSearch,
 } from '@/src/features/calendar/view-state';
-import { dayKey } from '@myactivity/shared/domain/dates';
 import {
   Link,
   Outlet,
@@ -22,6 +22,9 @@ import {
   createRoute,
   createRouter,
   lazyRouteComponent,
+  redirect,
+  useRouterState,
+  useRouter,
 } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
@@ -45,14 +48,58 @@ function AppShell({ children }: { children: ReactNode }) {
     )
       return;
 
-    void navigator.serviceWorker
+    const worker = navigator.serviceWorker;
+    const warmNotes = () => {
+      if (worker.controller && navigator.onLine)
+        void import('@/src/features/notes/NotesPage').catch(() => {});
+    };
+    worker.addEventListener('controllerchange', warmNotes);
+    window.addEventListener('online', warmNotes);
+    warmNotes();
+    void worker
       .register('/sw.js', { scope: '/', updateViaCache: 'none' })
       .then((registration) => registration.update())
       .catch(() => {
         // The app remains usable if service workers are unavailable.
       });
+    return () => {
+      worker.removeEventListener('controllerchange', warmNotes);
+      window.removeEventListener('online', warmNotes);
+    };
   }, []);
   return children;
+}
+
+function RouteShell() {
+  const location = useRouterState({ select: (state) => state.location });
+  const pathname = location.pathname;
+  const router = useRouter();
+  useEffect(() => {
+    if (!/^\/(today|inbox|someday|week|projects)(?:\/|$)/.test(pathname))
+      return;
+    const params = new URLSearchParams(location.searchStr);
+    if (!params.has('layout')) return;
+    params.delete('layout');
+    const search = params.toString();
+    void router.navigate({
+      href:
+        pathname +
+        (search ? '?' + search : '') +
+        (location.hash ? '#' + location.hash : ''),
+      replace: true,
+      resetScroll: false,
+    });
+  }, [pathname, location.searchStr, location.hash, router]);
+  const planner =
+    ['/projects', '/account'].includes(pathname) ||
+    /^\/notes(?:\/|$)/.test(pathname);
+  return planner ? (
+    <PlannerShell>
+      <Outlet />
+    </PlannerShell>
+  ) : (
+    <Outlet />
+  );
 }
 
 function RootLayout() {
@@ -69,7 +116,7 @@ function RootLayout() {
                       only exists while the workspace is ready (plans/07 §4). */}
                     <RealtimeSync />
                     <WorkspaceCommands>
-                      <Outlet />
+                      <RouteShell />
                     </WorkspaceCommands>
                   </WorkspaceSession>
                 </AccountBoundary>
@@ -95,15 +142,13 @@ function RootLayout() {
 
 function NotFound() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-[560px] flex-col justify-center gap-4 px-5">
+    <main className="mx-auto flex min-h-dvh max-w-[392px] flex-col justify-center gap-4 px-5">
       <h1 className="text-xl font-semibold">Page not found</h1>
       <p className="text-sm text-muted-foreground">
         This page could not be found.
       </p>
       <Button asChild className="w-fit">
-        <Link to="/calendar" search={{ view: 'week', date: dayKey() }}>
-          Back to your workspace
-        </Link>
+        <Link to="/today">Back to Today</Link>
       </Button>
     </main>
   );
@@ -175,12 +220,22 @@ const inboxRoute = createRoute({
 const legacySomedayRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/someday',
-  component: () => <Workspace />,
+  beforeLoad: ({ location }) => {
+    throw redirect({
+      href:
+        '/inbox' +
+        location.searchStr +
+        (location.hash ? '#' + location.hash : ''),
+      replace: true,
+    });
+  },
 });
 
 const projectsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects',
+  validateSearch: (search): { view?: 'archived' } =>
+    search.view === 'archived' ? { view: 'archived' } : {},
   component: ProjectsRoutePage,
 });
 
@@ -188,6 +243,23 @@ const projectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId',
   component: () => <Workspace />,
+});
+
+const notesRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/notes',
+  component: lazyRouteComponent(
+    () => import('@/src/features/notes/NotesPage'),
+    'NotesPage',
+  ),
+});
+const noteDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/notes/$noteId',
+  component: lazyRouteComponent(
+    () => import('@/src/features/notes/NotesPage'),
+    'NoteRoutePage',
+  ),
 });
 
 const accountRoute = createRoute({
@@ -207,10 +279,19 @@ const routeTree = rootRoute.addChildren([
   projectsRoute,
   projectRoute,
   accountRoute,
+  notesRoute,
+  noteDetailRoute,
 ]);
 
 export function createAppRouter() {
-  return createRouter({ routeTree });
+  return createRouter({
+    routeTree,
+    scrollRestoration: ({ location }) =>
+      /^\/(today|inbox|week|projects|notes|account)(?:\/|$)/.test(
+        location.pathname,
+      ),
+    scrollToTopSelectors: ['#planner-content'],
+  });
 }
 
 declare module '@tanstack/react-router' {

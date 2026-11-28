@@ -2,44 +2,33 @@ import {
   createContext,
   useContext,
   useLayoutEffect,
-  useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import {
-  darkPalettes,
-  defaultDarkPalette,
-  light,
-  readDarkPalette,
-  type DarkPalette,
-} from '@myactivity/shared/design-tokens';
+import { dark, light } from '@myactivity/shared/design-tokens';
+import { useRouterState } from '@tanstack/react-router';
 
 // Read the legacy key once while existing installations move to the new name.
 // The same key is applied before paint by the inline theme script in index.html.
 export const themeStorageKey = 'myactivity-theme';
-const paletteStorageKey = 'myactivity-dark-palette';
 
-export type ThemePreference = 'light' | 'dark';
-let memoryPreference: ThemePreference = 'dark';
-let memoryPalette = defaultDarkPalette;
+export type ThemePreference = 'system' | 'light' | 'dark';
+type ThemeMode = 'light' | 'dark';
+let memoryPreference: ThemePreference = 'system';
+let storageUnavailable = false;
 const changeEvent = 'myactivity-theme-change';
 
 function getPreference(): ThemePreference {
+  if (storageUnavailable) return memoryPreference;
   try {
     const saved =
       localStorage.getItem(themeStorageKey) ??
       localStorage.getItem('todo-theme');
-    return saved === 'light' || saved === 'dark' ? saved : 'dark';
+    return saved === 'light' || saved === 'dark' || saved === 'system'
+      ? saved
+      : 'system';
   } catch {
     return memoryPreference;
-  }
-}
-
-function getPalette(): DarkPalette {
-  try {
-    return readDarkPalette(localStorage.getItem(paletteStorageKey));
-  } catch {
-    return memoryPalette;
   }
 }
 
@@ -47,7 +36,7 @@ function subscribe(listener: () => void) {
   const sync = (event: StorageEvent) => {
     if (
       event.key === themeStorageKey ||
-      event.key === paletteStorageKey ||
+      event.key === 'todo-theme' ||
       event.key === null
     )
       listener();
@@ -60,26 +49,30 @@ function subscribe(listener: () => void) {
   };
 }
 
-function setPreference(next: ThemePreference, palette?: DarkPalette) {
+function setPreference(next: ThemePreference) {
   memoryPreference = next;
-  if (palette) memoryPalette = palette;
   try {
-    if (palette) localStorage.setItem(paletteStorageKey, palette);
     localStorage.setItem(themeStorageKey, next);
   } catch {
+    storageUnavailable = true;
     /* Keep this session's preference. */
   }
   window.dispatchEvent(new Event(changeEvent));
 }
 
-const serverPreference = (): ThemePreference => 'dark';
-const serverPalette = () => defaultDarkPalette;
+const serverPreference = (): ThemePreference => 'system';
+const subscribeSystem = (listener: () => void) => {
+  const media = window.matchMedia('(prefers-color-scheme: dark)');
+  media.addEventListener('change', listener);
+  return () => media.removeEventListener('change', listener);
+};
+const getSystemMode = (): ThemeMode =>
+  window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+const serverMode = (): ThemeMode => 'dark';
 const ThemeContext = createContext({
-  preference: 'dark' as ThemePreference,
-  mode: 'dark' as ThemePreference,
+  preference: 'system' as ThemePreference,
+  mode: 'dark' as ThemeMode,
   setPreference,
-  palette: defaultDarkPalette,
-  setPreview: (_value: DarkPalette | null) => {},
 });
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
@@ -88,29 +81,39 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     getPreference,
     serverPreference,
   );
-  const palette = useSyncExternalStore(subscribe, getPalette, serverPalette);
-  const [preview, setPreview] = useState<DarkPalette | null>(null);
-  const mode = preview ? 'dark' : preference;
-  const activePalette = preview ?? palette;
+  const systemMode = useSyncExternalStore(
+    subscribeSystem,
+    getSystemMode,
+    serverMode,
+  );
+  const mode = preference === 'system' ? systemMode : preference;
+  const pathname = useRouterState({
+    select: (state) => state.location.pathname,
+  });
+  const planner = /^\/(today|inbox|someday|week|projects|account)(?:\/|$)/.test(
+    pathname,
+  );
 
   useLayoutEffect(() => {
     const root = document.documentElement;
     root.classList.toggle('dark', mode === 'dark');
-    root.dataset.palette = activePalette;
     root.style.colorScheme = mode;
+    root.toggleAttribute('data-planner-theme', planner);
     document
       .querySelector('meta[name="theme-color"]')
       ?.setAttribute(
         'content',
-        mode === 'dark'
-          ? darkPalettes[activePalette].background
-          : light.background,
+        planner
+          ? mode === 'dark'
+            ? '#1c222b'
+            : '#ffffff'
+          : mode === 'dark'
+            ? dark.background
+            : light.background,
       );
-  }, [mode, activePalette]);
+  }, [mode, planner]);
   return (
-    <ThemeContext.Provider
-      value={{ preference, setPreference, palette, setPreview, mode }}
-    >
+    <ThemeContext.Provider value={{ preference, setPreference, mode }}>
       {children}
     </ThemeContext.Provider>
   );

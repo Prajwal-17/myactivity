@@ -1,19 +1,38 @@
-import { CalendarPlus, Pencil, Plus, Trash2 } from '@/src/components/ui/icons';
-import { useStore } from '@/src/store';
+import {
+  CalendarPlus,
+  MoreHorizontal,
+  Pencil,
+  Plus,
+  Trash2,
+} from '@/src/components/ui/icons';
+import { deletePlannerTask, useStore } from '@/src/store';
 import type { Task } from '@myactivity/shared/domain';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from './ConfirmDialog';
 import { TaskSchedule } from './TaskSchedule';
 import { Button } from './ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 export function TaskActions({
   task,
   onEdit,
   onAddSubtask,
+  planner = false,
+  moveUp,
+  moveDown,
 }: {
   task: Task;
+  planner?: boolean;
+  moveUp?: () => void;
+  moveDown?: () => void;
   onEdit: () => void;
   onAddSubtask: () => void;
 }) {
@@ -22,6 +41,10 @@ export function TaskActions({
 
   async function remove() {
     setConfirmDelete(false);
+    if (planner) {
+      await deletePlannerTask(task.id);
+      return;
+    }
     if (!(await removeTask(task.id))) return;
     toast('Task deleted', {
       action: {
@@ -45,6 +68,63 @@ export function TaskActions({
         },
       },
     });
+  }
+
+  const confirmation = (
+    <ConfirmDialog
+      open={confirmDelete}
+      onOpenChange={setConfirmDelete}
+      title="Delete this task?"
+      description="This task and its subtasks will be removed. You can undo this immediately afterward."
+      cancelLabel="Keep task"
+      confirmLabel="Delete task"
+      busy={false}
+      onConfirm={() => void remove()}
+    />
+  );
+
+  if (planner) {
+    return (
+      <div className="absolute -right-1 top-0" data-no-drag>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-11 text-muted-foreground min-[1100px]:size-8"
+              aria-label={`Options for ${task.title}`}
+            >
+              <MoreHorizontal size={16} />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={onEdit}>Edit task</DropdownMenuItem>
+            <DropdownMenuItem onSelect={onAddSubtask}>
+              Add subtask
+            </DropdownMenuItem>
+            {(moveUp || moveDown) && (
+              <>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem disabled={!moveUp} onSelect={moveUp}>
+                  Move up
+                </DropdownMenuItem>
+                <DropdownMenuItem disabled={!moveDown} onSelect={moveDown}>
+                  Move down
+                </DropdownMenuItem>
+              </>
+            )}
+            <DropdownMenuSeparator />
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => setConfirmDelete(true)}
+            >
+              Delete task
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {confirmation}
+      </div>
+    );
   }
 
   return (
@@ -87,7 +167,7 @@ export function TaskActions({
             </TooltipContent>
           </Tooltip>
           <Tooltip>
-            <TaskSchedule task={task}>
+            <TaskSchedule task={task} planner={planner}>
               <TooltipTrigger asChild>
                 <Button
                   variant="ghost"
@@ -124,16 +204,7 @@ export function TaskActions({
         </div>
       </div>
 
-      <ConfirmDialog
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        title="Delete this task?"
-        description="This task and its subtasks will be removed. You can undo this immediately afterward."
-        cancelLabel="Keep task"
-        confirmLabel="Delete task"
-        busy={false}
-        onConfirm={() => void remove()}
-      />
+      {confirmation}
     </>
   );
 }

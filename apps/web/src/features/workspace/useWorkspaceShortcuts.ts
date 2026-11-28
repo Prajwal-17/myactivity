@@ -13,6 +13,7 @@ import { dayKey as todayKey } from '@myactivity/shared/domain/dates';
 
 export function useWorkspaceShortcuts({
   mode,
+  allowCapture,
   mobile,
   dragging,
   setInlineAdd,
@@ -20,6 +21,7 @@ export function useWorkspaceShortcuts({
   setShortcuts,
 }: {
   mode: string;
+  allowCapture: boolean;
   mobile: boolean;
   dragging: boolean;
   setInlineAdd: (open: boolean) => void;
@@ -40,7 +42,7 @@ export function useWorkspaceShortcuts({
   } = useWorkspaceSession();
   useEffect(() => {
     function key(event: KeyboardEvent) {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || event.isComposing) return;
 
       if (
         event.target instanceof HTMLElement &&
@@ -77,6 +79,7 @@ export function useWorkspaceShortcuts({
       }
 
       if (
+        allowCapture &&
         !event.repeat &&
         event.code === 'KeyN' &&
         event.altKey &&
@@ -94,7 +97,7 @@ export function useWorkspaceShortcuts({
         noModifiers &&
         !event.repeat &&
         event.code === 'KeyH' &&
-        pathname !== '/today'
+        pathname === '/calendar'
       ) {
         event.preventDefault();
         setHideCompleted((hidden) => !hidden);
@@ -181,6 +184,7 @@ export function useWorkspaceShortcuts({
     return () => window.removeEventListener('keydown', key);
   }, [
     mode,
+    allowCapture,
     mobile,
     dragging,
     view,

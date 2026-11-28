@@ -12,7 +12,6 @@ import { z } from 'zod';
  *  calendar. */
 export const calendarViews = ['day', 'week', 'month', 'agenda'] as const;
 export type CalendarView = (typeof calendarViews)[number];
-export type WeekLayout = 'board' | 'list';
 
 const dayKeySchema = z
   .string()
@@ -47,18 +46,14 @@ export function parseCalendarSearch(search: unknown): CalendarSearch {
   };
 }
 
-/** The task-planning week keeps its own layout, separate from calendar views. */
-export function parseWeekSearch(
-  search: unknown,
-): CalendarSearch & { layout: WeekLayout } {
+/** Upcoming anchors to a validated date when the URL provides one. */
+export function parseWeekSearch(search: unknown): { date?: string } {
   const record =
     typeof search === 'object' && search !== null
       ? (search as Record<string, unknown>)
       : {};
-  return {
-    ...parseCalendarSearch(search),
-    layout: record.layout === 'list' ? 'list' : 'board',
-  };
+  const date = dayKeySchema.safeParse(record.date);
+  return date.success ? { date: date.data } : {};
 }
 
 export function calendarUrl(view: CalendarView, date?: string): string {

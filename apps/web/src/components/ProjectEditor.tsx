@@ -29,7 +29,7 @@ export function ProjectEditor({
   }, []);
   const [name, setName] = useState(project?.name || '');
   const [color, setColor] = useState<Project['color']>(
-    project?.color || 'violet',
+    project?.color || 'blue',
   );
   async function save(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault();

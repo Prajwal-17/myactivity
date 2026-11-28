@@ -1,0 +1,58 @@
+/* The planner shell owns one scrolling surface. Overlays own their own scroll. */
+.planner-viewport {
+  height: 100vh;
+  height: 100dvh;
+  min-width: 0;
+  overflow: hidden;
+  --planner-safe-top: env(safe-area-inset-top, 0px);
+  --planner-safe-right: env(safe-area-inset-right, 0px);
+  --planner-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --planner-safe-left: env(safe-area-inset-left, 0px);
+}
+
+.planner-viewport__scroll {
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.planner-viewport .app-shell,
+.planner-viewport .main-shell {
+  height: 100%;
+  min-height: 100%;
+}
+
+.planner-viewport .workspace-content:has([data-week-columns]) {
+  height: 100%;
+}
+
+.planner-page {
+  width: min(720px, calc(100% - 32px));
+  padding-block: 16px 80px;
+}
+
+.planner-capture {
+  right: calc(16px + var(--planner-safe-right));
+  bottom: calc(68px + var(--planner-safe-bottom));
+}
+
+@media (min-width: 420px) {
+  .planner-page {
+    width: min(720px, calc(100% - 40px));
+  }
+}
+
+@media (min-width: 768px) {
+  .planner-page {
+    width: min(720px, calc(100% - 64px));
+    padding-block: 32px 40px;
+  }
+}
+
+@media (min-width: 1100px) {
+  .planner-page {
+    width: min(720px, calc(100% - 80px));
+    padding-block-start: 56px;
+  }
+}

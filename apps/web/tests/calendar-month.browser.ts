@@ -94,8 +94,10 @@ try {
     const json =
       path === '/api/me'
         ? { user: { id: 'month', email: 'month@example.test' } }
-        : path === '/api/projects'
+        : path === '/api/sync'
           ? {
+              cursor: 1,
+              tasks,
               projects: [
                 {
                   id: 'work',
@@ -227,7 +229,7 @@ try {
   assert.ok(
     await page
       .locator('[data-month-chip="day-task-0"]')
-      .getByText('2 PM', { exact: true })
+      .getByText('2:00 PM', { exact: true })
       .isVisible(),
   );
   // The someday task never appears in the month grid.
@@ -248,15 +250,24 @@ try {
   );
   await overflowDialog.getByRole('button', { name: /Month task 5/ }).click();
   await page.getByPlaceholder('What needs to be done?').waitFor();
-  await page.keyboard.press('Escape');
+  await page
+    .getByRole('dialog', { name: 'Task details' })
+    .getByRole('button', { name: 'Close', exact: true })
+    .click();
   await page
     .getByPlaceholder('What needs to be done?')
     .waitFor({ state: 'hidden' });
 
   // --- Chip completion in place --------------------------------------------
+  const completedWrite = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      response.url().endsWith('/api/tasks/day-task-1'),
+  );
   await page
     .getByRole('checkbox', { name: 'Complete task: Month task 2' })
     .click();
+  await completedWrite;
   const completeWrite = writes.find(
     (write) =>
       write.method === 'PATCH' && write.path === '/api/tasks/day-task-1',
@@ -282,8 +293,14 @@ try {
     .getByPlaceholder('What needs to be done?')
     .waitFor({ state: 'hidden' });
   await page.locator('[data-month-chip="day-task-1"]').click();
+  const deleted = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'DELETE' &&
+      response.url().endsWith('/api/tasks/day-task-1'),
+  );
   await page.keyboard.press('Delete');
   await page.getByRole('button', { name: 'Undo' }).waitFor();
+  await deleted;
   const deleteWrite = writes.find((write) => write.method === 'DELETE');
   assert.equal(deleteWrite?.path, '/api/tasks/day-task-1');
 
@@ -295,12 +312,18 @@ try {
     .locator('[data-month-day="2026-10-09"]')
     .boundingBox();
   assert(dragChip && target, 'The chip and target day must be measurable');
+  const dragged = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      response.url().endsWith('/api/tasks/day-task-2'),
+  );
   await page.mouse.move(dragChip.x + dragChip.width / 2, dragChip.y + 10);
   await page.mouse.down();
   await page.mouse.move(target.x + target.width / 2, target.y + 12, {
     steps: 10,
   });
   await page.mouse.up();
+  await dragged;
   const dragWrite = writes.find(
     (write) =>
       write.method === 'PATCH' && write.path === '/api/tasks/day-task-2',
@@ -354,8 +377,10 @@ try {
     const json =
       path === '/api/me'
         ? { user: { id: 'month', email: 'month@example.test' } }
-        : path === '/api/projects'
+        : path === '/api/sync'
           ? {
+              cursor: 1,
+              tasks,
               projects: [
                 {
                   id: 'work',

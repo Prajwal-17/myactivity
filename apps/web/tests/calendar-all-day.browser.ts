@@ -44,8 +44,8 @@ try {
     const json =
       path === '/api/me'
         ? { user: { id: 'all-day-test', email: 'all-day@example.test' } }
-        : path === '/api/tasks'
-          ? { tasks: [task, ...others] }
+        : path === '/api/sync'
+          ? { cursor: 1, tasks: [task, ...others], projects: [] }
           : path === '/api/projects'
             ? { projects: [] }
             : path.endsWith('/attachments')

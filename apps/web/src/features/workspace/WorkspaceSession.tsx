@@ -1,8 +1,8 @@
-import { dayKey } from '@myactivity/shared/domain/dates';
+import { dayKey, shiftDay } from '@myactivity/shared/domain/dates';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import {
   parseCalendarSearch,
-  type WeekLayout,
+  parseWeekSearch,
 } from '@/src/features/calendar/view-state';
 import {
   createContext,
@@ -11,8 +11,6 @@ import {
   useState,
   type ReactNode,
 } from 'react';
-
-type Layout = 'list' | 'board';
 
 function useSessionState() {
   const router = useRouter();
@@ -28,27 +26,22 @@ function useSessionState() {
     // desktops start collapsed behind the hamburger.
     () => window.matchMedia('(max-width:1050px)').matches,
   );
-  const [savedLayout, saveLayout] = useState<Layout>('list');
   const [savedDate, saveDate] = useState(dayKey);
   const isCalendar = pathname === '/calendar' || pathname === '/week';
-  const isTaskPage =
-    pathname === '/today' ||
-    pathname === '/inbox' ||
-    pathname === '/someday' ||
-    pathname?.startsWith('/projects/');
-  const urlLayout = search.layout === 'board' ? 'board' : 'list';
-  const layout = isTaskPage ? urlLayout : savedLayout;
-
   // The calendar route owns its view/date in the URL (zod-validated with
   // defaults); other destinations keep their remembered date.
   const calendarSearch = parseCalendarSearch(search);
-  const selectedDate = isCalendar ? calendarSearch.date : savedDate;
+  const selectedDate =
+    pathname === '/week'
+      ? (parseWeekSearch(search).date ?? shiftDay(dayKey(), 1))
+      : isCalendar
+        ? calendarSearch.date
+        : savedDate;
 
   // Remember URL selections for navigation to another destination. Adjusting
   // this provider's state during render avoids committing stale preferences.
   if (isCalendar && calendarSearch.date !== savedDate)
     saveDate(calendarSearch.date);
-  if (isTaskPage && layout !== savedLayout) saveLayout(layout);
 
   // The router owns the URL. UI-only selections stay instant and preserve
   // scroll/focus; the router re-renders consumers of the search params.
@@ -70,27 +63,11 @@ function useSessionState() {
     },
     [updateUrl],
   );
-  const setLayout = useCallback(
-    (next: Layout) => {
-      saveLayout(next);
-      updateUrl('layout', next);
-    },
-    [updateUrl],
-  );
-  const weekLayout: WeekLayout = search.layout === 'list' ? 'list' : 'board';
-  const setWeekLayout = useCallback(
-    (next: WeekLayout) => updateUrl('layout', next),
-    [updateUrl],
-  );
   const [hideCompleted, setHideCompleted] = useState(false);
   const [subtasksExpanded, setSubtasksExpanded] = useState(true);
   return {
     sidebarCollapsed,
     setSidebarCollapsed,
-    layout,
-    setLayout,
-    weekLayout,
-    setWeekLayout,
     selectedDate,
     setSelectedDate,
     calendarView: calendarSearch.view,

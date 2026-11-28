@@ -28,6 +28,7 @@ import {
 import { memo, useState } from 'react';
 import { DropIndicator } from './DropIndicator';
 import { SubtaskList } from './SubtaskList';
+import { dayPartLabels } from './DayPartPicker';
 import { TaskActions } from './TaskActions';
 import { TaskCompletionTime } from './TaskCompletionTime';
 
@@ -37,7 +38,6 @@ export const TaskRow = memo(function TaskRow({
   onComplete,
   draggable,
   compact = false,
-  board = false,
   dropHint = null,
   className = '',
   subtasksExpanded,
@@ -45,13 +45,14 @@ export const TaskRow = memo(function TaskRow({
   hideDate = false,
   hideCompletedSubtasks = false,
   today = false,
+  planner = false,
+  columnDate,
 }: {
   task: Task;
   onEdit: (task: Task) => void;
   onComplete: (task: Task) => Promise<void>;
   draggable: boolean;
   compact?: boolean;
-  board?: boolean;
   dropHint?: HierarchyTarget | null;
   className?: string;
   subtasksExpanded?: boolean;
@@ -59,6 +60,8 @@ export const TaskRow = memo(function TaskRow({
   hideDate?: boolean;
   hideCompletedSubtasks?: boolean;
   today?: boolean;
+  planner?: boolean;
+  columnDate?: string;
 }) {
   const project = useStore((state) =>
     state.projects.find((p) => p.id === task.projectId),
@@ -101,12 +104,14 @@ export const TaskRow = memo(function TaskRow({
     listeners,
     setNodeRef,
     setActivatorNodeRef,
+    items,
+    index,
     transition,
     isDragging,
   } = useSortable({
     id: task.id,
     disabled: !draggable || completing,
-    data: { kind: 'task', title: task.title },
+    data: { kind: 'task', title: task.title, columnDate },
   });
   async function handleComplete() {
     if (completing) return;
@@ -114,6 +119,15 @@ export const TaskRow = memo(function TaskRow({
     await onComplete(task);
     setCompleting(false);
   }
+  function move(target: string) {
+    void useStore.getState().reorderTasks(items.map(String), task.id, target);
+  }
+  const previous =
+    planner && draggable && index > 0 ? String(items[index - 1]) : null;
+  const next =
+    planner && draggable && index >= 0 && index < items.length - 1
+      ? String(items[index + 1])
+      : null;
   return (
     <Collapsible open={expanded} onOpenChange={setExpanded} asChild>
       <motion.div
@@ -123,18 +137,19 @@ export const TaskRow = memo(function TaskRow({
           opacity: isDragging ? 0.3 : 1,
         }}
         data-task-id={task.id}
+        data-week-card={columnDate ? task.id : undefined}
         className={`sortable-task relative ${line ? 'z-20' : ''} ${className} ${subtaskDropInsets} ${draggable ? 'task-draggable [&_.task-main]:[user-select:none] [&_.task-main]:[-webkit-touch-callout:none]' : ''}`}
       >
         {line && <DropIndicator edge={line} />}
         <div
-          className={`task-row relative grid cursor-pointer min-h-11 items-start px-1 py-1.5 transition-colors duration-feedback max-[760px]:min-h-[52px] max-[760px]:py-2.5 ${board ? 'gap-2 rounded-md hover:bg-task-hover max-[760px]:gap-[5px] [&_>_.task-check]:mt-[7px]' : 'gap-1.5 rounded-[8px] max-[760px]:gap-1.5 [&_>_.task-check]:mt-[7px]'} ${board ? 'grid-cols-[18px_minmax(0,_1fr)] max-[760px]:grid-cols-[18px_minmax(0,_1fr)]' : today ? 'grid-cols-[18px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]' : compact ? (task.subtasks.length ? 'grid-cols-[18px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]' : 'grid-cols-[18px_minmax(0,_1fr)] max-[760px]:grid-cols-[18px_minmax(0,_1fr)]') : 'min-[761px]:grid-cols-[56px_18px_18px_minmax(0,_1fr)] grid-cols-[16px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]'} ${taskHint === 'inside' ? 'bg-primary-soft/40' : ''} ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
+          className={`task-row relative grid cursor-pointer min-h-11 items-start px-1 py-1.5 transition-colors duration-feedback max-[760px]:min-h-[52px] max-[760px]:py-2.5 gap-1.5 rounded-[8px] max-[760px]:gap-1.5 [&_>_.task-check]:mt-[7px] ${today ? 'grid-cols-[18px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]' : compact ? (visibleSubtasks.length ? 'grid-cols-[18px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]' : 'grid-cols-[18px_minmax(0,_1fr)] max-[760px]:grid-cols-[18px_minmax(0,_1fr)]') : 'min-[761px]:grid-cols-[56px_18px_18px_minmax(0,_1fr)] grid-cols-[16px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]'} ${taskHint === 'inside' ? 'bg-primary-soft/40' : ''} ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
         >
           {/* Keep scheduled times in a shared desktop gutter across list views;
               Today puts them in the meta so every row shares one leading edge. */}
-          {!board && !compact && !today && (
+          {!compact && !today && (
             <div className="task-time-gutter hidden min-[761px]:flex justify-end pt-2.5 pr-1.5 min-[761px]:w-[56px]">
-              {task.time && (
-                <TaskSchedule task={task}>
+              {!planner && task.time && (
+                <TaskSchedule task={task} planner={planner}>
                   <Button
                     type="button"
                     data-no-drag
@@ -148,7 +163,7 @@ export const TaskRow = memo(function TaskRow({
               )}
             </div>
           )}
-          {!board && (!compact || visibleSubtasks.length > 0) && (
+          {(today || !compact || visibleSubtasks.length > 0) && (
             <div className="task-toggle-slot grid h-8 w-[18px] [place-items:center] max-[760px]:w-[16px] [&_.parent-collapse]:h-[22px] [&_.parent-collapse]:w-[22px]">
               {visibleSubtasks.length > 0 && (
                 <CollapsibleTrigger asChild>
@@ -176,7 +191,7 @@ export const TaskRow = memo(function TaskRow({
           />
           <div className="task-body flex-1 min-w-0">
             <div
-              className={`task-heading relative flex min-h-8 items-center gap-1 max-[760px]:flex-wrap max-[760px]:items-start [&_.task-actions]:top-0 ${today ? '' : 'min-[761px]:[&:hover_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:hover_.task-actions-desktop]:opacity-100 min-[761px]:[&:hover_.task-meta]:pointer-events-none min-[761px]:[&:hover_.task-meta]:opacity-0 min-[761px]:[&:focus-within_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:focus-within_.task-actions-desktop]:opacity-100 min-[761px]:[&:focus-within_.task-meta]:pointer-events-none min-[761px]:[&:focus-within_.task-meta]:opacity-0'}`}
+              className={`task-heading relative flex min-h-8 items-center gap-1 max-[760px]:flex-wrap max-[760px]:items-start [&_.task-actions]:top-0 ${planner && !addingSubtask ? 'pr-10 min-[1100px]:pr-8' : ''} ${today || planner ? '' : 'min-[761px]:[&:hover_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:hover_.task-actions-desktop]:opacity-100 min-[761px]:[&:hover_.task-meta]:pointer-events-none min-[761px]:[&:hover_.task-meta]:opacity-0 min-[761px]:[&:focus-within_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:focus-within_.task-actions-desktop]:opacity-100 min-[761px]:[&:focus-within_.task-meta]:pointer-events-none min-[761px]:[&:focus-within_.task-meta]:opacity-0'}`}
             >
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
                 <Button
@@ -200,7 +215,7 @@ export const TaskRow = memo(function TaskRow({
                   }}
                 >
                   <span
-                    className={`task-title-line min-w-0 max-w-full leading-[22px] tracking-normal [overflow-wrap:anywhere] max-[760px]:whitespace-normal ${board ? 'text-[13px]' : 'text-[14px]'}`}
+                    className={`task-title-line min-w-0 max-w-full leading-[22px] tracking-normal [overflow-wrap:anywhere] max-[760px]:whitespace-normal text-[14px]`}
                   >
                     <span className="task-name font-[450] text-foreground [transition:color_0.15s]">
                       {taskTitleParts(task.title)
@@ -209,8 +224,8 @@ export const TaskRow = memo(function TaskRow({
                         .join('')
                         .trim() || 'Linked task'}
                     </span>
-                    {task.done && task.completedAt !== null && (
-                      <span className={board ? '' : 'max-[760px]:hidden'}>
+                    {!planner && task.done && task.completedAt !== null && (
+                      <span className="max-[760px]:hidden">
                         <TaskCompletionTime completedAt={task.completedAt} />
                       </span>
                     )}
@@ -237,46 +252,47 @@ export const TaskRow = memo(function TaskRow({
                 <TaskTitle title={task.title} />
               </div>
               <div
-                className={`task-meta ml-auto flex min-h-6 shrink-0 items-center gap-2 pl-2 text-[12px] transition-opacity duration-100 motion-reduce:transition-none ${board ? 'max-[760px]:ml-0 max-[760px]:min-h-5 max-[760px]:max-w-full max-[760px]:flex-row max-[760px]:flex-wrap max-[760px]:items-center max-[760px]:gap-x-2 max-[760px]:gap-y-0 max-[760px]:pl-0' : 'max-[760px]:w-full max-[760px]:basis-full max-[760px]:flex-wrap max-[760px]:justify-end max-[760px]:min-h-5 max-[760px]:items-center max-[760px]:gap-x-2 max-[760px]:gap-y-0 max-[760px]:pl-0'}`}
+                className={`task-meta ml-auto flex min-h-6 shrink-0 items-center gap-2 pl-2 text-[12px] transition-opacity duration-100 motion-reduce:transition-none max-[760px]:w-full max-[760px]:basis-full max-[760px]:flex-wrap max-[760px]:justify-end max-[760px]:min-h-5 max-[760px]:items-center max-[760px]:gap-x-2 max-[760px]:gap-y-0 max-[760px]:pl-0`}
               >
-                {!board && task.done && task.completedAt !== null && (
+                {!planner && task.done && task.completedAt !== null && (
                   <span className="min-[761px]:hidden">
                     <TaskCompletionTime completedAt={task.completedAt} />
                   </span>
                 )}
-                {task.date && (!hideDate || task.time) && (
-                  <span
-                    className={
-                      !board && task.time && hideDate && !today
-                        ? 'min-[761px]:hidden'
-                        : ''
-                    }
-                  >
-                    <TaskSchedule task={task}>
-                      <Button
-                        type="button"
-                        data-no-drag
-                        variant="ghost"
-                        aria-label={`Change scheduled date for ${task.title}`}
-                        className={
-                          today
-                            ? 'h-6 whitespace-nowrap rounded-md px-1.5 text-[12px] text-muted-foreground tabular-nums hover:bg-task-hover hover:text-foreground'
-                            : 'h-6 whitespace-nowrap rounded-md bg-primary-soft px-1.5 text-[12px] leading-6 text-primary-text tabular-nums max-[760px]:text-[12px] max-[760px]:leading-5 hover:bg-primary-soft dark:hover:bg-primary-soft'
-                        }
-                      >
-                        {hideDate
-                          ? formatDisplayTime(task.time!)
-                          : `${taskDateLabel(task.date)}${
-                              task.time
-                                ? board
-                                  ? ` · ${formatDisplayTime(task.time)}`
-                                  : ''
-                                : ''
-                            }`}
-                      </Button>
-                    </TaskSchedule>
-                  </span>
-                )}
+                {task.date &&
+                  (!hideDate ||
+                    (!planner && task.time) ||
+                    (columnDate && task.dayPart)) && (
+                    <span
+                      className={
+                        !planner && task.time && hideDate && !today
+                          ? 'min-[761px]:hidden'
+                          : ''
+                      }
+                    >
+                      <TaskSchedule task={task} planner={planner}>
+                        <Button
+                          type="button"
+                          data-no-drag
+                          variant="ghost"
+                          aria-label={`Change scheduled date for ${task.title}`}
+                          className={
+                            today
+                              ? 'h-6 whitespace-nowrap rounded-md px-1.5 text-[12px] text-muted-foreground tabular-nums hover:bg-task-hover hover:text-foreground'
+                              : 'h-6 whitespace-nowrap rounded-md bg-primary-soft px-1.5 text-[12px] leading-6 text-primary-text tabular-nums max-[760px]:text-[12px] max-[760px]:leading-5 hover:bg-primary-soft dark:hover:bg-primary-soft'
+                          }
+                        >
+                          {planner
+                            ? hideDate && task.dayPart
+                              ? dayPartLabels[task.dayPart]
+                              : `${taskDateLabel(task.date)}${task.dayPart ? ' · ' + dayPartLabels[task.dayPart] : ''}`
+                            : hideDate && task.time
+                              ? formatDisplayTime(task.time)
+                              : taskDateLabel(task.date)}
+                        </Button>
+                      </TaskSchedule>
+                    </span>
+                  )}
                 {!hideProject &&
                   (project ? (
                     <span
@@ -291,7 +307,7 @@ export const TaskRow = memo(function TaskRow({
                       Inbox
                     </span>
                   ))}
-                {board && visibleSubtasks.length > 0 && (
+                {planner && visibleSubtasks.length > 0 && (
                   <span
                     className="inline-flex shrink-0 items-center gap-1 text-[12px] leading-6 text-muted-foreground [&_svg]:size-3"
                     aria-label={`${hideCompletedSubtasks ? 0 : completedSubtasks} of ${visibleSubtasks.length} subtasks completed`}
@@ -305,9 +321,12 @@ export const TaskRow = memo(function TaskRow({
                   </span>
                 )}
               </div>
-              {!today && !addingSubtask && (
+              {(planner || !today) && !addingSubtask && (
                 <TaskActions
+                  planner={planner}
                   task={task}
+                  moveUp={previous ? () => move(previous) : undefined}
+                  moveDown={next ? () => move(next) : undefined}
                   onEdit={() => onEdit(task)}
                   onAddSubtask={() => {
                     setExpanded(true);
@@ -316,7 +335,7 @@ export const TaskRow = memo(function TaskRow({
                 />
               )}
             </div>
-            {!board && visibleSubtasks.length > 0 && (
+            {visibleSubtasks.length > 0 && (
               <CollapsibleContent
                 data-no-drag
                 className="inline-subtasks mt-[2px]"

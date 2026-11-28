@@ -50,7 +50,6 @@ export function TimeGridBlock({
   onOpen,
   onMove,
   onResize,
-  maxSingleWidth,
 }: {
   task: Task;
   span: GridSpan;
@@ -62,7 +61,6 @@ export function TimeGridBlock({
   onOpen: () => void;
   onMove: (start: number, targetDate?: string) => void;
   onResize: (end: number) => void;
-  maxSingleWidth?: number;
 }) {
   const [gesture, setGesture] = useState<Gesture | null>(null);
   const [preview, setPreview] = useState<GridSpan | null>(null);
@@ -222,7 +220,6 @@ export function TimeGridBlock({
             : undefined,
           left: `calc(${(column / columns) * 100}% + 2px)`,
           width: `calc(${(1 / columns) * 100}% - 4px)`,
-          maxWidth: columns === 1 ? maxSingleWidth : undefined,
           transform: gesture ? 'scale(1.02)' : undefined,
           transitionDuration: gesture ? '0ms' : '150ms',
         }}
@@ -304,7 +301,6 @@ export function TimeGridBlock({
               ),
             }}
           >
-            {gesture.mode === 'move' ? 'Move' : 'Resize'} ·{' '}
             {formatSpanLabel(preview)}
           </output>,
           document.body,

@@ -8,8 +8,6 @@ import {
 import {
   ChevronLeft,
   ChevronRight,
-  Columns3,
-  List,
   SquareCheck,
 } from '@/src/components/ui/icons';
 import { Kbd } from '@/src/components/ui/kbd';
@@ -26,7 +24,6 @@ import {
   isCurrentCalendarPeriod,
   stepCalendarDate,
   type CalendarView,
-  type WeekLayout,
 } from '@/src/features/calendar/view-state';
 
 /* View toolbar (plans/02 §1): Today + period stepping on the left, the period
@@ -43,7 +40,6 @@ const viewSwitcher: Array<{ view: CalendarView; label: string; hint: string }> =
 export function ViewToolbar({
   controls,
   leading,
-  boardPage = false,
   mobile,
   view,
   date,
@@ -52,12 +48,9 @@ export function ViewToolbar({
   onDate,
   hideCompleted,
   setHideCompleted,
-  weekLayout,
-  onWeekLayout,
 }: {
   controls: ReactNode;
   leading?: ReactNode;
-  boardPage?: boolean;
   mobile: boolean;
   view: CalendarView;
   date: string;
@@ -66,8 +59,6 @@ export function ViewToolbar({
   onDate: (date: string) => void;
   hideCompleted: boolean;
   setHideCompleted: (hidden: boolean) => void;
-  weekLayout?: WeekLayout;
-  onWeekLayout?: (layout: WeekLayout) => void;
 }) {
   const weekStartDate = weekStart(date);
   const weekEndDate = shiftDay(weekStartDate, 6);
@@ -138,7 +129,6 @@ export function ViewToolbar({
         </Tooltip>
       </span>
       <h1 className="min-w-0 truncate text-[15px] font-semibold leading-5 text-foreground">
-        {boardPage && 'Next 7 days · '}
         {label}
       </h1>
       {view === 'week' && (
@@ -163,35 +153,6 @@ export function ViewToolbar({
         </Button>
       )}
       <div className="ms-auto flex items-center gap-1">
-        {boardPage && weekLayout && onWeekLayout && (
-          <nav
-            className="flex items-center gap-0.5 rounded-md bg-muted/70 p-0.5"
-            aria-label="Week task layout"
-          >
-            {(
-              [
-                { value: 'board', label: 'Board view', Icon: Columns3 },
-                { value: 'list', label: 'List view', Icon: List },
-              ] as const
-            ).map(({ value, label: layoutLabel, Icon }) => (
-              <Button
-                key={value}
-                variant="ghost"
-                size="icon-sm"
-                className={cn(
-                  'size-8 text-muted-foreground max-[760px]:size-11',
-                  weekLayout === value &&
-                    'bg-secondary text-foreground hover:bg-secondary',
-                )}
-                aria-label={layoutLabel}
-                aria-pressed={weekLayout === value}
-                onClick={() => onWeekLayout(value)}
-              >
-                <Icon className="size-4" />
-              </Button>
-            ))}
-          </nav>
-        )}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
@@ -211,7 +172,7 @@ export function ViewToolbar({
             {hideCompleted ? 'Show completed' : 'Hide completed'}
           </TooltipContent>
         </Tooltip>
-        {!mobile && !boardPage && (
+        {!mobile && (
           <nav
             className="flex items-center gap-0.5 rounded-md bg-muted/70 p-0.5"
             aria-label="Calendar view"

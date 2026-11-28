@@ -12,7 +12,6 @@ import {
   signInHref,
   workspaceDate,
   workspaceHref,
-  workspaceUrl,
   workspaceView,
 } from '../src/features/workspace/routes';
 
@@ -38,6 +37,9 @@ describe('workspace routes', () => {
       '/projects/account%3Ademo',
     );
     expect(signInHref('/')).toBe('/sign-in');
+    expect(signInDestination('/someday?layout=list')).toBe(
+      '/inbox?layout=list',
+    );
   });
   it('rejects external and invalid sign-in return destinations', () => {
     for (const destination of [
@@ -50,7 +52,7 @@ describe('workspace routes', () => {
       '/sign-in',
       '/calendar/../api/me',
     ])
-      expect(signInDestination(destination)).toBe('/calendar?view=day');
+      expect(signInDestination(destination)).toBe('/today');
   });
   it('validates calendar days from URLs', () => {
     expect(workspaceDate('2028-02-29', '2026-10-07')).toBe('2028-02-29');
@@ -64,10 +66,8 @@ describe('workspace routes', () => {
     ])
       expect(workspaceDate(date, '2026-10-07')).toBe('2026-10-07');
   });
-  it('represents project layouts in shareable URLs', () => {
-    expect(workspaceUrl('project:work', 'board')).toBe(
-      '/projects/work?layout=board',
-    );
+  it('omits obsolete project layout from shareable URLs', () => {
+    expect(workspaceHref('project:work')).toBe('/projects/work');
   });
   it('parses the calendar search with zod-backed defaults', () => {
     const today = dayKey();
@@ -106,14 +106,11 @@ describe('workspace routes', () => {
     expect(isCurrentCalendarPeriod('agenda', today, today)).toBe(true);
     expect(isCurrentCalendarPeriod('agenda', '2026-11-26', today)).toBe(false);
   });
-  it('keeps the week task layout separate and defaults to board', () => {
-    expect(parseWeekSearch({ date: '2026-11-27' }).layout).toBe('board');
-    expect(
-      parseWeekSearch({ date: '2026-11-27', layout: 'list' }),
-    ).toMatchObject({
+  it('keeps valid upcoming anchors and removes obsolete layouts', () => {
+    expect(parseWeekSearch({ date: '2026-11-27', layout: 'board' })).toEqual({
       date: '2026-11-27',
-      layout: 'list',
     });
-    expect(parseWeekSearch({ layout: 'other' }).layout).toBe('board');
+    expect(parseWeekSearch({ date: '2026-02-31', layout: 'list' })).toEqual({});
+    expect(parseWeekSearch({})).toEqual({});
   });
 });

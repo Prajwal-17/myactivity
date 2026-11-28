@@ -2,6 +2,7 @@ const SHELL_CACHE = 'myactivity-shell-v2';
 const ASSET_CACHE = 'myactivity-assets-v2';
 const SHELL_URLS = [
   '/',
+  '/notes',
   '/manifest.webmanifest',
   '/favicon.svg?v=3',
   '/favicon.ico?v=3',
@@ -65,13 +66,25 @@ self.addEventListener('fetch', (event) => {
     const cache = caches.open(SHELL_CACHE);
     const cached = cache.then((value) => value.match(url.pathname));
     const fresh = fetch(request).then(async (response) => {
-      // Routes retain their own server component payload; account data stays in
-      // the account-scoped client store, never in this shell cache.
+      // Only the SPA document is cached here. Account data comes from the
+      // account-scoped client store.
       if (response.ok) await (await cache).put(url.pathname, response.clone());
       return response;
     });
     event.waitUntil(fresh.then(() => undefined).catch(() => undefined));
-    event.respondWith(cached.then((response) => response ?? fresh));
+    event.respondWith(
+      cached.then(
+        (response) =>
+          response ??
+          fresh.catch(async (error) => {
+            if (url.pathname.startsWith('/notes/')) {
+              const notesShell = await (await cache).match('/notes');
+              if (notesShell) return notesShell;
+            }
+            throw error;
+          }),
+      ),
+    );
     return;
   }
 

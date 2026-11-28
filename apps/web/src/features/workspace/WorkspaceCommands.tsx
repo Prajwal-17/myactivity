@@ -25,7 +25,8 @@ import {
   CalendarBlank,
   CalendarDays,
   CalendarPlus,
-  FolderKanban,
+  Folder,
+  FileText,
   Hash,
   Inbox,
   Keyboard,
@@ -38,10 +39,15 @@ import {
 import { Kbd } from '@/src/components/ui/kbd';
 import { TaskEditor } from '@/src/components/TaskEditor';
 import { projectFill, projectText } from '@/src/lib/project-colors';
-import { dayKey, dateLabel, weekNumber } from '@myactivity/shared/domain/dates';
+import {
+  dayKey,
+  dateLabel,
+  shiftDay,
+  weekNumber,
+} from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
 import { ShortcutsDialog } from './ShortcutsDialog';
-import { workspaceUrl } from './routes';
+import { workspaceHref } from './routes';
 import { calendarUrl } from '@/src/features/calendar/view-state';
 import { useWorkspaceSession } from './WorkspaceSession';
 import { commandWeeks } from './command-weeks';
@@ -59,6 +65,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
   const mode = useStore((state) => state.mode);
   const projects = useStore((state) => state.projects);
   const tasks = useStore((state) => state.tasks);
+  const notes = useStore((state) => state.notes);
   const router = useRouter();
   const pathname = useRouterState({
     select: (state) => state.location.pathname,
@@ -66,7 +73,6 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
   const {
     selectedDate,
     setSelectedDate,
-    layout,
     setSidebarCollapsed,
     hideCompleted,
     setHideCompleted,
@@ -80,7 +86,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
   const [shortcuts, setShortcuts] = useState(false);
   const returnFocus = useRef<HTMLElement | null>(null);
   const pendingAction = useRef<(() => void) | null>(null);
-  const available = desktop && mode === 'account';
+  const available = mode === 'account';
 
   function openCommands() {
     if (!available) return;
@@ -152,30 +158,66 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
   function goCalendar(view: 'day' | 'week' | 'month' | 'agenda', date: string) {
     void router.navigate({ href: calendarUrl(view, date) });
   }
-  /** Task search (plans/03 §9): local prefix/substring over the snapshot.
-   *  Enter jumps to the Day view at the task's date and selects its block —
-   *  undated tasks land in Inbox instead. */
-  function goTask(taskId: string) {
+  function goTask(taskId: string, childId?: string) {
     const task = useStore.getState().tasks.find((item) => item.id === taskId);
     if (!task) return;
-    if (task.date) {
+    if (pathname === '/calendar' && task.date && !childId) {
       goCalendar('day', task.date);
       useCalendarUI.getState().select({ kind: 'block', id: taskId });
-    } else {
-      void router.navigate({ href: '/inbox' });
+      return;
     }
+    const location = task.projectId
+      ? workspaceHref(`project:${task.projectId}`)
+      : !task.date
+        ? '/inbox'
+        : task.date <= today
+          ? '/today'
+          : task.date <= shiftDay(today, 7)
+            ? '/week'
+            : '/week?date=' + task.date;
+    void router.navigate({
+      href: location + '#task-' + encodeURIComponent(childId ?? task.id),
+    });
   }
   const today = dayKey();
   const weeks = commandWeeks(query, today);
   const gotoDate = parseGoToDate(query, today);
-  const searchResults = query.trim()
+  const term = query.trim().toLowerCase();
+  const matches = (title: string, description?: string) =>
+    title.toLowerCase().includes(term) ||
+    Boolean(description?.toLowerCase().includes(term));
+  const searchResults = term
     ? tasks
-        .filter((task) =>
-          task.title.toLowerCase().includes(query.trim().toLowerCase()),
+        .flatMap((task) => [
+          ...(matches(task.title, task.notes) ? [{ task, item: task }] : []),
+          ...task.subtasks
+            .filter((child) => matches(child.title, child.notes))
+            .map((child) => ({ task, item: child })),
+        ])
+        .sort(
+          (a, b) =>
+            a.item.title.localeCompare(b.item.title) ||
+            a.item.id.localeCompare(b.item.id),
         )
-        .slice(0, 6)
+        .slice(0, 30)
+    : [];
+  const noteResults = term
+    ? notes
+        .filter((note) =>
+          [note.title, note.body].some((value) =>
+            value.toLowerCase().includes(term),
+          ),
+        )
+        .slice(0, 30)
     : [];
   const commands = [
+    {
+      label: 'Notes',
+      icon: FileText,
+      keys: [],
+      keywords: ['writing', 'notes'],
+      action: () => router.navigate({ to: '/notes' }),
+    },
     {
       label: 'Add task',
       icon: Plus,
@@ -190,7 +232,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       keywords: ['inbox', 'unscheduled', 'go'],
       action: () =>
         void router.navigate({
-          href: workspaceUrl('inbox', layout),
+          href: workspaceHref('inbox'),
         }),
     },
     {
@@ -216,7 +258,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
     },
     {
       label: 'All projects',
-      icon: FolderKanban,
+      icon: Folder,
       keys: [],
       keywords: ['projects', 'directory'],
       action: () => router.navigate({ href: '/projects' }),
@@ -228,9 +270,8 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       keywords: ['sidebar', 'shortcut', 'ctrl b'],
       action: () => setSidebarCollapsed((collapsed) => !collapsed),
     },
-    ...(pathname === '/today'
-      ? []
-      : [
+    ...(pathname === '/calendar'
+      ? [
           {
             label: hideCompleted
               ? 'Show completed tasks'
@@ -240,7 +281,8 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
             keywords: ['completed', 'shortcut', 'h'],
             action: () => setHideCompleted(!hideCompleted),
           },
-        ]),
+        ]
+      : []),
     {
       label: 'Day view',
       icon: Sun,
@@ -289,14 +331,14 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
         >
           <DialogTitle className="sr-only">Search and commands</DialogTitle>
           <DialogDescription className="sr-only">
-            Search tasks, projects, weeks, and actions. Use Up and Down to
+            Find tasks, projects, notes, weeks, and actions. Use Up and Down to
             choose a result and Enter to open it.
           </DialogDescription>
-          <Command loop label="Search tasks, projects, weeks, and commands">
+          <Command loop label="Find tasks, projects, notes, and commands">
             <div className="relative [&>div]:pr-16">
               <CommandInput
-                aria-label="Search tasks, projects, weeks, and commands"
-                placeholder="Search tasks, projects, weeks, commands…"
+                aria-label="Find tasks, projects, notes, and commands"
+                placeholder="Find tasks, projects, notes…"
                 value={query}
                 onValueChange={setQuery}
                 className="h-11 text-[13px] max-[760px]:h-12 max-[760px]:text-base"
@@ -311,9 +353,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
               </button>
             </div>
             <CommandList className="max-h-[min(340px,55dvh)] p-1.5">
-              <CommandEmpty>
-                No results. Try a task, a project name, or “week 42”.
-              </CommandEmpty>
+              <CommandEmpty>No results found.</CommandEmpty>
               <CommandGroup heading="Quick actions">
                 {commands
                   .filter((_, index) => query.trim() || index < 4)
@@ -339,16 +379,23 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
               </CommandGroup>
               {searchResults.length > 0 && (
                 <CommandGroup heading="Tasks">
-                  {searchResults.map((task) => {
+                  {searchResults.map(({ task, item }) => {
                     const project = projects.find(
                       (item) => item.id === task.projectId,
                     );
                     return (
                       <CommandItem
-                        key={task.id}
-                        value={`task:${task.id}`}
-                        keywords={[task.title, 'task', 'search']}
-                        onSelect={() => run(() => goTask(task.id))}
+                        key={item.id}
+                        value={`task:${item.id}`}
+                        keywords={[query, item.title, 'task', 'search']}
+                        onSelect={() =>
+                          run(() =>
+                            goTask(
+                              task.id,
+                              item.id === task.id ? undefined : item.id,
+                            ),
+                          )
+                        }
                         className="min-h-9 max-[760px]:min-h-11"
                       >
                         <span className="grid size-7 shrink-0 place-items-center">
@@ -365,7 +412,12 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                           )}
                         </span>
                         <span className="min-w-0 flex-1 truncate">
-                          {task.title}
+                          {item.title}
+                          {item.id !== task.id && (
+                            <span className="ml-2 text-xs text-muted-foreground">
+                              {task.title}
+                            </span>
+                          )}
                         </span>
                         <span className="text-[11px] text-muted-foreground">
                           {task.date ? dateLabel(task.date) : 'Inbox'}
@@ -418,10 +470,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                           run(
                             () =>
                               void router.navigate({
-                                href: workspaceUrl(
-                                  `project:${project.id}`,
-                                  layout,
-                                ),
+                                href: workspaceHref(`project:${project.id}`),
                               }),
                           )
                         }
@@ -441,6 +490,30 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                         </span>
                       </CommandItem>
                     ))}
+                </CommandGroup>
+              )}
+              {noteResults.length > 0 && (
+                <CommandGroup heading="Notes">
+                  {noteResults.map((note) => (
+                    <CommandItem
+                      key={note.id}
+                      value={`note:${note.id}`}
+                      keywords={[query, note.title]}
+                      onSelect={() =>
+                        run(
+                          () =>
+                            void router.navigate({
+                              to: '/notes/$noteId',
+                              params: { noteId: note.id },
+                            }),
+                        )
+                      }
+                      className="min-h-9 max-[760px]:min-h-11"
+                    >
+                      <FileText className="size-4 shrink-0 text-muted-foreground" />
+                      <span className="min-w-0 truncate">{note.title}</span>
+                    </CommandItem>
+                  ))}
                 </CommandGroup>
               )}
               {weeks.length > 0 && (
@@ -482,12 +555,19 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
         <TaskEditor
           open
           onClose={() => setCreating(false)}
-          projectId={null}
+          planner={pathname !== '/calendar'}
+          projectId={
+            projects.find(
+              (project) =>
+                workspaceHref(`project:${project.id}`) === pathname &&
+                !project.archived,
+            )?.id ?? null
+          }
           mobile={!desktop}
           defaultDate={
             pathname === '/today'
               ? today
-              : pathname === '/calendar'
+              : pathname === '/week' || pathname === '/calendar'
                 ? selectedDate
                 : ''
           }

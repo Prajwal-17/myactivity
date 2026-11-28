@@ -1,13 +1,15 @@
+import { useDraftGuard } from '@/src/features/tasks/use-draft-guard';
+import { ConfirmDialog } from './ConfirmDialog';
 import { createId } from '@myactivity/shared/domain/ids';
 import { TaskLinkFields } from '@/src/features/tasks/TaskLinkFields';
 import { useEffect, useId, useRef, useState, type SyntheticEvent } from 'react';
 import { AlignLeft, ListChecks, Plus, X } from '@/src/components/ui/icons';
-import type { Task } from '@myactivity/shared/domain';
+import type { DayPart, Task } from '@myactivity/shared/domain';
 import { toast } from 'sonner';
 import { useStore } from '../store';
 import { DatePicker } from './DatePicker';
 import { ProjectPicker } from './ProjectPicker';
-import { TimePicker } from './TimePicker';
+import { DayPartPicker } from './DayPartPicker';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Textarea } from './ui/textarea';
@@ -29,7 +31,7 @@ export function TaskComposer({
   const [title, setTitle] = useState('');
   const [notes, setNotes] = useState('');
   const [date, setDate] = useState(defaultDate);
-  const [time, setTime] = useState('');
+  const [dayPart, setDayPart] = useState<DayPart | null>(null);
   const [project, setProject] = useState(projectId);
   const [showDetails, setShowDetails] = useState(false);
   const [subtasks, setSubtasks] = useState<Task['subtasks']>([]);
@@ -41,7 +43,18 @@ export function TaskComposer({
     requestAnimationFrame(() => subtaskInputs.current.get(id)?.focus());
   }
   const titleInput = useRef<HTMLInputElement>(null);
-  const submitting = useRef(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [baseline, setBaseline] = useState({
+    date: defaultDate,
+    project: projectId,
+    dayPart: null as DayPart | null,
+  });
+  const dirty =
+    Boolean(title || notes || subtasks.length) ||
+    date !== baseline.date ||
+    project !== baseline.project ||
+    dayPart !== baseline.dayPart;
+  const guard = useDraftGuard(dirty, submitting, onClose);
 
   useEffect(() => {
     titleInput.current?.focus();
@@ -49,8 +62,8 @@ export function TaskComposer({
 
   async function submit(event: SyntheticEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!title.trim() || submitting.current) return;
-    submitting.current = true;
+    if (!title.trim() || submitting) return;
+    setSubmitting(true);
     try {
       const submittedTitle = title.trim();
       const saved = await addTask({
@@ -61,22 +74,23 @@ export function TaskComposer({
           .map((item) => ({ ...item, title: item.title.trim() })),
         projectId: project,
         date: date || null,
-        time: date ? time || null : null,
+        ...(date && dayPart ? { dayPart } : {}),
       });
       if (!saved) return;
       if (continueAfterAdd) {
+        setBaseline({ date, project, dayPart });
         setTitle('');
         setNotes('');
         setSubtasks([]);
-        setTime('');
+
         setShowDetails(false);
         requestAnimationFrame(() => titleInput.current?.focus());
       } else {
-        onClose();
+        guard.finish();
       }
       toast.success('Task added');
     } finally {
-      submitting.current = false;
+      setSubmitting(false);
     }
   }
 
@@ -196,7 +210,7 @@ export function TaskComposer({
           value={date}
           onChange={(value) => {
             setDate(value);
-            if (!value) setTime('');
+            if (!value) setDayPart(null);
           }}
         />
         <Tooltip>
@@ -234,21 +248,14 @@ export function TaskComposer({
           </TooltipTrigger>
           <TooltipContent sideOffset={6}>Add subtask</TooltipContent>
         </Tooltip>
-        {date && (
-          <TimePicker
-            compact
-            value={time}
-            onChange={setTime}
-            className="h-8 gap-1.5 border-transparent bg-transparent px-2 text-xs font-normal text-muted-foreground shadow-none dark:border-transparent dark:bg-transparent max-[760px]:h-11"
-          />
-        )}
+        {date && <DayPartPicker value={dayPart} onChange={setDayPart} />}
         <div className="ml-auto flex items-center gap-1 max-[520px]:basis-full max-[520px]:justify-end max-[520px]:border-t max-[520px]:border-border max-[520px]:pt-2">
           <Button
             type="button"
             variant="ghost"
             size="sm"
             className="text-xs text-muted-foreground max-[760px]:h-11"
-            onClick={onClose}
+            onClick={guard.close}
           >
             Cancel
           </Button>
@@ -256,13 +263,25 @@ export function TaskComposer({
             type="submit"
             size="sm"
             className="text-xs max-[760px]:h-11"
-            disabled={!title.trim()}
+            disabled={submitting || !title.trim()}
           >
             <Plus className="size-4" />
             Add task
           </Button>
         </div>
       </div>
+      <ConfirmDialog
+        open={guard.open}
+        onOpenChange={(next) => {
+          if (!next) guard.cancel();
+        }}
+        title="Discard unsaved task?"
+        description="Your draft will be lost."
+        cancelLabel="Keep editing"
+        confirmLabel="Discard task"
+        busy={submitting}
+        onConfirm={guard.discard}
+      />
     </form>
   );
 }

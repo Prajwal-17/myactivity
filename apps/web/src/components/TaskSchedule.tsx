@@ -13,7 +13,7 @@ import {
   weekStart,
 } from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
-import type { Task } from '@myactivity/shared/domain';
+import type { DayPart, Task } from '@myactivity/shared/domain';
 import {
   createContext,
   useContext,
@@ -27,6 +27,7 @@ import { Button } from './ui/button';
 import { Calendar } from './ui/calendar';
 import { Popover, PopoverAnchor, PopoverContent } from './ui/popover';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from './ui/sheet';
+import { DayPartPicker } from './DayPartPicker';
 import { TimePicker } from './TimePicker';
 import { isValidSpan } from '@/src/lib/end-time';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
@@ -45,6 +46,7 @@ type ScheduleRequest = {
   anchor: HTMLElement;
   rect: DOMRect;
   key: number;
+  planner: boolean;
 };
 const ScheduleContext = createContext<
   ((request: ScheduleRequest) => void) | null
@@ -69,7 +71,9 @@ export function TaskScheduleProvider({ children }: { children: ReactNode }) {
 export function TaskSchedule({
   task,
   children,
+  planner = false,
 }: {
+  planner?: boolean;
   task: Task;
   children: ReactNode;
 }) {
@@ -84,6 +88,7 @@ export function TaskSchedule({
           anchor,
           rect: anchor.getBoundingClientRect(),
           key: Date.now(),
+          planner,
         });
       }}
     >
@@ -99,7 +104,7 @@ function SchedulePanel({
   request: ScheduleRequest;
   onClose: () => void;
 }) {
-  const { task } = request;
+  const { task, planner } = request;
   const [virtualAnchor] = useState(() => ({
     current: { getBoundingClientRect: () => request.rect },
   }));
@@ -107,6 +112,7 @@ function SchedulePanel({
   const updateTask = useStore((state) => state.updateTask);
   const [open, setOpen] = useState(true);
   const [date, setDate] = useState(task.date ?? '');
+  const [dayPart, setDayPart] = useState<DayPart | null>(task.dayPart ?? null);
   const [time, setTime] = useState(task.time ?? '');
   const [month, setMonth] = useState(() => calendarDate(task.date || dayKey()));
   const [saving, setSaving] = useState(false);
@@ -135,7 +141,10 @@ function SchedulePanel({
   function chooseDate(next: string) {
     setDate(next);
     if (next) setMonth(calendarDate(next));
-    else setTime('');
+    else {
+      setDayPart(null);
+      if (!planner) setTime('');
+    }
     setError(false);
   }
   async function save() {
@@ -150,8 +159,11 @@ function SchedulePanel({
         : null;
     const saved = await updateTask(task.id, {
       date: date || null,
-      time: date ? time || null : null,
-      end_time: keptEnd,
+      ...(planner
+        ? dayPart || task.dayPart
+          ? { dayPart: date ? dayPart : null }
+          : {}
+        : { time: date ? time || null : null, end_time: keptEnd }),
     });
     setSaving(false);
     if (saved) {
@@ -180,7 +192,9 @@ function SchedulePanel({
           )}
           {mobile && (
             <SheetDescription className="sr-only">
-              Choose a date and time for this task.
+              {planner
+                ? 'Choose a date and part of day.'
+                : 'Choose a date and time for this task.'}
             </SheetDescription>
           )}
         </div>
@@ -250,7 +264,11 @@ function SchedulePanel({
             <Clock className="size-4" />
             Time
           </span>
-          <TimePicker value={time} onChange={setTime} disabled={!date} />
+          {planner ? (
+            date && <DayPartPicker value={dayPart} onChange={setDayPart} />
+          ) : (
+            <TimePicker value={time} onChange={setTime} disabled={!date} />
+          )}
         </div>
       </div>
       {error && (

@@ -16,6 +16,7 @@ import { useStore } from '@/src/store';
 import { useWorkspaceSession } from '@/src/features/workspace/WorkspaceSession';
 import { AllDayRow } from './AllDayRow';
 import { QuickCreatePopover } from './QuickCreatePopover';
+import { TimeGutter, TIME_GUTTER_CLASS } from './TimeGutter';
 import { TimeGridBlock } from './TimeGridBlock';
 import { useCalendarUI } from './calendar-ui';
 import { useGridDroppable } from './useGridDrag';
@@ -103,7 +104,10 @@ export function WeekTimeGrid({
             }
           >
             <div className="flex">
-              <div className="w-14 shrink-0" aria-hidden="true" />
+              <div
+                className={cn(TIME_GUTTER_CLASS, 'shrink-0')}
+                aria-hidden="true"
+              />
               {days.map((day) => {
                 const today = day === dayKey();
                 return (
@@ -145,8 +149,15 @@ export function WeekTimeGrid({
               })}
             </div>
             <div className="flex items-stretch border-b border-border/50">
-              <div className="w-14 shrink-0 px-1 pt-2 text-[10px] text-muted-foreground">
-                All day
+              <div
+                className={cn(
+                  TIME_GUTTER_CLASS,
+                  'flex shrink-0 items-start py-2',
+                )}
+              >
+                <span className="w-full px-1 pt-1.5 text-right text-[11px] font-medium whitespace-nowrap text-muted-foreground">
+                  All day
+                </span>
               </div>
               {days.map((day) => (
                 <WeekAllDay
@@ -178,20 +189,7 @@ export function WeekTimeGrid({
             className="time-grid-lines relative flex"
             style={{ height: 24 * HOUR_HEIGHT }}
           >
-            <div className="relative w-14 shrink-0 bg-background">
-              {Array.from({ length: 24 }, (_, hour) => (
-                <span
-                  key={hour}
-                  aria-hidden="true"
-                  className="absolute right-2 -translate-y-1/2 text-[11px] tabular-nums text-muted-foreground"
-                  style={{ top: hour * HOUR_HEIGHT }}
-                >
-                  {hour
-                    ? formatDisplayTime(`${String(hour).padStart(2, '0')}:00`)
-                    : ''}
-                </span>
-              ))}
-            </div>
+            <TimeGutter />
             {days.map((day) => (
               <WeekTimeColumn
                 key={day}

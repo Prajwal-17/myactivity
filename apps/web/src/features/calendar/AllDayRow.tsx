@@ -1,4 +1,5 @@
 import { useAllDayDroppable } from './useGridDrag';
+import { TIME_GUTTER_CLASS } from './TimeGutter';
 import { useStore } from '@/src/store';
 import type { Task } from '@myactivity/shared/domain';
 import { Checkbox } from '@/src/components/ui/checkbox';
@@ -39,16 +40,16 @@ export function AllDayRow({
       )}
     >
       {!compact && (
-        <span className="w-14 shrink-0 px-1 pt-1.5 text-right text-[11px] font-medium text-muted-foreground">
+        <span
+          className={cn(
+            TIME_GUTTER_CLASS,
+            'shrink-0 px-1 pt-1.5 text-right text-[11px] font-medium whitespace-nowrap text-muted-foreground',
+          )}
+        >
           All day
         </span>
       )}
-      <div
-        className={cn(
-          'flex min-w-0 flex-1 flex-col gap-1 px-1.5',
-          !compact && 'max-w-[440px]',
-        )}
-      >
+      <div className="flex min-w-0 flex-1 flex-col gap-1 px-1.5">
         <div className={cn('flex min-w-0 flex-col gap-1', expanded && 'pb-1')}>
           {shown.map((task) => (
             <AllDayTask key={task.id} task={task} onOpenTask={onOpenTask} />

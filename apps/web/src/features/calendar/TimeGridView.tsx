@@ -15,6 +15,7 @@ import { dateLabel, dayKey as todayKey } from '@myactivity/shared/domain/dates';
 import { cn } from '@/src/lib/utils';
 import { AllDayRow } from './AllDayRow';
 import { QuickCreatePopover } from './QuickCreatePopover';
+import { TimeGutter } from './TimeGutter';
 import { TimeGridBlock } from './TimeGridBlock';
 import { useCalendarUI } from './calendar-ui';
 import { useGridDroppable } from './useGridDrag';
@@ -36,7 +37,6 @@ import {
  *  packed by `layout.ts`, a now-line on a minute interval, click + drag-span
  *  creation, and drop-to-schedule. */
 
-const GUTTER_CLASS = 'w-14'; // 56px time gutter
 const SLOTS = 48; // half-hour slots per day
 
 export type NewTaskPrefill = {
@@ -377,22 +377,7 @@ export function TimeGridView({
           onPointerCancel={cancelSpan}
         >
           {/* Time gutter: labels centered on the hour line (plans/03 §2.1). */}
-          <div
-            className={cn(GUTTER_CLASS, 'relative z-10 shrink-0 bg-background')}
-          >
-            {Array.from({ length: 24 }, (_, hour) => (
-              <span
-                key={hour}
-                aria-hidden="true"
-                className="absolute right-1.5 -translate-y-1/2 text-[11px] font-medium tabular-nums text-muted-foreground"
-                style={{ top: hour * HOUR_HEIGHT }}
-              >
-                {hour === 0
-                  ? ''
-                  : formatDisplayTime(`${String(hour).padStart(2, '0')}:00`)}
-              </span>
-            ))}
-          </div>
+          <TimeGutter />
           <div className="relative min-w-0 flex-1 border-l border-border">
             {/* Half-hour slots: the roving keyboard surface + click targets. */}
             {Array.from({ length: SLOTS }, (_, slot) => {
@@ -431,7 +416,6 @@ export function TimeGridView({
                 span={span}
                 column={column}
                 columns={columns}
-                maxSingleWidth={640}
                 selected={
                   selection?.kind === 'block' && selection.id === task.id
                 }

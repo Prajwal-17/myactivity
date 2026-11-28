@@ -1,3 +1,4 @@
+import { useDraftGuard } from '@/src/features/tasks/use-draft-guard';
 import { createId } from '@myactivity/shared/domain/ids';
 import { toggleMarkdownTask } from '@myactivity/shared/domain/markdown';
 import { CopyTextButton } from './CopyTextButton';
@@ -23,14 +24,15 @@ import {
   type SubmitEvent,
 } from 'react';
 import { toast } from 'sonner';
-import { useStore } from '../store';
-import type { Task } from '@myactivity/shared/domain';
+import { deletePlannerTask, useStore } from '../store';
+import type { DayPart, Task } from '@myactivity/shared/domain';
 import { AppDialog as Dialog } from './AppDialog';
 import { ConfirmDialog } from './ConfirmDialog';
 import { DatePicker } from './DatePicker';
 import { ProjectPicker } from './ProjectPicker';
 import { SubtaskList } from './SubtaskList';
 import { TaskAttachments } from './TaskAttachments';
+import { DayPartPicker } from './DayPartPicker';
 import { TimePicker } from './TimePicker';
 import { Button } from './ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
@@ -52,6 +54,9 @@ export function TaskEditor({
   defaultTime = '',
   defaultEndTime = '',
   mobile = false,
+  planner = false,
+  defaultDayPart = null,
+  focusSubtaskId,
 }: {
   open: boolean;
   onClose: () => void;
@@ -61,6 +66,9 @@ export function TaskEditor({
   defaultTime?: string;
   defaultEndTime?: string;
   mobile?: boolean;
+  planner?: boolean;
+  defaultDayPart?: DayPart | null;
+  focusSubtaskId?: string;
 }) {
   const updateTask = useStore((state) => state.updateTask);
   const addTask = useStore((state) => state.addTask);
@@ -80,9 +88,14 @@ export function TaskEditor({
     Boolean(task?.notes.trim()),
   );
   const [notes, setNotes] = useState(task?.notes || '');
-  const [date, setDate] = useState(task?.date || defaultDate);
-  const [time, setTime] = useState(task?.time || defaultTime);
-  const [endTime, setEndTime] = useState(task?.end_time || defaultEndTime);
+  const [date, setDate] = useState(task ? (task.date ?? '') : defaultDate);
+  const [dayPart, setDayPart] = useState<DayPart | null>(
+    task?.dayPart ?? defaultDayPart,
+  );
+  const [time, setTime] = useState(task ? (task.time ?? '') : defaultTime);
+  const [endTime, setEndTime] = useState(
+    task ? (task.end_time ?? '') : defaultEndTime,
+  );
   const [project, setProject] = useState<string | null>(
     task?.projectId ?? projectId,
   );
@@ -91,6 +104,29 @@ export function TaskEditor({
   );
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [initial] = useState(() => ({
+    title,
+    notes,
+    date,
+    dayPart,
+    project,
+    subtasks,
+  }));
+  const changedSubtasks =
+    JSON.stringify(subtasks) !== JSON.stringify(initial.subtasks) ||
+    Boolean(subtaskTitle.trim());
+  const dirty =
+    title !== initial.title ||
+    notes !== initial.notes ||
+    date !== initial.date ||
+    dayPart !== initial.dayPart ||
+    project !== initial.project ||
+    changedSubtasks;
+  const guard = useDraftGuard(
+    open && planner && dirty,
+    open && planner && saving,
+    onClose,
+  );
   const completedSubtasks = subtasks.filter((subtask) => subtask.done).length;
 
   useEffect(() => {
@@ -121,16 +157,34 @@ export function TaskEditor({
       title: title.trim(),
       notes: notes.trim(),
       date: date || null,
+      ...(planner && (dayPart || task?.dayPart)
+        ? { dayPart: date ? dayPart : null }
+        : {}),
       time: date ? time || null : null,
       end_time: date && time && isValidSpan(time, endTime) ? endTime : null,
       projectId: project,
       subtasks: cleanedSubtasks,
     };
-    const pending = task ? updateTask(task.id, data) : addTask(data);
+    const patch: Partial<Task> =
+      planner && task
+        ? {
+            ...(title !== initial.title ? { title: data.title } : {}),
+            ...(notes !== initial.notes ? { notes: data.notes } : {}),
+            ...(date !== initial.date ? { date: data.date } : {}),
+            ...(dayPart !== initial.dayPart
+              ? { dayPart: data.dayPart ?? null }
+              : {}),
+            ...(project !== initial.project
+              ? { projectId: data.projectId }
+              : {}),
+            ...(changedSubtasks ? { subtasks: data.subtasks } : {}),
+          }
+        : data;
+    const pending = task ? updateTask(task.id, patch) : addTask(data);
     const saved = await pending;
     if (mounted.current) setSaving(false);
     if (saved) {
-      if (mounted.current) onClose();
+      if (mounted.current) guard.finish();
       toast.success(task ? 'Task updated' : 'Task added');
     }
   }
@@ -138,6 +192,8 @@ export function TaskEditor({
   function changeDate(value: string) {
     setDate(value);
     if (!value) {
+      setDayPart(null);
+      if (planner) return;
       setTime('');
       setEndTime('');
     }
@@ -168,20 +224,28 @@ export function TaskEditor({
   }
 
   useEffect(() => {
-    if (!open || confirmDelete) return;
+    if (!open || confirmDelete || guard.open) return;
     function shortcut(event: globalThis.KeyboardEvent) {
-      if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+      if (
+        !event.isComposing &&
+        (event.metaKey || event.ctrlKey) &&
+        event.key === 'Enter'
+      ) {
         event.preventDefault();
         form.current?.requestSubmit();
       }
     }
     window.addEventListener('keydown', shortcut);
     return () => window.removeEventListener('keydown', shortcut);
-  }, [open, confirmDelete]);
+  }, [open, confirmDelete, guard.open]);
 
   async function remove() {
     if (!task) return;
     setConfirmDelete(false);
+    if (planner) {
+      if (await deletePlannerTask(task.id)) guard.finish();
+      return;
+    }
     onClose();
     if (!(await removeTask(task.id))) return;
     toast('Task deleted', {
@@ -210,24 +274,30 @@ export function TaskEditor({
 
   async function duplicate() {
     if (!task) return;
+    const duplicateTitle = `${task.title} (copy)`;
+    if (duplicateTitle.length > 300) {
+      toast.error('Shorten the title before duplicating this task.');
+      return;
+    }
     if (
       await addTask({
-        title: `${task.title} (copy)`,
+        title: duplicateTitle,
         notes: task.notes,
         projectId: task.projectId,
         date: task.date,
+        dayPart: task.dayPart ?? undefined,
         time: task.time,
         end_time: task.end_time,
         done: false,
         completedAt: null,
-        subtasks: subtasks.map((subtask) => ({
+        subtasks: task.subtasks.map((subtask) => ({
           ...subtask,
           id: createId(),
         })),
       })
     ) {
       toast.success('Task duplicated');
-      if (mounted.current) onClose();
+      if (mounted.current) guard.finish();
     }
   }
 
@@ -259,7 +329,9 @@ export function TaskEditor({
             aria-label="Delete task"
             disabled={saving}
             onClick={(event) =>
-              event.shiftKey ? void remove() : setConfirmDelete(true)
+              !planner && event.shiftKey
+                ? void remove()
+                : setConfirmDelete(true)
             }
           >
             <Trash2 className="size-4" />
@@ -273,7 +345,7 @@ export function TaskEditor({
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => !next && !saving && onClose()}
+      onOpenChange={(next) => !next && guard.close()}
       title={task ? 'Task details' : 'New task'}
       compactHeader
       className="task-editor-dialog max-h-[min(85dvh,760px)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[640px] [&>[data-slot=dialog-header]]:px-4 [&>[data-slot=dialog-header]]:py-3 [&_[data-slot=dialog-title]]:text-xs [&_[data-slot=dialog-title]]:font-medium [&_[data-slot=dialog-title]]:text-muted-foreground"
@@ -283,9 +355,15 @@ export function TaskEditor({
       mobileHeaderAction={taskActions}
       dialogHeaderAction={taskActions}
       onOpenAutoFocus={(event) => {
-        if (task) return;
+        if (task && !focusSubtaskId) return;
         event.preventDefault();
-        titleInput.current?.focus({ preventScroll: true });
+        const target = focusSubtaskId
+          ? form.current?.querySelector<HTMLInputElement>(
+              `[data-subtask-id="${CSS.escape(focusSubtaskId)}"] input`,
+            )
+          : null;
+        if (target) target.focus();
+        else titleInput.current?.focus({ preventScroll: true });
       }}
     >
       <form
@@ -340,10 +418,13 @@ export function TaskEditor({
                 className="min-w-0 [&>svg]:shrink-0 [&]:truncate"
               />
               <DatePicker value={date} onChange={changeDate} />
-              {date && (
+              {planner && date && (
+                <DayPartPicker value={dayPart} onChange={setDayPart} />
+              )}
+              {!planner && date && (
                 <TimePicker value={time} onChange={changeTime} compact />
               )}
-              {date && time && (
+              {!planner && date && time && (
                 <TimePicker
                   value={endTime}
                   onChange={setEndTime}
@@ -505,7 +586,10 @@ export function TaskEditor({
                     aria-label="New subtask"
                     onChange={(event) => setSubtaskTitle(event.target.value)}
                     onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
+                      if (
+                        event.key === 'Enter' &&
+                        !event.nativeEvent.isComposing
+                      ) {
                         event.preventDefault();
                         event.stopPropagation();
                         addSubtask();
@@ -542,7 +626,7 @@ export function TaskEditor({
             size="sm"
             className="ml-auto"
             disabled={saving}
-            onClick={onClose}
+            onClick={guard.close}
           >
             Cancel
           </Button>
@@ -551,6 +635,18 @@ export function TaskEditor({
           </Button>
         </div>
 
+        <ConfirmDialog
+          open={guard.open}
+          onOpenChange={(next) => {
+            if (!next) guard.cancel();
+          }}
+          title="Discard unsaved task changes?"
+          description="Your draft will be lost."
+          cancelLabel="Keep editing"
+          confirmLabel="Discard changes"
+          busy={saving}
+          onConfirm={guard.discard}
+        />
         <ConfirmDialog
           open={confirmDelete}
           onOpenChange={setConfirmDelete}
