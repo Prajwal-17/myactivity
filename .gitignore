@@ -50,6 +50,8 @@ wrangler.cloudflare.jsonc
 
 # local-only scratch (mockups, cli state)
 /local/
+/mockups/
+/design-mockups/
 
 # agent skills lockfile
 skills-lock.json
