@@ -3,6 +3,7 @@ import { developmentApiOrigin } from '@myactivity/shared/api/development';
 import { expoDevOrigins } from './expo-dev-origins.ts';
 
 const isolated = process.argv.includes('--isolated');
+const built = process.argv.includes('--built');
 if (isolated && process.env.NODE_ENV === 'production')
   throw new Error('Local sign-in cannot run in production.');
 
@@ -18,7 +19,7 @@ function wrangler(args: string[]) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-if (isolated)
+if (isolated || built)
   wrangler([
     'd1',
     'migrations',
@@ -27,8 +28,7 @@ if (isolated)
     '--local',
     '--config',
     config,
-    '--persist-to',
-    state,
+    ...(isolated ? ['--persist-to', state] : []),
   ]);
 
 const origins = isolated
@@ -37,6 +37,9 @@ const origins = isolated
       'http://127.0.0.1:8081',
       'http://[::1]:8081',
       developmentApiOrigin,
+      ...(process.env.MYACTIVITY_LAN_ORIGIN
+        ? [process.env.MYACTIVITY_LAN_ORIGIN]
+        : []),
     ]
   : expoDevOrigins();
 
@@ -49,9 +52,20 @@ wrangler([
   'localhost',
   '--port',
   port,
+  ...(!isolated
+    ? [
+        '--host',
+        process.env.MYACTIVITY_DEV_HOST ??
+          `localhost:${process.env.MYACTIVITY_WEB_PORT ?? (built ? '4173' : '5173')}`,
+      ]
+    : []),
   '--inspector-port',
   '0',
   '--define',
   '__DEV_CLIENT_ORIGINS__:' + JSON.stringify(origins),
-  ...(isolated ? ['--persist-to', state] : ['--assets', '../web/public']),
+  ...(isolated
+    ? ['--persist-to', state]
+    : built
+      ? []
+      : ['--assets', '../web/public']),
 ]);

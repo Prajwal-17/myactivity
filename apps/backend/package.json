@@ -13,7 +13,7 @@
     "lint": "oxlint src db scripts tests",
     "test": "vitest run",
     "build": "wrangler deploy --dry-run --outdir dist",
-    "start": "wrangler dev --local --ip localhost --port 3000"
+    "start": "node scripts/dev.ts --built"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "1.7.8",
