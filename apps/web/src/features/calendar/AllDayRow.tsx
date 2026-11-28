@@ -49,15 +49,7 @@ export function AllDayRow({
           !compact && 'max-w-[440px]',
         )}
       >
-        <div
-          className={cn(
-            'flex min-w-0 flex-col gap-1',
-            expanded && 'max-h-44 overflow-y-auto overscroll-contain pr-1',
-          )}
-          tabIndex={expanded ? 0 : undefined}
-          role={expanded ? 'region' : undefined}
-          aria-label={expanded ? `All-day task list for ${date}` : undefined}
-        >
+        <div className={cn('flex min-w-0 flex-col gap-1', expanded && 'pb-1')}>
           {shown.map((task) => (
             <AllDayTask key={task.id} task={task} onOpenTask={onOpenTask} />
           ))}

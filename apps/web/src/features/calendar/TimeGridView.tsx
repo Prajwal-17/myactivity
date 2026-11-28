@@ -345,13 +345,20 @@ export function TimeGridView({
         ref={scroll}
         className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
       >
-        <div className="sticky top-0 z-20 bg-background">
+        <div className={cn('z-20 bg-background', !expanded && 'sticky top-0')}>
           <AllDayRow
             date={date}
             tasks={allDayTasks}
             onOpenTask={onEdit}
             expanded={expanded}
-            onExpandedChange={(next) => setExpandedDay(next ? date : null)}
+            onExpandedChange={(next) => {
+              if (next) {
+                if (scroll.current) scroll.current.scrollTop = 0;
+                setExpandedDay(date);
+              } else {
+                setExpandedDay(null);
+              }
+            }}
           />
         </div>
         <div

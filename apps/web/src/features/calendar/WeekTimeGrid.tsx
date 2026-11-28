@@ -51,7 +51,10 @@ export function WeekTimeGrid({
     useCalendarUI();
   const router = useRouter();
   const scroll = useRef<HTMLDivElement>(null);
-  const [expandedDay, setExpandedDay] = useState<string | null>(null);
+  const priorScroll = useRef(0);
+  // Expanding any day opens every day's all-day list so the strip reads as
+  // one surface; collapsing any day closes them together.
+  const [allExpanded, setAllExpanded] = useState(false);
   const anchor = useRef<DOMRect>(new DOMRect());
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -92,7 +95,13 @@ export function WeekTimeGrid({
         className="min-h-0 flex-1 overflow-auto overscroll-contain [overflow-anchor:none]"
       >
         <div className="min-w-[840px]">
-          <div className="sticky top-0 z-20 bg-background">
+          <div
+            className={
+              allExpanded
+                ? 'z-20 bg-background'
+                : 'sticky top-0 z-20 bg-background'
+            }
+          >
             <div className="flex">
               <div className="w-14 shrink-0" aria-hidden="true" />
               {days.map((day) => {
@@ -147,8 +156,20 @@ export function WeekTimeGrid({
                     (task) => task.date === day && !task.time,
                   )}
                   onEdit={onEdit}
-                  expanded={expandedDay === day}
-                  onExpandedChange={(next) => setExpandedDay(next ? day : null)}
+                  expanded={allExpanded}
+                  onExpandedChange={(next) => {
+                    if (next) {
+                      priorScroll.current = scroll.current?.scrollTop ?? 0;
+                      if (scroll.current) scroll.current.scrollTop = 0;
+                      setAllExpanded(true);
+                    } else {
+                      setAllExpanded(false);
+                      requestAnimationFrame(() => {
+                        if (scroll.current)
+                          scroll.current.scrollTop = priorScroll.current;
+                      });
+                    }
+                  }}
                 />
               ))}
             </div>
