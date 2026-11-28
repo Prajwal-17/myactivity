@@ -219,6 +219,9 @@ describe('production browser', { concurrent: false }, () => {
     'keyboard',
     'commands',
     'calendar-grid',
+    'calendar-all-day',
+    'dialog-density',
+    'responsive-surfaces',
     'calendar-month',
     'calendar-agenda',
   ]) {
@@ -234,6 +237,14 @@ describe('production browser', { concurrent: false }, () => {
       330000,
     );
   }
+  test('week-layout', async () => {
+    console.log(
+      await run('week-layout', process.execPath, ['tests/week.browser.ts'], {
+        BROWSER_BASE_URL: base,
+        WEEK_LAYOUT_ONLY: '1',
+      }),
+    );
+  }, 330000);
   test('schedule', async () => {
     console.log(
       await run('schedule', process.execPath, ['tests/editor.browser.ts'], {
@@ -286,7 +297,6 @@ describe('local browser', { concurrent: false }, () => {
   for (const suite of [
     'local-dev',
     'local-features',
-    'writing',
     'copy-ui',
     'workspace-performance',
     'realtime',

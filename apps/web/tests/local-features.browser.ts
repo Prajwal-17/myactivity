@@ -69,7 +69,7 @@ try {
       .getByRole('heading', { name: project + ' edited', exact: true })
       .waitFor();
     await menu('Archive project');
-    await page.waitForURL('**/someday');
+    await page.waitForURL('**/inbox');
     await page.goto(base + '/projects');
     assert.equal(
       await page
@@ -186,8 +186,8 @@ try {
       fullPage: true,
     });
     if (width > 760) {
-      await page.keyboard.press('Control+b');
-      await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
+      await page.getByRole('button', { name: 'Account menu' }).click();
+      await page.getByRole('menuitem', { name: 'Keyboard shortcuts' }).click();
     } else {
       await page.keyboard.press('Alt+/');
     }
@@ -214,7 +214,7 @@ try {
       200,
       'Project deletion with task reassignment must succeed',
     );
-    await page.waitForURL('**/someday');
+    await page.waitForURL('**/inbox');
     await page.goto(base + '/projects');
     assert.equal(
       await page
@@ -228,7 +228,7 @@ try {
     assert.equal(remainingTasks.tasks.length, width > 760 ? 2 : 1);
     assert(
       remainingTasks.tasks.every((task) => task.projectId === null),
-      'Deleting a project must preserve its tasks in Someday',
+      'Deleting a project must preserve its tasks in Inbox',
     );
     // Synthetic local fixtures expose pagination without touching real records.
     for (let index = 0; index < 24; index++) {
@@ -244,7 +244,7 @@ try {
       assert.equal(response.status(), 201);
     }
     if (width > 760) {
-      await page.goto(base + '/someday');
+      await page.goto(base + '/inbox');
       await page
         .getByRole('button', { name: 'Expand sidebar', exact: true })
         .click();

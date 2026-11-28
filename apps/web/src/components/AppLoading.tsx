@@ -49,30 +49,17 @@ export function AppLoading() {
       <div aria-hidden="true">
         <div className="flex min-h-dvh">
           {/* Sidebar (sunken rail) */}
-          <aside className="fixed inset-y-0 left-0 z-20 hidden w-[260px] flex-col gap-4 overflow-hidden bg-sidebar p-3 [border-right:1px_solid_var(--sidebar-border)] max-[760px]:hidden min-[761px]:flex">
+          <aside className="fixed inset-y-0 left-0 z-20 hidden w-[264px] flex-col gap-4 overflow-hidden bg-sidebar p-2 [border-right:1px_solid_var(--sidebar-border)] max-[1050px]:w-[240px] max-[760px]:hidden min-[761px]:flex">
             <div className="flex h-10 items-center justify-between px-1">
               <Bar className="w-28" />
               <span className="size-8 rounded-md bg-muted" />
-            </div>
-            <div className="grid grid-cols-7 gap-1.5 px-1">
-              {Array.from({ length: 35 }, (_, index) => (
-                <span
-                  key={index}
-                  className={cn(
-                    'grid h-7 place-items-center rounded-full',
-                    index === 12 ? 'bg-primary-soft' : 'bg-transparent',
-                  )}
-                >
-                  <Bar className="h-1.5 w-1.5 rounded-full" />
-                </span>
-              ))}
             </div>
             <nav className="flex flex-col gap-1">
               {navRows.map((row, index) => (
                 <span
                   key={index}
                   className={cn(
-                    'flex h-8 items-center gap-2.5 rounded-full px-2.5',
+                    'flex h-8 items-center gap-2.5 rounded-md px-2.5',
                     row.active && 'bg-secondary',
                   )}
                 >
@@ -83,15 +70,15 @@ export function AppLoading() {
               ))}
             </nav>
             <div className="mt-auto flex flex-col gap-3">
-              <span className="grid h-9 place-items-center rounded-full bg-primary">
+              <span className="grid h-9 place-items-center rounded-md bg-primary">
                 <Bar className="h-2.5 w-20 bg-primary-soft" />
               </span>
             </div>
           </aside>
           {/* View toolbar + time-grid canvas */}
-          <main className="flex min-w-0 flex-1 flex-col min-[761px]:ml-[260px]">
+          <main className="flex min-w-0 flex-1 flex-col min-[761px]:ml-[224px] min-[1051px]:ml-[248px]">
             <div className="flex h-14 items-center gap-3 px-4">
-              <Bar className="h-7 w-[72px] rounded-full bg-muted" />
+              <Bar className="h-7 w-[72px] rounded-md bg-muted" />
               <Bar className="h-6 w-5 rounded-full bg-muted" />
               <Bar className="h-6 w-5 rounded-full bg-muted" />
               <Bar className="h-3.5 w-44" />
@@ -100,7 +87,7 @@ export function AppLoading() {
                   <span
                     key={label}
                     className={cn(
-                      'grid h-7 w-7 place-items-center rounded-full text-[12px] font-medium',
+                      'grid h-7 w-7 place-items-center rounded-sm text-[12px] font-medium',
                       index === 1
                         ? 'bg-secondary text-foreground'
                         : 'text-muted-foreground',
@@ -172,20 +159,18 @@ export function AppLoading() {
         </div>
         <div
           data-loading-mobile-nav
-          className="fixed inset-x-0 bottom-0 z-30 hidden grid-cols-5 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid"
+          className="fixed inset-x-0 bottom-0 z-30 hidden grid-cols-4 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid"
         >
-          {['Today', 'Someday', 'Projects', 'Writing', 'Profile'].map(
-            (label, index) => (
-              <div
-                key={index}
-                data-loading-nav-item
-                className={`flex h-12 flex-col items-center justify-center gap-1 rounded-md text-[11px] font-medium ${index === 0 ? 'bg-accent text-primary-text' : 'text-muted-foreground'}`}
-              >
-                <Bar className="h-2 w-2" />
-                <span>{label}</span>
-              </div>
-            ),
-          )}
+          {['Today', 'Inbox', 'Projects', 'Profile'].map((label, index) => (
+            <div
+              key={index}
+              data-loading-nav-item
+              className={`flex h-12 flex-col items-center justify-center gap-1 rounded-md text-[11px] font-medium ${index === 0 ? 'bg-accent text-primary-text' : 'text-muted-foreground'}`}
+            >
+              <Bar className="h-2 w-2" />
+              <span>{label}</span>
+            </div>
+          ))}
         </div>
       </div>
     </div>

@@ -57,8 +57,8 @@ export function ProjectEditor({
       onOpenChange={(v) => !v && onClose()}
       title={project?.id ? 'Edit project' : 'New project'}
     >
-      <form onSubmit={save} className="space-y-6">
-        <div inert={saving} aria-busy={saving} className="space-y-6">
+      <form onSubmit={save} className="space-y-4">
+        <div inert={saving} aria-busy={saving} className="space-y-4">
           <Label className="flex flex-col items-stretch gap-2">
             Project name
             <Input
@@ -70,10 +70,10 @@ export function ProjectEditor({
             />
           </Label>
           <fieldset>
-            <legend className="mb-3 text-xs text-muted-foreground">
+            <legend className="mb-2 text-xs text-muted-foreground">
               Project color
             </legend>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -93,7 +93,7 @@ export function ProjectEditor({
                   title={projectColorNames[c]}
                   aria-pressed={color === c}
                   onClick={() => setColor(c)}
-                  className={`size-9 rounded-full p-0 text-background hover:opacity-90 ${projectFill[c]} ${color === c ? 'outline-2 outline-offset-3 outline-foreground' : ''}`}
+                  className={`size-9 rounded-full p-0 text-background hover:opacity-90 max-[760px]:size-11 ${projectFill[c]} ${color === c ? 'outline-2 outline-offset-3 outline-foreground' : ''}`}
                 >
                   {color === c && <Check size={15} />}
                 </Button>
@@ -101,7 +101,7 @@ export function ProjectEditor({
             </div>
           </fieldset>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-5">
+        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-3">
           <Button type="button" variant="secondary" onClick={onClose}>
             Cancel
           </Button>

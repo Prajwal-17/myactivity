@@ -72,12 +72,12 @@ export function Auth() {
       <div className="absolute right-5 top-5">
         <ThemeControl />
       </div>
-      <div className="w-full max-w-[360px]">
-        <div className="flex justify-center">
+      <div className="w-full max-w-[400px] rounded-xl border border-border bg-card p-6 sm:p-8">
+        <div className="flex">
           <Logo />
         </div>
-        <div className="mt-10 border-t border-border pt-8 text-center">
-          <h1 className="text-[22px] font-[620] tracking-[-0.45px]">
+        <div className="mt-8 border-t border-border pt-6 text-left">
+          <h1 className="text-[20px] font-semibold tracking-[-0.3px]">
             Sign in to MyActivity
           </h1>
           <p className="mt-2 text-[13px] leading-6 text-muted-foreground">

@@ -58,11 +58,10 @@ export function TimeGridView({
   const updateTask = useStore((state) => state.updateTask);
   const removeTask = useStore((state) => state.removeTask);
   const projects = useStore((state) => state.projects);
-  const { hiddenProjects, hideCompleted } = useWorkspaceSession();
+  const { hideCompleted } = useWorkspaceSession();
   const { selection, select, quickCreate, closeQuickCreate, openQuickCreate } =
     useCalendarUI();
   const scroll = useRef<HTMLDivElement>(null);
-  const priorScroll = useRef(0);
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
   const expanded = expandedDay === date;
   const gridBody = useRef<HTMLDivElement>(null);
@@ -131,17 +130,13 @@ export function TimeGridView({
     };
   }, [spanGesture, date, openQuickCreate]);
 
-  // Visible tasks for this day: top-level rows on the date, respecting the
-  // per-account project filters and the hide-completed toggle.
+  // Visible tasks for this day respect the hide-completed toggle.
   const dayTasks = useMemo(
     () =>
       tasks.filter(
-        (task) =>
-          task.date === date &&
-          !hiddenProjects.includes(task.projectId ?? '') &&
-          (!hideCompleted || !task.done),
+        (task) => task.date === date && (!hideCompleted || !task.done),
       ),
-    [tasks, date, hiddenProjects, hideCompleted],
+    [tasks, date, hideCompleted],
   );
   const allDayTasks = useMemo(
     () => dayTasks.filter((task) => !task.time),
@@ -348,26 +343,15 @@ export function TimeGridView({
     >
       <div
         ref={scroll}
-        className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain"
+        className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none]"
       >
-        <div className={cn('z-20 bg-background', !expanded && 'sticky top-0')}>
+        <div className="sticky top-0 z-20 bg-background">
           <AllDayRow
             date={date}
             tasks={allDayTasks}
             onOpenTask={onEdit}
             expanded={expanded}
-            onExpandedChange={(next) => {
-              if (next) {
-                priorScroll.current = scroll.current?.scrollTop ?? 0;
-                if (scroll.current) scroll.current.scrollTop = 0;
-              }
-              setExpandedDay(next ? date : null);
-              if (!next)
-                requestAnimationFrame(() => {
-                  if (scroll.current)
-                    scroll.current.scrollTop = priorScroll.current;
-                });
-            }}
+            onExpandedChange={(next) => setExpandedDay(next ? date : null)}
           />
         </div>
         <div

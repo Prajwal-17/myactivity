@@ -10,8 +10,13 @@ export function ShortcutsDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Keyboard shortcuts">
-      <div className="shortcut-list [&_>_div]:flex [&_>_div]:items-center [&_>_div]:justify-between [&_>_div]:gap-4 [&_>_div]:text-[13px] [&_>_div]:text-secondary-foreground [&_>_div]:p-[13px_0] [&_>_div]:[border-bottom:1px_solid_var(--border)] [&_>_div_>_span:last-child]:flex [&_>_div_>_span:last-child]:gap-[4px]">
+    <Dialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Keyboard shortcuts"
+      className="sm:max-w-[420px]"
+    >
+      <div className="shortcut-list [&_>_div]:flex [&_>_div]:min-h-8 [&_>_div]:items-center [&_>_div]:justify-between [&_>_div]:gap-3 [&_>_div]:py-1.5 [&_>_div]:text-[13px] [&_>_div]:text-secondary-foreground [&_>_div_>_span:last-child]:flex [&_>_div_>_span:last-child]:shrink-0 [&_>_div_>_span:last-child]:gap-1">
         <div className="max-[760px]:hidden!">
           <span>Search projects, weeks, and commands</span>
           <span>
@@ -76,8 +81,8 @@ export function ShortcutsDialog({
           <Kbd>Esc</Kbd>
         </div>
       </div>
-      <div className="shortcut-tip mt-[5px] flex gap-[12px] items-center bg-card p-[14px] rounded-[8px] text-primary-text [&_p]:text-[12px] [&_p]:leading-[1.7] [&_p]:text-muted-foreground">
-        <Keyboard size={18} />
+      <div className="shortcut-tip flex items-start gap-2 border-t border-border pt-3 text-muted-foreground [&_p]:text-[12px] [&_p]:leading-5">
+        <Keyboard size={15} className="mt-0.5 shrink-0" />
         <p>
           With a task focused, Up/Down moves through tasks and Enter opens one.
           On the calendar, D/W/M/A switch views, T returns to today, and J/K (or

@@ -74,13 +74,20 @@ export async function checkTaskWorkflows({
     assert.equal(await time.textContent(), '25/9 3:30 pm');
     assert.equal(await time.isVisible(), true);
     for (const theme of ['Light', 'Dark']) {
-      const switchLabel =
-        theme === 'Light' ? 'Switch to light theme' : 'Switch to dark theme';
-      const switcher = page.getByRole('button', {
-        name: switchLabel,
-        exact: true,
-      });
-      if (await switcher.count()) await switcher.click();
+      // Theme lives in the sidebar's account menu; mobile has no sidebar.
+      const account = page.getByRole('button', { name: 'Account menu' });
+      if (await account.count()) {
+        await account.click();
+        await page
+          .getByRole('menuitem', {
+            name:
+              theme === 'Light'
+                ? 'Switch to light theme'
+                : 'Switch to dark theme',
+            exact: true,
+          })
+          .click();
+      }
       assert.equal(await time.isVisible(), true);
       await page.screenshot({
         path: `${output}/${width}-completion-${theme.toLowerCase()}.png`,
@@ -122,68 +129,6 @@ export async function checkTaskWorkflows({
     );
     // The authenticated root now opens Week directly, with desktop navigation collapsed.
     assert.equal(new URL(page.url()).pathname, '/week');
-    await page
-      .getByRole('button', { name: 'Weekly plan', exact: true })
-      .click();
-    await page
-      .getByRole('heading', {
-        name: 'Weekly plan · Week 39',
-        exact: true,
-      })
-      .waitFor();
-    assert.equal(
-      await page
-        .getByText('Set the outcome and guardrails for this week.', {
-          exact: true,
-        })
-        .count(),
-      0,
-    );
-    const plan = page.getByRole('textbox', {
-      name: 'Weekly plan text',
-      exact: true,
-    });
-    await plan.fill('# Ship the release\n\n- Keep scope tight');
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: 'Preview', exact: true })
-      .click();
-    await plan.waitFor({ state: 'hidden' });
-    await page
-      .getByRole('heading', { name: 'Ship the release', exact: true })
-      .waitFor();
-    await page.screenshot({
-      path: `${output}/${width}-weekly-note-preview.png`,
-    });
-    await page.getByRole('button', { name: 'Save plan', exact: true }).click();
-    await page
-      .getByRole('button', { name: 'Weekly review', exact: true })
-      .click();
-    const review = page.getByRole('textbox', {
-      name: 'Weekly review text',
-      exact: true,
-    });
-    await review.fill('## Review\n\n- The scope stayed focused');
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: 'Preview', exact: true })
-      .click();
-    await review.waitFor({ state: 'hidden' });
-    await page.getByRole('heading', { name: 'Review', exact: true }).waitFor();
-    await page
-      .getByRole('button', { name: 'Save review', exact: true })
-      .click();
-    assert.equal(
-      state.weeklyNotes['2026-09-21'].plan,
-      '# Ship the release\n\n- Keep scope tight',
-    );
-    assert.equal(
-      state.weeklyNotes['2026-09-21'].review,
-      '## Review\n\n- The scope stayed focused',
-    );
-    await page.screenshot({
-      path: `${output}/${width}-weekly-notes.png`,
-    });
     assert.deepEqual(
       errors.filter((error) => !error.includes('status of 500')),
       [],
@@ -235,7 +180,7 @@ export async function checkTaskWorkflows({
     const { page, state, errors, context } = await fixture(width, height, {
       leadingTasks: height > 500 ? 4 : 1,
     });
-    await page.goto(new URL('/someday', page.url()).href);
+    await page.goto(new URL('/inbox', page.url()).href);
     const row = page.locator('[data-task-id="review"]');
     await row.hover();
     await page
@@ -334,7 +279,7 @@ export async function checkTaskWorkflows({
     [390, 844],
   ]) {
     const { page, state, errors, context } = await fixture(width, height);
-    await page.goto(new URL('/someday', page.url()).href);
+    await page.goto(new URL('/inbox', page.url()).href);
     await openEditor(page);
     const fileInput = page.getByLabel('Choose task attachments', {
       exact: true,
@@ -411,7 +356,7 @@ export async function checkTaskWorkflows({
       state.tasks.find((t) => t.id === 'review')?.date,
       '2026-09-26',
     );
-    assert.equal(new URL(page.url()).pathname, '/someday');
+    assert.equal(new URL(page.url()).pathname, '/inbox');
     const row = page.locator('[data-task-id="review"]');
     if (width > 760) {
       await row.hover();

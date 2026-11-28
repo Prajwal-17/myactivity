@@ -261,7 +261,7 @@ export function TaskEditor({
       onOpenChange={(next) => !next && !saving && onClose()}
       title={task ? 'Task details' : 'New task'}
       compactHeader
-      className="task-editor-dialog max-h-[min(85dvh,760px)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-2xl p-0 sm:max-w-[680px] [&>[data-slot=dialog-header]]:px-6 [&>[data-slot=dialog-header]]:py-4 [&_[data-slot=dialog-title]]:text-xs [&_[data-slot=dialog-title]]:font-medium [&_[data-slot=dialog-title]]:text-muted-foreground"
+      className="task-editor-dialog max-h-[min(85dvh,760px)] w-[calc(100%-2rem)] grid-rows-[auto_minmax(0,1fr)] gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[640px] [&>[data-slot=dialog-header]]:px-4 [&>[data-slot=dialog-header]]:py-3 [&_[data-slot=dialog-title]]:text-xs [&_[data-slot=dialog-title]]:font-medium [&_[data-slot=dialog-title]]:text-muted-foreground"
       mobileDrawer={mobile}
       mobileDrawerExpandable={mobile}
       mobileBodyClassName="flex min-h-0 flex-col overflow-hidden p-0"
@@ -284,7 +284,7 @@ export function TaskEditor({
           aria-busy={saving}
           className="task-editor-scroll min-h-0 flex-1 overflow-y-auto overscroll-contain"
         >
-          <main className="min-w-0 px-6 pb-6 pt-2 max-[760px]:px-5 max-[760px]:pt-4">
+          <main className="min-w-0 px-4 pb-4 pt-1 max-[760px]:px-5 max-[760px]:pt-4">
             <Label htmlFor="task-title" className="sr-only">
               Task name
             </Label>
@@ -297,7 +297,7 @@ export function TaskEditor({
                 spellCheck
                 data-1p-ignore
                 data-lpignore="true"
-                className="min-w-0 flex-1 min-h-10 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 text-[24px]! font-semibold leading-[1.35] tracking-[-0.5px] shadow-none [field-sizing:content] placeholder:font-[550] placeholder:text-muted-foreground focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[24px]! max-[760px]:leading-[1.3]"
+                className="min-w-0 flex-1 min-h-9 resize-none overflow-hidden rounded-none border-0 bg-transparent p-0 text-[18px]! font-semibold leading-[1.35] tracking-[-0.3px] shadow-none [field-sizing:content] placeholder:font-[550] placeholder:text-muted-foreground focus-visible:border-0 focus-visible:ring-0 dark:bg-transparent max-[760px]:text-[20px]! max-[760px]:leading-[1.3]"
                 ref={titleInput}
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
@@ -316,7 +316,7 @@ export function TaskEditor({
 
             <TaskLinkFields title={title} onChange={setTitle} />
             <fieldset
-              className="my-5 flex flex-wrap items-center gap-2 [&_[data-slot=button]]:h-8 [&_[data-slot=button]]:max-w-full [&_[data-slot=button]]:rounded-md [&_[data-slot=button]]:border-border/70 [&_[data-slot=button]]:bg-secondary/50 dark:[&_[data-slot=button]]:bg-secondary/50 dark:[&_[data-slot=button]]:border-border/70 [&_[data-slot=button]]:px-2.5 [&_[data-slot=button]]:text-xs [&_[data-slot=button]]:shadow-none max-[760px]:[&_[data-slot=button]]:h-10"
+              className="my-3 flex flex-wrap items-center gap-1.5 border-y border-border py-2 [&_[data-slot=button]]:h-8 [&_[data-slot=button]]:max-w-full [&_[data-slot=button]]:rounded-md [&_[data-slot=button]]:border-border/70 [&_[data-slot=button]]:bg-transparent [&_[data-slot=button]]:px-2.5 [&_[data-slot=button]]:text-xs [&_[data-slot=button]]:shadow-none max-[760px]:[&_[data-slot=button]]:h-10"
               aria-label="Task plan"
             >
               <ProjectPicker
@@ -337,7 +337,7 @@ export function TaskEditor({
                 />
               )}
             </fieldset>
-            <section className="mt-6">
+            <section className="mt-4">
               <div className="mb-1 flex items-center justify-between gap-2">
                 <Label
                   htmlFor="task-notes"
@@ -408,7 +408,7 @@ export function TaskEditor({
               )}
             </section>
 
-            <section className="mt-6" aria-labelledby="task-subtasks-title">
+            <section className="mt-4" aria-labelledby="task-subtasks-title">
               <div className="flex items-center gap-2">
                 <ListChecks
                   className="size-4 text-muted-foreground"
@@ -503,14 +503,14 @@ export function TaskEditor({
             </section>
 
             {task && (
-              <div className="mt-6">
+              <div className="mt-4">
                 <TaskAttachments taskId={task.id} disabled={saving} />
               </div>
             )}
           </main>
         </div>
 
-        <div className="task-editor-actions z-10 flex shrink-0 items-center gap-1.5 border-t border-border/80 bg-secondary/30 px-5 py-3 pb-[max(12px,env(safe-area-inset-bottom))] min-[761px]:px-6">
+        <div className="task-editor-actions z-10 flex shrink-0 items-center gap-1.5 border-t border-border/80 bg-popover px-4 py-2 pb-[max(8px,env(safe-area-inset-bottom))] max-[760px]:px-5 max-[760px]:py-3">
           <Button
             type="button"
             variant="ghost"

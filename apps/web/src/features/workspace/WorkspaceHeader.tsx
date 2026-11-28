@@ -57,6 +57,7 @@ function MenuItem({
 
 type HeaderProps = {
   controls: ReactNode;
+  leading?: ReactNode;
   today?: boolean;
   copyTasks: Task[];
   hideCompletedSubtasks: boolean;
@@ -73,9 +74,10 @@ type HeaderProps = {
   openProject: (project?: Project) => void;
   setDeleteProject: (project: Project) => void;
 };
-/* List-view toolbar for Someday and project views. */
+/* List-view toolbar for Inbox and project views. */
 export function WorkspaceHeader({
   controls,
+  leading,
   today = false,
   copyTasks,
   hideCompletedSubtasks,
@@ -97,12 +99,13 @@ export function WorkspaceHeader({
   const { navigate } = useWorkspaceNavigation();
   const ViewIcon = today ? Sun : currentProject ? Hash : Inbox;
   return (
-    <div className="flex items-center justify-between gap-[16px] pb-6 max-[760px]:gap-[8px] max-[760px]:mb-0 max-[760px]:pb-4">
-      <div className="page-title flex min-w-0 items-center gap-3 [&_h1]:text-[22px] [&_h1]:font-semibold [&_h1]:leading-[1.25] [&_h1]:tracking-[-0.3px] [&_h1]:[overflow-wrap:anywhere] max-[760px]:gap-1.5 max-[760px]:[&_h1]:text-[20px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden">
+    <div className="flex min-h-12 items-center justify-between gap-[16px] border-b border-border pb-4 max-[760px]:gap-[8px] max-[760px]:mb-0 max-[760px]:pb-4">
+      <div className="page-title flex min-w-0 items-center gap-2 [&_h1]:text-[18px] [&_h1]:font-semibold [&_h1]:leading-[1.25] [&_h1]:tracking-[-0.3px] [&_h1]:[overflow-wrap:anywhere] max-[760px]:gap-1.5 max-[760px]:[&_h1]:text-[20px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden">
+        {leading}
         <span
           className={`view-icon flex text-primary-text ${currentProject ? `${projectText[currentProject.color as keyof typeof projectText] || ''}` : ''}`}
         >
-          <ViewIcon size={22} strokeWidth={1.6} />
+          <ViewIcon size={18} strokeWidth={1.6} />
         </span>
         <div className="min-w-0">
           <h1>{title}</h1>
@@ -126,7 +129,7 @@ export function WorkspaceHeader({
               <Button
                 variant="ghost"
                 size="icon"
-                className="size-8 shrink-0 rounded-full text-muted-foreground hover:bg-accent hover:text-foreground max-[760px]:size-9 max-[350px]:size-8"
+                className="size-8 shrink-0 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground max-[760px]:size-9 max-[350px]:size-8"
                 aria-label={
                   subtasksExpanded ? 'Collapse subtasks' : 'Expand subtasks'
                 }
@@ -150,62 +153,64 @@ export function WorkspaceHeader({
             <Button
               variant="ghost"
               size="icon"
-              className="size-8 shrink-0 rounded-full text-muted-foreground hover:bg-accent hover:text-foreground max-[760px]:size-9 max-[350px]:size-8"
+              className="size-8 shrink-0 rounded-md text-muted-foreground hover:bg-accent hover:text-foreground max-[760px]:size-9 max-[350px]:size-8"
               aria-label="More page options"
             >
               <MoreHorizontal size={19} />
             </Button>
           </Dropdown.DropdownMenuTrigger>
           <Dropdown.DropdownMenuContent
-            className="w-52 rounded-xl border-border p-1.5 [&_[role^=menuitem]]:min-h-9 [&_[role^=menuitem]]:rounded-md [&_[role^=menuitem]]:text-[13px] max-[760px]:[&_[role^=menuitem]]:min-h-11"
+            className="w-56 min-w-0 rounded-lg border-border p-1 outline-none [&_[role^=menuitem]]:min-h-8 [&_[role^=menuitem]]:rounded-md [&_[role^=menuitem]]:text-[13px] max-[760px]:[&_[role^=menuitem]]:min-h-11"
             aria-label="Page options"
             align="end"
             sideOffset={7}
           >
-            <Dropdown.DropdownMenuLabel className="px-2.5 pb-1.5 pt-2 text-[11px] font-medium text-muted-foreground">
-              Layout
-            </Dropdown.DropdownMenuLabel>
-            <Dropdown.DropdownMenuRadioGroup
-              value={pageLayout}
-              onValueChange={(nextLayout) =>
-                setLayout(nextLayout as 'list' | 'board')
-              }
-            >
-              {(['list', 'board'] as const).map((value) => {
-                const LayoutIcon = value === 'list' ? List : Columns3;
-                const label = value === 'list' ? 'List' : 'Kanban';
-                return (
-                  <Dropdown.DropdownMenuRadioItem
-                    key={value}
-                    value={value}
-                    className="gap-2.5 pl-2.5 pr-2.5 [&>span:first-child]:hidden"
-                  >
-                    <LayoutIcon className="size-4 text-muted-foreground" />
-                    <span className="flex-1">{label}</span>
-                    {pageLayout === value && (
-                      <Check
-                        className="size-4 text-foreground"
-                        aria-hidden="true"
-                      />
-                    )}
-                  </Dropdown.DropdownMenuRadioItem>
-                );
-              })}
-            </Dropdown.DropdownMenuRadioGroup>
-            <Dropdown.DropdownMenuSeparator className="mx-1 my-1.5" />
             {!today && (
-              <Dropdown.DropdownMenuCheckboxItem
-                className="gap-2.5 pl-2.5 pr-8 [&>span:first-child]:left-auto [&>span:first-child]:right-2.5"
-                checked={hideCompleted}
-                onCheckedChange={(checked) =>
-                  setHideCompleted(checked === true)
-                }
-              >
-                <SquareCheck className="size-4 text-muted-foreground" />
-                <span className="flex-1">Hide completed</span>
-              </Dropdown.DropdownMenuCheckboxItem>
+              <>
+                <Dropdown.DropdownMenuLabel className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium text-muted-foreground">
+                  Layout
+                </Dropdown.DropdownMenuLabel>
+                <Dropdown.DropdownMenuRadioGroup
+                  value={pageLayout}
+                  onValueChange={(nextLayout) =>
+                    setLayout(nextLayout as 'list' | 'board')
+                  }
+                >
+                  {(['list', 'board'] as const).map((value) => {
+                    const LayoutIcon = value === 'list' ? List : Columns3;
+                    const label = value === 'list' ? 'List' : 'Kanban';
+                    return (
+                      <Dropdown.DropdownMenuRadioItem
+                        key={value}
+                        value={value}
+                        className="gap-2.5 pl-2.5 pr-2.5 [&>span:first-child]:hidden"
+                      >
+                        <LayoutIcon className="size-4 text-muted-foreground" />
+                        <span className="flex-1">{label}</span>
+                        {pageLayout === value && (
+                          <Check
+                            className="size-4 text-foreground"
+                            aria-hidden="true"
+                          />
+                        )}
+                      </Dropdown.DropdownMenuRadioItem>
+                    );
+                  })}
+                </Dropdown.DropdownMenuRadioGroup>
+                <Dropdown.DropdownMenuSeparator className="mx-1 my-1.5" />
+                <Dropdown.DropdownMenuCheckboxItem
+                  className="gap-2.5 pl-2.5 pr-8 [&>span:first-child]:left-auto [&>span:first-child]:right-2.5"
+                  checked={hideCompleted}
+                  onCheckedChange={(checked) =>
+                    setHideCompleted(checked === true)
+                  }
+                >
+                  <SquareCheck className="size-4 text-muted-foreground" />
+                  <span className="flex-1">Hide completed</span>
+                </Dropdown.DropdownMenuCheckboxItem>
+                <Dropdown.DropdownMenuSeparator />
+              </>
             )}
-            <Dropdown.DropdownMenuSeparator />
             <CopyTaskMenuItems
               tasks={copyTasks}
               hideCompletedSubtasks={hideCompletedSubtasks}

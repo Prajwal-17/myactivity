@@ -26,7 +26,10 @@ import {
 } from '@dnd-kit/core';
 import { addMinutes } from '@/src/lib/end-time';
 import { keyFromMinutes } from '@/src/features/calendar/time-grid';
-import { resolveGridDrop } from '@/src/features/calendar/useGridDrag';
+import {
+  allDayDroppableId,
+  resolveGridDrop,
+} from '@/src/features/calendar/useGridDrag';
 import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -83,6 +86,9 @@ export function useTaskDrag({
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [draggingTitle, setDraggingTitle] = useState<string | null>(null);
   const [draggingWidth, setDraggingWidth] = useState<number | null>(null);
+  const [draggingPreview, setDraggingPreview] = useState<HTMLElement | null>(
+    null,
+  );
   const [dropHint, setDropHint] = useState<HierarchyTarget | null>(null);
   const [dropFeedback, setDropFeedback] = useState<string | null>(null);
   const dragPointer = useRef<{ x: number; y: number } | null>(null);
@@ -112,6 +118,18 @@ export function useTaskDrag({
       (container) => container.id !== args.active.id,
     );
     if (args.pointerCoordinates) {
+      // Sticky all-day rows move independently of the grid while it scrolls.
+      // Resolve their visible position from the DOM rather than stale drag rects.
+      const allDayRow = document
+        .elementsFromPoint(args.pointerCoordinates.x, args.pointerCoordinates.y)
+        .map((element) => element.closest<HTMLElement>('[data-all-day-date]'))
+        .find(Boolean);
+      const allDayDate = allDayRow?.dataset.allDayDate;
+      if (allDayDate) {
+        const id = allDayDroppableId(allDayDate);
+        if (droppableContainers.some((container) => container.id === id))
+          return [{ id }];
+      }
       const hits = pointerWithin({
         ...args,
         droppableContainers,
@@ -119,8 +137,8 @@ export function useTaskDrag({
       const kinds = [
         'subtask',
         'task',
-        'time-grid',
         'all-day',
+        'time-grid',
         'week-column',
         'project',
         'board',
@@ -145,7 +163,9 @@ export function useTaskDrag({
           c.data.current?.kind === 'subtask' ||
           c.data.current?.kind === 'board' ||
           c.data.current?.kind === 'date' ||
-          c.data.current?.kind === 'week-column',
+          c.data.current?.kind === 'week-column' ||
+          c.data.current?.kind === 'all-day' ||
+          c.data.current?.kind === 'time-grid',
       ),
     });
   };
@@ -178,6 +198,16 @@ export function useTaskDrag({
     const kind = over?.data.current?.kind;
     if (kind !== 'task' && kind !== 'subtask') return null;
     const point = dragPoint(event);
+    if (kind === 'task' && event.active.data.current?.columnDate) {
+      return {
+        kind: 'task',
+        taskId: String(over!.id),
+        placement:
+          point && point.y < over!.rect.top + over!.rect.height / 2
+            ? 'before'
+            : 'after',
+      };
+    }
     const taskId =
       kind === 'task' ? String(over!.id) : String(over!.data.current!.taskId);
     if (kind === 'subtask') {
@@ -227,6 +257,13 @@ export function useTaskDrag({
     const over = event.over;
     if (!over) return null;
     const kind = over.data.current?.kind;
+    if (
+      kind === 'task' &&
+      event.active.data.current?.columnDate &&
+      over.data.current?.columnDate &&
+      event.active.data.current.columnDate !== over.data.current.columnDate
+    )
+      return `Move to ${dateLabel(String(over.data.current.columnDate))}`;
     if (placement?.kind === 'task') {
       const target = tasks.find((task) => task.id === placement.taskId);
       if (!target) return null;
@@ -266,7 +303,7 @@ export function useTaskDrag({
     }
     if (kind === 'project') {
       const projectId = over.data.current?.projectId as string | null;
-      return `Move to ${projects.find((project) => project.id === projectId)?.name || 'Someday'}`;
+      return `Move to ${projects.find((project) => project.id === projectId)?.name || 'Inbox'}`;
     }
     return null;
   }
@@ -279,6 +316,7 @@ export function useTaskDrag({
     setDraggingId(null);
     setDraggingTitle(null);
     setDraggingWidth(null);
+    setDraggingPreview(null);
     setDropHint(null);
     setDropFeedback(null);
     const { active, over } = event;
@@ -314,6 +352,12 @@ export function useTaskDrag({
         return;
       }
       if (overKind === 'all-day') {
+        if (
+          dragged.date === over.data.current?.date &&
+          !dragged.time &&
+          !dragged.end_time
+        )
+          return;
         if (
           await updateTask(dragged.id, {
             date: String(over.data.current?.date),
@@ -475,7 +519,7 @@ export function useTaskDrag({
         (await updateTask(task.id, { projectId }))
       )
         toast.success(
-          `Moved to ${projects.find((p) => p.id === projectId)?.name || 'Someday'}`,
+          `Moved to ${projects.find((p) => p.id === projectId)?.name || 'Inbox'}`,
         );
     } else if (dragged && active.id !== over.id) {
       if (
@@ -498,11 +542,30 @@ export function useTaskDrag({
     setDraggingId(String(active.id));
     setDraggingTitle(String(active.data.current?.title || 'Task'));
     setDraggingWidth(active.rect.current.initial?.width ?? null);
+    const id = CSS.escape(String(active.data.current?.subtaskId ?? active.id));
+    const source = document.querySelector<HTMLElement>(
+      `[data-week-card="${id}"], [data-task-id="${id}"], [data-subtask-id="${id}"], [data-all-day-chip="${id}"], [data-block-id="${id}"], [data-month-chip="${id}"]`,
+    );
+    if (source) {
+      const preview = source.cloneNode(true) as HTMLElement;
+      preview
+        .querySelectorAll('[id]')
+        .forEach((node) => node.removeAttribute('id'));
+      preview.removeAttribute('id');
+      preview.style.position = 'relative';
+      preview.style.inset = 'auto';
+      preview.style.width = '100%';
+      preview.style.transform = 'none';
+      preview.style.opacity = '1';
+      preview.style.margin = '0';
+      setDraggingPreview(preview);
+    } else setDraggingPreview(null);
   }
   function handleDragCancel() {
     setDraggingId(null);
     setDraggingTitle(null);
     setDraggingWidth(null);
+    setDraggingPreview(null);
     setDropHint(null);
     setDropFeedback(null);
   }
@@ -510,6 +573,7 @@ export function useTaskDrag({
     draggingId,
     draggingTitle,
     draggingWidth,
+    draggingPreview,
     dropHint,
     dropFeedback,
     sensors,

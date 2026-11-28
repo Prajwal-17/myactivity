@@ -28,7 +28,7 @@ export function ArchivedProjects({
       onOpenChange={onOpenChange}
       title="Archived projects"
       description="Archived projects stay out of your active workspace. Restore one whenever you need it."
-      className="max-w-[520px] gap-4"
+      className="max-w-[440px] gap-2 sm:max-w-[440px]"
       mobileDrawer={mobile}
     >
       <ScrollArea className="max-h-[min(52dvh,420px)] pr-2">
@@ -40,16 +40,16 @@ export function ArchivedProjects({
             return (
               <div
                 key={project.id}
-                className="group flex min-h-12 items-center gap-3 rounded-lg px-2.5 hover:bg-accent"
+                className="group flex min-h-10 items-center gap-2 rounded-md px-2 hover:bg-accent max-[760px]:min-h-11"
               >
                 <Hash
                   className={`size-4 ${projectText[project.color as keyof typeof projectText] || ''}`}
                 />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[14px] font-medium text-foreground">
+                <div className="flex min-w-0 flex-1 items-baseline gap-2">
+                  <p className="truncate text-[13px] font-medium text-foreground">
                     {project.name}
                   </p>
-                  <p className="text-[12px] text-muted-foreground">
+                  <p className="shrink-0 text-[11px] tabular-nums text-muted-foreground">
                     {count} {count === 1 ? 'task' : 'tasks'}
                   </p>
                 </div>
@@ -72,7 +72,7 @@ export function ArchivedProjects({
             );
           })}
           {!archived.length && (
-            <div className="flex min-h-40 flex-col items-center justify-center gap-2 px-6 text-center">
+            <div className="flex min-h-24 flex-col items-center justify-center gap-1.5 px-4 text-center">
               <Archive className="size-5 text-muted-foreground" />
               <p className="text-[14px] font-medium text-foreground">
                 No archived projects

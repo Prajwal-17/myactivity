@@ -36,7 +36,7 @@ export function AgendaView({
   dropHint?: HierarchyTarget | null;
 }) {
   const tasks = useStore((state) => state.tasks);
-  const { hiddenProjects, hideCompleted } = useWorkspaceSession();
+  const { hideCompleted } = useWorkspaceSession();
   const [windowedDate, setWindowedDate] = useState(date);
   const [days, setDays] = useState(WINDOW_DAYS);
   const sentinel = useRef<HTMLDivElement>(null);
@@ -65,13 +65,8 @@ export function AgendaView({
 
   const visible = useMemo(
     () =>
-      tasks.filter(
-        (task) =>
-          !task.parentId &&
-          !hiddenProjects.includes(task.projectId ?? '') &&
-          (!hideCompleted || !task.done),
-      ),
-    [tasks, hiddenProjects, hideCompleted],
+      tasks.filter((task) => !task.parentId && (!hideCompleted || !task.done)),
+    [tasks, hideCompleted],
   );
   const byDay = useMemo(() => {
     const map = new Map<string, Task[]>();
@@ -135,7 +130,7 @@ export function AgendaView({
         <button
           type="button"
           data-agenda-more
-          className="mx-auto block rounded-full border border-border px-4 py-1.5 text-[12px] text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
+          className="mx-auto block rounded-md border border-border px-4 py-1.5 text-[12px] text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
           onClick={() => setDays((count) => count + FALLBACK_DAYS)}
         >
           Show two more weeks
@@ -174,7 +169,7 @@ function AgendaDayHeader({
     <header
       data-agenda-header={day}
       className={cn(
-        'sticky top-0 z-10 flex items-baseline gap-2 bg-background/95 px-1 py-2.5 backdrop-blur-sm',
+        'sticky top-0 z-10 flex items-baseline gap-2 border-b border-border bg-background/95 px-1 py-2.5 backdrop-blur-sm',
         isToday && '[&_[data-agenda-title]]:text-primary-text',
       )}
     >

@@ -83,12 +83,24 @@ export async function chooseAppearance(
     });
     if (await expand.isVisible()) await expand.click();
   }
-  await page
-    .getByRole('button', {
-      name: dark ? 'Switch to dark theme' : 'Switch to light theme',
-      exact: true,
-    })
-    .click();
+  if (mobile) {
+    await page
+      .getByRole('button', {
+        name: dark ? 'Switch to dark theme' : 'Switch to light theme',
+        exact: true,
+      })
+      .click();
+  } else {
+    await page
+      .getByRole('button', { name: 'Account menu', exact: true })
+      .click();
+    await page
+      .getByRole('menuitem', {
+        name: dark ? 'Switch to dark theme' : 'Switch to light theme',
+        exact: true,
+      })
+      .click();
+  }
   if (mobile) {
     await page.goBack();
     await page.locator('.app-shell').waitFor();

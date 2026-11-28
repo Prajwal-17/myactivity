@@ -345,8 +345,8 @@ try {
     assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-08');
     if (width < 761) {
       const nav = page.getByRole('navigation', { name: 'Mobile navigation' });
-      await nav.getByRole('button', { name: 'Someday', exact: true }).click();
-      await page.waitForURL((url) => url.pathname === '/someday');
+      await nav.getByRole('button', { name: 'Inbox', exact: true }).click();
+      await page.waitForURL((url) => url.pathname === '/inbox');
       await nav.getByRole('button', { name: 'Projects', exact: true }).click();
       await page.waitForURL((url) => url.pathname === '/projects');
       await page.getByRole('link', { name: 'Work' }).click();

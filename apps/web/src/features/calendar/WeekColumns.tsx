@@ -5,11 +5,13 @@ import {
   useSortable,
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
+import { useDndContext } from '@dnd-kit/core';
+import type { HierarchyTarget } from '@myactivity/shared/domain/task-hierarchy';
+import { DropIndicator } from '@/src/components/DropIndicator';
 import { useStore } from '@/src/store';
 import { useWorkspaceSession } from '@/src/features/workspace/WorkspaceSession';
 import { useWeekColumnDroppable } from './useGridDrag';
-import { calendarUrl } from './view-state';
+import { calendarUrl, type WeekLayout } from './view-state';
 import {
   APP_TIME_ZONE,
   dateObject,
@@ -21,58 +23,63 @@ import type { Task } from '@myactivity/shared/domain';
 import { Checkbox } from '@/src/components/ui/checkbox';
 import {
   FileText,
+  Hash,
+  Inbox,
   ListChecks,
   Paperclip,
   Plus,
 } from '@/src/components/ui/icons';
-import { projectFill, projectText } from '@/src/lib/project-colors';
+import { projectText } from '@/src/lib/project-colors';
 import { cn } from '@/src/lib/utils';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
-/** Week view — Any.do-style "Next 7 days" card columns (plans/03 §2.5): seven
- *  day cards, completable task cards, per-column Add Task input, and
- *  cross-column card drag that changes the date in one commit. The old week
- *  day-rail list view is gone. */
-
 export function WeekColumns({
   date,
   mobile,
+  layout,
   onEdit,
+  dropHint,
+  draggingId,
 }: {
   date: string;
   mobile: boolean;
+  layout: WeekLayout;
   onEdit: (task: Task) => void;
+  dropHint: HierarchyTarget | null;
+  draggingId: string | null;
 }) {
   const tasks = useStore((state) => state.tasks);
   const addTask = useStore((state) => state.addTask);
-  const { hiddenProjects, hideCompleted } = useWorkspaceSession();
+  const { hideCompleted } = useWorkspaceSession();
   const start = weekStart(date);
   const days = Array.from({ length: 7 }, (_, index) => shiftDay(start, index));
   const visible = tasks.filter(
-    (task) =>
-      !task.parentId &&
-      !hiddenProjects.includes(task.projectId ?? '') &&
-      (!hideCompleted || !task.done),
+    (task) => !task.parentId && (!hideCompleted || !task.done),
   );
   const columnRefs = useRef(new Map<string, HTMLElement>());
   // Mobile shows one day-card at a time; the selected date leads.
   useEffect(() => {
-    if (!mobile) return;
+    if (!mobile || layout !== 'board') return;
     columnRefs.current
       .get(date)
       ?.scrollIntoView({ block: 'nearest', inline: 'center' });
-  }, [mobile, date]);
+  }, [mobile, date, layout]);
 
   return (
     <div
       data-week-columns
-      className={cn('flex min-h-0 flex-1 flex-col', mobile ? 'px-3' : 'px-4')}
+      data-week-layout={layout}
+      className="flex min-h-0 flex-1 flex-col"
     >
       <div
+        data-week-task-scroll
         className={cn(
-          'flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2',
-          mobile && 'snap-x snap-mandatory',
+          'flex min-h-0 flex-1',
+          layout === 'list'
+            ? 'mx-auto w-full max-w-[840px] flex-col gap-7 overflow-y-auto px-1 pb-8'
+            : 'items-stretch gap-5 overflow-auto px-1 pb-8',
+          mobile && layout === 'board' && 'snap-x snap-proximity',
         )}
       >
         {days.map((day) => {
@@ -94,6 +101,12 @@ export function WeekColumns({
                 return true;
               }}
               mobile={mobile}
+              layout={layout}
+              dropHint={
+                tasks.find((task) => task.id === draggingId)?.date === day
+                  ? dropHint
+                  : null
+              }
               registerRef={(node) => {
                 if (node) columnRefs.current.set(day, node);
                 else columnRefs.current.delete(day);
@@ -112,22 +125,28 @@ function WeekColumn({
   onEdit,
   onAdd,
   mobile,
+  layout,
   registerRef,
+  dropHint,
 }: {
   date: string;
   tasks: Task[];
   onEdit: (task: Task) => void;
   onAdd: (title: string) => Promise<boolean>;
   mobile: boolean;
+  layout: WeekLayout;
   registerRef?: (node: HTMLElement | null) => void;
+  dropHint: HierarchyTarget | null;
 }) {
   const { setNodeRef, isOver } = useWeekColumnDroppable(date);
+  const { active, over } = useDndContext();
+  const targetDate = over?.data.current?.columnDate ?? over?.data.current?.date;
+  const isDropTarget = Boolean(active && (isOver || targetDate === date));
   const isToday = date === todayKey();
   const today = todayKey();
   const label = weekColumnLabel(date, today);
   const [composer, setComposer] = useState('');
   const router = useRouter();
-  void completedCount(tasks);
 
   const body = (
     <>
@@ -142,18 +161,20 @@ function WeekColumn({
         items={tasks.map((task) => task.id)}
         strategy={verticalListSortingStrategy}
       >
-        <div className="flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto p-2">
+        <div className={cn('flex flex-col', layout === 'board' ? 'gap-2' : '')}>
           {tasks.map((task) => (
             <WeekCard
               key={task.id}
               task={task}
               columnDate={date}
+              layout={layout}
               onEdit={onEdit}
+              dropHint={dropHint}
             />
           ))}
           {tasks.length === 0 && (
             <p className="px-1 py-3 text-[12px] leading-5 text-text-tertiary">
-              Nothing planned.
+              No tasks planned
             </p>
           )}
         </div>
@@ -167,10 +188,13 @@ function WeekColumn({
   );
 
   const shell = cn(
-    'flex min-h-0 flex-col rounded-xl bg-card [border:1px_solid_var(--border)]',
-    mobile ? 'w-full flex-1 snap-center' : 'min-w-[240px] flex-1',
-    isToday && !mobile && 'ring-1 ring-primary/30',
-    isOver && 'ring-2 ring-primary/40',
+    'flex min-h-[180px] flex-col rounded-md transition-colors',
+    layout === 'list'
+      ? 'w-full shrink-0'
+      : mobile
+        ? 'w-[min(82vw,320px)] shrink-0 snap-start'
+        : 'w-[280px] shrink-0',
+    isDropTarget && 'bg-primary/5',
   );
 
   return (
@@ -185,10 +209,6 @@ function WeekColumn({
       {body}
     </div>
   );
-}
-
-function completedCount(tasks: Task[]) {
-  return tasks.filter((task) => task.done).length;
 }
 
 function weekColumnLabel(date: string, today: string): string {
@@ -219,25 +239,28 @@ function WeekColumnHeader({
       type="button"
       data-week-column-header={date}
       onClick={onOpen}
-      className="flex items-baseline gap-2 border-b border-border px-3 py-2.5 text-left"
+      className="group sticky top-0 z-10 flex min-h-12 shrink-0 items-baseline gap-2 bg-background px-1 pb-3 pt-3 text-left"
       aria-label={`${label}, ${count} tasks — open day view`}
     >
       <span
         className={cn(
-          'truncate text-[12px] font-medium',
+          'truncate text-[13px] font-semibold group-hover:text-primary-text',
           isToday ? 'text-primary-text' : 'text-foreground',
         )}
       >
         {label}
       </span>
-      <span className="ml-auto text-[11px] tabular-nums text-muted-foreground">
+      <span className="text-[12px] tabular-nums text-muted-foreground">
         {dateObject(date)
           .toLocaleDateString('en-US', {
             timeZone: APP_TIME_ZONE,
             month: 'short',
           })
           .replace('.', '')}{' '}
-        {Number(date.slice(-2))} · {count}
+        {Number(date.slice(-2))}
+      </span>
+      <span className="text-[12px] tabular-nums text-text-tertiary">
+        {count}
       </span>
     </button>
   );
@@ -256,7 +279,7 @@ function WeekColumnComposer({
   return (
     <form
       data-week-column-composer
-      className="border-t border-border p-2"
+      className="mt-2"
       onSubmit={async (event) => {
         event.preventDefault();
         const title = value.trim();
@@ -266,7 +289,7 @@ function WeekColumnComposer({
         setSaving(false);
       }}
     >
-      <div className="flex items-center gap-1.5 rounded-lg bg-muted px-2.5 py-1.5">
+      <div className="flex min-h-9 items-center gap-2 rounded-md px-2 text-muted-foreground transition-colors focus-within:bg-accent hover:bg-accent/50">
         <Plus
           className="size-3.5 shrink-0 text-muted-foreground"
           aria-hidden="true"
@@ -281,7 +304,7 @@ function WeekColumnComposer({
           spellCheck
           data-1p-ignore
           data-lpignore="true"
-          className="h-5 min-w-0 flex-1 bg-transparent text-[12px] shadow-none outline-none placeholder:text-muted-foreground"
+          className="h-8 min-w-0 flex-1 bg-transparent text-[13px] shadow-none outline-none placeholder:text-muted-foreground"
         />
       </div>
     </form>
@@ -293,23 +316,21 @@ function WeekColumnComposer({
 function WeekCard({
   task,
   columnDate,
+  layout,
   onEdit,
+  dropHint,
 }: {
   task: Task;
   columnDate: string;
+  layout: WeekLayout;
   onEdit: (task: Task) => void;
+  dropHint: HierarchyTarget | null;
 }) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
-    id: task.id,
-    data: { kind: 'task', columnDate, title: task.title },
-  });
+  const { attributes, listeners, setNodeRef, transition, isDragging } =
+    useSortable({
+      id: task.id,
+      data: { kind: 'task', columnDate, title: task.title },
+    });
   const project = useStore((state) =>
     state.projects.find((item) => item.id === task.projectId),
   );
@@ -318,6 +339,12 @@ function WeekCard({
   );
   const updateTask = useStore((state) => state.updateTask);
   const [completing, setCompleting] = useState(false);
+  const edge =
+    dropHint?.kind === 'task' &&
+    dropHint.taskId === task.id &&
+    (dropHint.placement === 'before' || dropHint.placement === 'after')
+      ? dropHint.placement
+      : null;
 
   async function toggleDone() {
     if (completing) return;
@@ -336,15 +363,16 @@ function WeekCard({
       ref={setNodeRef}
       data-week-card={task.id}
       {...listeners}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition,
-      }}
+      style={{ transition }}
       className={cn(
-        'group relative flex items-start gap-1 rounded-xl px-2 py-2 text-left hover:bg-accent/60',
-        isDragging && 'opacity-30',
+        'group relative flex items-start gap-2.5 text-left transition-colors',
+        layout === 'board'
+          ? 'rounded-lg border border-border bg-muted/40 px-3 py-3 hover:border-border/90 hover:bg-accent/50'
+          : 'border-b border-border/60 px-1 py-3 hover:bg-task-hover',
+        isDragging && 'opacity-25',
       )}
     >
+      {edge && <DropIndicator edge={edge} />}
       <button
         type="button"
         className="sr-only focus-visible:not-sr-only focus-visible:rounded-md focus-visible:bg-secondary focus-visible:px-2 focus-visible:py-1 focus-visible:text-xs"
@@ -366,34 +394,23 @@ function WeekCard({
         className="min-w-0 flex-1 text-left"
         onClick={() => onEdit(task)}
       >
-        {project && (
-          <span
-            className={cn(
-              'flex items-center gap-1 text-[11px] font-medium leading-4',
-              projectText[project.color as keyof typeof projectText],
-            )}
-          >
-            <span
-              aria-hidden="true"
-              className={cn(
-                'size-1.5 rounded-full',
-                projectFill[project.color as keyof typeof projectFill],
-              )}
-            />
-            <span className="truncate">{project.name}</span>
-          </span>
-        )}
         <span
           className={cn(
-            'block truncate text-[13px] leading-5',
-            task.done && 'line-through',
+            'block break-words text-[13px] leading-5',
+            task.done && 'text-muted-foreground line-through',
           )}
         >
           {task.title}
+          {task.notes.trim() && (
+            <FileText
+              className="ml-1.5 inline-block size-3 align-[-1px] text-muted-foreground"
+              aria-label="Has description"
+            />
+          )}
         </span>
-        <span className="mt-0.5 flex items-center gap-1.5 text-[11px] leading-4 text-muted-foreground">
+        <span className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] leading-4 text-muted-foreground">
           {task.time && (
-            <span className="rounded-md bg-primary-soft px-1 text-primary-text tabular-nums">
+            <span className="tabular-nums text-muted-foreground">
               {formatDisplayTime(task.time)}
             </span>
           )}
@@ -403,12 +420,22 @@ function WeekCard({
               {task.subtasks.length}
             </span>
           )}
-          {task.notes.trim() && (
-            <FileText className="size-3" aria-hidden="true" />
-          )}
           {hasAttachments && (
             <Paperclip className="size-3" aria-hidden="true" />
           )}
+          <span
+            className={cn(
+              'inline-flex min-w-0 items-center gap-1',
+              project && projectText[project.color as keyof typeof projectText],
+            )}
+          >
+            {project ? (
+              <Hash className="size-3 shrink-0" aria-hidden="true" />
+            ) : (
+              <Inbox className="size-3 shrink-0" aria-hidden="true" />
+            )}
+            <span className="truncate">{project?.name ?? 'Inbox'}</span>
+          </span>
         </span>
       </button>
     </div>

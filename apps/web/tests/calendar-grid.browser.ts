@@ -94,7 +94,7 @@ try {
     },
   ];
   tasks.push(
-    ...Array.from({ length: 4 }, (_, index) => ({
+    ...Array.from({ length: 8 }, (_, index) => ({
       ...tasks[2],
       id: `all-day-${index}`,
       title: `All-day task ${index + 1}`,
@@ -203,21 +203,65 @@ try {
     3,
   );
   const overflow = page.getByRole('button', {
-    name: '2 more all-day tasks on 2026-10-07',
+    name: '6 more all-day tasks on 2026-10-07',
   });
+  const calendarScroll = page.locator('[data-time-grid] > div').first();
+  const previousScroll = await calendarScroll.evaluate(
+    (node) => node.scrollTop,
+  );
   await overflow.click();
   assert.ok(
     await page.getByRole('button', { name: /All-day task 4/ }).isVisible(),
   );
-  assert.equal(await overflow.getAttribute('aria-expanded'), 'true');
+  assert.equal(
+    await page
+      .locator('[data-all-day-overflow="2026-10-07"]')
+      .getAttribute('aria-expanded'),
+    'true',
+  );
+  const taskList = page.getByRole('region', {
+    name: 'All-day task list for 2026-10-07',
+  });
+  assert.equal(
+    await taskList.evaluate((node) => getComputedStyle(node).overflowY),
+    'auto',
+  );
+  assert.ok(
+    await taskList.evaluate((node) => node.scrollHeight > node.clientHeight),
+    'Expanded all-day tasks should scroll within the list',
+  );
+  assert.equal(
+    await calendarScroll.evaluate((node) => node.scrollTop),
+    previousScroll,
+  );
+  const chipPositions = await taskList
+    .locator('[data-all-day-chip]')
+    .evaluateAll((nodes) =>
+      nodes.map((node) => node.getBoundingClientRect().top),
+    );
+  assert.ok(
+    chipPositions.every(
+      (top, index) => index === 0 || top > chipPositions[index - 1],
+    ),
+  );
   assert.equal(
     await page.locator('[data-all-day-row] [data-all-day-chip]').count(),
-    5,
+    9,
   );
-  const completed = page.waitForResponse((response) => response.request().method() === 'PATCH' && new URL(response.url()).pathname === '/api/tasks/all-day-3');
-  await page.getByRole('checkbox', { name: 'Complete task: All-day task 4' }).click();
+  const completed = page.waitForResponse(
+    (response) =>
+      response.request().method() === 'PATCH' &&
+      new URL(response.url()).pathname === '/api/tasks/all-day-3',
+  );
+  await page
+    .getByRole('checkbox', { name: 'Complete task: All-day task 4' })
+    .click();
   await completed;
-  assert.ok(await page.getByRole('checkbox', { name: 'Reopen task: All-day task 4' }).isChecked());
+  assert.ok(
+    await page
+      .getByRole('checkbox', { name: 'Reopen task: All-day task 4' })
+      .isChecked(),
+  );
   await page
     .getByRole('button', { name: 'Show fewer all-day tasks on 2026-10-07' })
     .click();
@@ -272,7 +316,7 @@ try {
   );
   await page
     .getByRole('status')
-    .filter({ hasText: 'Resize · 10 AM – 11:30 AM' })
+    .filter({ hasText: 'Resize · 10:00 AM – 11:30 AM' })
     .waitFor();
   await page.keyboard.press('Escape');
   await page.mouse.up();

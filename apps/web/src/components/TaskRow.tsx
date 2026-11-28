@@ -123,12 +123,31 @@ export const TaskRow = memo(function TaskRow({
           opacity: isDragging ? 0.3 : 1,
         }}
         data-task-id={task.id}
-        className={`sortable-task relative ${className} ${subtaskDropInsets} ${draggable ? 'task-draggable [&_.task-main]:[user-select:none] [&_.task-main]:[-webkit-touch-callout:none]' : ''}`}
+        className={`sortable-task relative ${line ? 'z-20' : ''} ${className} ${subtaskDropInsets} ${draggable ? 'task-draggable [&_.task-main]:[user-select:none] [&_.task-main]:[-webkit-touch-callout:none]' : ''}`}
       >
         {line && <DropIndicator edge={line} />}
         <div
-          className={`task-row relative grid min-h-11 items-start border-b border-border py-2 max-[760px]:min-h-[52px] max-[760px]:py-2.5 ${board ? 'gap-2 max-[760px]:gap-[5px] [&_>_.task-check]:mt-[7px]' : 'gap-1.5 max-[760px]:gap-1.5 [&_>_.task-check]:mt-[7px]'} ${board ? 'grid-cols-[18px_minmax(0,_1fr)] max-[760px]:grid-cols-[18px_minmax(0,_1fr)]' : compact ? (task.subtasks.length ? 'grid-cols-[18px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]' : 'grid-cols-[18px_minmax(0,_1fr)] max-[760px]:grid-cols-[18px_minmax(0,_1fr)]') : 'grid-cols-[18px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]'} ${taskHint === 'inside' ? 'bg-primary-soft/40' : ''} ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
+          className={`task-row relative grid cursor-pointer min-h-11 items-start px-1 py-1.5 transition-colors duration-feedback max-[760px]:min-h-[52px] max-[760px]:py-2.5 ${board ? 'gap-2 rounded-md hover:bg-task-hover max-[760px]:gap-[5px] [&_>_.task-check]:mt-[7px]' : 'gap-1.5 rounded-[8px] max-[760px]:gap-1.5 [&_>_.task-check]:mt-[7px]'} ${board ? 'grid-cols-[18px_minmax(0,_1fr)] max-[760px]:grid-cols-[18px_minmax(0,_1fr)]' : today ? 'grid-cols-[18px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]' : compact ? (task.subtasks.length ? 'grid-cols-[18px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]' : 'grid-cols-[18px_minmax(0,_1fr)] max-[760px]:grid-cols-[18px_minmax(0,_1fr)]') : 'min-[761px]:grid-cols-[56px_18px_18px_minmax(0,_1fr)] grid-cols-[16px_18px_minmax(0,_1fr)] max-[760px]:grid-cols-[16px_18px_minmax(0,_1fr)]'} ${taskHint === 'inside' ? 'bg-primary-soft/40' : ''} ${task.done ? 'task-done [&_.task-name]:[text-decoration:line-through] [&_.task-name]:text-muted-foreground' : ''}`}
         >
+          {/* Keep scheduled times in a shared desktop gutter across list views;
+              Today puts them in the meta so every row shares one leading edge. */}
+          {!board && !compact && !today && (
+            <div className="task-time-gutter hidden min-[761px]:flex justify-end pt-2.5 pr-1.5 min-[761px]:w-[56px]">
+              {task.time && (
+                <TaskSchedule task={task}>
+                  <Button
+                    type="button"
+                    data-no-drag
+                    variant="ghost"
+                    aria-label={`Change scheduled date for ${task.title}`}
+                    className="h-6 whitespace-nowrap rounded-md px-1.5 text-[11px] leading-6 text-text-tertiary tabular-nums hover:bg-accent hover:text-foreground"
+                  >
+                    {formatDisplayTime(task.time)}
+                  </Button>
+                </TaskSchedule>
+              )}
+            </div>
+          )}
           {!board && (!compact || visibleSubtasks.length > 0) && (
             <div className="task-toggle-slot grid h-8 w-[18px] [place-items:center] max-[760px]:w-[16px] [&_.parent-collapse]:h-[22px] [&_.parent-collapse]:w-[22px]">
               {visibleSubtasks.length > 0 && (
@@ -157,7 +176,7 @@ export const TaskRow = memo(function TaskRow({
           />
           <div className="task-body flex-1 min-w-0">
             <div
-              className={`task-heading relative flex min-h-8 items-center gap-1 [&_.task-actions]:top-0 ${today ? '' : 'min-[761px]:[&:hover_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:hover_.task-actions-desktop]:opacity-100 min-[761px]:[&:hover_.task-meta]:pointer-events-none min-[761px]:[&:hover_.task-meta]:opacity-0 min-[761px]:[&:focus-within_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:focus-within_.task-actions-desktop]:opacity-100 min-[761px]:[&:focus-within_.task-meta]:pointer-events-none min-[761px]:[&:focus-within_.task-meta]:opacity-0'}`}
+              className={`task-heading relative flex min-h-8 items-center gap-1 max-[760px]:flex-wrap max-[760px]:items-start [&_.task-actions]:top-0 ${today ? '' : 'min-[761px]:[&:hover_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:hover_.task-actions-desktop]:opacity-100 min-[761px]:[&:hover_.task-meta]:pointer-events-none min-[761px]:[&:hover_.task-meta]:opacity-0 min-[761px]:[&:focus-within_.task-actions-desktop]:pointer-events-auto min-[761px]:[&:focus-within_.task-actions-desktop]:opacity-100 min-[761px]:[&:focus-within_.task-meta]:pointer-events-none min-[761px]:[&:focus-within_.task-meta]:opacity-0'}`}
             >
               <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-1.5 gap-y-1">
                 <Button
@@ -175,13 +194,13 @@ export const TaskRow = memo(function TaskRow({
                       .join('. ') || undefined
                   }
                   variant="ghost"
-                  className={`task-main h-auto min-h-6 min-w-0 flex-[0_1_auto] items-start justify-start gap-1 whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent hover:text-primary-text [touch-action:pan-y] ${draggable ? 'active:cursor-grabbing' : ''} ${isDragging ? 'cursor-grabbing' : ''}`}
+                  className={`task-main h-auto min-h-6 min-w-0 flex-[0_1_auto] items-start justify-start gap-1 whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent [touch-action:pan-y] ${draggable ? 'active:cursor-grabbing' : ''} ${isDragging ? 'cursor-grabbing' : ''}`}
                   onClick={() => {
                     if (!isDragging) onEdit(task);
                   }}
                 >
                   <span
-                    className={`task-title-line min-w-0 max-w-full leading-[22px] tracking-normal [overflow-wrap:anywhere] max-[760px]:whitespace-normal ${board ? 'text-[14px]' : 'text-[15px]'}`}
+                    className={`task-title-line min-w-0 max-w-full leading-[22px] tracking-normal [overflow-wrap:anywhere] max-[760px]:whitespace-normal ${board ? 'text-[13px]' : 'text-[14px]'}`}
                   >
                     <span className="task-name font-[450] text-foreground [transition:color_0.15s]">
                       {taskTitleParts(task.title)
@@ -218,7 +237,7 @@ export const TaskRow = memo(function TaskRow({
                 <TaskTitle title={task.title} />
               </div>
               <div
-                className={`task-meta ml-auto flex min-h-6 shrink-0 items-center gap-2 pl-2 text-[12px] transition-opacity duration-100 motion-reduce:transition-none ${board ? 'max-[760px]:ml-0 max-[760px]:min-h-5 max-[760px]:max-w-full max-[760px]:flex-row max-[760px]:flex-wrap max-[760px]:items-center max-[760px]:gap-x-2 max-[760px]:gap-y-0 max-[760px]:pl-0' : 'max-[760px]:min-h-5 max-[760px]:flex-nowrap max-[760px]:items-center max-[760px]:gap-x-2 max-[760px]:gap-y-0'}`}
+                className={`task-meta ml-auto flex min-h-6 shrink-0 items-center gap-2 pl-2 text-[12px] transition-opacity duration-100 motion-reduce:transition-none ${board ? 'max-[760px]:ml-0 max-[760px]:min-h-5 max-[760px]:max-w-full max-[760px]:flex-row max-[760px]:flex-wrap max-[760px]:items-center max-[760px]:gap-x-2 max-[760px]:gap-y-0 max-[760px]:pl-0' : 'max-[760px]:w-full max-[760px]:basis-full max-[760px]:flex-wrap max-[760px]:justify-end max-[760px]:min-h-5 max-[760px]:items-center max-[760px]:gap-x-2 max-[760px]:gap-y-0 max-[760px]:pl-0'}`}
               >
                 {!board && task.done && task.completedAt !== null && (
                   <span className="min-[761px]:hidden">
@@ -226,36 +245,50 @@ export const TaskRow = memo(function TaskRow({
                   </span>
                 )}
                 {task.date && (!hideDate || task.time) && (
-                  <TaskSchedule task={task}>
-                    <Button
-                      type="button"
-                      data-no-drag
-                      variant="ghost"
-                      aria-label={`Change scheduled date for ${task.title}`}
-                      className={
-                        today
-                          ? 'h-6 whitespace-nowrap rounded-md px-1.5 text-[12px] text-muted-foreground tabular-nums hover:bg-accent hover:text-foreground'
-                          : 'h-6 whitespace-nowrap rounded-md bg-primary-soft px-1.5 text-[12px] leading-6 text-primary-text tabular-nums max-[760px]:text-[12px] max-[760px]:leading-5 hover:bg-primary-soft dark:hover:bg-primary-soft'
-                      }
-                    >
-                      {hideDate
-                        ? formatDisplayTime(task.time!)
-                        : `${taskDateLabel(task.date)}${task.time ? ` · ${formatDisplayTime(task.time)}` : ''}`}
-                    </Button>
-                  </TaskSchedule>
+                  <span
+                    className={
+                      !board && task.time && hideDate && !today
+                        ? 'min-[761px]:hidden'
+                        : ''
+                    }
+                  >
+                    <TaskSchedule task={task}>
+                      <Button
+                        type="button"
+                        data-no-drag
+                        variant="ghost"
+                        aria-label={`Change scheduled date for ${task.title}`}
+                        className={
+                          today
+                            ? 'h-6 whitespace-nowrap rounded-md px-1.5 text-[12px] text-muted-foreground tabular-nums hover:bg-task-hover hover:text-foreground'
+                            : 'h-6 whitespace-nowrap rounded-md bg-primary-soft px-1.5 text-[12px] leading-6 text-primary-text tabular-nums max-[760px]:text-[12px] max-[760px]:leading-5 hover:bg-primary-soft dark:hover:bg-primary-soft'
+                        }
+                      >
+                        {hideDate
+                          ? formatDisplayTime(task.time!)
+                          : `${taskDateLabel(task.date)}${
+                              task.time
+                                ? board
+                                  ? ` · ${formatDisplayTime(task.time)}`
+                                  : ''
+                                : ''
+                            }`}
+                      </Button>
+                    </TaskSchedule>
+                  </span>
                 )}
                 {!hideProject &&
                   (project ? (
                     <span
-                      className={`project-tag inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-6 text-muted-foreground max-[760px]:max-w-24 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3 ${projectText[project.color as keyof typeof projectText] || ''}`}
+                      className={`project-tag inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-6 text-muted-foreground max-[760px]:max-w-40 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3 ${projectText[project.color as keyof typeof projectText] || ''}`}
                     >
                       <Hash size={12} />
                       {project.name}
                     </span>
                   ) : (
-                    <span className="project-tag inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-6 text-muted-foreground max-[760px]:max-w-24 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3 ">
+                    <span className="project-tag inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-6 text-muted-foreground max-[760px]:max-w-40 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3 ">
                       <Inbox size={12} />
-                      Someday
+                      Inbox
                     </span>
                   ))}
                 {board && visibleSubtasks.length > 0 && (

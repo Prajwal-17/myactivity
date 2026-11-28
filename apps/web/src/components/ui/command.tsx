@@ -44,7 +44,7 @@ function CommandInput({
       />
       <CommandPrimitive.Input
         className={cn(
-          'h-12 w-full min-w-0 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground disabled:opacity-50 max-[760px]:text-base',
+          'h-10 w-full min-w-0 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground disabled:opacity-50 max-[760px]:h-12 max-[760px]:text-base',
           className,
         )}
         autoComplete="off"
@@ -93,7 +93,7 @@ function CommandItem({
   return (
     <CommandPrimitive.Item
       className={cn(
-        'relative flex min-h-10 cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-2 text-[13px] outline-none data-[selected=true]:bg-accent data-[selected=true]:text-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 max-[760px]:min-h-11',
+        'relative flex min-h-9 cursor-pointer items-center gap-2.5 rounded-md px-2.5 py-1.5 text-[13px] outline-none data-[selected=true]:bg-accent data-[selected=true]:text-foreground data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 max-[760px]:min-h-11',
         className,
       )}
       {...props}

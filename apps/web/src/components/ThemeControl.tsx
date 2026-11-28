@@ -11,7 +11,7 @@ export function ThemeControl() {
     <Button
       variant="ghost"
       size="icon"
-      className="theme-control size-9 text-muted-foreground max-[350px]:size-8"
+      className="theme-control size-9 text-muted-foreground max-[760px]:size-11"
       aria-label={label}
       aria-pressed={dark}
       title={label}

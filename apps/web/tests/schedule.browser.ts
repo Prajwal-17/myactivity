@@ -41,7 +41,7 @@ export async function checkSchedule({
     // The schedule popover lives on list rows; the someday list shows every
     // task regardless of its date, so the flow stays reachable after moves.
     await page.goto(
-      (process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000') + '/someday',
+      (process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000') + '/inbox',
       { waitUntil: 'domcontentloaded' },
     );
     await page.locator('[data-task-id="review"]').waitFor();

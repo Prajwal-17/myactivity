@@ -32,6 +32,12 @@ try {
     viewport: { width: 1280, height: 900 },
   });
   const page = await context.newPage();
+  await page.addInitScript(() => {
+    localStorage.setItem(
+      'myactivity-hidden-projects:month',
+      JSON.stringify(['work']),
+    );
+  });
   await page.clock.setFixedTime(new Date(stamp));
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -132,6 +138,18 @@ try {
   const grid = page.locator('[data-month-grid]');
   await grid.waitFor();
   assert.equal(await page.locator('[data-month-day]').count(), 42);
+  assert.deepEqual(
+    await page.locator('[data-month-week]').allTextContents(),
+    ['40', '41', '42', '43', '44', '45'],
+    'Week numbers follow the Monday-first calendar, including adjacent months',
+  );
+  assert.equal(
+    await page
+      .locator('[data-month-day="2026-10-07"]')
+      .evaluate((cell) => getComputedStyle(cell).borderLeftStyle),
+    'solid',
+    'Day cells have a visible boundary',
+  );
   // Monday starts the grid: October 2026 opens on Monday, Sep 28.
   assert.ok(await page.locator('[data-month-day="2026-09-28"]').isVisible());
   assert.ok(
@@ -151,20 +169,27 @@ try {
 
   // --- Chips fit inside the viewport, with the remainder in overflow -------
   await page.locator('[data-month-chip="day-task-0"]').waitFor();
+  assert.equal(
+    await page
+      .getByRole('checkbox', { name: /(?:hide|show) work in calendar views/i })
+      .count(),
+    0,
+    'The sidebar no longer offers project visibility checkboxes',
+  );
   const chipCount = await page
     .locator(`[data-month-day="${today}"] [data-month-chip]`)
     .count();
-  assert.ok(
-    chipCount >= 2 && chipCount <= 3,
-    'Visible chips fit the available height',
-  );
+  assert.ok(chipCount >= 3, 'Taller desktop cells show at least three tasks');
   assert.equal(
     await page.locator('[data-month-grid] [data-month-overflow]').textContent(),
     `+${5 - chipCount} more`,
   );
   assert.ok(
-    await grid.evaluate((node) => node.scrollHeight <= node.clientHeight + 1),
-    'The month fits without vertical scrolling',
+    await grid
+      .locator('[role="row"]')
+      .nth(1)
+      .evaluate((node) => node.getBoundingClientRect().height >= 152),
+    'Desktop week rows remain tall enough to show multiple tasks',
   );
   const containment = await page
     .locator(`[data-month-day="${today}"]`)
@@ -176,13 +201,17 @@ try {
     });
   assert.ok(containment, 'Day contents must stay inside their week row');
   await page.setViewportSize({ width: 1280, height: 700 });
-  await page.waitForFunction(() => {
-    const cell = document.querySelector('[data-month-day="2026-10-07"]');
-    return cell && cell.querySelectorAll('[data-month-chip]').length <= 2;
-  });
   assert.ok(
-    await grid.evaluate((node) => node.scrollHeight <= node.clientHeight + 1),
-    'The month also fits a shorter viewport',
+    (await page
+      .locator(`[data-month-day="${today}"] [data-month-chip]`)
+      .count()) >= 3,
+    'A shorter viewport still shows at least three tasks per day',
+  );
+  assert.ok(
+    await page
+      .locator('[data-month-rows]')
+      .evaluate((node) => node.scrollHeight > node.clientHeight),
+    'The month scrolls when its taller weeks do not fit',
   );
   assert.ok(
     await page.locator(`[data-month-day="${today}"]`).evaluate((cell) => {
@@ -191,7 +220,7 @@ try {
         cell.querySelectorAll('[data-month-chip], [data-month-overflow]'),
       ).every((item) => item.getBoundingClientRect().bottom <= bounds.bottom);
     }),
-    'Short rows also contain their contents',
+    'Rows still contain their contents at a shorter viewport',
   );
   await page.setViewportSize({ width: 1280, height: 900 });
   // A timed chip carries its time prefix; all-day chips do not.

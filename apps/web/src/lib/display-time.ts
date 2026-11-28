@@ -1,6 +1,6 @@
 import { formatTime } from '@myactivity/shared/domain/dates';
 
-/** Omit zero minutes from display while retaining full minute precision in data. */
+/** Full clock time with minutes, e.g. "10:00 AM". */
 export function formatDisplayTime(value: string): string {
-  return formatTime(value).replace(/:00 (?=AM|PM$)/, ' ');
+  return formatTime(value);
 }

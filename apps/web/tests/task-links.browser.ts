@@ -119,7 +119,7 @@ try {
       }
       throw new Error(`Unexpected ${request.method()} ${path}`);
     });
-    await page.goto(`${baseURL}/someday`, { waitUntil: 'domcontentloaded' });
+    await page.goto(`${baseURL}/inbox`, { waitUntil: 'domcontentloaded' });
     const parent = page.locator('[data-task-id="release"]');
     const child = parent.locator('[data-subtask-id="review-docs"]');
     await child.waitFor();

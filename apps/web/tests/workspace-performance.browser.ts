@@ -95,7 +95,7 @@ try {
     },
   );
   await page.goto(
-    (process.env.BROWSER_BASE_URL || 'http://localhost:3000') + '/someday',
+    (process.env.BROWSER_BASE_URL || 'http://localhost:3000') + '/inbox',
     { waitUntil: 'domcontentloaded' },
   );
   await page.locator('[data-task-id="task-499"]').waitFor();

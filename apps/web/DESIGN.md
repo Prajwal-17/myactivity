@@ -2,17 +2,17 @@
 name: MyActivity
 description: A personal planner that is a calendar which happens to hold tasks.
 colors:
-  canvas: '#1c1c1f'
-  rail: '#141416'
-  rail-fill: '#303035'
-  well: '#242427'
-  raised: '#29292d'
+  canvas: '#131314'
+  rail: '#0e0f10'
+  rail-fill: '#303034'
+  well: '#1d1e20'
+  raised: '#28292d'
   ink: '#f5f5f5'
   ink-secondary: '#d0d0d5'
   ink-tertiary: '#aaaab3'
-  accent: '#415fec'
+  accent: '#4965e8'
   on-accent: '#ffffff'
-  accent-soft: '#2b4db1'
+  accent-soft: '#293d78'
   hairline: '#ffffff1f'
   hairline-strong: '#ffffff33'
   now-line: '#e93850'
@@ -47,9 +47,9 @@ typography:
 rounded:
   chip: '4px'
   block: '6px'
-  input: '8px'
-  menu: '12px'
-  dialog: '16px'
+  input: '6px'
+  menu: '8px'
+  dialog: '10px'
   pill: '9999px'
 spacing:
   tight: '4px'
@@ -103,7 +103,7 @@ components:
 MyActivity's web face is a dark, quiet calendar. Time is spatial: the primary
 object on screen is a grid of hours, and every task that has a when lives on it
 as a flat block or chip colored only by its project. The chrome around the grid
-— a sunken graphite rail holding the account, mini-month, counted navigation
+— a sunken graphite rail holding the account, counted navigation
 and a compact bottom action row — comes from Any.do's "My Day" framing; the
 grid keeps its compact calendar density, hairlines and type discipline. Depth is communicated by lightness steps between three
 planes (sunken rail < canvas < raised), never by boxes or shadows. Electric blue anchors actions and selection, while vivid project hues and status colors make a dense schedule easier to scan.
@@ -115,7 +115,7 @@ one quiet line and one action. Nothing bounces; drag is the only rich motion.
 
 **Key characteristics:**
 
-- Three planes by lightness: sunken rail `#141416`, canvas `#1c1c1f`, raised `#29292d`.
+- Three neutral graphite planes: sunken rail `#0e0f10`, canvas `#131314`, raised `#28292d`.
 - Neutral hairlines instead of borders-plus-fills; one device per element.
 - One accent (Electric Blue) reserved for today, selection, primary actions, focus.
 - Project colors are data: hue bars, dots, chips — never UI decoration.
@@ -130,7 +130,7 @@ accent `#3858e9`, same project hue families in their light variants).
 
 ### Primary
 
-- **Electric Blue** (`#415fec`, on-accent `#ffffff`): today's date circle, the
+- **Electric Blue** (`#4965e8`, on-accent `#ffffff`): today's date circle, the
   Create/New-task button, primary buttons, selection rings, the focus ring base,
   and focus. Light theme uses `#3858e9`.
 
@@ -143,10 +143,10 @@ accent `#3858e9`, same project hue families in their light variants).
 
 ### Neutral
 
-- **Sunken Rail** (`#141416`): sidebar; darker than the canvas.
-- **Rail Fill** (`#303035`): hover/active fills on the rail (selected nav).
-- **Well** (`#242427`): quiet wells on canvas, skeletons, count badges.
-- **Raised Plane** (`#29292d`): menus, popovers, dialogs, quick-create,
+- **Sunken Rail** (`#0e0f10`): sidebar; darker than the canvas.
+- **Rail Fill** (`#303034`): hover/active fills on the rail (selected nav).
+- **Well** (`#1d1e20`): quiet wells on canvas, skeletons, count badges.
+- **Raised Plane** (`#28292d`): menus, popovers, dialogs, quick-create,
   month chips.
 - **Ink** (`#f5f5f5`): titles, day numbers, event titles (Text 1).
 - **Ink Secondary** (`#d0d0d5`): times, secondary labels, counts (Text 2).
@@ -204,8 +204,8 @@ everything, with larger headings reserved for page titles.
 
 The shell pairs a full-height sidebar with a flexible main area:
 
-- **Sidebar** (260px, collapsible to 0): mini-month, counted
-  navigation (Today / Next 7 days / Calendar / All tasks / Someday / Writing,
+- **Sidebar** (248px, collapsible to 0): counted
+  navigation (Today / Next 7 days / Calendar / All tasks / Inbox,
   36px rows), Projects with `+`, and a bottom row with New task and account controls.
 - **Page controls**: sidebar toggle, sync status, shortcuts and theme control are integrated into the workspace headers.
 - **View toolbar**: Today button, `‹ ›` chevrons, 22px period label, right-aligned
@@ -213,7 +213,7 @@ The shell pairs a full-height sidebar with a flexible main area:
 - **Day view**: 56px time gutter, sticky header + all-day row, 24×56px hour
   rows (half-hour lines at half opacity), now-line on a minute interval,
   initial scroll at 7:00 AM.
-- **Calendar week**: seven timed columns with a shared time axis and all-day row; narrow screens scroll horizontally. The separate Next 7 days page keeps the seven task-card columns. Today is a dated task list.
+- **Calendar week**: seven timed columns with a shared time axis and all-day row; narrow screens scroll horizontally. The separate Next 7 days page offers a seven-column task board and a day-grouped list, with the selected layout in the URL. Board days sit directly on the canvas; compact outlined cards put the task title first and project and schedule details beneath. The board scrolls as one surface, and dragging shows a destination and insertion line. Today is a dated task list.
 - **Month view**: six equal Monday-first weeks fit the available viewport; task capacity adapts to row height and remaining tasks open from the overflow control.
 - **Agenda**: 840px max-width column, sticky day headers.
 
@@ -241,9 +241,9 @@ page (drag) or is a modal surface.
 
 ## Shapes
 
-Radii map to element scale: dialogs **16px**, menus/popovers
-and nav rows **12px**, inputs **8px**, event blocks **6px**, chips and all-day
-pills **4px**, and shared buttons **8px**. Blocks carry a 3px solid project-hue
+Radii map to element scale: dialogs **12px**, menus/popovers **8px**,
+nav rows and inputs **6px**, and event blocks and chips **4px**.
+Blocks carry a 3px solid project-hue
 bar on the left inside their radius. Grid lines are 1px; only the now-line is
 2px.
 
@@ -251,7 +251,7 @@ bar on the left inside their radius. Grid lines are 1px; only the now-line is
 
 ### Buttons
 
-- **Shape:** rounded rectangles (8px); toolbar controls are 32px tall.
+- **Shape:** softly squared rectangles (6px); toolbar controls are 32px tall.
 - **Primary:** Electric Blue fill, on-accent text (`#ffffff`) — Create, New task.
 - **Ghost/quiet:** transparent on their plane, Text 2, `rail-fill`/`accent`
   hover fills; press feedback `scale(0.97)` 120ms ease-out.
@@ -259,34 +259,37 @@ bar on the left inside their radius. Grid lines are 1px; only the now-line is
 
 ### Time blocks (signature)
 
-- **Shape:** 6px radius, absolutely positioned; overlap packs into equal lanes.
-- **Anatomy:** 3px hue bar, 12px one-line title, 11px time on ≥45-min blocks,
+- **Shape:** compact 4px corners, absolutely positioned; overlap packs into equal lanes.
+- **Anatomy:** a muted project-colored surface with a 3px hue bar, 12px one-line title, 11px time on ≥45-min blocks,
   subtask count chip; completed = strikethrough + 40% opacity.
 - **States:** hover `rail-fill`; selected = 26% project fill + full-strength
   outline; dragged = lift (`capture` shadow + scale 1.02, 0ms).
 
 ### Month chips / all-day pills
 
-- **Shape:** 4px radius; 20px chip height (all-day pills fully rounded, 4px).
-- **Anatomy:** raised plane, checkbox circle + 12px title; timed chips carry an
-  11px "2 PM" prefix; month chips lead with an 8px project dot.
+- **Shape:** 4px radius; 20px minimum chip height.
+- **Anatomy:** a quiet project tint and colored leading edge, checkbox + 12px title;
+  timed chips carry an 11px "2 PM" prefix.
 
 ### Inputs
 
-- **Style:** 8px radius, transparent fill, hairline-strong border, 13–14px.
+- **Style:** 6px radius, transparent fill, hairline-strong border, 13–14px.
 - **Focus:** caret in Electric Blue; ring outline per the global focus rule.
 - **Wells:** search and per-column Add Task use `well` fills inside pills.
 
 ### Navigation (sidebar)
 
-- **Rows:** 32px, 18px icon + 14px Text 2 label + 20px count badge (muted fill,
-  11px/500; hidden at 0). Active = `rail-fill`, Text 1, icon tinted Electric Blue.
+- **Rows:** 32px, 16px icon + 13px Text 2 label + count (11px/500; hidden at 0).
+  Active = neutral `rail-fill` and Text 1. Project rows show a color dot and task count.
 - **Projects:** 10px hue dot rows; hover reveals the visibility checkbox.
 
 ### Popovers / dialogs
 
-- 12px/16px radius on `raised`, `floating` shadow, 150–200ms fade+scale from
+- 8px/10px radius on `raised`, `floating` shadow, a restrained fade from
   the trigger origin; keyboard-opened quick-create skips the animation.
+- Dialogs use 16px outer padding, compact 15px titles and 12px section gaps.
+  Lists inside dialogs use roughly 32–40px desktop rows; touch-facing controls
+  use larger targets on small screens. Editors retain enough space for content.
 
 ## Do's and Don'ts
 

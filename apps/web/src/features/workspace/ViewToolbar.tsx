@@ -1,5 +1,4 @@
 import type { ReactNode } from 'react';
-import { WeeklyNotes } from '@/src/components/WeeklyNotes';
 import { Button } from '@/src/components/ui/button';
 import {
   Tooltip,
@@ -9,6 +8,8 @@ import {
 import {
   ChevronLeft,
   ChevronRight,
+  Columns3,
+  List,
   SquareCheck,
 } from '@/src/components/ui/icons';
 import { Kbd } from '@/src/components/ui/kbd';
@@ -22,8 +23,10 @@ import {
 } from '@myactivity/shared/domain/dates';
 import { cn } from '@/src/lib/utils';
 import {
+  isCurrentCalendarPeriod,
   stepCalendarDate,
   type CalendarView,
+  type WeekLayout,
 } from '@/src/features/calendar/view-state';
 
 /* View toolbar (plans/02 §1): Today + period stepping on the left, the period
@@ -39,6 +42,7 @@ const viewSwitcher: Array<{ view: CalendarView; label: string; hint: string }> =
 
 export function ViewToolbar({
   controls,
+  leading,
   boardPage = false,
   mobile,
   view,
@@ -48,8 +52,11 @@ export function ViewToolbar({
   onDate,
   hideCompleted,
   setHideCompleted,
+  weekLayout,
+  onWeekLayout,
 }: {
   controls: ReactNode;
+  leading?: ReactNode;
   boardPage?: boolean;
   mobile: boolean;
   view: CalendarView;
@@ -59,6 +66,8 @@ export function ViewToolbar({
   onDate: (date: string) => void;
   hideCompleted: boolean;
   setHideCompleted: (hidden: boolean) => void;
+  weekLayout?: WeekLayout;
+  onWeekLayout?: (layout: WeekLayout) => void;
 }) {
   const weekStartDate = weekStart(date);
   const weekEndDate = shiftDay(weekStartDate, 6);
@@ -87,33 +96,20 @@ export function ViewToolbar({
               year: 'numeric',
             })
           : 'Coming up';
-  const atToday =
-    view === 'week'
-      ? todayKey >= weekStartDate && todayKey <= weekEndDate
-      : date === todayKey;
+  const atToday = isCurrentCalendarPeriod(view, date, todayKey);
   return (
     <div
       data-view-toolbar
-      className="flex flex-wrap items-center gap-2 px-4 py-3 max-[760px]:px-3 max-[760px]:py-2"
+      className="flex min-h-[56px] shrink-0 flex-wrap items-center gap-2 px-4 py-2 max-[760px]:px-3"
     >
-      <Button
-        variant="ghost"
-        className={cn(
-          'h-8 rounded-lg border border-border px-3.5 text-[13px] font-medium text-foreground hover:bg-accent',
-          atToday && 'border-transparent bg-muted',
-        )}
-        onClick={() => onDate(todayKey)}
-        aria-label={view === 'week' ? 'Jump to this week' : 'Go to today'}
-      >
-        Today
-      </Button>
+      {leading}
       <span className="flex items-center">
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
               size="icon"
-              className="size-8 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="size-8 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground max-[760px]:size-11"
               aria-label="Previous period"
               onClick={() => onDate(stepCalendarDate(view, date, -1))}
             >
@@ -129,7 +125,7 @@ export function ViewToolbar({
             <Button
               variant="ghost"
               size="icon"
-              className="size-8 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="size-8 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground max-[760px]:size-11"
               aria-label="Next period"
               onClick={() => onDate(stepCalendarDate(view, date, 1))}
             >
@@ -141,7 +137,7 @@ export function ViewToolbar({
           </TooltipContent>
         </Tooltip>
       </span>
-      <h1 className="min-w-0 truncate text-[20px] font-semibold leading-[1.25] tracking-[-0.3px] text-foreground">
+      <h1 className="min-w-0 truncate text-[15px] font-semibold leading-5 text-foreground">
         {boardPage && 'Next 7 days · '}
         {label}
       </h1>
@@ -153,20 +149,55 @@ export function ViewToolbar({
           >
             W{weekNumber(date)}
           </span>
-          <WeeklyNotes
-            key={weekStartDate}
-            weekStart={weekStartDate}
-            weekLabel={`Week ${weekNumber(date)}`}
-          />
         </>
       )}
+      {!atToday && (
+        <Button
+          variant="secondary"
+          size="sm"
+          className="h-7 px-2.5 text-xs"
+          onClick={() => onDate(todayKey)}
+          aria-label={view === 'week' ? 'Jump to this week' : 'Go to today'}
+        >
+          Today
+        </Button>
+      )}
       <div className="ms-auto flex items-center gap-1">
+        {boardPage && weekLayout && onWeekLayout && (
+          <nav
+            className="flex items-center gap-0.5 rounded-md bg-muted/70 p-0.5"
+            aria-label="Week task layout"
+          >
+            {(
+              [
+                { value: 'board', label: 'Board view', Icon: Columns3 },
+                { value: 'list', label: 'List view', Icon: List },
+              ] as const
+            ).map(({ value, label: layoutLabel, Icon }) => (
+              <Button
+                key={value}
+                variant="ghost"
+                size="icon-sm"
+                className={cn(
+                  'size-8 text-muted-foreground max-[760px]:size-11',
+                  weekLayout === value &&
+                    'bg-secondary text-foreground hover:bg-secondary',
+                )}
+                aria-label={layoutLabel}
+                aria-pressed={weekLayout === value}
+                onClick={() => onWeekLayout(value)}
+              >
+                <Icon className="size-4" />
+              </Button>
+            ))}
+          </nav>
+        )}
         <Tooltip>
           <TooltipTrigger asChild>
             <Button
               variant="ghost"
               size="icon"
-              className="size-8 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground"
+              className="size-8 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground max-[760px]:size-11"
               aria-label={
                 hideCompleted ? 'Show completed tasks' : 'Hide completed tasks'
               }
@@ -182,7 +213,7 @@ export function ViewToolbar({
         </Tooltip>
         {!mobile && !boardPage && (
           <nav
-            className="flex items-center gap-0.5 rounded-lg bg-muted p-0.5"
+            className="flex items-center gap-0.5 rounded-md bg-muted/70 p-0.5"
             aria-label="Calendar view"
           >
             {viewSwitcher.map(({ view: itemView, label: itemLabel, hint }) => (
@@ -190,9 +221,9 @@ export function ViewToolbar({
                 key={itemView}
                 variant="ghost"
                 className={cn(
-                  'h-7 w-7 rounded-lg p-0 text-[12px] font-medium text-muted-foreground hover:text-foreground',
+                  'h-7 w-7 rounded-sm p-0 text-[12px] font-medium text-muted-foreground hover:text-foreground',
                   view === itemView &&
-                    'bg-background text-foreground shadow-xs hover:bg-background',
+                    'bg-secondary text-foreground hover:bg-secondary',
                 )}
                 aria-label={hint}
                 aria-pressed={view === itemView}

@@ -84,7 +84,7 @@ export function TaskComposer({
     <form
       onSubmit={(event) => void submit(event)}
       autoComplete="off"
-      className="task-composer rounded-xl border border-border bg-card p-3 transition-colors focus-within:border-muted-foreground/40 max-[760px]:flex max-[760px]:min-h-0 max-[760px]:flex-col max-[760px]:border-0 max-[760px]:bg-transparent max-[760px]:px-0 max-[760px]:shadow-none"
+      className="task-composer rounded-lg border border-border bg-card p-3 transition-colors duration-feedback focus-within:border-input max-[760px]:flex max-[760px]:min-h-0 max-[760px]:flex-col max-[760px]:border-0 max-[760px]:bg-transparent max-[760px]:px-0"
     >
       <label htmlFor={`${formId}-title`} className="sr-only">
         Task name

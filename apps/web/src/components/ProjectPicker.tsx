@@ -53,9 +53,7 @@ export function ProjectPicker({
           ) : (
             <Inbox className="size-3.5 shrink-0 text-muted-foreground" />
           )}
-          <span className="min-w-0 truncate">
-            {selected?.name || 'Someday'}
-          </span>
+          <span className="min-w-0 truncate">{selected?.name || 'Inbox'}</span>
           <ChevronDown className="ml-auto size-3 shrink-0 text-muted-foreground" />
         </Button>
       </PopoverTrigger>
@@ -67,7 +65,7 @@ export function ProjectPicker({
         className="w-[min(280px,calc(100vw-24px))] overflow-hidden rounded-xl p-0"
         aria-label="Choose project"
       >
-        <Command loop defaultValue={value || 'someday'} label="Search projects">
+        <Command loop defaultValue={value || 'inbox'} label="Search projects">
           <CommandInput
             aria-label="Search projects"
             placeholder="Search projects…"
@@ -77,12 +75,12 @@ export function ProjectPicker({
           <CommandList className="max-h-[min(280px,calc(var(--radix-popover-content-available-height)-64px))]">
             <CommandEmpty>No projects found.</CommandEmpty>
             {[
-              { id: '', name: 'Someday', color: '', archived: false },
+              { id: '', name: 'Inbox', color: '', archived: false },
               ...projects,
             ].map((p) => (
               <CommandItem
                 key={p.id}
-                value={p.id || 'someday'}
+                value={p.id || 'inbox'}
                 keywords={[p.name]}
                 aria-label={p.name}
                 className="min-h-9 text-xs"

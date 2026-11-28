@@ -203,16 +203,14 @@ export function TimeGridBlock({
         aria-label={[
           formatSpanLabel(shown),
           task.title,
-          project ? project.name : 'Someday',
+          project ? project.name : 'Inbox',
           task.done ? 'completed' : '',
         ]
           .filter(Boolean)
           .join(', ')}
         className={cn(
-          'group absolute min-w-0 cursor-grab touch-none select-none overflow-hidden rounded-md text-left transition-[top,height,transform,box-shadow]',
-          project
-            ? 'text-white dark:text-background'
-            : 'bg-secondary text-foreground hover:bg-accent',
+          'group absolute min-w-0 cursor-grab touch-none select-none overflow-hidden rounded-sm text-left text-foreground transition-[top,height,transform,box-shadow,filter] hover:brightness-125',
+          !project && 'bg-secondary',
           selected && 'ring-2 ring-primary/60',
           gesture && 'z-30 cursor-grabbing shadow-floating',
         )}
@@ -220,7 +218,7 @@ export function TimeGridBlock({
           top,
           height,
           backgroundColor: project
-            ? `var(--project-${project.color})`
+            ? `color-mix(in oklab, var(--project-${project.color}) 22%, var(--background))`
             : undefined,
           left: `calc(${(column / columns) * 100}% + 2px)`,
           width: `calc(${(1 / columns) * 100}% - 4px)`,
@@ -253,11 +251,11 @@ export function TimeGridBlock({
         <span
           aria-hidden="true"
           className={cn(
-            'absolute inset-y-0 left-0 w-[3px] rounded-l-md',
+            'absolute inset-y-0 left-0 w-[3px]',
             hue ?? 'bg-muted-foreground/60',
           )}
         />
-        <span className="pointer-events-none flex min-w-0 flex-col gap-0.5 py-[3px] pl-2 pr-1">
+        <span className="pointer-events-none flex min-w-0 flex-col gap-1 py-1 pl-2.5 pr-1">
           {timeLabel && (
             <span className="truncate text-[11px] leading-none text-inherit opacity-80">
               {formatDisplayTime(keyFromMinutes(shown.start))}
@@ -266,7 +264,7 @@ export function TimeGridBlock({
           <span
             className={cn(
               'truncate text-[12px] font-medium leading-[1.35]',
-              task.done && 'line-through',
+              task.done && 'line-through opacity-60',
             )}
           >
             {task.title}

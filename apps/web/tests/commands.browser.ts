@@ -111,7 +111,7 @@ try {
       await page.keyboard.press('ArrowDown');
       assert.match(
         await page.locator('[role=option][data-selected=true]').innerText(),
-        /Someday/,
+        /Inbox/,
       );
       await page.keyboard.press('ArrowUp');
       assert.match(
@@ -211,12 +211,10 @@ try {
       await page.getByRole('dialog').waitFor({ state: 'hidden' });
 
       await page.keyboard.press('Control+k');
-      await search.fill('someday');
+      await search.fill('inbox');
       await page.keyboard.press('Enter');
-      await page.waitForURL('**/someday');
-      await page
-        .getByRole('heading', { name: 'Someday', exact: true })
-        .waitFor();
+      await page.waitForURL('**/inbox');
+      await page.getByRole('heading', { name: 'Inbox', exact: true }).waitFor();
       await page.keyboard.press('Control+k');
       await search.fill('add task');
       await page.keyboard.press('Enter');
@@ -267,8 +265,8 @@ try {
     }
 
     // Project filtering and keyboard selection work in the task editor at every width.
-    await page.goto(base + '/someday');
-    await page.getByRole('heading', { name: 'Someday', exact: true }).waitFor();
+    await page.goto(base + '/inbox');
+    await page.getByRole('heading', { name: 'Inbox', exact: true }).waitFor();
     await page
       .getByRole('button', {
         name: 'Task: Refine the weekly workspace',

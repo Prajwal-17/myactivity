@@ -42,7 +42,7 @@ try {
       assert(json, `Unexpected fixture request: ${path}`);
       return route.fulfill({ json });
     });
-    await page.goto(base + '/someday');
+    await page.goto(base + '/inbox');
     const first = page.getByRole('button', {
       name: 'Task: Keyboard task 0',
       exact: true,

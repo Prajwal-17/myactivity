@@ -5,13 +5,12 @@ import {
   Inbox,
   Plus,
   UserRound,
-  Notebook,
 } from '@/src/components/ui/icons';
 import type { View } from '@myactivity/shared/domain';
 import { Button } from './ui/button';
 
-/* Mobile bottom nav (plans/02 §3): Today (calendar) / Someday / Projects /
- * Writing / Account, with the FAB opening quick-create. */
+/* Mobile bottom nav (plans/02 §3): Today / Inbox / Projects / Account,
+ * with the FAB opening quick-create. */
 export function MobileNavigation({
   onAdd,
   hideAdd = false,
@@ -26,12 +25,12 @@ export function MobileNavigation({
     select: (state) => state.location.pathname,
   });
   const tabClass =
-    'flex h-12 flex-col items-center justify-center gap-1 rounded-md text-[11px] text-muted-foreground';
+    'flex h-12 w-full min-w-0 flex-col items-center justify-center gap-1 rounded-md px-0! text-[11px] text-muted-foreground';
   return (
     <>
       {!hideAdd && (
         <Button
-          className="mobile-fab hidden max-[760px]:fixed max-[760px]:bottom-[calc(72px_+_env(safe-area-inset-bottom))] max-[760px]:right-4 max-[760px]:z-[34] max-[760px]:h-12 max-[760px]:w-12 max-[760px]:rounded-full max-[760px]:shadow-capture max-[760px]:flex"
+          className="mobile-fab hidden max-[760px]:fixed max-[760px]:bottom-[calc(72px_+_env(safe-area-inset-bottom))] max-[760px]:right-4 max-[760px]:z-[34] max-[760px]:h-12 max-[760px]:w-12 max-[760px]:rounded-lg max-[760px]:shadow-capture max-[760px]:flex"
           size="icon"
           aria-label="Add task"
           onClick={onAdd}
@@ -40,7 +39,7 @@ export function MobileNavigation({
         </Button>
       )}
       <nav
-        className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-7 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid max-[760px]:[&_button.active]:bg-accent max-[760px]:[&_button.active]:text-primary-text"
+        className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-6 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid max-[760px]:[&_button.active]:bg-accent max-[760px]:[&_button.active]:text-primary-text"
         aria-label="Mobile navigation"
       >
         <Button
@@ -72,12 +71,16 @@ export function MobileNavigation({
         </Button>
         <Button
           variant="ghost"
-          className={`${tabClass} ${pathname === '/someday' ? 'active' : ''}`}
-          aria-current={pathname === '/someday' ? 'page' : undefined}
+          className={`${tabClass} ${pathname === '/inbox' || pathname === '/someday' ? 'active' : ''}`}
+          aria-current={
+            pathname === '/inbox' || pathname === '/someday'
+              ? 'page'
+              : undefined
+          }
           onClick={() => onNavigate('inbox')}
         >
           <Inbox size={20} />
-          <span>Someday</span>
+          <span>Inbox</span>
         </Button>
         <Button
           variant="ghost"
@@ -87,15 +90,6 @@ export function MobileNavigation({
         >
           <Folder size={20} />
           <span>Projects</span>
-        </Button>
-        <Button
-          variant="ghost"
-          className={`${tabClass} ${pathname === '/writing' ? 'active' : ''}`}
-          aria-current={pathname === '/writing' ? 'page' : undefined}
-          onClick={() => router.navigate({ href: '/writing' })}
-        >
-          <Notebook size={20} />
-          <span>Writing</span>
         </Button>
         <Button
           variant="ghost"

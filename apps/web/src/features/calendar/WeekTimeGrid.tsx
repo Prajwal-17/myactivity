@@ -46,14 +46,12 @@ export function WeekTimeGrid({
     [start],
   );
   const tasks = useStore((state) => state.tasks);
-  const { hiddenProjects, hideCompleted } = useWorkspaceSession();
+  const { hideCompleted } = useWorkspaceSession();
   const { quickCreate, openQuickCreate, closeQuickCreate, select } =
     useCalendarUI();
   const router = useRouter();
   const scroll = useRef<HTMLDivElement>(null);
-  const priorScroll = useRef(0);
   const [expandedDay, setExpandedDay] = useState<string | null>(null);
-  const expanded = expandedDay !== null && days.includes(expandedDay);
   const anchor = useRef<DOMRect>(new DOMRect());
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
@@ -65,11 +63,7 @@ export function WeekTimeGrid({
     return () => window.clearInterval(timer);
   }, []);
   useEffect(() => () => useCalendarUI.getState().closeQuickCreate(), []);
-  const visible = tasks.filter(
-    (task) =>
-      !hiddenProjects.includes(task.projectId ?? '') &&
-      (!hideCompleted || !task.done),
-  );
+  const visible = tasks.filter((task) => !hideCompleted || !task.done);
   const time = new Intl.DateTimeFormat('en-GB', {
     timeZone: APP_TIME_ZONE,
     hour: '2-digit',
@@ -95,26 +89,25 @@ export function WeekTimeGrid({
     >
       <div
         ref={scroll}
-        className="min-h-0 flex-1 overflow-auto overscroll-contain"
+        className="min-h-0 flex-1 overflow-auto overscroll-contain [overflow-anchor:none]"
       >
         <div className="min-w-[840px]">
-          <div
-            className={
-              expanded
-                ? 'z-20 bg-background'
-                : 'sticky top-0 z-20 bg-background'
-            }
-          >
-            <div className="flex border-b border-border">
+          <div className="sticky top-0 z-20 bg-background">
+            <div className="flex">
               <div className="w-14 shrink-0" aria-hidden="true" />
               {days.map((day) => {
                 const today = day === dayKey();
                 return (
                   <div
                     key={day}
-                    className="flex min-w-0 flex-1 flex-col items-center gap-0.5 py-2"
+                    className="flex min-w-0 flex-1 flex-col items-center gap-1 border-l border-border/50 px-2 pb-3 pt-4"
                   >
-                    <span className="text-[11px] font-medium uppercase text-muted-foreground">
+                    <span
+                      className={cn(
+                        'text-[11px] font-medium uppercase',
+                        today ? 'text-primary-text' : 'text-muted-foreground',
+                      )}
+                    >
                       {dateObject(day).toLocaleDateString('en-US', {
                         weekday: 'short',
                         timeZone: APP_TIME_ZONE,
@@ -130,7 +123,7 @@ export function WeekTimeGrid({
                         })
                       }
                       className={cn(
-                        'grid size-8 place-items-center rounded-full text-[15px] font-medium tabular-nums',
+                        'grid size-9 place-items-center rounded-full text-[17px] font-medium tabular-nums',
                         today
                           ? 'bg-primary text-primary-foreground'
                           : 'text-foreground hover:bg-accent',
@@ -142,7 +135,7 @@ export function WeekTimeGrid({
                 );
               })}
             </div>
-            <div className="flex items-stretch border-b border-border">
+            <div className="flex items-stretch border-b border-border/50">
               <div className="w-14 shrink-0 px-1 pt-2 text-[10px] text-muted-foreground">
                 All day
               </div>
@@ -155,18 +148,7 @@ export function WeekTimeGrid({
                   )}
                   onEdit={onEdit}
                   expanded={expandedDay === day}
-                  onExpandedChange={(next) => {
-                    if (next && !expanded) {
-                      priorScroll.current = scroll.current?.scrollTop ?? 0;
-                      if (scroll.current) scroll.current.scrollTop = 0;
-                    }
-                    setExpandedDay(next ? day : null);
-                    if (!next)
-                      requestAnimationFrame(() => {
-                        if (scroll.current)
-                          scroll.current.scrollTop = priorScroll.current;
-                      });
-                  }}
+                  onExpandedChange={(next) => setExpandedDay(next ? day : null)}
                 />
               ))}
             </div>
@@ -252,7 +234,7 @@ function WeekAllDay({
   onExpandedChange: (expanded: boolean) => void;
 }) {
   return (
-    <div className="min-w-0 flex-1">
+    <div className="min-w-0 flex-1 border-l border-border/50">
       <AllDayRow
         compact
         date={date}
@@ -297,7 +279,7 @@ function WeekTimeColumn({
     <div
       ref={setNodeRef}
       data-week-grid-date={date}
-      className="relative min-w-0 flex-1"
+      className="relative min-w-0 flex-1 border-l border-border/50"
       role="grid"
       aria-label={`Schedule for ${dateLabel(date)}`}
     >

@@ -3,9 +3,8 @@
 @import '@myactivity/shared/design-tokens/tokens.css';
 @custom-variant dark (&:is(.dark *));
 
-/* GCal dark-first world: three planes (sunken rail < canvas < raised) expressed by
-   lightness steps, hairlines instead of boxes, and color that belongs to projects.
-   Accent blue is the only UI chroma; now-line red and green completion are functional. */
+/* Cool graphite planes give the workspace depth; project hues carry task meaning,
+   while blue actions, red current time, and green completion stay functional. */
 @theme inline {
   --font-sans:
     'Geist Variable', Geist, -apple-system, BlinkMacSystemFont, 'Segoe UI',
@@ -66,8 +65,12 @@
   --radius-sm: calc(var(--radius) - 2px);
   --radius-md: var(--radius);
   --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: calc(var(--radius) + 6px);
+  --radius-xl: calc(var(--radius) + 4px);
 }
+:root {
+  --radius: 6px;
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -147,23 +150,32 @@
   }
 }
 
-/* Day grid (plans/03 §2.1): hairline hour lines at 8% and unlabeled half-hour
-   lines at 4% over the canvas, drawn as two repeating gradients so rows stay
-   static DOM while blocks move on transforms. */
+/* Hour guides keep the time canvas legible without outlining every slot. */
 .time-grid-lines {
   --grid-hour: 56px;
-  background-image:
-    repeating-linear-gradient(
-      to bottom,
-      color-mix(in oklab, var(--foreground) 8%, transparent) 0 1px,
-      transparent 1px var(--grid-hour)
-    ),
-    repeating-linear-gradient(
-      to bottom,
-      color-mix(in oklab, var(--foreground) 4%, transparent) 0 1px,
-      transparent 1px calc(var(--grid-hour) / 2)
-    );
+  background-image: repeating-linear-gradient(
+    to bottom,
+    color-mix(in oklab, var(--foreground) 8%, transparent) 0 1px,
+    transparent 1px var(--grid-hour)
+  );
   background-position: 0 -1px;
+}
+
+@keyframes sidebar-menu-open {
+  from {
+    opacity: 0;
+    transform: translateY(3px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .sidebar-account-menu[data-state='open'] {
+    animation: sidebar-menu-open 150ms var(--motion-ease-out) both;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

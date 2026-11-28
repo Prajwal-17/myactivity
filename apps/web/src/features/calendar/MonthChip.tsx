@@ -13,8 +13,7 @@ import {
 
 /** A month cell chip (plans/03 §3): a raised pill holding a circle checkbox
  *  that completes in place plus the 12px title, drag-liftable to any other
- *  scheduling drop target (another day, the week columns, the day grid or the
- *  mini-month). Timed tasks carry a time prefix. */
+ *  scheduling drop target. Timed tasks carry a time prefix. */
 
 export function MonthChip({
   task,
@@ -67,14 +66,15 @@ export function MonthChip({
       data-month-chip-selected={selected || undefined}
       style={
         project
-          ? { backgroundColor: `var(--project-${project.color})` }
+          ? {
+              backgroundColor: `color-mix(in oklab, var(--project-${project.color}) 18%, var(--background))`,
+              borderLeftColor: `var(--project-${project.color})`,
+            }
           : undefined
       }
       className={cn(
-        'group/chip flex min-h-[20px] min-w-0 items-center gap-1 rounded-md px-1.5 py-px text-left',
-        project
-          ? 'text-white dark:text-background'
-          : 'bg-secondary text-foreground hover:bg-accent',
+        'group/chip flex min-h-[20px] min-w-0 items-center gap-1 rounded-sm border-l-[3px] border-muted-foreground/60 px-1.5 py-px text-left text-foreground hover:brightness-125',
+        !project && 'bg-secondary',
         selected && 'ring-1 ring-inset ring-primary/60',
         isDragging && 'opacity-30',
       )}
@@ -129,7 +129,6 @@ export function MonthChip({
         aria-label={`${task.done ? 'Reopen' : 'Complete'} task: ${task.title}`}
         className={cn(
           'relative mr-px size-[14px] min-w-[14px] shrink-0 rounded-full shadow-none [&::before]:[content:""] [&::before]:absolute [&::before]:inset-[-4px]',
-          project && 'border-current',
         )}
       />
     </div>

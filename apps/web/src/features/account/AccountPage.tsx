@@ -12,7 +12,7 @@ export function AccountPage() {
   return (
     <>
       <main className="mx-auto min-h-dvh max-w-[560px] px-5 pb-28 pt-6 sm:px-10">
-        <header className="mb-10 flex items-center gap-3">
+        <header className="mb-8 flex min-h-10 items-center gap-3">
           <Button
             asChild
             variant="ghost"
@@ -23,19 +23,24 @@ export function AccountPage() {
               <ArrowLeft className="size-5" />
             </Link>
           </Button>
-          <h1 className="text-[22px] font-semibold leading-[1.25] tracking-[-0.3px]">
-            Account
-          </h1>
+          <h1 className="text-[18px] font-semibold leading-6">Account</h1>
         </header>
-        <div className="mb-8 flex items-start gap-3">
-          <UserRound className="size-8 shrink-0 text-muted-foreground" />
+        <div className="flex items-center gap-3 border-y border-border py-4">
+          <span className="grid size-10 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground">
+            <UserRound className="size-5" />
+          </span>
           <div className="min-w-0">
             <p className="mb-1 text-xs text-muted-foreground">Signed in as</p>
             <p className="break-all text-sm font-medium">{user?.email}</p>
           </div>
         </div>
-        <div className="mb-5 flex items-center justify-between border-y border-border py-3">
-          <span className="text-sm">Appearance</span>
+        <div className="mb-4 flex items-center justify-between border-b border-border py-3">
+          <div>
+            <p className="text-sm font-medium">Appearance</p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              Choose your theme
+            </p>
+          </div>
           <ThemeControl />
         </div>
         <Button

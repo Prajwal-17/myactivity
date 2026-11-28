@@ -119,7 +119,7 @@ try {
         `Unexpected API request: ${route.request().method()} ${path}`,
       );
     });
-    await page.goto(baseURL + '/someday', { waitUntil: 'domcontentloaded' });
+    await page.goto(baseURL + '/inbox', { waitUntil: 'domcontentloaded' });
     const task = page
       .locator('[data-task-id="review"]')
       .locator('[data-task-main]');

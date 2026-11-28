@@ -18,10 +18,8 @@ export function ProjectsPage() {
   return (
     <>
       <main className="mx-auto flex min-h-dvh max-w-[840px] flex-col px-5 pb-40 pt-6 sm:px-10">
-        <header className="mb-6 flex items-center justify-between gap-3">
-          <h1 className="text-[22px] font-semibold leading-[1.25] tracking-[-0.3px]">
-            Projects
-          </h1>
+        <header className="mb-6 flex items-center justify-between gap-3 border-b border-border pb-4">
+          <h1 className="text-[18px] font-semibold leading-6">Projects</h1>
           <Button
             variant="ghost"
             size="icon"
@@ -31,13 +29,13 @@ export function ProjectsPage() {
             <Plus className="size-5" />
           </Button>
         </header>
-        <nav aria-label="Projects" className="space-y-1">
+        <nav aria-label="Projects" className="divide-y divide-border">
           {active.map((project) => (
             <Link
               key={project.id}
               to="/projects/$projectId"
               params={{ projectId: project.id }}
-              className="flex min-h-12 items-center gap-3 rounded-lg px-3 py-3 text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
+              className="flex min-h-12 items-center gap-3 rounded-sm px-3 py-3 text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
             >
               <Hash
                 className={`size-4 shrink-0 ${projectText[project.color]}`}

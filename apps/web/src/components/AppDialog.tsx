@@ -128,7 +128,7 @@ export function AppDialog({
           showCloseButton={false}
           data-expanded={drawerExpanded || undefined}
           {...(!description ? { 'aria-describedby': undefined } : {})}
-          className={`task-mobile-drawer gap-0 transition-[height,border-radius] duration-200 ease-drawer motion-reduce:transition-none overflow-hidden border-x-0 border-b-0 bg-popover p-0 outline-none [&_.task-composer]:rounded-none [&_.task-composer]:border-0 [&_.task-composer]:bg-transparent [&_.task-composer]:shadow-none ${drawerExpanded ? 'h-dvh max-h-none rounded-none border-t-0 pt-[env(safe-area-inset-top)]' : mobileDrawerExpandable ? 'h-[82dvh] max-h-[92dvh] rounded-t-[18px]' : 'min-h-[54dvh] max-h-[92dvh] rounded-t-[18px]'}`}
+          className={`task-mobile-drawer gap-0 transition-[height,border-radius] duration-200 ease-drawer motion-reduce:transition-none overflow-hidden border-x-0 border-b-0 bg-popover p-0 outline-none [&_.task-composer]:rounded-none [&_.task-composer]:border-0 [&_.task-composer]:bg-transparent [&_.task-composer]:shadow-none ${drawerExpanded ? 'h-dvh max-h-none rounded-none border-t-0 pt-[env(safe-area-inset-top)]' : mobileDrawerExpandable ? 'h-[82dvh] max-h-[92dvh] rounded-t-[10px]' : 'min-h-[54dvh] max-h-[92dvh] rounded-t-[10px]'}`}
           style={
             drawerDragHeight === null
               ? undefined
@@ -178,7 +178,7 @@ export function AppDialog({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-8 text-muted-foreground"
+                  className="size-11 text-muted-foreground"
                   aria-label={
                     drawerExpanded ? 'Restore drawer size' : 'Expand drawer'
                   }
@@ -199,7 +199,7 @@ export function AppDialog({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  className="size-8 text-muted-foreground"
+                  className="size-11 text-muted-foreground"
                   aria-label="Close"
                 >
                   <X className="size-4" />
@@ -209,7 +209,7 @@ export function AppDialog({
           </SheetHeader>
           <div
             className={cn(
-              'min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pb-[max(18px,env(safe-area-inset-bottom))] pt-4',
+              'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-[max(16px,env(safe-area-inset-bottom))] pt-3',
               mobileBodyClassName,
             )}
           >
@@ -223,13 +223,13 @@ export function AppDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         showCloseButton={!dialogHeaderAction}
-        className={`w-[calc(100%-2rem)] max-w-[450px] gap-[20px] ${mobileFullscreen ? 'max-[760px]:inset-0 max-[760px]:h-dvh max-[760px]:w-screen max-[760px]:max-h-none max-[760px]:max-w-none max-[760px]:translate-x-0 max-[760px]:translate-y-0 max-[760px]:flex max-[760px]:min-h-0 max-[760px]:flex-col max-[760px]:overflow-hidden max-[760px]:rounded-none max-[760px]:border-0 max-[760px]:shadow-none' : 'max-[760px]:max-h-[85dvh] max-[760px]:overflow-y-auto'} ${className}`}
+        className={`w-[calc(100%-2rem)] max-w-[450px] gap-3 sm:max-w-[450px] ${mobileFullscreen ? 'max-[760px]:inset-0 max-[760px]:h-dvh max-[760px]:w-screen max-[760px]:max-h-none max-[760px]:!max-w-none max-[760px]:translate-x-0 max-[760px]:translate-y-0 max-[760px]:flex max-[760px]:min-h-0 max-[760px]:flex-col max-[760px]:overflow-hidden max-[760px]:rounded-none max-[760px]:border-0 max-[760px]:shadow-none' : 'max-[760px]:max-h-[85dvh] max-[760px]:overflow-y-auto'} ${className}`}
         {...(!description ? { 'aria-describedby': undefined } : {})}
         onOpenAutoFocus={onOpenAutoFocus}
       >
         <DialogHeader
           className={
-            compactHeader ? '' : '-mx-6 -mt-6 border-b border-border px-6 py-5'
+            compactHeader ? '' : '-mx-4 -mt-4 border-b border-border px-4 py-3'
           }
         >
           {dialogHeaderAction ? (
@@ -248,7 +248,7 @@ export function AppDialog({
                     variant="ghost"
                     size="icon-sm"
                     aria-label="Close"
-                    className="text-muted-foreground max-[760px]:size-10"
+                    className="text-muted-foreground max-[760px]:size-11"
                   >
                     <X className="size-4" />
                   </Button>

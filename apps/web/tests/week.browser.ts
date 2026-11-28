@@ -1,6 +1,6 @@
 // Week view = "Next 7 days" card columns (plans/05 Phase 4): per-column Add
 // Task, cross-column date moves, same-column reordering, completion and the
-// weekly notes entry point. Run against pnpm dev. All API traffic is mocked;
+// Run against pnpm dev. All API traffic is mocked;
 // no account data is modified.
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -68,6 +68,26 @@ try {
       time: '14:30',
       position: 21000,
     });
+    const projects = [
+      {
+        id: 'work',
+        name: 'Work',
+        color: 'blue',
+        archived: false,
+        position: 0,
+        createdAt: stamp,
+        updatedAt: stamp,
+      },
+      {
+        id: 'home',
+        name: 'Home',
+        color: 'green',
+        archived: false,
+        position: 1024,
+        createdAt: stamp,
+        updatedAt: stamp,
+      },
+    ];
     await page.route('**/api/**', async (route) => {
       const req = route.request();
       const path = new URL(req.url()).pathname;
@@ -83,6 +103,13 @@ try {
             task.id === decodeURIComponent(path.split('/').at(-1) ?? ''),
         );
         if (row) Object.assign(row, req.postDataJSON());
+      }
+      if (req.method() === 'PATCH' && path.startsWith('/api/projects/')) {
+        const project = projects.find(
+          (item) =>
+            item.id === decodeURIComponent(path.split('/').at(-1) ?? ''),
+        );
+        if (project) Object.assign(project, req.postDataJSON());
       }
       if (req.method() === 'POST' && path === '/api/tasks')
         tasks.push({
@@ -106,26 +133,7 @@ try {
           ? { user: { id: 'fixture', email: 'fixture@example.test' } }
           : path === '/api/projects'
             ? {
-                projects: [
-                  {
-                    id: 'work',
-                    name: 'Work',
-                    color: 'blue',
-                    archived: false,
-                    position: 0,
-                    createdAt: stamp,
-                    updatedAt: stamp,
-                  },
-                  {
-                    id: 'home',
-                    name: 'Home',
-                    color: 'green',
-                    archived: false,
-                    position: 1024,
-                    createdAt: stamp,
-                    updatedAt: stamp,
-                  },
-                ],
+                projects,
               }
             : path === '/api/tasks' && req.method() === 'GET'
               ? { tasks }
@@ -154,13 +162,19 @@ try {
     const todayTask = page.locator('[data-task-id="today-timed"]');
     await todayTask.waitFor();
     assert.ok(
-      await todayTask.getByText('2:30 PM', { exact: true }).isVisible(),
+      await todayTask
+        .getByText('2:30 PM', { exact: true })
+        .filter({ visible: true })
+        .isVisible(),
     );
     assert.equal(await todayTask.getByText(/7 Wed/).count(), 0);
     await todayTask.hover();
     assert.equal(await todayTask.locator('.task-actions').count(), 0);
     assert.ok(
-      await todayTask.getByText('2:30 PM', { exact: true }).isVisible(),
+      await todayTask
+        .getByText('2:30 PM', { exact: true })
+        .filter({ visible: true })
+        .isVisible(),
     );
     assert.equal(
       await page.locator('[data-time-grid], [data-week-time-grid]').count(),
@@ -198,6 +212,167 @@ try {
     const columns = page.locator('[data-week-column]');
     await columns.first().waitFor();
     assert.equal(await columns.count(), 7, 'Seven day-card columns');
+    const weekView = page.locator('[data-week-columns]');
+    assert.equal(await weekView.getAttribute('data-week-layout'), 'board');
+    await page.getByRole('button', { name: 'List view', exact: true }).click();
+    await page.waitForURL((url) => url.searchParams.get('layout') === 'list');
+    assert.equal(await weekView.getAttribute('data-week-layout'), 'list');
+    assert.equal(
+      await columns.count(),
+      7,
+      'The list groups the same seven days',
+    );
+    assert.equal(
+      await page
+        .locator('[data-week-column="2026-10-07"] [data-week-card="task-2"]')
+        .count(),
+      1,
+      'The list retains the tasks on their original days',
+    );
+    assert.equal(
+      await page
+        .getByRole('button', { name: 'List view', exact: true })
+        .getAttribute('aria-pressed'),
+      'true',
+    );
+    assert.equal(
+      await page
+        .getByRole('checkbox', { name: 'Complete task: Week task 3' })
+        .count(),
+      1,
+    );
+    assert.equal(
+      await page
+        .locator('[data-week-column="2026-10-07"] input[aria-label="Add Task"]')
+        .count(),
+      1,
+    );
+    assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-07');
+    await page.reload({ waitUntil: 'networkidle' });
+    assert.equal(
+      await weekView.getAttribute('data-week-layout'),
+      'list',
+      'The selected layout survives reload',
+    );
+    if (process.env.WEEK_LAYOUT_ONLY === '1') {
+      const checkbox = page.getByRole('checkbox', {
+        name: 'Complete task: Week task 3',
+      });
+      const completed = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'PATCH' &&
+          new URL(response.url()).pathname === '/api/tasks/task-2',
+      );
+      await checkbox.click();
+      await completed;
+      await page
+        .getByRole('checkbox', { name: 'Reopen task: Week task 3' })
+        .waitFor();
+
+      const input = page.locator(
+        '[data-week-column="2026-10-07"] input[aria-label="Add Task"]',
+      );
+      await input.fill('A task in list view');
+      const created = page.waitForResponse(
+        (response) =>
+          response.request().method() === 'POST' &&
+          new URL(response.url()).pathname === '/api/tasks',
+      );
+      await input.press('Enter');
+      await created;
+      await page
+        .locator('[data-week-column="2026-10-07"]')
+        .getByText('A task in list view')
+        .waitFor();
+    }
+    await page.getByRole('button', { name: 'Board view', exact: true }).click();
+    await page.waitForURL((url) => url.searchParams.get('layout') === 'board');
+    assert.equal(await weekView.getAttribute('data-week-layout'), 'board');
+    if (process.env.WEEK_LAYOUT_ONLY === '1') {
+      if (width === 1280) {
+        const scrollArea = page.locator('[data-week-task-scroll]');
+        const header = page.locator('[data-week-column-header="2026-10-07"]');
+        const toolbar = page.locator('[data-view-toolbar]');
+        await page.addStyleTag({
+          content: '[data-week-card] { min-height: 400px }',
+        });
+        const before = await Promise.all([
+          header.boundingBox(),
+          toolbar.boundingBox(),
+        ]);
+        await scrollArea.evaluate((node) => {
+          node.scrollTop = 200;
+        });
+        const after = await Promise.all([
+          header.boundingBox(),
+          toolbar.boundingBox(),
+        ]);
+        const scrollBounds = await scrollArea.boundingBox();
+        assert(before[0] && before[1] && after[0] && after[1]);
+        assert(scrollBounds);
+        assert.ok(
+          Math.abs(after[0].y - scrollBounds.y) < 1,
+          'The pinned heading covers the top edge of the task scroll area',
+        );
+        assert.ok(
+          Math.abs(after[0].y - before[0].y) < 16,
+          'Day heading stays pinned while tasks scroll',
+        );
+        assert.equal(after[1].y, before[1].y, 'Week toolbar stays pinned');
+        const projectsToggle = page.getByRole('button', {
+          name: 'Projects',
+          exact: true,
+        });
+        await projectsToggle.click();
+        assert.equal(
+          await projectsToggle.getAttribute('aria-expanded'),
+          'false',
+        );
+        assert.equal(
+          await page
+            .getByRole('navigation', { name: 'Projects', exact: true })
+            .count(),
+          0,
+        );
+        await projectsToggle.click();
+        const projectRow = page
+          .getByRole('navigation', { name: 'Projects', exact: true })
+          .locator('.nav-item')
+          .filter({ hasText: 'Work' });
+        assert.equal(
+          await page.getByRole('button', { name: 'Actions for Work' }).count(),
+          0,
+        );
+        await projectRow.click();
+        await page.waitForURL('**/projects/work');
+        await page.getByRole('button', { name: 'More page options' }).click();
+        await page.getByRole('menuitem', { name: 'Delete project' }).click();
+        const confirmation = page.getByRole('alertdialog');
+        await confirmation.waitFor();
+        await confirmation
+          .getByRole('button', { name: 'Keep project' })
+          .click();
+        await confirmation.waitFor({ state: 'hidden' });
+        await page.getByRole('button', { name: 'More page options' }).click();
+        await page.getByRole('menuitem', { name: 'Archive project' }).click();
+        await page.waitForURL('**/inbox');
+        await page.getByRole('button', { name: 'Account menu' }).click();
+        await page.getByRole('menuitem', { name: 'Archived projects' }).click();
+        const archived = page.getByRole('dialog', {
+          name: 'Archived projects',
+        });
+        await archived.waitFor();
+        await archived
+          .getByRole('button', { name: 'Restore', exact: true })
+          .click();
+        await page.keyboard.press('Escape');
+        await archived.waitFor({ state: 'hidden' });
+        await projectRow.waitFor({ state: 'attached' });
+      }
+      assert.deepEqual(errors, []);
+      await context.close();
+      continue;
+    }
     const todayColumn = page.locator('[data-week-column="2026-10-07"]');
     assert.ok(
       await todayColumn
@@ -269,6 +444,12 @@ try {
       );
       await page.mouse.down();
       await page.mouse.move(target.x, target.y, { steps: 14 });
+      const preview = page.locator('.task-drag-preview');
+      await preview.waitFor();
+      assert.ok(
+        await preview.getByText('Week task 2', { exact: true }).isVisible(),
+      );
+      assert.ok(await preview.getByText('Home', { exact: true }).isVisible());
       await page.mouse.up();
       await page.waitForTimeout(200);
     }
@@ -322,6 +503,11 @@ try {
       ['position'],
       'Same-column reorders change position only',
     );
+    if (process.env.WEEK_DRAG_ONLY === '1') {
+      assert.deepEqual(errors, []);
+      await context.close();
+      break;
+    }
 
     // Hide-completed toggle: completed cards leave the column when hidden.
     assert.equal(
@@ -330,23 +516,33 @@ try {
     );
     await page.getByRole('button', { name: 'Hide completed tasks' }).click();
     assert.equal(
-      await page.locator('[data-week-card="task-14"]').count(),
+      await page.locator('[data-week-card="today-completed"]').count(),
       0,
       'Completed cards hide with the toggle',
     );
     await page.getByRole('button', { name: 'Show completed tasks' }).click();
 
-    // Weekly notes stay reachable from the week toolbar.
-    await page
-      .getByRole('button', { name: 'Weekly plan', exact: true })
-      .click();
-    await page.getByRole('dialog', { name: /Weekly plan ·/ }).waitFor();
-    await page.keyboard.press('Escape');
+    assert.equal(
+      await page.getByRole('button', { name: 'Weekly plan' }).count(),
+      0,
+    );
+    assert.equal(
+      await page.getByRole('button', { name: 'Weekly review' }).count(),
+      0,
+    );
 
-    // Keyboard: W/D/T still drive the calendar from the week view.
+    // Calendar shortcuts operate within the separate calendar view.
+    await page.goto(
+      process.env.BROWSER_BASE_URL + '/calendar?view=week&date=2026-10-07',
+      { waitUntil: 'networkidle' },
+    );
     await page.keyboard.press('KeyD');
     await page.locator('[data-time-grid]').waitFor();
     await page.keyboard.press('KeyW');
+    await page.locator('[data-week-time-grid]').waitFor();
+    await page.goto(process.env.BROWSER_BASE_URL + '/week?date=2026-10-07', {
+      waitUntil: 'networkidle',
+    });
     await columns.first().waitFor();
 
     for (const theme of ['light', 'dark']) {

@@ -201,7 +201,7 @@ export async function checkResponsiveWorkflows(
       if (width <= 760)
         await page
           .getByRole('navigation', { name: 'Mobile navigation' })
-          .getByRole('button', { name: 'Someday', exact: true })
+          .getByRole('button', { name: 'Inbox', exact: true })
           .click();
       else {
         const expand = page.getByRole('button', {
@@ -211,7 +211,7 @@ export async function checkResponsiveWorkflows(
         if (await expand.isVisible()) await expand.click();
         await page
           .getByRole('navigation', { name: 'Task lists' })
-          .getByRole('button', { name: /^Someday/ })
+          .getByRole('button', { name: /^Inbox/ })
           .click();
       }
       await page
@@ -222,7 +222,7 @@ export async function checkResponsiveWorkflows(
       if (width <= 760)
         await page
           .getByRole('navigation', { name: 'Mobile navigation' })
-          .getByRole('button', { name: 'Someday', exact: true })
+          .getByRole('button', { name: 'Inbox', exact: true })
           .click();
       else {
         const expand = page.getByRole('button', {
@@ -232,7 +232,7 @@ export async function checkResponsiveWorkflows(
         if (await expand.isVisible()) await expand.click();
         await page
           .getByRole('navigation', { name: 'Task lists' })
-          .getByRole('button', { name: /^Someday/ })
+          .getByRole('button', { name: /^Inbox/ })
           .click();
       }
       await checkPalette(page);
@@ -309,7 +309,7 @@ export async function checkResponsiveWorkflows(
       );
       await page
         .getByRole('dialog', { name: 'Choose project' })
-        .getByRole('option', { name: 'Someday', exact: true })
+        .getByRole('option', { name: 'Inbox', exact: true })
         .click();
       await page
         .getByLabel('Notes', { exact: true })
@@ -474,17 +474,17 @@ export async function checkResponsiveWorkflows(
       });
       await page.locator('[data-calendar-view="week"]').waitFor();
       assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-06');
-      // Someday keeps its page options, including hide completed, in the new
+      // Inbox keeps its page options, including hide completed, in the new
       // shell.
       if (width > 760)
         await page
           .getByRole('navigation', { name: 'Task lists' })
-          .getByRole('button', { name: /^Someday/ })
+          .getByRole('button', { name: /^Inbox/ })
           .click();
       else
         await page
           .getByRole('navigation', { name: 'Mobile navigation' })
-          .getByRole('button', { name: 'Someday', exact: true })
+          .getByRole('button', { name: 'Inbox', exact: true })
           .click();
       await page
         .getByRole('button', {
