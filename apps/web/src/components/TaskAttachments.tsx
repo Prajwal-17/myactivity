@@ -8,8 +8,6 @@ import {
 import {
   Download,
   FileText,
-  LoaderCircle,
-  Paperclip,
   Trash2,
   TriangleAlertIcon,
   X,
@@ -18,12 +16,13 @@ import {
   isPreviewableImageType,
   MAX_ATTACHMENT_SIZE,
 } from '@myactivity/shared/domain/constants';
-import { request } from '@/src/lib/query';
+import { onWorkspaceReady, request } from '@/src/lib/query';
 import { getLocalWorkspace, useStore } from '@/src/store';
 import type { Attachment } from '@myactivity/shared/domain';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from './ConfirmDialog';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 import {
   contentType,
@@ -39,18 +38,28 @@ function setAttachmentPresence(taskId: string, present: boolean) {
     .catch(() => {});
 }
 
-export function TaskAttachments(props: { taskId: string; disabled?: boolean }) {
+export function TaskAttachments(props: {
+  taskId: string;
+  disabled?: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  onFilesSelected?: () => void;
+}) {
   return <TaskAttachmentPanel key={props.taskId} {...props} />;
 }
 
 function TaskAttachmentPanel({
   taskId,
   disabled = false,
+  inputRef,
+  onFilesSelected,
 }: {
   taskId: string;
   disabled?: boolean;
+  inputRef?: RefObject<HTMLInputElement | null>;
+  onFilesSelected?: () => void;
 }) {
-  const input = useRef<HTMLInputElement>(null);
+  const localInput = useRef<HTMLInputElement>(null);
+  const input = inputRef ?? localInput;
   const synced = useStore((state) => state.remoteTaskIds.includes(taskId));
   const online = useStore((state) => state.online);
   const viewerTrigger = useRef<HTMLButtonElement>(null);
@@ -63,15 +72,10 @@ function TaskAttachmentPanel({
   const [deleting, setDeleting] = useState<Set<string>>(() => new Set());
   const [viewer, setViewer] = useState<Attachment | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Attachment | null>(null);
-  const imageAttachments = attachments.filter((attachment) =>
-    isPreviewableImageType(attachment.contentType),
-  );
-  const fileAttachments = attachments.filter(
-    (attachment) => !isPreviewableImageType(attachment.contentType),
-  );
-
   useEffect(() => {
     if (!synced || !online) return;
+    setLoading(true);
+    setLoadError(null);
     let active = true;
     const controller = new AbortController();
     void request<{ attachments: Attachment[] }>(
@@ -80,8 +84,14 @@ function TaskAttachmentPanel({
     )
       .then((data) => {
         if (active) {
-          setAttachments(data.attachments);
+          setAttachments((current) => [
+            ...data.attachments,
+            ...current.filter(
+              (item) => !data.attachments.some((saved) => saved.id === item.id),
+            ),
+          ]);
           setLoaded(true);
+          setLoadError(null);
         }
       })
       .catch((error: unknown) => {
@@ -100,6 +110,11 @@ function TaskAttachmentPanel({
       controller.abort();
     };
   }, [taskId, loadAttempt, synced, online]);
+
+  useEffect(() => {
+    if (!loadError) return;
+    return onWorkspaceReady(() => setLoadAttempt((attempt) => attempt + 1));
+  }, [loadError]);
 
   useEffect(() => {
     if (!loaded) return;
@@ -190,211 +205,198 @@ function TaskAttachmentPanel({
   return (
     <>
       <section
-        className="space-y-3"
+        className="min-w-0"
         aria-labelledby="task-attachments-title"
         aria-busy={loading}
       >
-        <div className="flex items-center justify-between gap-3">
-          <h3
-            id="task-attachments-title"
-            className="flex items-center gap-2 text-xs font-medium text-muted-foreground"
-          >
-            <Paperclip size={15} aria-hidden="true" />
-            Attachments
-          </h3>
-          <input
-            ref={input}
-            className="sr-only"
-            type="file"
-            multiple
-            disabled={disabled || uploading || loading || !online}
-            accept=".avif,.csv,.docx,.gif,.jpeg,.jpg,.pdf,.png,.pptx,.txt,.webp,.xls,.xlsx,.zip,image/avif,image/gif,image/jpeg,image/png,image/webp,application/pdf,text/csv,text/plain"
-            aria-label="Choose task attachments"
-            onChange={(event) => void upload(event.currentTarget.files)}
-          />
-          <Button
-            type="button"
-            size="sm"
-            variant="ghost"
-            className="h-8 text-xs text-muted-foreground hover:text-foreground"
-            disabled={disabled || uploading || loading || !online}
-            onClick={() => input.current?.click()}
-          >
-            {uploading ? (
-              <LoaderCircle className="size-4 animate-spin" />
-            ) : (
-              <Paperclip size={15} />
-            )}
-            {uploading ? 'Adding…' : 'Add files'}
-          </Button>
-        </div>
-
-        {loading && online && (
-          <output className="block text-xs text-muted-foreground">
-            Loading files…
-          </output>
-        )}
-        {!online && (
-          <p className="text-xs text-muted-foreground">
-            Reconnect to add or download files.
-          </p>
-        )}
-
-        {loadError && (
-          <div
-            role="alert"
-            className="flex items-start gap-3 rounded-md border border-border bg-secondary/30 p-3"
-          >
-            <TriangleAlertIcon
-              className="mt-0.5 size-4 shrink-0 text-destructive-foreground"
-              aria-hidden="true"
-            />
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-medium">Couldn’t load attachments.</p>
-              <p className="mt-1 break-words text-xs text-muted-foreground">
-                {loadError}
-              </p>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="mt-3"
-                disabled={disabled || uploading}
-                onClick={() => {
-                  setLoading(true);
-                  setLoaded(false);
-                  setLoadError(null);
-                  setLoadAttempt((attempt) => attempt + 1);
-                }}
+        <h3 id="task-attachments-title" className="sr-only">
+          Attachments
+        </h3>
+        <input
+          ref={input}
+          className="sr-only"
+          type="file"
+          tabIndex={-1}
+          multiple
+          disabled={disabled || uploading || !online}
+          accept=".avif,.csv,.docx,.gif,.jpeg,.jpg,.pdf,.png,.pptx,.txt,.webp,.xls,.xlsx,.zip,image/avif,image/gif,image/jpeg,image/png,image/webp,application/pdf,text/csv,text/plain"
+          aria-label="Choose task attachments"
+          onChange={(event) => {
+            if (event.currentTarget.files?.length) onFilesSelected?.();
+            void upload(event.currentTarget.files);
+          }}
+        />
+        <div className="min-w-0 space-y-2">
+          {uploading && (
+            <output className="block py-2 text-xs text-muted-foreground">
+              Adding files…
+            </output>
+          )}
+          {loading && online && attachments.length === 0 && (
+            <output aria-label="Loading attachments" className="block">
+              <span
+                aria-hidden="true"
+                className="flex min-h-11 w-52 max-w-full items-center gap-2 rounded-lg border border-border/85 px-1.5 py-1 motion-safe:animate-pulse max-sm:w-full"
               >
-                Retry
-              </Button>
-            </div>
-          </div>
-        )}
-        {!loading && loaded && attachments.length === 0 && (
-          <p className="text-xs text-muted-foreground">
-            No files attached yet.
-          </p>
-        )}
+                <span className="size-8 shrink-0 rounded-md bg-muted" />
+                <span className="flex min-w-0 flex-1 flex-col gap-1.5">
+                  <span className="h-2 w-20 max-w-full rounded-full bg-muted" />
+                  <span className="h-1.5 w-11 rounded-full bg-muted/70" />
+                </span>
+                <span className="mx-2 size-3 rounded bg-muted/70" />
+              </span>
+            </output>
+          )}
+          {!online && (
+            <p className="text-xs text-muted-foreground">
+              Reconnect to add or download files.
+            </p>
+          )}
 
-        {imageAttachments.length > 0 && (
-          <ul
-            className={
-              'grid grid-cols-[repeat(auto-fill,minmax(140px,180px))] gap-3'
-            }
-            aria-label="Attached images"
-          >
-            {imageAttachments.map((attachment) => (
-              <li key={attachment.id} className="min-w-0">
-                <button
-                  type="button"
-                  className="group/image relative block aspect-[16/10] w-full overflow-hidden rounded-lg bg-secondary ring-1 ring-border/80 hover:ring-control-border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
-                  aria-label={'View ' + attachment.fileName}
-                  onClick={(event) => {
-                    viewerTrigger.current = event.currentTarget;
-                    setViewer(attachment);
-                  }}
-                >
-                  <img
-                    src={previewUrl(attachment.id)}
-                    alt={attachment.fileName}
-                    loading="lazy"
-                    decoding="async"
-                    className="size-full object-cover transition-transform duration-200 group-hover/image:scale-[1.015]"
-                  />
-                </button>
-                <div className="mt-2 flex min-w-0 items-start gap-1">
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] text-secondary-foreground">
-                      {attachment.fileName}
-                    </p>
-                    <p className="mt-0.5 flex gap-2 text-[11px] text-muted-foreground">
-                      <span>{fileKind(attachment)}</span>
-                      <span>{fileSize(attachment.size)}</span>
-                    </p>
-                  </div>
-                  <a
-                    className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
-                    href={downloadUrl(attachment.id)}
-                    download={attachment.fileName}
-                    aria-label={'Download ' + attachment.fileName}
-                    title="Download image"
-                  >
-                    <Download size={15} />
-                  </a>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="size-8 shrink-0 text-muted-foreground hover:text-destructive-foreground"
-                    disabled={disabled || deleting.has(attachment.id)}
-                    aria-label={'Delete ' + attachment.fileName}
-                    title="Delete image"
-                    onClick={() => setPendingDelete(attachment)}
-                  >
-                    {deleting.has(attachment.id) ? (
-                      <LoaderCircle className="size-4 animate-spin" />
-                    ) : (
-                      <Trash2 size={15} />
-                    )}
-                  </Button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-
-        {fileAttachments.length > 0 && (
-          <ul
-            className="divide-y divide-border/70 border-y border-border/70"
-            aria-label="Attached documents"
-          >
-            {fileAttachments.map((attachment) => (
-              <li
-                key={attachment.id}
-                className="flex min-w-0 items-center gap-3 py-2.5"
-              >
-                <FileText
-                  className="size-4 shrink-0 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[13px]">{attachment.fileName}</p>
-                  <p className="mt-0.5 flex gap-2 text-[11px] text-muted-foreground">
-                    <span>{fileKind(attachment)}</span>
-                    <span>{fileSize(attachment.size)}</span>
-                  </p>
-                </div>
-                <a
-                  className="inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground"
-                  href={downloadUrl(attachment.id)}
-                  download={attachment.fileName}
-                  aria-label={'Download ' + attachment.fileName}
-                  title="Download file"
-                >
-                  <Download size={15} />
-                </a>
+          {loadError && (
+            <div
+              role="alert"
+              className="flex items-start gap-3 rounded-md border border-border bg-secondary/30 p-3"
+            >
+              <TriangleAlertIcon
+                className="mt-0.5 size-4 shrink-0 text-destructive-foreground"
+                aria-hidden="true"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">
+                  Couldn’t load attachments.
+                </p>
+                <p className="mt-1 break-words text-xs text-muted-foreground">
+                  {loadError}
+                </p>
                 <Button
                   type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 shrink-0 text-muted-foreground hover:text-destructive-foreground"
-                  disabled={disabled || deleting.has(attachment.id)}
-                  aria-label={'Delete ' + attachment.fileName}
-                  title="Delete file"
-                  onClick={() => setPendingDelete(attachment)}
+                  variant="outline"
+                  size="sm"
+                  className="mt-3"
+                  disabled={disabled || uploading}
+                  onClick={() => {
+                    setLoading(true);
+                    setLoaded(false);
+                    setLoadError(null);
+                    setLoadAttempt((attempt) => attempt + 1);
+                  }}
                 >
-                  {deleting.has(attachment.id) ? (
-                    <LoaderCircle className="size-4 animate-spin" />
-                  ) : (
-                    <Trash2 size={15} />
-                  )}
+                  Retry
                 </Button>
-              </li>
-            ))}
-          </ul>
-        )}
+              </div>
+            </div>
+          )}
+          {!loading && loaded && attachments.length === 0 && (
+            <p className="block py-2 text-xs text-muted-foreground">
+              No files attached yet.
+            </p>
+          )}
+
+          {attachments.length > 0 && (
+            <ul
+              className="flex min-w-0 flex-wrap gap-2"
+              aria-label="Attached files"
+            >
+              {attachments.map((attachment) => {
+                const image = isPreviewableImageType(attachment.contentType);
+                const name = attachment.fileName || 'Attachment';
+                const linkClass =
+                  'flex min-w-0 flex-1 items-center gap-2 rounded-md text-start text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring';
+                const label = (
+                  <>
+                    <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+                      {image ? (
+                        <img
+                          src={previewUrl(attachment.id)}
+                          alt=""
+                          loading="lazy"
+                          decoding="async"
+                          className="size-full object-cover"
+                        />
+                      ) : (
+                        <FileText aria-hidden="true" className="size-4" />
+                      )}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate text-xs font-medium">
+                        {name}
+                      </span>
+                      <span className="mt-0.5 block text-[11px] tabular-nums text-muted-foreground">
+                        {fileSize(attachment.size)}
+                      </span>
+                    </span>
+                  </>
+                );
+                return (
+                  <li
+                    key={attachment.id}
+                    className="flex min-h-11 w-52 min-w-0 max-w-full items-center gap-1 rounded-lg border border-border/85 px-1.5 py-1 text-foreground transition-colors duration-feedback hover:border-control-border/60 hover:bg-task-hover focus-within:border-control-border/60 max-sm:w-full"
+                  >
+                    {image ? (
+                      <>
+                        <button
+                          type="button"
+                          className={linkClass}
+                          aria-label={`View ${name}`}
+                          title={name}
+                          onClick={(event) => {
+                            viewerTrigger.current = event.currentTarget;
+                            setViewer(attachment);
+                          }}
+                        >
+                          {label}
+                        </button>
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <a
+                              className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-feedback hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-[760px]:size-8"
+                              href={downloadUrl(attachment.id)}
+                              download={name}
+                              aria-label={`Download ${name}`}
+                            >
+                              <Download
+                                aria-hidden="true"
+                                className="size-3.5"
+                              />
+                            </a>
+                          </TooltipTrigger>
+                          <TooltipContent>Download image</TooltipContent>
+                        </Tooltip>
+                      </>
+                    ) : (
+                      <a
+                        className={linkClass}
+                        href={downloadUrl(attachment.id)}
+                        download={name}
+                        aria-label={`Download ${name}`}
+                        title={name}
+                      >
+                        {label}
+                      </a>
+                    )}
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <Button
+                          type="button"
+                          variant="plain"
+                          size="icon-xs"
+                          className="size-7 text-muted-foreground hover:bg-accent hover:text-destructive-foreground max-[760px]:size-8"
+                          disabled={disabled || deleting.has(attachment.id)}
+                          aria-label={`Delete ${name}`}
+                          onClick={() => setPendingDelete(attachment)}
+                        >
+                          <X aria-hidden="true" className="size-3.5" />
+                        </Button>
+                      </TooltipTrigger>
+                      <TooltipContent>Delete attachment</TooltipContent>
+                    </Tooltip>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
       </section>
       <Dialog
         open={viewer !== null}
@@ -436,37 +438,58 @@ function TaskAttachmentPanel({
                     <span>{fileSize(viewer.size)}</span>
                   </p>
                 </div>
-                <a
-                  className="inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-xs text-white/75 hover:bg-white/10 hover:text-white"
-                  href={downloadUrl(viewer.id)}
-                  download={viewer.fileName}
-                >
-                  <Download size={16} />
-                  <span className="max-[520px]:sr-only">Download</span>
-                </a>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="sm"
-                  className="text-white/75 hover:bg-white/10 hover:text-white"
-                  onClick={() => {
-                    setViewer(null);
-                    setPendingDelete(viewer);
-                  }}
-                >
-                  <Trash2 size={16} />
-                  <span className="max-[520px]:sr-only">Delete</span>
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-9 text-white/75 hover:bg-white/10 hover:text-white"
-                  aria-label="Close image"
-                  onClick={() => setViewer(null)}
-                >
-                  <X size={17} />
-                </Button>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <a
+                      className="inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-xs text-white/75 hover:bg-white/10 hover:text-white"
+                      href={downloadUrl(viewer.id)}
+                      download={viewer.fileName}
+                    >
+                      <Download size={16} />
+                      <span className="max-[520px]:sr-only">Download</span>
+                    </a>
+                  </TooltipTrigger>
+                  <TooltipContent className="z-[110]">
+                    Download image
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="text-white/75 hover:bg-white/10 hover:text-white"
+                      onClick={() => {
+                        setViewer(null);
+                        setPendingDelete(viewer);
+                      }}
+                    >
+                      <Trash2 size={16} />
+                      <span className="max-[520px]:sr-only">Delete</span>
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="z-[110]">
+                    Delete attachment
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-9 text-white/75 hover:bg-white/10 hover:text-white"
+                      aria-label="Close image"
+                      onClick={() => setViewer(null)}
+                    >
+                      <X size={17} />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="z-[110]">
+                    Close image
+                  </TooltipContent>
+                </Tooltip>
               </div>
               <ZoomableAttachmentImage
                 key={viewer.id}

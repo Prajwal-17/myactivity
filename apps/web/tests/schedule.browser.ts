@@ -39,12 +39,13 @@ export async function checkSchedule({
       process.env.SCHEDULE_WIDTHS.split(',').includes(String(width)),
   )) {
     const { page, state, errors, context } = await fixture(width, height);
+    await page.goto(new URL('/all-tasks', page.url()).href);
     const open = async (): Promise<void> => {
       if (width > 760) {
         await page.locator('[data-task-id="review"]').hover();
         await page
           .getByRole('button', {
-            name: 'Reschedule Review task details',
+            name: 'Change scheduled date for Review task details',
             exact: true,
           })
           .click();
@@ -67,6 +68,12 @@ export async function checkSchedule({
       name: width <= 760 ? 'Schedule task' : 'Schedule Review task details',
       exact: true,
     });
+    assert.equal(
+      await popup
+        .getByRole('button', { name: /^(All day|Morning|Evening)$/ })
+        .count(),
+      0,
+    );
     for (const theme of ['light', 'dark']) {
       await page.evaluate((theme) => {
         localStorage.setItem('myactivity-theme', theme);
@@ -98,8 +105,6 @@ export async function checkSchedule({
     assert.equal(state.tasks[0].date, '2026-09-25');
     await open();
     await popup.getByRole('button', { name: 'Tomorrow', exact: true }).click();
-    await popup.getByRole('combobox', { name: 'Hour', exact: true }).click();
-    await page.getByRole('option', { name: '7', exact: true }).click();
     state.failNext = true;
     await popup.getByRole('button', { name: 'Save', exact: true }).click();
     await popup.waitFor({ state: 'hidden' });
@@ -116,23 +121,17 @@ export async function checkSchedule({
       .click();
     await saved;
     assert.equal(state.tasks[0].date, '2026-09-26');
-    assert.equal(state.tasks[0].time, '19:30');
-    // Select the saved day so the task remains reachable after moving dates.
+    assert.equal(state.tasks[0].time, '17:30');
+    // The saved day is another section in the same date range.
     for (const close of await page
       .locator('[data-sonner-toast]:visible [data-close-button]')
       .all())
       await close.click();
-    await page.locator('[data-week-date="2026-09-26"]').click();
+    await page.locator('[data-task-id="review"]').waitFor();
     await open();
     await popup
       .getByRole('button', { name: 'Remove date', exact: true })
       .click();
-    assert.equal(
-      await popup
-        .getByRole('combobox', { name: 'Hour', exact: true })
-        .isDisabled(),
-      true,
-    );
     const removed = waitForWorkspaceResult(
       page,
       (call) =>
@@ -150,7 +149,7 @@ export async function checkSchedule({
       [],
     );
     console.log(
-      `PASS schedule ${width} × ${height}: themes, viewport, cancel, time, failure recovery, remove date`,
+      `PASS schedule ${width} × ${height}: themes, viewport, cancel, failure recovery, remove date`,
     );
     await context.close();
   }

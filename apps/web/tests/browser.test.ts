@@ -16,7 +16,12 @@ const env: NodeJS.ProcessEnv = {
   ...process.env,
   WRANGLER_SEND_METRICS: 'false',
 };
-for (const key of ['SCHEDULE_ONLY', 'EDITOR_ONLY', 'EDITOR_WIDTHS']) {
+for (const key of [
+  'SCHEDULE_ONLY',
+  'EDITOR_ONLY',
+  'EDITOR_WIDTHS',
+  'DESCRIPTION_ONLY',
+]) {
   delete env[key];
 }
 let state: string;
@@ -225,6 +230,14 @@ describe('production browser', { concurrent: false }, () => {
       }),
     );
   }, 330000);
+  test('description', async () => {
+    console.log(
+      await run('description', process.execPath, ['tests/editor.browser.ts'], {
+        BROWSER_BASE_URL: base,
+        DESCRIPTION_ONLY: '1',
+      }),
+    );
+  }, 330000);
 });
 
 describe('local browser', { concurrent: false }, () => {
@@ -264,6 +277,8 @@ describe('local browser', { concurrent: false }, () => {
   for (const suite of [
     'local-dev',
     'local-features',
+    'trash',
+    'task-context-menu',
     'workspace-performance',
   ]) {
     test(

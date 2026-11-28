@@ -1,5 +1,29 @@
 import type { View } from '@myactivity/shared/domain';
 
+export const taskListPaths = {
+  capture: '/inbox',
+  today: '/today',
+  upcoming: '/week',
+  anytime: '/anytime',
+  inbox: '/someday',
+  all: '/all-tasks',
+  logbook: '/logbook',
+  trash: '/trash',
+} as const;
+
+export type TaskListView = keyof typeof taskListPaths;
+export type WorkspaceView = View | TaskListView;
+
+export function isTaskListView(view: WorkspaceView): view is TaskListView {
+  return Object.hasOwn(taskListPaths, view);
+}
+
+export function taskListView(pathname: string): TaskListView | undefined {
+  return (Object.keys(taskListPaths) as TaskListView[]).find(
+    (view) => taskListPaths[view] === pathname,
+  );
+}
+
 /** Only allow return destinations that are pages inside this app. */
 export function signInDestination(next: string | null): string {
   if (!next || !next.startsWith('/') || next.startsWith('//')) return '/week';
@@ -7,7 +31,8 @@ export function signInDestination(next: string | null): string {
     const url = new URL(next, 'https://myactivity.invalid');
     if (url.origin !== 'https://myactivity.invalid') return '/week';
     if (
-      ['/week', '/someday', '/projects', '/account'].includes(url.pathname) ||
+      taskListView(url.pathname) ||
+      ['/projects', '/account'].includes(url.pathname) ||
       /^\/projects\/[^/]+$/.test(url.pathname)
     )
       return url.pathname + url.search;
@@ -33,27 +58,24 @@ export function workspaceDate(value: string | null, fallback: string): string {
     : fallback;
 }
 
-export function workspaceUrl(
-  view: View,
-  date: string,
-  layout: 'list' | 'board',
-): string {
+export function workspaceUrl(view: WorkspaceView, date: string): string {
   const params = new URLSearchParams();
   if (view === 'upcoming') params.set('date', date);
-  if (layout === 'board') params.set('layout', layout);
   const search = params.toString();
   return workspaceHref(view) + (search ? '?' + search : '');
 }
 
-export function workspaceHref(view: View): string {
-  if (view === 'inbox') return '/someday';
-  if (view === 'upcoming') return '/week';
+export function workspaceHref(view: WorkspaceView): string {
+  if (isTaskListView(view)) return taskListPaths[view];
   return '/projects/' + encodeURIComponent(view.slice('project:'.length));
 }
 
-export function workspaceView(pathname: string): View {
-  if (pathname === '/someday') return 'inbox';
+export function workspaceTaskHref(id: string) {
+  return taskListPaths.all + '?' + new URLSearchParams({ task: id });
+}
+
+export function workspaceView(pathname: string): WorkspaceView {
   if (pathname.startsWith('/projects/'))
     return `project:${decodeURIComponent(pathname.slice('/projects/'.length))}`;
-  return 'upcoming';
+  return taskListView(pathname) ?? 'upcoming';
 }

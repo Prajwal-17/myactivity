@@ -101,7 +101,7 @@ async function fixture(page: Page, status: number, resourceStatus = 200) {
                     notes: '',
                     projectId: 'work',
                     parentId: null,
-                    date: '2026-10-07',
+                    date: '2026-10-08',
                     time: null,
                     completedAt: null,
                     position: 1024,
@@ -135,11 +135,6 @@ async function fits(page: Page) {
     false,
     'The screen must fit its viewport',
   );
-}
-
-async function selectLayout(page: Page, label: string) {
-  await page.getByRole('button', { name: 'More page options' }).click();
-  await page.getByRole('menuitemradio', { name: label, exact: true }).click();
 }
 
 try {
@@ -215,18 +210,13 @@ try {
       );
       await fits(page);
       if (destination === '/week') {
-        await loading.locator('[data-loading-week="41"]').waitFor();
-        assert.equal(await loading.locator('[data-loading-date]').count(), 7);
+        await loading.locator('[data-loading-header]').waitFor();
         assert.equal(
-          await loading.locator('[data-loading-mobile-nav]').isVisible(),
-          width < 761,
+          await loading.locator('[data-loading-task-row]').count(),
+          6,
         );
       } else
-        assert.equal(
-          await loading.locator('[data-loading-week]').count(),
-          0,
-          'Project startup must not show a Week shell',
-        );
+        assert.equal(await loading.locator('[data-loading-header]').count(), 0);
       f.resources.release();
       await page.getByRole('button', { name: 'More page options' }).waitFor();
       await page.locator('[data-task-id="fixture-task"]').waitFor();
@@ -314,26 +304,32 @@ try {
     f.session.release();
     f.resources.release();
     await page.goto(base + '/week?date=2026-10-07&layout=board');
-    await page.locator('.upcoming-board').waitFor();
-    await selectLayout(page, 'Day');
-    await page.locator('[data-week-date="2026-10-08"]').click();
-    assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-08');
+    const tomorrow = page.getByRole('heading', {
+      name: 'Tomorrow',
+      exact: true,
+    });
+    await tomorrow.waitFor();
+    assert.equal(await page.getByRole('tablist').count(), 0);
+    await page
+      .getByRole('button', { name: 'All upcoming', exact: true })
+      .click();
+    await page.waitForURL((url) => url.pathname === '/week' && !url.search);
     await page.goBack();
     await page
-      .locator('[data-week-date="2026-10-07"][aria-selected="true"]')
+      .getByRole('button', { name: 'All upcoming', exact: true })
       .waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-07');
     await page.goForward();
-    await page
-      .locator('[data-week-date="2026-10-08"][aria-selected="true"]')
-      .waitFor();
-    await selectLayout(page, 'Board');
-    assert.equal(new URL(page.url()).searchParams.get('layout'), 'board');
-    await page.reload({ waitUntil: 'networkidle' });
-    await page.locator('.upcoming-board').waitFor();
-    assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-08');
+    await tomorrow.waitFor();
+    await page.reload();
+    await tomorrow.waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('date'), null);
     if (width < 761) {
       const nav = page.getByRole('navigation', { name: 'Mobile navigation' });
-      await nav.getByRole('button', { name: 'Someday', exact: true }).click();
+      await nav.getByRole('button', { name: 'Lists', exact: true }).click();
+      await page
+        .getByRole('menuitem', { name: 'Someday', exact: true })
+        .click();
       await page.waitForURL((url) => url.pathname === '/someday');
       await nav.getByRole('button', { name: 'Projects', exact: true }).click();
       await page.waitForURL((url) => url.pathname === '/projects');

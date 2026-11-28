@@ -56,12 +56,10 @@ describe('workspace routes', () => {
     ])
       expect(workspaceDate(date, '2026-10-07')).toBe('2026-10-07');
   });
-  it('represents week and project layouts in shareable URLs', () => {
-    expect(workspaceUrl('upcoming', '2026-10-07', 'board')).toBe(
-      '/week?date=2026-10-07&layout=board',
+  it('generates list URLs for week and projects', () => {
+    expect(workspaceUrl('upcoming', '2026-10-07')).toBe(
+      '/week?date=2026-10-07',
     );
-    expect(workspaceUrl('project:work', '2026-10-07', 'board')).toBe(
-      '/projects/work?layout=board',
-    );
+    expect(workspaceUrl('project:work', '2026-10-07')).toBe('/projects/work');
   });
 });

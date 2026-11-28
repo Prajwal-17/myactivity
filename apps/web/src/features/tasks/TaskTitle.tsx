@@ -25,6 +25,7 @@ export function TaskTitle({ title }: { title: string }) {
                 onPointerDown={(event) => event.stopPropagation()}
                 onMouseDown={(event) => event.stopPropagation()}
                 onTouchStart={(event) => event.stopPropagation()}
+                onContextMenu={(event) => event.stopPropagation()}
                 onKeyDown={(event) => event.stopPropagation()}
                 onClick={(event) => event.stopPropagation()}
                 href={part.url}

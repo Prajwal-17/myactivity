@@ -1,33 +1,26 @@
-import { useEffect } from 'react';
-import { shiftDay } from '@myactivity/shared/domain/dates';
-import { useWorkspaceNavigation } from './navigation';
+import { useEffect, useEffectEvent } from 'react';
 import { useWorkspaceSession } from './WorkspaceSession';
 
 export function useWorkspaceShortcuts({
   mode,
   mobile,
   dragging,
-  setInlineAdd,
-  setCreating,
+  addTask,
+  onDelete,
   setShortcuts,
 }: {
   mode: string;
   mobile: boolean;
   dragging: boolean;
-  setInlineAdd: (open: boolean) => void;
-  setCreating: (open: boolean) => void;
+  addTask: () => void;
+  onDelete: (focused: HTMLElement) => boolean;
   setShortcuts: (open: boolean) => void;
 }) {
-  const { view } = useWorkspaceNavigation();
-  const {
-    setSidebarCollapsed,
-    selectedDate,
-    setSelectedDate,
-    setHideCompleted,
-  } = useWorkspaceSession();
+  const { setSidebarCollapsed, setHideCompleted } = useWorkspaceSession();
+  const deleteSelection = useEffectEvent(onDelete);
   useEffect(() => {
     function key(event: KeyboardEvent) {
-      if (event.defaultPrevented) return;
+      if (event.defaultPrevented || event.isComposing) return;
 
       if (
         event.target instanceof HTMLElement &&
@@ -48,6 +41,20 @@ export function useWorkspaceShortcuts({
         event.target instanceof HTMLElement
           ? event.target.closest<HTMLButtonElement>('[data-task-main]')
           : null;
+
+      if (
+        noModifiers &&
+        !event.repeat &&
+        event.key === 'Delete' &&
+        event.target instanceof HTMLElement &&
+        event.target.closest(
+          '[data-task-id], [data-subtask-id], [data-task-editor], [data-task-delete-trigger]',
+        ) &&
+        deleteSelection(event.target)
+      ) {
+        event.preventDefault();
+        return;
+      }
 
       if (
         !mobile &&
@@ -72,8 +79,7 @@ export function useWorkspaceShortcuts({
         !event.ctrlKey
       ) {
         event.preventDefault();
-        setInlineAdd(false);
-        setCreating(true);
+        addTask();
         return;
       }
 
@@ -112,31 +118,6 @@ export function useWorkspaceShortcuts({
         next.focus();
         return;
       }
-
-      if (
-        noModifiers &&
-        view === 'upcoming' &&
-        (event.key === 'ArrowLeft' || event.key === 'ArrowRight')
-      ) {
-        event.preventDefault();
-        const focusedDate =
-          taskButton?.closest<HTMLElement>('[data-date]')?.dataset.date;
-        const nextDate = shiftDay(
-          focusedDate ?? selectedDate,
-          event.key === 'ArrowRight' ? 1 : -1,
-        );
-        setSelectedDate(nextDate);
-        const returnToTaskList = Boolean(taskButton);
-        window.requestAnimationFrame(() => {
-          const nextTask = document.querySelector<HTMLButtonElement>(
-            `[data-date="${nextDate}"] [data-task-main]`,
-          );
-          const nextDateTab = document.querySelector<HTMLButtonElement>(
-            `[data-week-date="${nextDate}"]`,
-          );
-          (returnToTaskList ? (nextTask ?? nextDateTab) : nextDateTab)?.focus();
-        });
-      }
     }
     if (mode === 'account') window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
@@ -144,13 +125,9 @@ export function useWorkspaceShortcuts({
     mode,
     mobile,
     dragging,
-    view,
-    selectedDate,
-    setInlineAdd,
-    setCreating,
+    addTask,
     setShortcuts,
     setSidebarCollapsed,
-    setSelectedDate,
     setHideCompleted,
   ]);
 }

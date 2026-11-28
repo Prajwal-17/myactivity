@@ -12,6 +12,7 @@ export const queryClient = new QueryClient({
     mutations: { retry: false },
   },
 });
+export const trashQueryKey = (account?: string) => ['trash', account] as const;
 
 let current: ApiClient | null = null;
 let unauthorized = () => {};
@@ -49,4 +50,8 @@ export const request: ApiClient['request'] = (path, options) => {
     return Promise.reject(new ApiError(401, 'Please sign in to continue.'));
   return current.request(path, options);
 };
+export const onWorkspaceReady = (callback: () => void) =>
+  current?.channel?.subscribe((event) => {
+    if (event === 'ready') callback();
+  }) ?? (() => {});
 export const fetchSession = createApiClient({ baseURL: '/api' }).session;

@@ -23,7 +23,6 @@ import {
 } from '@/src/components/ui/command';
 import {
   CalendarDays,
-  FolderKanban,
   Hash,
   Inbox,
   Keyboard,
@@ -33,13 +32,17 @@ import {
 } from '@/src/components/ui/icons';
 import { Kbd } from '@/src/components/ui/kbd';
 import { iconTone } from '@/src/components/ui/styles';
-import { TaskEditor } from '@/src/components/TaskEditor';
 import { cn } from '@/src/lib/utils';
 import { projectText } from '@/src/lib/project-colors';
 import { dayKey, weekNumber } from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
 import { ShortcutsDialog } from './ShortcutsDialog';
-import { workspaceUrl } from './routes';
+import {
+  taskListView,
+  workspaceHref,
+  workspaceUrl,
+  workspaceView,
+} from './routes';
 import { useWorkspaceSession } from './WorkspaceSession';
 import { commandWeeks } from './command-weeks';
 
@@ -56,9 +59,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
   const navigateTo = useNavigate();
   const { pathname } = useLocation();
   const {
-    selectedDate,
-    upcomingLayout,
-    layout,
+    setComposerView,
     setSidebarCollapsed,
     hideCompleted,
     setHideCompleted,
@@ -68,7 +69,6 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
   );
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [creating, setCreating] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
   const returnFocus = useRef<HTMLElement | null>(null);
   const pendingAction = useRef<(() => void) | null>(null);
@@ -113,7 +113,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       if (
         !open &&
         document.querySelector(
-          '[role=dialog], [role=alertdialog], [role=menu], [data-slot=popover-content]',
+          '.task-editor-form, [role=dialog], [role=alertdialog], [role=menu], [data-slot=popover-content]',
         )
       )
         return;
@@ -137,7 +137,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
     setOpen(false);
   }
   function goWeek(date: string) {
-    void navigateTo(workspaceUrl('upcoming', date, upcomingLayout));
+    void navigateTo(workspaceUrl('upcoming', date));
   }
   const today = dayKey();
   const weeks = commandWeeks(query, today);
@@ -148,7 +148,18 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       iconClass: iconTone.action,
       keys: ['Alt', 'N'],
       keywords: ['new', 'create', 'task', 'shortcut', 'alt n'],
-      action: () => setCreating(true),
+      action: () => {
+        const list = taskListView(pathname);
+        if (list === 'logbook' || list === 'trash') {
+          setComposerView('capture');
+          void navigateTo(workspaceHref('capture'));
+        } else if (list || pathname.startsWith('/projects/')) {
+          setComposerView(workspaceView(pathname));
+        } else {
+          setComposerView('today');
+          void navigateTo(workspaceHref('today'));
+        }
+      },
     },
     {
       label: 'Someday',
@@ -156,7 +167,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       iconClass: iconTone.info,
       keys: [],
       keywords: ['inbox', 'unscheduled', 'go'],
-      action: () => navigateTo(workspaceUrl('inbox', selectedDate, layout)),
+      action: () => navigateTo(workspaceHref('inbox')),
     },
     {
       label: 'This week',
@@ -172,14 +183,6 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       keys: ['Alt', '/'],
       keywords: ['help', 'keys', 'shortcut', 'alt /'],
       action: () => setShortcuts(true),
-    },
-    {
-      label: 'All projects',
-      icon: FolderKanban,
-      iconClass: iconTone.project,
-      keys: [],
-      keywords: ['projects', 'directory'],
-      action: () => navigateTo('/projects'),
     },
     {
       label: 'Toggle sidebar',
@@ -287,13 +290,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                         keywords={[project.name, 'project']}
                         onSelect={() =>
                           run(() =>
-                            navigateTo(
-                              workspaceUrl(
-                                `project:${project.id}`,
-                                selectedDate,
-                                layout,
-                              ),
-                            ),
+                            navigateTo(workspaceHref(`project:${project.id}`)),
                           )
                         }
                         className="min-h-11"
@@ -352,15 +349,6 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
           </Command>
         </DialogContent>
       </Dialog>
-      {creating && (
-        <TaskEditor
-          open
-          onClose={() => setCreating(false)}
-          projectId={null}
-          mobile={!desktop}
-          defaultDate={pathname === '/week' ? selectedDate : ''}
-        />
-      )}
       {shortcuts && <ShortcutsDialog open onOpenChange={setShortcuts} />}
     </CommandContext.Provider>
   );

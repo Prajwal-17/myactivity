@@ -41,10 +41,8 @@ export function ShortcutsDialog({
           </span>
         </div>
         <div>
-          <span>Switch selected date</span>
-          <span>
-            <Kbd>←</Kbd> <Kbd>→</Kbd>
-          </span>
+          <span>Delete the selected task or subtask</span>
+          <Kbd>Delete</Kbd>
         </div>
         <div>
           <span>Show these shortcuts</span>
@@ -59,7 +57,7 @@ export function ShortcutsDialog({
           </span>
         </div>
         <div>
-          <span>Close a dialog</span>
+          <span>Close the editor or dialog</span>
           <Kbd>Esc</Kbd>
         </div>
       </div>
@@ -67,9 +65,8 @@ export function ShortcutsDialog({
         <Keyboard size={18} />
         <p>
           With a task focused, Up/Down moves through tasks and Enter opens one.
-          On Week, Left/Right changes the selected date. To reorder, press Space
-          to pick up a focused task, use the arrow keys, then press Space to
-          drop. Escape cancels.
+          To reorder, press Space to pick up a focused task, use the arrow keys,
+          then press Space to drop. Escape cancels.
         </p>
       </div>
     </Dialog>
