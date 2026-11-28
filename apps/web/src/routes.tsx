@@ -4,6 +4,7 @@ import { Toaster } from '@/src/components/ui/sonner';
 import { TooltipProvider } from '@/src/components/ui/tooltip';
 import { AccountBoundary } from '@/src/features/workspace/AccountBoundary';
 import Workspace from '@/src/features/workspace/Workspace';
+import PlannerPage from '@/src/features/workspace/PlannerPage';
 import { PlannerShell } from '@/src/features/workspace/PlannerShell';
 import { WorkspaceCommands } from '@/src/features/workspace/WorkspaceCommands';
 import { WorkspaceSession } from '@/src/features/workspace/WorkspaceSession';
@@ -201,19 +202,19 @@ const weekRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/week',
   validateSearch: parseWeekSearch,
-  component: () => <Workspace />,
+  component: () => <PlannerPage />,
 });
 
 const todayRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/today',
-  component: () => <Workspace />,
+  component: () => <PlannerPage />,
 });
 
 const inboxRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/inbox',
-  component: () => <Workspace />,
+  component: () => <PlannerPage />,
 });
 
 // Keep existing bookmarks and shared links working.
@@ -242,7 +243,7 @@ const projectsRoute = createRoute({
 const projectRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects/$projectId',
-  component: () => <Workspace />,
+  component: () => <PlannerPage />,
 });
 
 const notesRoute = createRoute({
