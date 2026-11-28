@@ -42,6 +42,7 @@ export function useTaskEditor({
           parentId: existing.parentId,
           date: existing.date,
           time: existing.time,
+          end_time: existing.end_time,
           completedAt: existing.completedAt
             ? new Date(existing.completedAt).toISOString()
             : null,
@@ -85,6 +86,8 @@ export function useTaskEditor({
     try {
       const task: Task = {
         ...values,
+        end_time:
+          values.time === current?.time ? (current?.end_time ?? null) : null,
         createdAt: current?.createdAt ?? Date.now(),
         completedAt: values.completedAt ? Date.parse(values.completedAt) : null,
         done: !!values.completedAt,

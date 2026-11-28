@@ -67,15 +67,6 @@ const lightTokens = readPalette(/:root\s*\{([^}]+)\}/);
 const darkTokens = { ...lightTokens, ...readPalette(/\.dark\s*\{([^}]+)\}/) };
 const light = resolveColors(lightTokens);
 const dark = resolveColors(darkTokens);
-const alternatives = [
-  ...css.matchAll(/\.dark\[data-palette='([a-z-]+)'\]\s*\{([^}]+)\}/g),
-].map(
-  ([, name, block]) =>
-    [
-      name,
-      resolveColors({ ...darkTokens, ...readDeclarations(block) }),
-    ] as const,
-);
 const generated =
   '// Generated from styles/tokens.css. Run pnpm --filter @myactivity/shared generate.\n';
 const declaration = (name: string, palette: Palette): string =>
@@ -99,11 +90,7 @@ const files = {
     'export ' +
     declaration('light', light) +
     'export ' +
-    declaration('dark', dark) +
-    alternatives.map(([name, palette]) => declaration(name, palette)).join('') +
-    'export const darkPalettes = {\n  graphite: dark,\n' +
-    alternatives.map(([name]) => '  ' + name + ',\n').join('') +
-    '} as const;\n',
+    declaration('dark', dark),
   'styles/native.css':
     '/* Generated from tokens.css; do not edit. */\n@layer theme {\n  :root {\n' +
     Object.entries({ light, dark })

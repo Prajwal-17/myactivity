@@ -29,6 +29,9 @@ vi.mock('react-native', () => ({
 vi.mock('expo-router', () => ({
   useRouter: () => ({ canGoBack: state.canGoBack, replace: state.replace }),
   useSegments: () => state.segments,
+  usePathname: () =>
+    '/' +
+    state.segments.filter((segment) => !segment.startsWith('(')).join('/'),
   useFocusEffect: (effect: () => (() => void) | undefined) => {
     state.cleanup = effect();
   },

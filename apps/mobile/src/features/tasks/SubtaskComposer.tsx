@@ -84,6 +84,7 @@ export function SubtaskComposer({
               projectId: parent.projectId,
               date: null,
               time: null,
+              end_time: null,
               completedAt: null,
               done: false,
               createdAt: Date.now(),
