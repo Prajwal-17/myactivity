@@ -335,6 +335,16 @@ export const useStore = create<Store>((set, get) => ({
         current,
         normalizeOrder(current, next, movedId),
       );
+      console.debug(
+        'DBG-COMMIT ' +
+          JSON.stringify(
+            change.tasks.map((edit) => ({
+              id: edit.id,
+              patch: edit.patch,
+              hasAfter: Boolean(edit.after),
+            })),
+          ),
+      );
       return await local.commit(
         (current) => applyWorkspaceChange(current, change),
         movedId,

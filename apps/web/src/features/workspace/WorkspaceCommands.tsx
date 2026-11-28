@@ -27,7 +27,6 @@ import {
   CalendarPlus,
   Folder,
   FileText,
-  Hash,
   Inbox,
   Keyboard,
   ListChecks,
@@ -38,7 +37,7 @@ import {
 } from '@/src/components/ui/icons';
 import { Kbd } from '@/src/components/ui/kbd';
 import { TaskEditor } from '@/src/components/TaskEditor';
-import { projectFill, projectText } from '@/src/lib/project-colors';
+import { projectFill } from '@/src/lib/project-colors';
 import {
   dayKey,
   dateLabel,
@@ -477,9 +476,9 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                         className="min-h-9 max-[760px]:min-h-11"
                       >
                         <span className="grid size-7 shrink-0 place-items-center">
-                          <Hash
-                            className={projectText[project.color]}
+                          <span
                             aria-hidden="true"
+                            className={`size-2.5 rounded-full ${projectFill[project.color]}`}
                           />
                         </span>
                         <span className="min-w-0 flex-1 truncate">

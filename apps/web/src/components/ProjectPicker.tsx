@@ -1,7 +1,7 @@
-import { projectText } from '@/src/lib/project-colors';
+import { projectFill } from '@/src/lib/project-colors';
 import { cn } from '@/src/lib/utils';
 import { useStore } from '@/src/store';
-import { Check, ChevronDown, Hash, Inbox } from '@/src/components/ui/icons';
+import { Check, ChevronDown, Inbox } from '@/src/components/ui/icons';
 import { useState } from 'react';
 import { Button } from './ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -47,8 +47,9 @@ export function ProjectPicker({
           aria-label="Move to project"
         >
           {selected ? (
-            <Hash
-              className={`size-3.5 shrink-0 ${projectText[selected.color]}`}
+            <span
+              aria-hidden="true"
+              className={`size-2.5 shrink-0 rounded-full ${projectFill[selected.color]}`}
             />
           ) : (
             <Inbox className="size-3.5 shrink-0 text-muted-foreground" />
@@ -90,9 +91,9 @@ export function ProjectPicker({
                 }}
               >
                 {p.id ? (
-                  <Hash
-                    className={`${projectText[p.color as keyof typeof projectText] || ''}`}
-                    size={16}
+                  <span
+                    aria-hidden="true"
+                    className={`size-2.5 shrink-0 rounded-full ${projectFill[p.color as keyof typeof projectFill]}`}
                   />
                 ) : (
                   <Inbox size={16} />

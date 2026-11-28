@@ -5,12 +5,11 @@ import {
   ArrowCounterClockwise,
   ChevronRight,
   Folder,
-  Hash,
   Plus,
 } from '@/src/components/ui/icons';
 import { Button } from '@/src/components/ui/button';
 import { ProjectEditor } from '@/src/components/ProjectEditor';
-import { projectText } from '@/src/lib/project-colors';
+import { projectFill } from '@/src/lib/project-colors';
 import { toast } from 'sonner';
 
 export function ProjectsPage() {
@@ -88,8 +87,9 @@ function ProjectRows({ archived }: { archived: boolean }) {
                 params={{ projectId: project.id }}
                 className="flex min-h-12 min-w-0 flex-1 items-center gap-3 rounded-md px-2 py-3 text-sm hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring"
               >
-                <Hash
-                  className={`size-4 shrink-0 ${projectText[project.color]}`}
+                <span
+                  aria-hidden="true"
+                  className={`size-2.5 shrink-0 rounded-full ${projectFill[project.color]}`}
                 />
                 <span className="min-w-0 flex-1 break-words">
                   {project.name}

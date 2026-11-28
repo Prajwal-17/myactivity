@@ -11,7 +11,7 @@ import {
   CollapsibleTrigger,
 } from '@/src/components/ui/collapsible';
 import { taskDateLabel } from '@myactivity/shared/domain/dates';
-import { projectText } from '@/src/lib/project-colors';
+import { projectFill } from '@/src/lib/project-colors';
 import type { HierarchyTarget } from '@myactivity/shared/domain/task-hierarchy';
 import { useStore } from '@/src/store';
 import type { Task } from '@myactivity/shared/domain';
@@ -21,7 +21,6 @@ import {
   ChevronDown,
   FileText,
   Paperclip,
-  Hash,
   Inbox,
   ListChecks,
 } from '@/src/components/ui/icons';
@@ -295,14 +294,15 @@ export const TaskRow = memo(function TaskRow({
                   )}
                 {!hideProject &&
                   (project ? (
-                    <span
-                      className={`project-tag inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-6 text-muted-foreground max-[760px]:max-w-40 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3 ${projectText[project.color as keyof typeof projectText] || ''}`}
-                    >
-                      <Hash size={12} />
-                      {project.name}
+                    <span className="inline-flex max-w-36 items-center gap-1.5 truncate text-[12px] leading-6 text-muted-foreground max-[760px]:max-w-40 max-[760px]:text-[12px] max-[760px]:leading-5">
+                      <span
+                        aria-hidden="true"
+                        className={`size-2 shrink-0 rounded-full ${projectFill[project.color]}`}
+                      />
+                      <span className="truncate">{project.name}</span>
                     </span>
                   ) : (
-                    <span className="project-tag inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-6 text-muted-foreground max-[760px]:max-w-40 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3 ">
+                    <span className="inline-flex max-w-36 items-center gap-1 truncate text-[12px] leading-6 text-muted-foreground max-[760px]:max-w-40 max-[760px]:text-[12px] max-[760px]:leading-5 [&_svg]:size-3">
                       <Inbox size={12} />
                       Inbox
                     </span>

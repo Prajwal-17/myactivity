@@ -20,7 +20,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/src/components/ui/tooltip';
-import { projectText } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { type Project, type Task } from '@myactivity/shared/domain';
 import {
@@ -91,9 +90,7 @@ export function WorkspaceHeader({
     <div className="flex min-h-12 items-center justify-between gap-[16px] border-b border-border pb-4 max-[760px]:gap-[8px] max-[760px]:mb-0 max-[760px]:pb-4">
       <div className="page-title flex min-w-0 items-center gap-2 [&_h1]:text-[18px] [&_h1]:font-semibold [&_h1]:leading-[1.25] [&_h1]:tracking-[-0.3px] [&_h1]:[overflow-wrap:anywhere] max-[760px]:gap-1.5 max-[760px]:[&_h1]:text-[20px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden">
         {leading}
-        <span
-          className={`view-icon flex text-primary-text ${currentProject ? `${projectText[currentProject.color as keyof typeof projectText] || ''}` : ''}`}
-        >
+        <span className="view-icon flex text-primary-text">
           <ViewIcon size={18} strokeWidth={1.6} />
         </span>
         <div className="min-w-0">

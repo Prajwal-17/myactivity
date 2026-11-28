@@ -1,9 +1,5 @@
-import {
-  Archive,
-  ArrowCounterClockwise,
-  Hash,
-} from '@/src/components/ui/icons';
-import { projectText } from '@/src/lib/project-colors';
+import { Archive, ArrowCounterClockwise } from '@/src/components/ui/icons';
+import { projectFill } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { toast } from 'sonner';
 import { AppDialog } from './AppDialog';
@@ -42,8 +38,9 @@ export function ArchivedProjects({
                 key={project.id}
                 className="group flex min-h-10 items-center gap-2 rounded-md px-2 hover:bg-accent max-[760px]:min-h-11"
               >
-                <Hash
-                  className={`size-4 ${projectText[project.color as keyof typeof projectText] || ''}`}
+                <span
+                  aria-hidden="true"
+                  className={`size-2 shrink-0 rounded-full ${projectFill[project.color]}`}
                 />
                 <div className="flex min-w-0 flex-1 items-baseline gap-2">
                   <p className="truncate text-[13px] font-medium text-foreground">
