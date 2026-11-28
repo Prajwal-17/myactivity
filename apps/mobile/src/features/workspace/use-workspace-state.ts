@@ -4,10 +4,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import * as Crypto from 'expo-crypto';
 import { focusManager, onlineManager } from '@tanstack/react-query';
-import {
-  LocalWorkspace,
-  emptyWeek,
-} from '@myactivity/shared/api/local-workspace';
+import { LocalWorkspace } from '@myactivity/shared/api/local-workspace';
 import { createSyncSchedule } from '@myactivity/shared/api/sync-schedule';
 import { backend } from '@/lib/config';
 import { useAuth } from '@/features/auth/auth-context';
@@ -20,8 +17,6 @@ export function useWorkspaceState(): WorkspaceValue {
     projects: [],
     ready: false,
     weeks: {},
-    writing: [],
-    writingReady: false,
     remoteTaskIds: [],
     hasAttachments: {},
     pending: 0,
@@ -110,15 +105,6 @@ export function useWorkspaceState(): WorkspaceValue {
   return {
     ...state,
     online,
-    saveWriting: async (content, id, date, time) => {
-      if (!cache.current) throw new Error('Workspace is not ready.');
-      return cache.current.saveWriting(content, id, date, time);
-    },
-    deleteWriting: async (id) => {
-      if (!cache.current) throw new Error('Workspace is not ready.');
-      return cache.current.deleteWriting(id);
-    },
-    watchWriting: () => cache.current?.watchWriting() ?? (() => {}),
     commit: async (transform, movedId) => {
       if (!cache.current) return false;
       return cache.current.commit(transform, movedId);
@@ -131,15 +117,5 @@ export function useWorkspaceState(): WorkspaceValue {
     setAttachmentFlag: (id, value) => {
       void cache.current?.setAttachmentFlag(id, value);
     },
-    saveWeek: async (week, patch) => {
-      if (!cache.current) throw new Error('Workspace is not ready.');
-      return cache.current.saveWeek(week, patch);
-    },
-    refreshWeek: async (week) => {
-      if (!cache.current) throw new Error('Workspace is not ready.');
-      if (!online) return state.weeks[week] ?? emptyWeek(week);
-      return cache.current.refreshWeek(week);
-    },
-    watchWeek: (week) => cache.current?.watchWeek(week) ?? (() => {}),
   };
 }

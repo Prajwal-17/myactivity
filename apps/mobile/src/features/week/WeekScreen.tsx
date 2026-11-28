@@ -1,7 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Platform, View } from 'react-native';
-import { useRouter } from 'expo-router';
-import { Flag, NotebookPen } from 'lucide-react-native';
+import { View } from 'react-native';
 import {
   dayKey,
   dateLabel,
@@ -10,14 +8,12 @@ import {
   weekStart,
 } from '@myactivity/shared/domain/dates';
 import { WorkspaceScreen } from '@/components/WorkspaceScreen';
-import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { TaskList } from '@/features/tasks/TaskList';
 import { TaskBoard } from '@/features/tasks/TaskBoard';
 import { ViewOptions } from '@/features/tasks/ViewOptions';
 import { UndoFeedback } from '@/features/tasks/UndoFeedback';
 import { useWorkspace } from '@/features/workspace/workspace-context';
-import { useTheme } from '@/providers/ThemeProvider';
 import { WeekStrip } from './WeekStrip';
 
 export function WeekScreen() {
@@ -26,8 +22,6 @@ export function WeekScreen() {
   const [hideCompleted, setHideCompleted] = useState(false);
   const [undo, setUndo] = useState<(() => void) | null>(null);
   const workspace = useWorkspace();
-  const { colors } = useTheme();
-  const router = useRouter();
   const start = weekStart(selected);
   const days = useMemo(
     () => Array.from({ length: 7 }, (_, index) => shiftDay(start, index)),
@@ -38,12 +32,6 @@ export function WeekScreen() {
       !workspace.projects.find((project) => project.id === task.projectId)
         ?.archived,
   );
-  function openNote(type: 'plan' | 'review') {
-    router.push({
-      pathname: '/week/[weekStart]',
-      params: { weekStart: start, type },
-    });
-  }
   return (
     <WorkspaceScreen
       title={'Week ' + weekNumber(selected)}
@@ -60,59 +48,17 @@ export function WeekScreen() {
       }
       actions={
         <View className="flex-row items-center">
-          {Platform.OS !== 'ios' && (
-            <>
-              <Button
-                size="icon"
-                variant="ghost"
-                accessibilityLabel="Weekly plan"
-                onPress={() => openNote('plan')}
-              >
-                <Flag
-                  color={colors['muted-foreground']}
-                  size={18}
-                  strokeWidth={1.7}
-                />
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                accessibilityLabel="Weekly review"
-                onPress={() => openNote('review')}
-              >
-                <NotebookPen
-                  color={colors['muted-foreground']}
-                  size={18}
-                  strokeWidth={1.7}
-                />
-              </Button>
-            </>
-          )}
           <ViewOptions
             board={board}
             setBoard={setBoard}
             hideCompleted={hideCompleted}
             setHideCompleted={setHideCompleted}
             extraActions={[
-              ...(Platform.OS === 'ios'
-                ? [
-                    { id: 'plan', title: 'Weekly plan', icon: 'plan' as const },
-                    {
-                      id: 'review',
-                      title: 'Weekly review',
-                      icon: 'review' as const,
-                    },
-                  ]
-                : []),
               { id: 'previous', title: 'Previous week', icon: 'previous' },
               { id: 'today', title: 'Go to today', icon: 'today' },
               { id: 'next', title: 'Next week', icon: 'next' },
             ]}
             onExtraAction={(action) => {
-              if (action === 'plan' || action === 'review') {
-                openNote(action);
-                return;
-              }
               setSelected(
                 action === 'today'
                   ? dayKey()

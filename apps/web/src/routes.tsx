@@ -13,7 +13,10 @@ import { queryClient } from '@/src/lib/query';
 import { ThemeProvider } from '@/src/lib/theme';
 import { RealtimeSync } from '@/src/features/workspace/RealtimeSync';
 import { startWorkspaceEvents, useStore } from '@/src/store';
-import { parseCalendarSearch } from '@/src/features/calendar/view-state';
+import {
+  parseCalendarSearch,
+  parseWeekSearch,
+} from '@/src/features/calendar/view-state';
 import { dayKey } from '@myactivity/shared/domain/dates';
 import {
   Link,
@@ -139,7 +142,7 @@ const calendarRoute = createRoute({
 const weekRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/week',
-  validateSearch: parseCalendarSearch,
+  validateSearch: parseWeekSearch,
   component: () => <Workspace />,
 });
 
@@ -149,7 +152,14 @@ const todayRoute = createRoute({
   component: () => <Workspace />,
 });
 
-const somedayRoute = createRoute({
+const inboxRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/inbox',
+  component: () => <Workspace />,
+});
+
+// Keep existing bookmarks and shared links working.
+const legacySomedayRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/someday',
   component: () => <Workspace />,
@@ -167,12 +177,6 @@ const projectRoute = createRoute({
   component: () => <Workspace />,
 });
 
-const writingRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: '/writing',
-  component: () => <Workspace writing />,
-});
-
 const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/account',
@@ -185,10 +189,10 @@ const routeTree = rootRoute.addChildren([
   weekRoute,
   todayRoute,
   calendarRoute,
-  somedayRoute,
+  inboxRoute,
+  legacySomedayRoute,
   projectsRoute,
   projectRoute,
-  writingRoute,
   accountRoute,
 ]);
 

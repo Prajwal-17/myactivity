@@ -1,4 +1,9 @@
-import { Hash, CalendarDays, Inbox } from '@/src/components/ui/icons';
+import {
+  Hash,
+  CalendarDays,
+  ChevronsRight,
+  Inbox,
+} from '@/src/components/ui/icons';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { KanbanBoard } from '@/src/components/KanbanBoard';
 import { MobileNavigation } from '@/src/components/MobileNavigation';
@@ -9,13 +14,18 @@ import { TaskComposer } from '@/src/components/TaskComposer';
 import { TaskEditor } from '@/src/components/TaskEditor';
 import { Badge } from '@/src/components/ui/badge';
 import { Button } from '@/src/components/ui/button';
-import { Layers, Plus } from '@/src/components/ui/icons';
+import { Plus } from '@/src/components/ui/icons';
 import { Kbd } from '@/src/components/ui/kbd';
 import { ShortcutsDialog } from '@/src/features/workspace/ShortcutsDialog';
 import { useTaskDrag } from '@/src/features/workspace/useTaskDrag';
 import { useWorkspaceShortcuts } from './useWorkspaceShortcuts';
 import { WorkspaceControls } from './WorkspaceControls';
 import { ViewToolbar } from './ViewToolbar';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/src/components/ui/tooltip';
 import {
   TimeGridView,
   type NewTaskPrefill,
@@ -35,13 +45,12 @@ import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';
 import { WorkspaceHeader } from './WorkspaceHeader';
 import { useWorkspaceSession } from './WorkspaceSession';
-import { WritingWorkspace } from '@/src/features/writing/WritingWorkspace';
 
 const viewNames: Record<string, string> = {
-  inbox: 'Someday',
+  inbox: 'Inbox',
   calendar: 'Calendar',
 };
-export default function App({ writing = false }: { writing?: boolean }) {
+export default function App() {
   const tasks = useStore((state) => state.tasks);
   const projects = useStore((state) => state.projects);
   const mode = useStore((state) => state.mode);
@@ -54,6 +63,8 @@ export default function App({ writing = false }: { writing?: boolean }) {
     setSidebarCollapsed,
     layout,
     setLayout,
+    weekLayout,
+    setWeekLayout,
     selectedDate,
     setSelectedDate,
     calendarView,
@@ -106,12 +117,12 @@ export default function App({ writing = false }: { writing?: boolean }) {
   });
   const isToday = pathname === '/today';
   const isWeekBoard = pathname === '/week';
-  const showBoard = (view !== 'calendar' || isToday) && layout === 'board';
+  const showBoard = !isToday && view !== 'calendar' && layout === 'board';
   const currentProject = projects.find((p) => view === `project:${p.id}`);
-  const isCalendar = !writing && pathname === '/calendar';
+  const isCalendar = pathname === '/calendar';
   const title = isToday
     ? 'Today'
-    : currentProject?.name || viewNames[view] || 'Someday';
+    : currentProject?.name || viewNames[view] || 'Inbox';
   function inView(task: Task) {
     if (view.startsWith('project:'))
       return `project:${task.projectId}` === view;
@@ -166,6 +177,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
     draggingId,
     draggingTitle,
     draggingWidth,
+    draggingPreview,
     dropHint,
     dropFeedback,
     sensors,
@@ -200,7 +212,31 @@ export default function App({ writing = false }: { writing?: boolean }) {
       onProject={(project) => {
         openProject(project);
       }}
+      onShortcuts={() => setShortcuts(true)}
     />
+  );
+  // Reopening the sidebar happens from the main area's leading edge: the
+  // button sits at the left of whatever toolbar the current view shows.
+  const isApple = /Mac|iPhone|iPad|iPod/.test(navigator.userAgent);
+  const expandControl = !mobile && sidebarCollapsed && (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          className="size-8 rounded-lg text-muted-foreground hover:bg-accent hover:text-foreground active:scale-95 motion-reduce:active:scale-none"
+          aria-label="Expand sidebar"
+          aria-controls="desktop-sidebar"
+          aria-expanded={false}
+          onClick={toggleSidebar}
+        >
+          <ChevronsRight size={18} />
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent side="bottom" sideOffset={6}>
+        Expand sidebar ({isApple ? '⌘B' : 'Ctrl B'})
+      </TooltipContent>
+    </Tooltip>
   );
   return (
     <DndContext
@@ -218,7 +254,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
         },
       }}
     >
-      <div className="app-shell min-h-[100dvh] [--sidebar-width:260px] max-[1050px]:[--sidebar-width:232px]">
+      <div className="app-shell min-h-[100dvh] [--sidebar-width:264px] max-[1050px]:[--sidebar-width:240px]">
         {!mobile && (
           <aside
             id="desktop-sidebar"
@@ -231,7 +267,6 @@ export default function App({ writing = false }: { writing?: boolean }) {
         )}
         {mobile && (
           <MobileNavigation
-            hideAdd={writing}
             onAdd={() => {
               setInlineAdd(false);
               setCreating(true);
@@ -247,30 +282,19 @@ export default function App({ writing = false }: { writing?: boolean }) {
             className={
               isCalendar || isWeekBoard
                 ? 'workspace-content flex h-[100dvh] min-h-0 w-full flex-col max-[760px]:h-[calc(100dvh-72px-env(safe-area-inset-bottom))]'
-                : 'workspace-content mx-auto flex min-h-[100dvh] w-full max-w-[840px] flex-col px-10 pb-8 pt-8 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px]'
+                : 'workspace-content mx-auto flex min-h-[100dvh] w-full max-w-[840px] flex-col px-8 pb-8 pt-6 max-[1050px]:px-7 max-[760px]:px-4 max-[760px]:pt-5 max-[760px]:pb-32 [&:has(.kanban-board)]:max-w-[1240px]'
             }
           >
-            {writing ? (
-              <WritingWorkspace
-                mobile={mobile}
-                controls={
-                  <WorkspaceControls
-                    mobile={mobile}
-                    sidebarCollapsed={sidebarCollapsed}
-                    toggleSidebar={toggleSidebar}
-                    onShortcuts={() => setShortcuts(true)}
-                  />
-                }
-              />
-            ) : isCalendar || isWeekBoard ? (
+            {isCalendar || isWeekBoard ? (
               <>
                 <ViewToolbar
                   boardPage={isWeekBoard}
+                  weekLayout={isWeekBoard ? weekLayout : undefined}
+                  onWeekLayout={isWeekBoard ? setWeekLayout : undefined}
+                  leading={expandControl}
                   controls={
                     <WorkspaceControls
                       mobile={mobile}
-                      sidebarCollapsed={sidebarCollapsed}
-                      toggleSidebar={toggleSidebar}
                       onShortcuts={() => setShortcuts(true)}
                     />
                   }
@@ -288,55 +312,65 @@ export default function App({ writing = false }: { writing?: boolean }) {
                   setHideCompleted={setHideCompleted}
                 />
                 <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 max-[760px]:px-3">
-                  {isWeekBoard ? (
-                    <WeekColumns
-                      date={selectedDate}
-                      mobile={mobile}
-                      onEdit={editTask}
-                    />
-                  ) : calendarView === 'day' ? (
-                    <TimeGridView
-                      date={selectedDate}
-                      onEdit={editTask}
-                      onMoreOptions={(prefill) => {
-                        setInlineAdd(false);
-                        setCreating(prefill);
-                      }}
-                    />
-                  ) : calendarView === 'week' ? (
-                    <WeekTimeGrid
-                      date={selectedDate}
-                      onEdit={editTask}
-                      onMoreOptions={(prefill) => {
-                        setInlineAdd(false);
-                        setCreating(prefill);
-                      }}
-                    />
-                  ) : calendarView === 'month' ? (
-                    <MonthGrid
-                      date={selectedDate}
-                      mobile={mobile}
-                      onEdit={editTask}
-                    />
-                  ) : (
-                    <AgendaView
-                      date={selectedDate}
-                      onEdit={editTask}
-                      onComplete={complete}
-                      dropHint={dropHint}
-                    />
-                  )}
+                  <div
+                    className={
+                      isCalendar && calendarView !== 'agenda'
+                        ? 'flex min-h-0 flex-1 flex-col overflow-hidden'
+                        : 'flex min-h-0 flex-1 flex-col'
+                    }
+                  >
+                    {isWeekBoard ? (
+                      <WeekColumns
+                        date={selectedDate}
+                        mobile={mobile}
+                        layout={weekLayout}
+                        onEdit={editTask}
+                        dropHint={dropHint}
+                        draggingId={draggingId}
+                      />
+                    ) : calendarView === 'day' ? (
+                      <TimeGridView
+                        date={selectedDate}
+                        onEdit={editTask}
+                        onMoreOptions={(prefill) => {
+                          setInlineAdd(false);
+                          setCreating(prefill);
+                        }}
+                      />
+                    ) : calendarView === 'week' ? (
+                      <WeekTimeGrid
+                        date={selectedDate}
+                        onEdit={editTask}
+                        onMoreOptions={(prefill) => {
+                          setInlineAdd(false);
+                          setCreating(prefill);
+                        }}
+                      />
+                    ) : calendarView === 'month' ? (
+                      <MonthGrid
+                        date={selectedDate}
+                        mobile={mobile}
+                        onEdit={editTask}
+                      />
+                    ) : (
+                      <AgendaView
+                        date={selectedDate}
+                        onEdit={editTask}
+                        onComplete={complete}
+                        dropHint={dropHint}
+                      />
+                    )}
+                  </div>
                 </div>
               </>
             ) : (
               <>
                 <WorkspaceHeader
                   today={isToday}
+                  leading={expandControl}
                   controls={
                     <WorkspaceControls
                       mobile={mobile}
-                      sidebarCollapsed={sidebarCollapsed}
-                      toggleSidebar={toggleSidebar}
                       onShortcuts={() => setShortcuts(true)}
                     />
                   }
@@ -366,21 +400,24 @@ export default function App({ writing = false }: { writing?: boolean }) {
                   />
                 ) : (
                   <section>
-                    <div className="list-header mt-5 flex items-center justify-between pb-2 text-muted-foreground [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-[14px] [&_h2]:font-medium">
-                      <h2>
-                        {isToday ? 'To do' : 'Tasks'}
-                        <Badge
-                          variant="secondary"
-                          className="count-badge text-[10px] h-[19px] min-w-[19px] p-[0_5px] rounded-[5px] bg-secondary text-muted-foreground"
-                        >
-                          {filtered.length}
-                        </Badge>
-                      </h2>
-                    </div>
+                    {!isToday && (
+                      <div className="list-header mt-4 flex items-center justify-between border-b border-border pb-2 text-muted-foreground [&_h2]:flex [&_h2]:items-center [&_h2]:gap-2 [&_h2]:text-[12px] [&_h2]:font-medium">
+                        <h2>
+                          Tasks
+                          <Badge
+                            variant="secondary"
+                            className="count-badge text-[10px] h-[19px] min-w-[19px] p-[0_5px] rounded-[5px] bg-secondary text-muted-foreground"
+                          >
+                            {filtered.length}
+                          </Badge>
+                        </h2>
+                      </div>
+                    )}
                     <ProjectTaskList
                       tasks={filtered}
                       projects={projects}
                       grouped={groupingActive}
+                      splitByTime={isToday}
                       onEdit={editTask}
                       onComplete={complete}
                       draggable
@@ -392,18 +429,21 @@ export default function App({ writing = false }: { writing?: boolean }) {
                       today={isToday}
                     />
                     {!filtered.length && (!inlineAdd || mobile) && (
-                      <div className="empty-state p-[36px_16px] [text-align:center] flex items-center flex-col [&_h2]:text-[17px] [&_h2]:font-[550] [&_h2]:tracking-[-0.2px] [&_p]:text-muted-foreground [&_p]:text-[13px] [&_p]:max-w-[38ch] [&_p]:leading-[1.8] [&_p]:mt-[9px] [&_[data-slot=button]]:mt-[20px] [&_[data-slot=button]]:text-[12px]">
-                        <div className="empty-icon h-[57px] w-[57px] grid [place-items:center] text-primary-text bg-primary-soft rounded-full mb-[17px]">
-                          <ViewIcon size={30} strokeWidth={1.3} />
-                        </div>
-                        <h2>No tasks</h2>
+                      <div className="empty-state flex items-center gap-3 py-6 text-[13px] text-muted-foreground">
+                        <ViewIcon
+                          size={16}
+                          strokeWidth={1.6}
+                          aria-hidden="true"
+                        />
+                        <span>No tasks</span>
                         {!mobile && (
                           <Button
-                            variant="secondary"
+                            variant="ghost"
+                            size="sm"
                             onClick={() => setInlineAdd(true)}
                           >
-                            <Plus size={16} />
-                            Add your first task
+                            <Plus size={14} />
+                            Add task
                           </Button>
                         )}
                       </div>
@@ -411,7 +451,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
                     {!mobile && filtered.length > 0 && !inlineAdd && (
                       <Button
                         variant="ghost"
-                        className="inline-add-trigger flex items-center [justify-content:flex-start] gap-[11px] text-muted-foreground p-[18px_0] text-[14px] w-full h-[36px] [text-align:left] font-[400] [&_svg]:text-primary-text [&:hover]:text-primary-text [&:hover]:bg-[transparent] [&_[data-slot=kbd]]:opacity-[0] [&_[data-slot=kbd]]:ml-auto [&:hover_[data-slot=kbd]]:opacity-[1] min-h-[36px] mt-[4px] pl-[28px] rounded-full"
+                        className="inline-add-trigger flex items-center [justify-content:flex-start] gap-[11px] text-muted-foreground p-[18px_0] text-[14px] w-full h-[36px] [text-align:left] font-[400] [&_svg]:text-primary-text [&:hover]:text-primary-text [&:hover]:bg-[transparent] [&_[data-slot=kbd]]:opacity-[0] [&_[data-slot=kbd]]:ml-auto [&:hover_[data-slot=kbd]]:opacity-[1] min-h-[36px] mt-[4px] pl-[28px] rounded-md"
                         onClick={() => setInlineAdd(true)}
                       >
                         <Plus size={19} />
@@ -471,7 +511,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
           open={deleteProject !== null}
           onOpenChange={(v) => !v && setDeleteProject(null)}
           title="Delete this project?"
-          description={`Tasks in ${deleteProject?.name || 'this project'} will move to Someday. Your tasks will be kept.`}
+          description={`Tasks in ${deleteProject?.name || 'this project'} will move to Inbox. Your tasks will be kept.`}
           cancelLabel="Keep project"
           confirmLabel="Delete project"
           busy={false}
@@ -481,7 +521,7 @@ export default function App({ writing = false }: { writing?: boolean }) {
             setDeleteProject(null);
             navigate('inbox');
             if (await removeProject(id))
-              toast.success('Project deleted. Tasks moved to Someday.');
+              toast.success('Project deleted. Tasks moved to Inbox.');
           }}
         />
         <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
@@ -489,36 +529,27 @@ export default function App({ writing = false }: { writing?: boolean }) {
       <DragOverlay dropAnimation={null}>
         {draggingId && (
           <div
-            className="task-drag-preview flex min-w-0 flex-col gap-2 rounded-2xl bg-popover p-3 text-[14px] text-foreground shadow-floating [&_svg]:text-primary-text"
+            aria-hidden="true"
+            inert
+            className="task-drag-preview pointer-events-none min-w-0 rounded-lg bg-background shadow-floating"
             style={{
               width: draggingWidth ? `${draggingWidth}px` : undefined,
               maxWidth: 'calc(100vw - 24px)',
             }}
           >
-            <div className="flex min-w-0 items-center gap-3">
-              <Layers className="size-4" />
-              <span className="min-w-0 flex-1 truncate">{draggingTitle}</span>
-            </div>
-            {dropFeedback &&
-              (dropHint ? (
-                <output
-                  className="sr-only"
-                  aria-live="polite"
-                  aria-atomic="true"
-                >
-                  {dropFeedback}
-                </output>
-              ) : (
-                <div className="flex min-w-0 items-center gap-2 text-[11px] leading-4 text-muted-foreground">
-                  <span className="size-2 shrink-0 rounded-full bg-primary-text" />
-                  <span className="min-w-0 flex-1 truncate" aria-live="polite">
-                    {dropFeedback}
-                  </span>
-                </div>
-              ))}
+            {draggingPreview ? (
+              <div ref={(node) => node?.replaceChildren(draggingPreview)} />
+            ) : (
+              <div className="rounded-lg border border-border bg-popover px-3 py-2 text-sm">
+                {draggingTitle}
+              </div>
+            )}
           </div>
         )}
       </DragOverlay>
+      <output className="sr-only" aria-live="polite">
+        {dropFeedback}
+      </output>
     </DndContext>
   );
 }

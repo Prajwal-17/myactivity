@@ -192,34 +192,6 @@ export const weeklyNotes = sqliteTable(
   ],
 );
 
-export const writing = sqliteTable(
-  'writing',
-  {
-    id: text('id').primaryKey(),
-    userId: text('user_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'cascade' }),
-    content: text('content').notNull(),
-    date: text('entry_date').notNull(),
-    time: text('entry_time').notNull().default('00:00'),
-    createdAt: text('created_at').notNull(),
-    updatedAt: text('updated_at').notNull(),
-  },
-  (table) => [
-    index('writing_user_created_id').on(
-      table.userId,
-      table.date,
-      table.time,
-      table.createdAt,
-      table.id,
-    ),
-    check(
-      'writing_content_valid',
-      sql.raw('length(trim(content)) > 0 AND length(content) <= 10000'),
-    ),
-  ],
-);
-
 export const attachments = sqliteTable(
   'attachments',
   {

@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { dayKey } from '@myactivity/shared/domain/dates';
 import {
   calendarUrl,
+  isCurrentCalendarPeriod,
   parseCalendarSearch,
+  parseWeekSearch,
   stepCalendarDate,
 } from '../src/features/calendar/view-state';
 import {
@@ -17,8 +19,9 @@ import {
 describe('workspace routes', () => {
   it('maps the home destinations to real router URLs', () => {
     expect(workspaceHref('calendar')).toBe('/calendar');
-    expect(workspaceHref('inbox')).toBe('/someday');
+    expect(workspaceHref('inbox')).toBe('/inbox');
     expect(workspaceView('/calendar')).toBe('calendar');
+    expect(workspaceView('/inbox')).toBe('inbox');
     expect(workspaceView('/someday')).toBe('inbox');
   });
   it('round trips project IDs, including namespaced imported IDs', () => {
@@ -31,7 +34,6 @@ describe('workspace routes', () => {
       '/sign-in?next=' + encodeURIComponent(destination),
     );
     expect(signInDestination(destination)).toBe(destination);
-    expect(signInDestination('/writing')).toBe('/writing');
     expect(signInDestination('/projects/account%3Ademo')).toBe(
       '/projects/account%3Ademo',
     );
@@ -92,5 +94,26 @@ describe('workspace routes', () => {
     expect(stepCalendarDate('week', '2026-11-26', -1)).toBe('2026-11-16');
     expect(stepCalendarDate('month', '2026-11-26', -1)).toBe('2026-10-01');
     expect(stepCalendarDate('day', '2026-11-26', 1)).toBe('2026-11-27');
+  });
+  it('recognizes today within the displayed calendar period', () => {
+    const today = '2026-11-27';
+    expect(isCurrentCalendarPeriod('day', today, today)).toBe(true);
+    expect(isCurrentCalendarPeriod('day', '2026-11-26', today)).toBe(false);
+    expect(isCurrentCalendarPeriod('week', '2026-11-23', today)).toBe(true);
+    expect(isCurrentCalendarPeriod('week', '2026-11-30', today)).toBe(false);
+    expect(isCurrentCalendarPeriod('month', '2026-11-01', today)).toBe(true);
+    expect(isCurrentCalendarPeriod('month', '2026-12-01', today)).toBe(false);
+    expect(isCurrentCalendarPeriod('agenda', today, today)).toBe(true);
+    expect(isCurrentCalendarPeriod('agenda', '2026-11-26', today)).toBe(false);
+  });
+  it('keeps the week task layout separate and defaults to board', () => {
+    expect(parseWeekSearch({ date: '2026-11-27' }).layout).toBe('board');
+    expect(
+      parseWeekSearch({ date: '2026-11-27', layout: 'list' }),
+    ).toMatchObject({
+      date: '2026-11-27',
+      layout: 'list',
+    });
+    expect(parseWeekSearch({ layout: 'other' }).layout).toBe('board');
   });
 });

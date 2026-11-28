@@ -29,8 +29,6 @@ function v1Snapshot(account: string) {
     version: 1,
     account,
     ready: true,
-    writing: [],
-    writingReady: false,
     confirmed: {
       tasks: [
         {
@@ -212,6 +210,32 @@ test('v2 snapshots parse directly and tolerate missing end times', () => {
       v1Tasks(withoutField.data as unknown as Record<string, unknown>)[0],
     ).toMatchObject({ end_time: null });
   }
+});
+
+test('snapshots from builds with writing keep the workspace and drop its queued writes', () => {
+  const base = v1Snapshot(owner.id);
+  const legacy = {
+    ...base,
+    version: 2,
+    confirmed: {
+      ...(base.confirmed as Record<string, unknown>),
+      tasks: v1Tasks(base).map((row) => ({ ...row, end_time: null })),
+    },
+    writing: [{ id: 'thought', content: 'A thought' }],
+    writingReady: true,
+    queue: [
+      ...(base.queue as Array<Record<string, unknown>>),
+      { id: 'write-2', kind: 'writing', entryId: 'thought', after: {} },
+    ],
+  };
+  const parsed = parseLocalSnapshot(legacy);
+  expect(parsed.ok).toBe(true);
+  if (!parsed.ok) return;
+  expect(parsed.migrated).toBe(true);
+  expect(parsed.data.queue).toHaveLength(1);
+  expect(parsed.data.queue[0]).toMatchObject({ kind: 'workspace' });
+  expect(parsed.data).not.toHaveProperty('writing');
+  expect(parsed.data).not.toHaveProperty('writingReady');
 });
 
 test('snapshots stay account-isolated across the version bump', () => {

@@ -12,6 +12,7 @@ import { z } from 'zod';
  *  calendar. */
 export const calendarViews = ['day', 'week', 'month', 'agenda'] as const;
 export type CalendarView = (typeof calendarViews)[number];
+export type WeekLayout = 'board' | 'list';
 
 const dayKeySchema = z
   .string()
@@ -46,10 +47,35 @@ export function parseCalendarSearch(search: unknown): CalendarSearch {
   };
 }
 
+/** The task-planning week keeps its own layout, separate from calendar views. */
+export function parseWeekSearch(
+  search: unknown,
+): CalendarSearch & { layout: WeekLayout } {
+  const record =
+    typeof search === 'object' && search !== null
+      ? (search as Record<string, unknown>)
+      : {};
+  return {
+    ...parseCalendarSearch(search),
+    layout: record.layout === 'list' ? 'list' : 'board',
+  };
+}
+
 export function calendarUrl(view: CalendarView, date?: string): string {
   const params = new URLSearchParams({ view });
   if (date) params.set('date', date);
   return '/calendar?' + params.toString();
+}
+
+/** Whether the displayed period is already anchored to today. */
+export function isCurrentCalendarPeriod(
+  view: CalendarView,
+  date: string,
+  today: string,
+): boolean {
+  if (view === 'week') return weekStart(date) === weekStart(today);
+  if (view === 'month') return date.slice(0, 7) === today.slice(0, 7);
+  return date === today;
 }
 
 /** Prev/next period stepping per view (plans/02 §1: toolbar chevrons + J/K). */

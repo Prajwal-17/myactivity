@@ -5,7 +5,6 @@ import {
   taskResourceSchema,
   taskWriteSchema,
 } from '../src/domain/index';
-import { writingEntrySchema } from '../src/domain/writing';
 
 const base = {
   id: 'task-1',
@@ -154,15 +153,6 @@ test('resource reads normalize compatible timestamp forms and keep rejecting the
     taskWriteSchema.safeParse({ ...base, completedAt: '2026-11-26 04:00:00' })
       .success,
   ).toBe(false);
-  // Writing entries normalize the same way at their read boundary.
-  expect(
-    writingEntrySchema.parse({
-      id: 'entry-1',
-      content: 'Idea',
-      createdAt: '2026-11-26T14:30:00+05:30',
-      updatedAt: '2026-11-26 09:00:00',
-    }).createdAt,
-  ).toBe('2026-11-26T09:00:00.000Z');
 });
 
 test('patches accept partial schedule updates', () => {

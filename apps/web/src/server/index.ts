@@ -4,7 +4,6 @@ import { meRoutes } from './routes/me';
 import { taskRoutes } from './routes/tasks';
 import { projectRoutes } from './routes/projects';
 import { weekRoutes } from './routes/weeks';
-import { writingRoutes } from './routes/writing';
 import { attachmentRoutes } from './routes/attachments';
 import { healthRoutes } from './routes/health';
 import { realtimeRoutes } from './realtime';
@@ -20,7 +19,6 @@ const app = new Hono<{ Bindings: Cloudflare.Env }>()
   .route('/tasks', taskRoutes)
   .route('/projects', projectRoutes)
   .route('/weeks', weekRoutes)
-  .route('/writing', writingRoutes)
   .route('/attachments', attachmentRoutes)
   .route('/health', healthRoutes)
   .route('/realtime', realtimeRoutes);

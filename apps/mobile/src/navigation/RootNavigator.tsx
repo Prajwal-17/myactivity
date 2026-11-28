@@ -96,23 +96,7 @@ export function RootNavigator() {
                   Platform.OS === 'ios' ? 'fullScreenModal' : 'card',
               }}
             />
-            <Stack.Screen
-              name="week/[weekStart]"
-              options={{
-                title: 'Weekly notes',
-                presentation:
-                  Platform.OS === 'ios' ? 'fullScreenModal' : 'card',
-              }}
-            />
             <Stack.Screen name="profile" options={{ title: 'Profile' }} />
-            <Stack.Screen
-              name="writing/[id]"
-              options={{
-                title: 'Writing',
-                presentation:
-                  Platform.OS === 'ios' ? 'fullScreenModal' : 'card',
-              }}
-            />
           </Stack.Protected>
         </Stack>
       </WorkspaceBoundary>

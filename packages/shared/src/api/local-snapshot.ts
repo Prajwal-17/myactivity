@@ -4,7 +4,6 @@ import {
   taskPatchSchema,
   taskTimeSchema,
   weeklyNotePatchSchema,
-  writingEntrySchema,
 } from '../domain/index';
 
 const row = taskPatchSchema
@@ -39,15 +38,6 @@ const change = z.object({
 });
 const write = z.discriminatedUnion('kind', [
   z.object({ id: z.string(), kind: z.literal('workspace'), change }),
-  z
-    .object({
-      id: z.string(),
-      kind: z.literal('writing'),
-      entryId: z.string(),
-      before: writingEntrySchema.optional(),
-      after: writingEntrySchema.optional(),
-    })
-    .refine((value) => value.before || value.after),
   z.object({
     id: z.string(),
     kind: z.literal('week'),
@@ -62,8 +52,6 @@ export const localSnapshotSchema = z.object({
   version: z.literal(2),
   account: z.string(),
   ready: z.boolean(),
-  writing: z.array(writingEntrySchema).default([]),
-  writingReady: z.boolean().default(false),
   confirmed: z.object({
     tasks: z.array(
       row.extend({
@@ -97,7 +85,7 @@ const localSnapshotV1Schema = z.object({
 /** Diagnostic helper for tests and debugging: reports why a payload is not a
  *  parseable snapshot. */
 export function snapshotIssues(raw: unknown): string[] {
-  const issues = localSnapshotSchema.safeParse(raw);
+  const issues = localSnapshotSchema.safeParse(withoutLegacyWriting(raw));
   if (issues.success) return [];
   return issues.error.issues.map(
     (issue) => issue.path.join('.') + ': ' + issue.message,
@@ -110,6 +98,46 @@ export function snapshotIssues(raw: unknown): string[] {
 type JsonRecord = Record<string, unknown>;
 const isRecord = (value: unknown): value is JsonRecord =>
   Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+
+/** Builds that still shipped Writing stored its entries, its ready flag, and
+ *  possibly queued entry writes alongside the workspace. Drop all of it before
+ *  parsing so the tasks, projects, and weeks still restore. */
+function hasLegacyWriting(raw: unknown) {
+  if (!isRecord(raw)) return false;
+  if ('writing' in raw || 'writingReady' in raw) return true;
+  if (
+    Array.isArray(raw.queue) &&
+    raw.queue.some((item) => isRecord(item) && item.kind === 'writing')
+  )
+    return true;
+  return (
+    Array.isArray(raw.failures) &&
+    raw.failures.some(
+      (item) =>
+        isRecord(item) && isRecord(item.write) && item.write.kind === 'writing',
+    )
+  );
+}
+function withoutLegacyWriting(raw: unknown): unknown {
+  if (!isRecord(raw)) return raw;
+  const payload = { ...raw };
+  delete payload.writing;
+  delete payload.writingReady;
+  if (Array.isArray(payload.queue))
+    payload.queue = payload.queue.filter(
+      (item) => !(isRecord(item) && item.kind === 'writing'),
+    );
+  if (Array.isArray(payload.failures))
+    payload.failures = payload.failures.filter(
+      (item) =>
+        !(
+          isRecord(item) &&
+          isRecord(item.write) &&
+          item.write.kind === 'writing'
+        ),
+    );
+  return payload;
+}
 
 function migrateV1toV2(payload: JsonRecord): JsonRecord {
   const addEndTime = (value: unknown): unknown => {
@@ -163,15 +191,17 @@ export type SnapshotParse =
 /** Reads a stored snapshot: v2 directly, v1 migrated in place, anything else
  *  unparsable. `migrated` tells the caller to persist the upgraded payload. */
 export function parseLocalSnapshot(raw: unknown): SnapshotParse {
-  const asV2 = localSnapshotSchema.safeParse(raw);
-  if (asV2.success) return { ok: true, data: asV2.data, migrated: false };
+  const legacy = hasLegacyWriting(raw);
+  const payload = withoutLegacyWriting(raw);
+  const asV2 = localSnapshotSchema.safeParse(payload);
+  if (asV2.success) return { ok: true, data: asV2.data, migrated: legacy };
   if (
-    raw &&
-    typeof raw === 'object' &&
-    localSnapshotV1Schema.safeParse(raw).success
+    payload &&
+    typeof payload === 'object' &&
+    localSnapshotV1Schema.safeParse(payload).success
   ) {
     const migrated = localSnapshotSchema.safeParse(
-      migrateV1toV2(raw as Record<string, unknown>),
+      migrateV1toV2(payload as Record<string, unknown>),
     );
     if (migrated.success)
       return { ok: true, data: migrated.data, migrated: true };

@@ -24,6 +24,7 @@ import {
 } from './lib/local-cache';
 import {
   applyWorkspaceChange,
+  normalizeOrder,
   workspaceChange,
 } from '@myactivity/shared/domain/workspace-sync';
 import { normalizeSchedule } from '@myactivity/shared/domain/types';
@@ -33,14 +34,11 @@ import type {
   User,
   Workspace,
   WeeklyNote,
-  WritingEntry,
 } from '@myactivity/shared/domain';
 
 const empty: Workspace = { tasks: [], projects: [] };
 export const api = request;
 type Store = Workspace & {
-  writing: WritingEntry[];
-  writingReady: boolean;
   weeks: Record<string, WeeklyNote>;
   remoteTaskIds: string[];
   hasAttachments: Record<string, boolean>;
@@ -85,8 +83,6 @@ function expire() {
   useStore.setState({
     ...empty,
     weeks: {},
-    writing: [],
-    writingReady: false,
     remoteTaskIds: [],
     hasAttachments: {},
     user: null,
@@ -115,8 +111,6 @@ async function openWorkspace(user: User) {
       projects: state.projects,
       tasks: state.tasks,
       weeks: state.weeks,
-      writing: state.writing,
-      writingReady: state.writingReady,
       remoteTaskIds: state.remoteTaskIds,
       hasAttachments: state.hasAttachments,
       pendingCount: state.pending,
@@ -165,8 +159,6 @@ export function startWorkspaceEvents() {
         ...empty,
         user: null,
         weeks: {},
-        writing: [],
-        writingReady: false,
         remoteTaskIds: [],
         hasAttachments: {},
         pendingCount: 0,
@@ -199,8 +191,6 @@ export const getLocalWorkspace = () => {
 };
 export const useStore = create<Store>((set, get) => ({
   ...empty,
-  writing: [],
-  writingReady: false,
   weeks: {},
   remoteTaskIds: [],
   hasAttachments: {},
@@ -224,8 +214,6 @@ export const useStore = create<Store>((set, get) => ({
           queryClient.clear();
           set({
             ...empty,
-            writing: [],
-            writingReady: false,
             user,
             mode: 'loading',
           });
@@ -273,7 +261,13 @@ export const useStore = create<Store>((set, get) => ({
   commit: async (next, movedId) => {
     if (!local) return false;
     try {
-      const change = workspaceChange(get(), next);
+      const current = get();
+      // Capture rank changes before making the sparse edit used for rebasing.
+      // An array-only reorder otherwise disappears from workspaceChange.
+      const change = workspaceChange(
+        current,
+        normalizeOrder(current, next, movedId),
+      );
       return await local.commit(
         (current) => applyWorkspaceChange(current, change),
         movedId,

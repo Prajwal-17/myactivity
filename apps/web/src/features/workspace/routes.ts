@@ -13,10 +13,10 @@ export function signInDestination(next: string | null): string {
         '/calendar',
         '/today',
         '/week',
+        '/inbox',
         '/someday',
         '/projects',
         '/account',
-        '/writing',
       ].includes(url.pathname) ||
       /^\/projects\/[^/]+$/.test(url.pathname)
     )
@@ -51,13 +51,13 @@ export function workspaceUrl(view: View, layout: 'list' | 'board'): string {
 }
 
 export function workspaceHref(view: View): string {
-  if (view === 'inbox') return '/someday';
+  if (view === 'inbox') return '/inbox';
   if (view === 'calendar') return '/calendar';
   return '/projects/' + encodeURIComponent(view.slice('project:'.length));
 }
 
 export function workspaceView(pathname: string): View {
-  if (pathname === '/someday') return 'inbox';
+  if (pathname === '/inbox' || pathname === '/someday') return 'inbox';
   if (pathname.startsWith('/projects/'))
     return `project:${decodeURIComponent(pathname.slice('/projects/'.length))}`;
   return 'calendar';

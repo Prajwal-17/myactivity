@@ -28,7 +28,6 @@ import {
   FolderKanban,
   Hash,
   Inbox,
-  Notebook,
   Keyboard,
   ListChecks,
   PanelLeftOpen,
@@ -155,7 +154,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
   }
   /** Task search (plans/03 §9): local prefix/substring over the snapshot.
    *  Enter jumps to the Day view at the task's date and selects its block —
-   *  undated tasks land in Someday instead. */
+   *  undated tasks land in Inbox instead. */
   function goTask(taskId: string) {
     const task = useStore.getState().tasks.find((item) => item.id === taskId);
     if (!task) return;
@@ -163,7 +162,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       goCalendar('day', task.date);
       useCalendarUI.getState().select({ kind: 'block', id: taskId });
     } else {
-      void router.navigate({ href: '/someday' });
+      void router.navigate({ href: '/inbox' });
     }
   }
   const today = dayKey();
@@ -185,7 +184,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       action: () => setCreating(true),
     },
     {
-      label: 'Someday',
+      label: 'Inbox',
       icon: Inbox,
       keys: [],
       keywords: ['inbox', 'unscheduled', 'go'],
@@ -207,13 +206,6 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       keys: [],
       keywords: ['today', 'current', `week ${weekNumber(today)}`],
       action: () => goWeek(today),
-    },
-    {
-      label: 'Writing',
-      icon: Notebook,
-      keys: [],
-      keywords: ['thoughts', 'journal', 'write', 'notes'],
-      action: () => router.navigate({ href: '/writing' }),
     },
     {
       label: 'Keyboard shortcuts',
@@ -307,7 +299,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                 placeholder="Search tasks, projects, weeks, commands…"
                 value={query}
                 onValueChange={setQuery}
-                className="h-14 text-[14px]"
+                className="h-11 text-[13px] max-[760px]:h-12 max-[760px]:text-base"
               />
               <button
                 type="button"
@@ -318,7 +310,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                 <Kbd>Esc</Kbd>
               </button>
             </div>
-            <CommandList className="max-h-[min(340px,55dvh)] p-2">
+            <CommandList className="max-h-[min(340px,55dvh)] p-1.5">
               <CommandEmpty>
                 No results. Try a task, a project name, or “week 42”.
               </CommandEmpty>
@@ -331,7 +323,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                       value={label}
                       keywords={[label, ...keywords]}
                       onSelect={() => run(action)}
-                      className="group min-h-11"
+                      className="group min-h-9 max-[760px]:min-h-11"
                     >
                       <span className="grid size-7 shrink-0 place-items-center rounded-md bg-secondary text-muted-foreground group-data-[selected=true]:bg-primary-soft group-data-[selected=true]:text-primary-text">
                         <Icon aria-hidden="true" />
@@ -357,7 +349,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                         value={`task:${task.id}`}
                         keywords={[task.title, 'task', 'search']}
                         onSelect={() => run(() => goTask(task.id))}
-                        className="min-h-11"
+                        className="min-h-9 max-[760px]:min-h-11"
                       >
                         <span className="grid size-7 shrink-0 place-items-center">
                           {project ? (
@@ -376,7 +368,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                           {task.title}
                         </span>
                         <span className="text-[11px] text-muted-foreground">
-                          {task.date ? dateLabel(task.date) : 'Someday'}
+                          {task.date ? dateLabel(task.date) : 'Inbox'}
                         </span>
                       </CommandItem>
                     );
@@ -399,7 +391,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                           });
                       })
                     }
-                    className="min-h-11"
+                    className="min-h-9 max-[760px]:min-h-11"
                   >
                     <span className="grid size-7 shrink-0 place-items-center text-muted-foreground">
                       <CalendarPlus aria-hidden="true" />
@@ -433,7 +425,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                               }),
                           )
                         }
-                        className="min-h-11"
+                        className="min-h-9 max-[760px]:min-h-11"
                       >
                         <span className="grid size-7 shrink-0 place-items-center">
                           <Hash
@@ -459,7 +451,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                       value={`week:${week.date}`}
                       keywords={[week.label, query]}
                       onSelect={() => run(() => goWeek(week.date))}
-                      className="min-h-11"
+                      className="min-h-9 max-[760px]:min-h-11"
                     >
                       <span className="grid size-7 shrink-0 place-items-center text-muted-foreground">
                         <CalendarDays aria-hidden="true" />
