@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import {
   projectWriteSchema,
+  noteSchema,
+  noteMutation,
   taskPatchSchema,
   taskTimeSchema,
   weeklyNotePatchSchema,
@@ -37,6 +39,19 @@ const change = z.object({
   projects: z.array(edit(project)),
 });
 const write = z.discriminatedUnion('kind', [
+  z.object({
+    id: z.string(),
+    kind: z.literal('note'),
+    draft: noteSchema,
+    mutation: noteMutation,
+  }),
+  z.object({
+    id: z.string(),
+    kind: z.literal('task-delete'),
+    notBefore: z.number(),
+    title: z.string(),
+    change,
+  }),
   z.object({ id: z.string(), kind: z.literal('workspace'), change }),
   z.object({
     id: z.string(),
@@ -46,12 +61,13 @@ const write = z.discriminatedUnion('kind', [
   }),
 ]);
 
-/** The snapshot version every writer emits since `end_time` (plans/05 §4.2).
- *  Task rows gained the optional field; everything else kept its shape. */
+/** The snapshot version every writer emits since the incremental sync cursor.
+ *  Task rows kept the v2 shape; only the cursor field was added. */
 export const localSnapshotSchema = z.object({
-  version: z.literal(2),
+  version: z.union([z.literal(3), z.literal(4)]),
   account: z.string(),
   ready: z.boolean(),
+  cursor: z.number().int().nonnegative().nullable(),
   confirmed: z.object({
     tasks: z.array(
       row.extend({
@@ -63,6 +79,7 @@ export const localSnapshotSchema = z.object({
     projects: z.array(project),
   }),
   hasAttachments: z.record(z.string(), z.boolean()),
+  notes: z.array(noteSchema).optional(),
   weeks: z.record(
     z.string(),
     z.object({
@@ -76,12 +93,17 @@ export const localSnapshotSchema = z.object({
   failures: z.array(z.object({ id: z.string(), message: z.string(), write })),
 });
 
+/** The v2 contract, kept so old payloads migrate instead of being rejected. */
+const localSnapshotV2Schema = z.object({
+  version: z.literal(2),
+  account: z.string(),
+});
+
 /** The v1 contract, kept so old payloads migrate instead of being rejected. */
 const localSnapshotV1Schema = z.object({
   version: z.literal(1),
   account: z.string(),
 });
-
 /** Diagnostic helper for tests and debugging: reports why a payload is not a
  *  parseable snapshot. */
 export function snapshotIssues(raw: unknown): string[] {
@@ -139,7 +161,7 @@ function withoutLegacyWriting(raw: unknown): unknown {
   return payload;
 }
 
-function migrateV1toV2(payload: JsonRecord): JsonRecord {
+function migrateToCurrent(payload: JsonRecord): JsonRecord {
   const addEndTime = (value: unknown): unknown => {
     if (!isRecord(value)) return value;
     const record = { ...value };
@@ -178,7 +200,11 @@ function migrateV1toV2(payload: JsonRecord): JsonRecord {
   );
   return {
     ...payload,
-    version: 2,
+    version: 3,
+    // A pre-cursor snapshot has applied everything up to its last full read,
+    // but it cannot name that point, so the first sync takes a fresh full
+    // snapshot to establish the cursor before falling back to deltas.
+    cursor: null,
     confirmed: { ...confirmed, tasks: confirmedTasks.map(addEndTime) },
     queue,
   };
@@ -188,20 +214,25 @@ export type SnapshotParse =
   | { ok: true; data: z.infer<typeof localSnapshotSchema>; migrated: boolean }
   | { ok: false };
 
-/** Reads a stored snapshot: v2 directly, v1 migrated in place, anything else
- *  unparsable. `migrated` tells the caller to persist the upgraded payload. */
+/** Reads a stored snapshot: v3 directly, v1/v2 migrated in place, anything
+ *  else unparsable. `migrated` tells the caller to persist the upgraded
+ *  payload. */
 export function parseLocalSnapshot(raw: unknown): SnapshotParse {
   const legacy = hasLegacyWriting(raw);
   const payload = withoutLegacyWriting(raw);
-  const asV2 = localSnapshotSchema.safeParse(payload);
-  if (asV2.success) return { ok: true, data: asV2.data, migrated: legacy };
-  if (
-    payload &&
-    typeof payload === 'object' &&
-    localSnapshotV1Schema.safeParse(payload).success
-  ) {
+  const asCurrent = localSnapshotSchema.safeParse(payload);
+  if (asCurrent.success)
+    return { ok: true, data: asCurrent.data, migrated: legacy };
+  const version = isRecord(payload) ? payload.version : null;
+  const legacySchema =
+    version === 2
+      ? localSnapshotV2Schema
+      : version === 1
+        ? localSnapshotV1Schema
+        : null;
+  if (legacySchema && legacySchema.safeParse(payload).success) {
     const migrated = localSnapshotSchema.safeParse(
-      migrateV1toV2(payload as Record<string, unknown>),
+      migrateToCurrent(payload as Record<string, unknown>),
     );
     if (migrated.success)
       return { ok: true, data: migrated.data, migrated: true };

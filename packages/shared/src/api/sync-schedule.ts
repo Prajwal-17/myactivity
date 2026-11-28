@@ -2,6 +2,7 @@
 export function createSyncSchedule(
   sync: () => Promise<void>,
   interval = 60_000,
+  deadline: () => number | null = () => null,
 ) {
   let active = false;
   let online = false;
@@ -10,6 +11,12 @@ export function createSyncSchedule(
   let running = false;
   let requested = false;
   let lastRun = 0;
+  function delay(fallback: number) {
+    const next = deadline();
+    return next === null
+      ? fallback
+      : Math.min(fallback, Math.max(250, next - Date.now()));
+  }
   async function run() {
     clearTimeout(timer);
     if (stopped || !active || !online) return;
@@ -28,7 +35,7 @@ export function createSyncSchedule(
           () => {
             void run();
           },
-          requested ? 1000 : interval,
+          delay(requested ? 1000 : interval),
         );
       requested = false;
     }
@@ -47,7 +54,7 @@ export function createSyncSchedule(
           () => {
             void run();
           },
-          Math.max(0, interval - (Date.now() - lastRun)),
+          delay(Math.max(0, interval - (Date.now() - lastRun))),
         );
     },
     request() {

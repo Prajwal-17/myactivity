@@ -1,8 +1,8 @@
 import { afterEach, expect, test, vi } from 'vitest';
-import { ApiError, type ApiClient } from '../src/api/index';
+import { ApiError, type ApiClient, type WorkspaceSync } from '../src/api/index';
 import { LocalWorkspace, type LocalStorage } from '../src/api/local-workspace';
 import { createSyncSchedule } from '../src/api/sync-schedule';
-import type { Project, Task } from '../src/domain/index';
+import type { Project, Task, TaskResource } from '../src/domain/index';
 const owner = { id: 'owner', email: 'owner@example.test' };
 const project: Project = {
   id: 'project',
@@ -40,10 +40,21 @@ function setup() {
       return result;
     },
   };
+  const rows = new Map<string, TaskResource>();
   const api = {
-    resources: vi
-      .fn()
-      .mockResolvedValue({ projects: [], tasks: [], hasAttachments: {} }),
+    // `sync` replays the fake server's rows: a first call is the full
+    // snapshot, later calls are deltas that re-list every stored row.
+    sync: vi.fn(
+      async (since: number | null): Promise<WorkspaceSync> => ({
+        cursor: 1,
+        full: since === null,
+        projects: [],
+        tasks: [...rows.values()],
+        deletedTaskIds: [],
+        deletedProjectIds: [],
+        hasAttachments: {},
+      }),
+    ),
     request: vi.fn().mockResolvedValue({}),
     week: vi.fn().mockResolvedValue({
       weeklyNote: {
@@ -53,11 +64,18 @@ function setup() {
         updatedAt: null,
       },
     }),
-  } satisfies Pick<ApiClient, 'resources' | 'request' | 'week'>;
+  } satisfies Pick<ApiClient, 'sync' | 'request' | 'week'>;
   let nextId = 0;
   const create = (user = owner) =>
     new LocalWorkspace(user, storage, api, () => String(++nextId));
-  return { storage, api, create, read: () => JSON.parse(raw!), raw: () => raw };
+  return {
+    storage,
+    api,
+    create,
+    read: () => JSON.parse(raw!),
+    raw: () => raw,
+    rows,
+  };
 }
 afterEach(() => vi.useRealTimers());
 
@@ -65,7 +83,7 @@ test('offline task trees, projects, and notes survive a restart before any reque
   const { api, create, read } = setup();
   const local = create();
   await local.sync();
-  api.resources.mockClear();
+  api.sync.mockClear();
   await local.commit(() => ({ projects: [project], tasks: [task] }));
   await local.saveWeek('2026-10-12', { plan: 'My plan' });
   expect(api.request).not.toHaveBeenCalled();
@@ -139,8 +157,8 @@ test('a server refresh cannot replace edits made while its read was in flight', 
   const { api, create } = setup();
   const local = create();
   await local.sync();
-  let finish!: (value: { tasks: []; projects: []; hasAttachments: {} }) => void;
-  api.resources.mockImplementationOnce(
+  let finish!: (value: WorkspaceSync) => void;
+  api.sync.mockImplementationOnce(
     () =>
       new Promise((resolve) => {
         finish = resolve;
@@ -149,7 +167,15 @@ test('a server refresh cannot replace edits made while its read was in flight', 
   const syncing = local.sync();
   await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
   await local.commit(() => ({ projects: [project], tasks: [] }));
-  finish({ tasks: [], projects: [], hasAttachments: {} });
+  finish({
+    cursor: 1,
+    full: true,
+    projects: [],
+    tasks: [],
+    deletedTaskIds: [],
+    deletedProjectIds: [],
+    hasAttachments: {},
+  });
   await syncing;
   expect(local.state.projects[0].id).toBe(project.id);
   expect(local.state.pending).toBe(1);
@@ -302,14 +328,10 @@ test('a partially saved parent retries its last child once while keeping the com
 
 test('server-only metadata is stripped when a saved snapshot is restored', async () => {
   const { create, api } = setup();
-  api.resources.mockResolvedValueOnce({
-    projects: [
-      {
-        ...project,
-        createdAt: '2026-10-12T00:00:00Z',
-        updatedAt: '2026-10-12T00:00:00Z',
-      },
-    ],
+  api.sync.mockResolvedValueOnce({
+    cursor: 7,
+    full: true,
+    projects: [project],
     tasks: [
       {
         id: 'task',
@@ -319,22 +341,131 @@ test('server-only metadata is stripped when a saved snapshot is restored', async
         parentId: null,
         date: null,
         time: null,
+        end_time: null,
         completedAt: null,
         position: 0,
-        createdAt: '2026-10-12T00:00:00Z',
-        updatedAt: '2026-10-12T00:00:00Z',
+        createdAt: '2026-10-12T00:00:00.000Z',
+        updatedAt: '2026-10-12T00:00:00.000Z',
       },
     ],
+    deletedTaskIds: [],
+    deletedProjectIds: [],
     hasAttachments: {},
   });
   const local = create();
   await local.sync();
+  expect(api.sync).toHaveBeenLastCalledWith(null, expect.anything());
   local.dispose();
   const restored = create();
   await restored.restore();
   expect(restored.state.tasks[0].title).toBe('Server task');
   expect(restored.state.projects[0].id).toBe(project.id);
   expect(restored.state.ready).toBe(true);
+});
+
+test('after the first full sync, later syncs apply only the server delta', async () => {
+  const { create, api, read } = setup();
+  const local = create();
+  await local.sync();
+  expect(read().version).toBe(3);
+  expect(read().cursor).toBe(1);
+  api.sync.mockClear();
+  // Another device adds a task and completes it while this one is offline.
+  api.sync.mockResolvedValueOnce({
+    cursor: 9,
+    full: false,
+    projects: [],
+    tasks: [
+      {
+        id: 'remote',
+        title: 'From another device',
+        notes: '',
+        projectId: null,
+        parentId: null,
+        date: null,
+        time: null,
+        end_time: null,
+        completedAt: '2026-10-12T01:00:00.000Z',
+        position: 5,
+        createdAt: '2026-10-12T01:00:00.000Z',
+        updatedAt: '2026-10-12T01:00:00.000Z',
+      },
+    ],
+    deletedTaskIds: [],
+    deletedProjectIds: [],
+    hasAttachments: { remote: true },
+  });
+  await local.sync();
+  expect(api.sync).toHaveBeenLastCalledWith(1, expect.anything());
+  expect(read().cursor).toBe(9);
+  expect(local.state.tasks.map((row) => row.id)).toEqual(['remote']);
+  expect(local.state.tasks[0].done).toBe(true);
+  expect(local.state.hasAttachments.remote).toBe(true);
+  // Applying the same delta again is a no-op that keeps row identity.
+  const before = local.state.tasks[0];
+  api.sync.mockResolvedValueOnce({
+    cursor: 9,
+    full: false,
+    projects: [],
+    tasks: [
+      {
+        id: 'remote',
+        title: 'From another device',
+        notes: '',
+        projectId: null,
+        parentId: null,
+        date: null,
+        time: null,
+        end_time: null,
+        completedAt: '2026-10-12T01:00:00.000Z',
+        position: 5,
+        createdAt: '2026-10-12T01:00:00.000Z',
+        updatedAt: '2026-10-12T01:00:00.000Z',
+      },
+    ],
+    deletedTaskIds: [],
+    deletedProjectIds: [],
+    hasAttachments: { remote: true },
+  });
+  await local.sync();
+  expect(local.state.tasks[0]).toBe(before);
+});
+
+test('a delta tombstone removes the row and its attachment flag', async () => {
+  const { create, api, rows, read } = setup();
+  const local = create();
+  await local.sync();
+  rows.set('remote', {
+    id: 'remote',
+    title: 'From another device',
+    notes: '',
+    projectId: null,
+    parentId: null,
+    date: null,
+    time: null,
+    end_time: null,
+    completedAt: null,
+    position: 0,
+    createdAt: '2026-10-12T01:00:00.000Z',
+    updatedAt: '2026-10-12T01:00:00.000Z',
+  });
+  await local.sync();
+  expect(local.state.tasks.map((row) => row.id)).toEqual(['remote']);
+  expect(local.state.hasAttachments.remote).toBeUndefined();
+  rows.clear();
+  api.sync.mockResolvedValueOnce({
+    cursor: 12,
+    full: false,
+    projects: [],
+    tasks: [],
+    deletedTaskIds: ['remote'],
+    deletedProjectIds: [],
+    hasAttachments: { remote: false },
+  });
+  await local.sync();
+  expect(local.state.tasks).toEqual([]);
+  expect(local.state.hasAttachments).toEqual({});
+  expect(read().cursor).toBe(12);
 });
 
 test('a short network interruption flushes immediately on reconnect instead of waiting for the poll interval', async () => {
@@ -349,4 +480,96 @@ test('a short network interruption flushes immediately on reconnect instead of w
   await vi.advanceTimersByTimeAsync(1);
   expect(sync).toHaveBeenCalledTimes(2);
   schedule.stop();
+});
+
+test('staged task deletion survives reload and Undo preserves tree IDs and rank', async () => {
+  const { api, create, rows } = setup();
+  const { subtasks, done: _done, ...root } = task;
+  const createdAt = new Date(task.createdAt).toISOString();
+  rows.set(root.id, {
+    ...root,
+    createdAt,
+    updatedAt: createdAt,
+    completedAt: null,
+  });
+  rows.set('child', {
+    ...rows.get(root.id)!,
+    id: 'child',
+    parentId: root.id,
+    title: subtasks[0].title,
+  });
+  const local = create();
+  await local.sync();
+  const deletion = await local.stageTaskDelete(root.id);
+  expect(local.state.tasks).toEqual([]);
+  local.dispose();
+
+  const restored = create();
+  await restored.restore();
+  expect(restored.state.stagedDeletes).toMatchObject([deletion!]);
+  await restored.sync();
+  expect(api.request).not.toHaveBeenCalled();
+  expect(await restored.undoTaskDelete(deletion!.id)).toBe(true);
+  expect(restored.state.tasks).toMatchObject([
+    { id: root.id, position: root.position, subtasks: [{ id: 'child' }] },
+  ]);
+});
+
+test('a note conflict keeps dependent drafts and lets an unrelated write sync', async () => {
+  const { api, storage } = setup();
+  const stamp = '2026-11-28T12:00:00.000Z';
+  const original = {
+    id: 'note',
+    title: 'Original',
+    body: '',
+    revision: 1,
+    createdAt: stamp,
+    updatedAt: stamp,
+  };
+  const remote = { ...original, title: 'Remote edit', revision: 2 };
+  let next = 0;
+  const local = new LocalWorkspace(
+    owner,
+    storage,
+    api,
+    () => String(++next),
+    () => true,
+    true,
+  );
+  const snapshot: WorkspaceSync = {
+    full: true,
+    cursor: 0,
+    tasks: [],
+    deletedTaskIds: [],
+    projects: [],
+    deletedProjectIds: [],
+    hasAttachments: {},
+    notes: [original],
+    deletedNoteIds: [],
+  };
+  api.sync.mockResolvedValueOnce(snapshot).mockResolvedValue({
+    ...snapshot,
+    full: false,
+    cursor: 1,
+    notes: [remote],
+  });
+  await local.sync();
+  const first = await local.saveNote({ title: 'Mine', body: '' }, original);
+  await local.saveNote({ title: 'Mine', body: 'My second edit' }, first);
+  await local.saveWeek('2026-11-23', { plan: 'Unrelated' });
+  api.request.mockRejectedValueOnce(
+    new ApiError(409, 'Note changed', { current: remote }),
+  );
+  await local.sync();
+  expect(api.request.mock.calls.map(([path]) => path)).toEqual([
+    '/notes/note',
+    '/weeks/2026-11-23',
+  ]);
+  expect(local.state.notes).toEqual([remote]);
+  expect(local.state.pending).toBe(0);
+  expect(local.state.failures.map((failure) => failure.write)).toMatchObject([
+    { kind: 'note', draft: { title: 'Mine', body: '' } },
+    { kind: 'note', draft: { title: 'Mine', body: 'My second edit' } },
+  ]);
+  expect(local.state.weeks['2026-11-23'].plan).toBe('Unrelated');
 });

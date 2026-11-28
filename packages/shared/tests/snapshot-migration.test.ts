@@ -103,12 +103,16 @@ function setup(account = owner) {
       writes++;
     },
   };
-  // A tiny server: POST/PATCH persist rows, resources() replays them so the
+  // A tiny server: POST/PATCH persist rows, sync() replays them so the
   // confirmed state survives the outbox's quiet refresh.
   const rows = new Map<string, Record<string, unknown>>();
-  const resources = vi.fn(async () => ({
+  const sync = vi.fn(async (since: number | null) => ({
+    cursor: 1,
+    full: since === null,
     projects: [],
     tasks: [...rows.values()],
+    deletedTaskIds: [],
+    deletedProjectIds: [],
     hasAttachments: {},
   }));
   const request = vi.fn(async (path: string, options?: RequestInit) => {
@@ -140,9 +144,9 @@ function setup(account = owner) {
       updatedAt: null,
     },
   });
-  const api = { resources, request, week } as unknown as Pick<
+  const api = { sync, request, week } as unknown as Pick<
     ApiClient,
-    'resources' | 'request' | 'week'
+    'sync' | 'request' | 'week'
   >;
   const local = new LocalWorkspace(account, storage, api, () => 'new-id');
   return { local, read: () => raw, writeCount: () => writes, request };
@@ -156,9 +160,9 @@ test('v1 snapshots migrate in place with their queue and confirmed tasks intact'
       get: async () => JSON.stringify(v1Snapshot(owner.id)),
       set: async () => {},
     },
-    { resources: vi.fn(), request, week: vi.fn() } as unknown as Pick<
+    { sync: vi.fn(), request, week: vi.fn() } as unknown as Pick<
       ApiClient,
-      'resources' | 'request' | 'week'
+      'sync' | 'request' | 'week'
     >,
     () => 'new-id',
   );
@@ -169,12 +173,13 @@ test('v1 snapshots migrate in place with their queue and confirmed tasks intact'
   seeded.dispose();
 });
 
-test('migrated payloads persist as version 2 with explicit null end times', () => {
+test('migrated payloads persist as version 3 with explicit null end times', () => {
   const parsed = parseLocalSnapshot(v1Snapshot(owner.id));
   expect(parsed.ok).toBe(true);
   if (!parsed.ok) return;
   expect(parsed.migrated).toBe(true);
-  expect(parsed.data.version).toBe(2);
+  expect(parsed.data.version).toBe(3);
+  expect(parsed.data.cursor).toBeNull();
   const tasks = v1Tasks(parsed.data as unknown as Record<string, unknown>);
   expect(tasks[0]).toMatchObject({ end_time: null, title: 'Gym' });
   expect(tasks[0].subtasks).toEqual([
@@ -185,7 +190,7 @@ test('migrated payloads persist as version 2 with explicit null end times', () =
   expect(edits[0].before).toMatchObject({ end_time: null });
 });
 
-test('v2 snapshots parse directly and tolerate missing end times', () => {
+test('v2 snapshots migrate and tolerate missing end times', () => {
   const v2: Record<string, unknown> = { ...v1Snapshot(owner.id), version: 2 };
   const explicit = parseLocalSnapshot({
     ...v2,
@@ -195,7 +200,11 @@ test('v2 snapshots parse directly and tolerate missing end times', () => {
     },
   });
   expect(explicit.ok).toBe(true);
-  if (explicit.ok) expect(explicit.migrated).toBe(false);
+  if (explicit.ok) {
+    expect(explicit.migrated).toBe(true);
+    expect(explicit.data.version).toBe(3);
+    expect(explicit.data.cursor).toBeNull();
+  }
   const withoutField = parseLocalSnapshot({
     ...v2,
     confirmed: {
@@ -205,7 +214,7 @@ test('v2 snapshots parse directly and tolerate missing end times', () => {
   });
   expect(withoutField.ok).toBe(true);
   if (withoutField.ok) {
-    expect(withoutField.migrated).toBe(false);
+    expect(withoutField.migrated).toBe(true);
     expect(
       v1Tasks(withoutField.data as unknown as Record<string, unknown>)[0],
     ).toMatchObject({ end_time: null });

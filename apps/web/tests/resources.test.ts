@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { getDb } from '../db/index';
+import { mutateNote } from '../src/server/_lib/notes';
 import * as resources from '../src/server/_lib/resources';
 import { isAllowedUser, ownerEmails } from '../lib/owner';
 import { moveTaskHierarchy } from '@myactivity/shared/domain/task-hierarchy';
@@ -33,6 +34,9 @@ const migrationPaths = [
   resolve(root, 'drizzle/0004_huge_goblin_queen.sql'),
   resolve(root, 'drizzle/0005_kind_toxin.sql'),
   resolve(root, 'drizzle/0006_remove_writing.sql'),
+  resolve(root, 'drizzle/0007_workspace_change_log.sql'),
+  resolve(root, 'drizzle/0008_task_day_part.sql'),
+  resolve(root, 'drizzle/0009_planner_notes_cleanup.sql'),
 ];
 
 class TestStatement {
@@ -101,11 +105,15 @@ class TestD1 {
     this.database.exec('BEGIN');
     try {
       for (const statement of statements) {
-        const result = this.database
-          .prepare((statement as any).sql ?? (statement as any).sqlText ?? '')
-          .run(...(((statement as any).values ?? []) as any[]));
-        // Fallback: TestStatement instances carry sql/values
-        results.push({ meta: { changes: Number(result.changes) } });
+        const prepared = this.database.prepare(statement.sql);
+        if (/^SELECT\b/i.test(statement.sql.trim())) {
+          results.push({
+            results: prepared.all(...(statement.values as any[])),
+          });
+        } else {
+          const result = prepared.run(...(statement.values as any[]));
+          results.push({ meta: { changes: Number(result.changes) } });
+        }
       }
       this.database.exec('COMMIT');
       return results;
@@ -221,13 +229,18 @@ describe('resources', () => {
       expect(tables).toEqual([
         'account',
         'attachments',
+        'file_cleanup',
+        'note_receipts',
+        'notes',
         'projects',
         'rate_limit',
         'session',
+        'sqlite_sequence',
         'tasks',
         'user',
         'verification',
         'weekly_notes',
+        'workspace_changes',
       ]);
 
       const taskColumns = (
@@ -238,6 +251,7 @@ describe('resources', () => {
       expect(taskColumns).toEqual([
         'completed_at',
         'created_at',
+        'day_part',
         'due_date',
         'due_time',
         'end_time',
@@ -783,4 +797,316 @@ describe('resources', () => {
       status: 413,
     });
   });
+
+  describe('incremental sync', () => {
+    async function seededWorkspace() {
+      const { database, db } = await createDatabase();
+      addUser(database, 'alice', 'alice@example.com');
+      try {
+        await resources.createProject(db, 'alice', {
+          id: 'project',
+          name: 'Work',
+          color: 'blue',
+        });
+        await resources.createTask(db, 'alice', taskData('parent'));
+        await resources.createTask(
+          db,
+          'alice',
+          taskData('child', { parentId: 'parent', position: 1 }),
+        );
+        return { database, db };
+      } catch (error) {
+        database.close();
+        throw error;
+      }
+    }
+
+    function changes(database: DatabaseSync) {
+      return (
+        database
+          .prepare('SELECT entity, row_id FROM workspace_changes ORDER BY seq')
+          .all() as any[]
+      ).map(({ entity, row_id }) => `${entity}:${row_id}`);
+    }
+
+    it('mutations append change-log entries and the full snapshot carries a cursor', async () => {
+      const { database, db } = await seededWorkspace();
+      try {
+        expect(changes(database)).toEqual([
+          'project:project',
+          'task:parent',
+          'task:child',
+        ]);
+        const full = await resources.workspaceDelta(db, 'alice', null);
+        expect(full.cursor).toBeGreaterThan(0);
+        expect(full.tasks.map((row) => row.id)).toEqual(['parent', 'child']);
+        expect(full.projects.map((row) => row.id)).toEqual(['project']);
+        expect(full.deletedTaskIds).toEqual([]);
+        expect(full.deletedProjectIds).toEqual([]);
+        expect(full.hasAttachments).toEqual({});
+      } finally {
+        database.close();
+      }
+    });
+
+    it('a delta returns only rows changed since the cursor with tombstones for deletes', async () => {
+      const { database, db } = await seededWorkspace();
+      try {
+        const before = await resources.workspaceDelta(db, 'alice', null);
+        await resources.updateTask(db, 'alice', 'parent', taskData('parent'), {
+          current: before.tasks.find((row) => row.id === 'parent'),
+          fields: ['title'],
+        });
+        await resources.deleteTask(db, 'alice', 'child');
+        const delta = await resources.workspaceDelta(
+          db,
+          'alice',
+          before.cursor,
+        );
+        expect(delta.cursor).toBeGreaterThan(before.cursor);
+        expect(delta.tasks.map((row) => row.id)).toEqual(['parent']);
+        expect(delta.tasks[0].title).toBe('parent');
+        expect(delta.deletedTaskIds).toEqual(['child']);
+        expect(delta.projects).toEqual([]);
+        expect(delta.deletedProjectIds).toEqual([]);
+        // An untouched account sees nothing new.
+        const quiet = await resources.workspaceDelta(db, 'alice', delta.cursor);
+        expect(quiet).toMatchObject({
+          tasks: [],
+          deletedTaskIds: [],
+          projects: [],
+          deletedProjectIds: [],
+        });
+      } finally {
+        database.close();
+      }
+    });
+
+    it('rows changed and deleted inside one window collapse into their tombstone', async () => {
+      const { database, db } = await seededWorkspace();
+      try {
+        const before = await resources.workspaceDelta(db, 'alice', null);
+        await resources.updateTask(db, 'alice', 'child', taskData('child'), {
+          fields: ['title'],
+        });
+        await resources.deleteTask(db, 'alice', 'child');
+        const delta = await resources.workspaceDelta(
+          db,
+          'alice',
+          before.cursor,
+        );
+        expect(delta.tasks).toEqual([]);
+        expect(delta.deletedTaskIds).toEqual(['child']);
+      } finally {
+        database.close();
+      }
+    });
+
+    it('deleting a project tombstones it, and its tasks read back detached', async () => {
+      const { database, db } = await seededWorkspace();
+      try {
+        const before = await resources.workspaceDelta(db, 'alice', null);
+        await resources.updateTask(
+          db,
+          'alice',
+          'parent',
+          taskData('parent', { projectId: 'project' }),
+          { fields: ['projectId'] },
+        );
+        await resources.deleteProject(db, 'alice', 'project');
+        const delta = await resources.workspaceDelta(
+          db,
+          'alice',
+          before.cursor,
+        );
+        expect(delta.deletedProjectIds).toEqual(['project']);
+        expect(delta.tasks.map((row) => row.id)).toEqual(['parent']);
+        expect(delta.tasks[0].projectId).toBeNull();
+      } finally {
+        database.close();
+      }
+    });
+
+    it('attachment activity keeps the flags of changed tasks current', async () => {
+      const { database, db } = await seededWorkspace();
+      try {
+        const before = await resources.workspaceDelta(db, 'alice', null);
+        await resources.createAttachment(db, 'alice', 'parent', {
+          id: 'file',
+          objectKey: 'attachments/file',
+          fileName: 'file.txt',
+          contentType: 'text/plain',
+          size: 3,
+          createdAt: '2026-11-26T00:00:00.000Z',
+        });
+        const added = await resources.workspaceDelta(
+          db,
+          'alice',
+          before.cursor,
+        );
+        expect(added.hasAttachments).toEqual({ parent: true });
+        await resources.deleteAttachment(db, 'alice', 'file');
+        const removed = await resources.workspaceDelta(
+          db,
+          'alice',
+          before.cursor,
+        );
+        expect(removed.hasAttachments).toEqual({ parent: false });
+      } finally {
+        database.close();
+      }
+    });
+
+    it('accounts never read another account’s changes', async () => {
+      const { database, db } = await seededWorkspace();
+      try {
+        addUser(database, 'bob', 'bob@example.com');
+        const full = await resources.workspaceDelta(db, 'bob', null);
+        expect(full.tasks).toEqual([]);
+        expect(full.projects).toEqual([]);
+        // The cursor is the global log sequence; row reads filter by account,
+        // so bob's cursor may already sit past alice's entries.
+        expect(full.cursor).toBeGreaterThan(0);
+        const delta = await resources.workspaceDelta(db, 'bob', full.cursor);
+        expect(delta).toMatchObject({
+          tasks: [],
+          projects: [],
+          deletedTaskIds: [],
+          deletedProjectIds: [],
+        });
+      } finally {
+        database.close();
+      }
+    });
+  });
+});
+
+it('Notes commit receipts and deltas atomically and scope conflicts to the owner', async () => {
+  const { database, db } = await createDatabase();
+  try {
+    addUser(database, 'alice', 'alice@example.com');
+    addUser(database, 'bob', 'bob@example.com');
+    const binding = new TestD1(database) as unknown as D1Database;
+    const initial = await resources.workspaceDelta(db, 'alice', null, true);
+    const create = {
+      method: 'POST',
+      payload: {
+        id: 'memo',
+        mutationId: 'first',
+        title: 'Memo',
+        body: 'Line one\nLine two',
+      },
+    } as const;
+    const saved = await mutateNote(binding, 'alice', 'memo', create);
+    expect(saved).toMatchObject({
+      note: { id: 'memo', revision: 1, body: 'Line one\nLine two' },
+    });
+    expect(await mutateNote(binding, 'alice', 'memo', create)).toEqual(saved);
+    expect(
+      await mutateNote(binding, 'alice', 'memo', {
+        ...create,
+        payload: { ...create.payload, title: 'Edited' },
+      }),
+    ).toEqual({ reused: true });
+    const patch = {
+      method: 'PATCH',
+      payload: { mutationId: 'second', expectedRevision: 1, title: 'Second' },
+    } as const;
+    expect(await mutateNote(binding, 'bob', 'memo', patch)).toEqual({
+      missing: true,
+    });
+    expect(await mutateNote(binding, 'alice', 'memo', patch)).toMatchObject({
+      note: { revision: 2, title: 'Second', body: create.payload.body },
+    });
+    expect(
+      await mutateNote(binding, 'alice', 'memo', {
+        ...patch,
+        payload: { ...patch.payload, mutationId: 'stale' },
+      }),
+    ).toMatchObject({ conflict: { revision: 2 } });
+    const delta = await resources.workspaceDelta(
+      db,
+      'alice',
+      initial.cursor,
+      true,
+    );
+    expect(delta.notes).toMatchObject([{ id: 'memo', revision: 2 }]);
+    expect(
+      (await resources.workspaceDelta(db, 'alice', initial.cursor)).notes,
+    ).toBeUndefined();
+    const remove = {
+      method: 'DELETE',
+      payload: { mutationId: 'third', expectedRevision: 2 },
+    } as const;
+    expect(await mutateNote(binding, 'alice', 'memo', remove)).toEqual({
+      ok: true,
+    });
+    expect(await mutateNote(binding, 'alice', 'memo', remove)).toEqual({
+      ok: true,
+    });
+    expect(
+      (await resources.workspaceDelta(db, 'alice', delta.cursor, true))
+        .deletedNoteIds,
+    ).toEqual(['memo']);
+  } finally {
+    database.close();
+  }
+});
+
+it('task-tree deletion queues private file cleanup and emits descendant tombstones', async () => {
+  const { database, db } = await createDatabase();
+  try {
+    addUser(database, 'alice', 'alice@example.com');
+    await resources.createTask(db, 'alice', taskData('parent'));
+    await resources.createTask(
+      db,
+      'alice',
+      taskData('child', { parentId: 'parent' }),
+    );
+    await resources.createAttachment(db, 'alice', 'child', {
+      id: 'file',
+      objectKey: 'attachments/file',
+      fileName: 'file.png',
+      size: 1,
+      contentType: 'image/png',
+      createdAt: new Date().toISOString(),
+    });
+    const before = await resources.workspaceDelta(db, 'alice', null);
+    expect(await resources.deleteTask(db, 'alice', 'parent')).toBe(true);
+    expect(await resources.listTaskAttachments(db, 'alice', 'child')).toEqual(
+      [],
+    );
+    expect(
+      database
+        .prepare('SELECT object_key FROM file_cleanup WHERE user_id = ?')
+        .get('alice'),
+    ).toEqual({ object_key: 'attachments/file' });
+    expect(
+      (
+        await resources.workspaceDelta(db, 'alice', before.cursor)
+      ).deletedTaskIds.sort(),
+    ).toEqual(['child', 'parent']);
+  } finally {
+    database.close();
+  }
+});
+
+it('the note migration preserves the change log sequence after old rows are pruned', async () => {
+  const { database } = await createDatabase(migrationPaths.length - 1);
+  try {
+    addUser(database, 'alice', 'alice@example.com');
+    database.exec(
+      "INSERT INTO workspace_changes(seq, user_id, entity, row_id) VALUES (25, 'alice', 'task', 'old')",
+    );
+    database.exec('DELETE FROM workspace_changes WHERE seq = 25');
+    database.exec(await readFile(migrationPaths.at(-1)!, 'utf8'));
+    database.exec(
+      "INSERT INTO workspace_changes(user_id, entity, row_id) VALUES ('alice', 'note', 'new')",
+    );
+    expect(database.prepare('SELECT seq FROM workspace_changes').get()).toEqual(
+      { seq: 26 },
+    );
+  } finally {
+    database.close();
+  }
 });

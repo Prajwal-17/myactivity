@@ -138,6 +138,7 @@ export const tasks = sqliteTable(
     dueDate: text('due_date'),
     dueTime: text('due_time'),
     endTime: text('end_time'),
+    dayPart: text('day_part', { enum: ['morning', 'afternoon', 'evening'] }),
     completedAt: text('completed_at'),
     position: real('position').notNull().default(0),
     createdAt: text('created_at').notNull(),
@@ -157,6 +158,12 @@ export const tasks = sqliteTable(
       table.position,
       table.createdAt,
     ),
+    check(
+      'tasks_day_part_requires_date',
+      sql.raw(
+        "day_part IS NULL OR (due_date IS NOT NULL AND day_part IN ('morning', 'afternoon', 'evening'))",
+      ),
+    ),
     check('tasks_title_valid', sql.raw('length(trim(title)) > 0')),
     check(
       'tasks_time_requires_date',
@@ -167,6 +174,32 @@ export const tasks = sqliteTable(
       sql.raw(
         'end_time IS NULL OR (due_date IS NOT NULL AND due_time IS NOT NULL)',
       ),
+    ),
+  ],
+);
+
+/** Append-only change log powering incremental sync. Clients keep the highest
+ *  `seq` they have applied and read only entries beyond it; rows are pointers
+ *  (entity + id), never payloads, so entries stay tiny and the delta endpoint
+ *  always returns authoritative row state. The log is intentionally unbounded
+ *  for the lifetime of an account — it is pruned when the account is deleted —
+ *  so a client offline for any duration can always catch up from its cursor
+ *  without a fallback full refresh. */
+export const workspaceChanges = sqliteTable(
+  'workspace_changes',
+  {
+    seq: integer('seq').primaryKey({ autoIncrement: true }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    entity: text('entity').notNull(),
+    rowId: text('row_id').notNull(),
+  },
+  (table) => [
+    index('workspace_changes_user_seq').on(table.userId, table.seq),
+    check(
+      'workspace_changes_entity_valid',
+      sql.raw("entity IN ('task', 'project', 'attachment', 'note')"),
     ),
   ],
 );
@@ -218,4 +251,45 @@ export const attachments = sqliteTable(
     check('attachments_size_valid', sql.raw('size > 0 AND size <= 31457280')),
     check('attachments_file_name_valid', sql.raw('length(file_name) > 0')),
   ],
+);
+
+export const notes = sqliteTable(
+  'notes',
+  {
+    id: text('id').notNull(),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    body: text('body').notNull(),
+    createdAt: text('created_at').notNull(),
+    updatedAt: text('updated_at').notNull(),
+    revision: integer('revision').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.userId, table.id] }),
+    index('notes_owner_updated_id').on(table.userId, table.updatedAt, table.id),
+  ],
+);
+
+export const noteReceipts = sqliteTable(
+  'note_receipts',
+  {
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    mutationId: text('mutation_id').notNull(),
+    hash: text('hash').notNull(),
+    acknowledgement: text('acknowledgement').notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.mutationId] })],
+);
+
+export const fileCleanup = sqliteTable(
+  'file_cleanup',
+  {
+    objectKey: text('object_key').primaryKey(),
+    userId: text('user_id').notNull(),
+  },
+  (table) => [index('file_cleanup_owner').on(table.userId)],
 );

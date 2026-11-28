@@ -1,10 +1,12 @@
 import type {
   Attachment,
+  Note,
   Project,
   TaskResource,
   User,
   WeeklyNote,
 } from '../domain/index';
+import { noteSchema } from '../domain/notes';
 import { taskResourceSchema } from '../domain/types';
 import type { QueryFunctionContext } from '@tanstack/query-core';
 
@@ -12,6 +14,7 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    public details?: unknown,
   ) {
     super(message);
   }
@@ -19,6 +22,20 @@ export class ApiError extends Error {
 export type Resources = {
   projects: Project[];
   tasks: TaskResource[];
+  hasAttachments: Record<string, boolean>;
+};
+
+/** An incremental workspace read. `full` means the client must replace its
+ *  confirmed workspace; otherwise apply the rows and tombstones on top. */
+export type WorkspaceSync = {
+  cursor: number;
+  full: boolean;
+  tasks: TaskResource[];
+  deletedTaskIds: string[];
+  projects: Project[];
+  deletedProjectIds: string[];
+  notes?: Note[];
+  deletedNoteIds?: string[];
   hasAttachments: Record<string, boolean>;
 };
 
@@ -60,6 +77,7 @@ export function createApiClient(config: {
       throw new ApiError(
         response.status,
         message || 'Unable to connect. Please try again.',
+        data,
       );
     }
     return data as T;
@@ -102,6 +120,59 @@ export function createApiClient(config: {
       ),
     week: (week: string, signal?: AbortSignal) =>
       request<{ weeklyNote: WeeklyNote }>(`/weeks/${week}`, { signal }),
+    sync: async (
+      since: number | null,
+      signal?: AbortSignal,
+      includeNotes = false,
+    ): Promise<WorkspaceSync> => {
+      const params = new URLSearchParams();
+      if (since !== null) params.set('since', String(since));
+      if (includeNotes) params.set('include', 'notes');
+      const response = await request<{
+        cursor: number;
+        projects?: {
+          id: string;
+          name: string;
+          color: Project['color'];
+          archived?: boolean;
+          position?: number;
+        }[];
+        tasks?: unknown[];
+        deletedTaskIds?: string[];
+        deletedProjectIds?: string[];
+        hasAttachments?: Record<string, boolean>;
+        notes?: unknown[];
+        deletedNoteIds?: string[];
+      }>(`/sync${params.size ? '?' + params.toString() : ''}`, { signal });
+      return {
+        cursor: response.cursor,
+        ...(response.notes
+          ? {
+              notes: response.notes.map((note) => noteSchema.parse(note)),
+              deletedNoteIds: response.deletedNoteIds ?? [],
+            }
+          : {}),
+        full: since === null,
+        // Read tolerance (plans/05 §4.3): unknown keys from newer writers are
+        // dropped and a missing `end_time` keeps old servers parseable.
+        tasks: (response.tasks ?? []).map((row) => {
+          const parsed = taskResourceSchema.parse(row);
+          return { ...parsed, end_time: parsed.end_time ?? null };
+        }),
+        projects: (response.projects ?? []).map(
+          ({ id, name, color, archived, position }) => ({
+            id,
+            name,
+            color,
+            archived,
+            position,
+          }),
+        ),
+        deletedTaskIds: response.deletedTaskIds ?? [],
+        deletedProjectIds: response.deletedProjectIds ?? [],
+        hasAttachments: response.hasAttachments ?? {},
+      };
+    },
   };
 }
 export type ApiClient = ReturnType<typeof createApiClient>;

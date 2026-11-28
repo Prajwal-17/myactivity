@@ -1,5 +1,12 @@
-import type { Project, Task, TaskSubtask, Workspace } from './types';
+import type {
+  Project,
+  Task,
+  TaskResource,
+  TaskSubtask,
+  Workspace,
+} from './types';
 import { normalizeSchedule } from './types';
+import { taskRow } from './task-resources';
 
 type Row = Omit<Task, 'subtasks'>;
 type Edit<T> = { id: string; before?: T; after?: T; patch?: Partial<T> };
@@ -168,6 +175,9 @@ function rows(tasks: Task[]): Row[] {
         projectId: task.projectId,
         parentId: task.id,
         date: child.date ?? null,
+        ...(child.dayPart !== undefined
+          ? { dayPart: child.date ? child.dayPart : null }
+          : {}),
         time: child.date ? (child.time ?? null) : null,
         end_time: child.date && child.time ? (child.end_time ?? null) : null,
         completedAt: child.done ? (child.completedAt ?? task.createdAt) : null,
@@ -336,6 +346,66 @@ export function applyWorkspaceChange(
   change: WorkspaceChange,
 ): Workspace {
   return workspace(applyModel(model(current), change));
+}
+
+/** An incremental server read: authoritative row state plus tombstones. */
+export type WorkspaceDelta = {
+  tasks: TaskResource[];
+  deletedTaskIds: string[];
+  projects: Project[];
+  deletedProjectIds: string[];
+};
+
+/** Converts a synced delta into the same edit list a local change produces,
+ *  so applying it reuses `applyWorkspaceChange` exactly — including the API's
+ *  cascading relationship writes, mirrored through each row's local `before`
+ *  state. Rows the server reports that the client already holds become
+ *  patches, so unchanged rows keep object identity and skip re-renders. */
+export function deltaWorkspaceChange(
+  current: Workspace,
+  delta: WorkspaceDelta,
+): WorkspaceChange {
+  const flatRows = rows(current.tasks);
+  const rowById = new Map(flatRows.map((row) => [row.id, row]));
+  const projectById = new Map(current.projects.map((row) => [row.id, row]));
+  const updated = new Set(delta.tasks.map((row) => row.id));
+  const tasks: WorkspaceChange['tasks'] = [
+    ...delta.tasks.flatMap((resource) => {
+      const after = taskRow(resource);
+      const before = rowById.get(resource.id);
+      if (!before) return [{ id: resource.id, after }];
+      const patch = Object.fromEntries(
+        Object.entries(after).filter(
+          ([key, value]) => !equal(before[key as keyof typeof before], value),
+        ),
+      ) as Partial<Row>;
+      return Object.keys(patch).length
+        ? [{ id: resource.id, before, after, patch }]
+        : [];
+    }),
+    ...delta.deletedTaskIds
+      .filter((id) => !updated.has(id))
+      .map((id) => ({ id, before: rowById.get(id) })),
+  ];
+  const updatedProjects = new Set(delta.projects.map((row) => row.id));
+  const projects: WorkspaceChange['projects'] = [
+    ...delta.projects.flatMap((after) => {
+      const before = projectById.get(after.id);
+      if (!before) return [{ id: after.id, after }];
+      const patch = Object.fromEntries(
+        Object.entries(after).filter(
+          ([key, value]) => !equal(before[key as keyof typeof before], value),
+        ),
+      ) as Partial<Project>;
+      return Object.keys(patch).length
+        ? [{ id: after.id, before, after, patch }]
+        : [];
+    }),
+    ...delta.deletedProjectIds
+      .filter((id) => !updatedProjects.has(id))
+      .map((id) => ({ id, before: projectById.get(id) })),
+  ];
+  return { tasks, projects };
 }
 
 export type SyncWriter = (

@@ -2,11 +2,11 @@ import { attachments } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { env } from 'cloudflare:workers';
 import { getDb } from '@/db';
+import { cleanTaskFiles } from '../_lib/file-cleanup';
 import { identity, route } from '../_lib/api';
 import { notifyWorkspaceChanged } from '../realtime';
 import { ApiError, readJson } from '../_lib/http';
 import {
-  attachmentKeysForTaskTree,
   createAttachment,
   createTask,
   deleteTask,
@@ -83,6 +83,8 @@ export const taskRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
       const parsed = taskPatchSchema.safeParse(await readJson(c.req.raw));
       if (!parsed.success || Object.keys(parsed.data ?? {}).length === 0)
         throw new ApiError(400, 'Invalid task update.');
+      const { dayPart, time, end_time, ...patch } = parsed.data;
+      const clearsDate = patch.date === null;
       const merged = taskWriteSchema.safeParse({
         id,
         title: current.title,
@@ -90,11 +92,22 @@ export const taskRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
         projectId: current.projectId,
         parentId: current.parentId,
         date: current.date,
-        time: current.time,
-        end_time: current.end_time ?? null,
         completedAt: current.completedAt,
         position: current.position,
-        ...parsed.data,
+        ...patch,
+        dayPart:
+          dayPart !== undefined
+            ? dayPart
+            : clearsDate
+              ? null
+              : (current.dayPart ?? null),
+        time: time !== undefined ? time : clearsDate ? null : current.time,
+        end_time:
+          end_time !== undefined
+            ? end_time
+            : clearsDate || time === null
+              ? null
+              : (current.end_time ?? null),
       });
       if (!merged.success) throw new ApiError(400, 'Invalid task update.');
       const saved = await updateTask(
@@ -120,12 +133,9 @@ export const taskRoutes = new Hono<{ Bindings: Cloudflare.Env }>()
       const user = await identity(c.req.raw);
       const db = getDb(env.DB);
       const id = c.req.param('id');
-      const current = await findTask(db, user.id, id);
-      if (!current) throw new ApiError(404, 'Task not found.');
-      const objectKeys = await attachmentKeysForTaskTree(db, user.id, id);
-      if (objectKeys.length) await env.FILES.delete(objectKeys);
-      if (!(await deleteTask(db, user.id, id)))
-        throw new ApiError(404, 'Task not found.');
+      const deleted = await deleteTask(db, user.id, id);
+      c.executionCtx.waitUntil(cleanTaskFiles(env.DB, env.FILES, user.id));
+      if (!deleted) throw new ApiError(404, 'Task not found.');
       notifyWorkspaceChanged(c, user.id);
       return Response.json({ ok: true });
     }),

@@ -87,6 +87,9 @@ export const projectWriteSchema = z
   })
   .strict();
 
+export const dayParts = ['morning', 'afternoon', 'evening'] as const;
+export type DayPart = (typeof dayParts)[number];
+
 const taskFieldsSchema = z
   .object({
     id: idSchema,
@@ -95,6 +98,7 @@ const taskFieldsSchema = z
     projectId: idSchema.nullable(),
     parentId: idSchema.nullable(),
     date: z.iso.date().nullable(),
+    dayPart: z.enum(dayParts).nullish(),
     time: timeSchema.nullable(),
     // `end_time` spans a timed block on the same day (plans/03 §1.1). Reads
     // tolerate the field being absent so payloads from pre-`end_time` writers
@@ -107,6 +111,13 @@ const taskFieldsSchema = z
   .strict();
 
 export const taskWriteSchema = taskFieldsSchema.superRefine((task, ctx) => {
+  if (task.dayPart && !task.date) {
+    ctx.addIssue({
+      code: 'custom',
+      message: 'A day part requires a due date.',
+      path: ['dayPart'],
+    });
+  }
   if (task.time && !task.date) {
     ctx.addIssue({
       code: 'custom',
@@ -160,11 +171,15 @@ export function normalizeSchedule<
     date: string | null;
     time: string | null;
     end_time?: string | null;
+    dayPart?: DayPart | null;
   },
 >(task: T): T {
   const time = task.date ? (task.time ?? null) : null;
   return {
     ...task,
+    ...(task.dayPart !== undefined
+      ? { dayPart: task.date ? task.dayPart : null }
+      : {}),
     time,
     end_time: task.date && time ? (task.end_time ?? null) : null,
   };
@@ -194,6 +209,7 @@ export type TaskResource = {
   date: string | null;
   time: string | null;
   end_time: string | null;
+  dayPart?: DayPart | null;
   completedAt: string | null;
   position: number;
   createdAt: string;

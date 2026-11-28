@@ -1,12 +1,20 @@
 import type { Database } from '@/db';
-import { and, asc, eq, max, or } from 'drizzle-orm';
-import { attachments, projects, tasks, weeklyNotes } from '@/db/schema';
+import { and, asc, desc, eq, gt, inArray, max, or } from 'drizzle-orm';
+import {
+  attachments,
+  projects,
+  tasks,
+  weeklyNotes,
+  workspaceChanges,
+} from '@/db/schema';
 import type { TaskResource, WeeklyNote } from '@myactivity/shared/domain';
 import {
   canonicalInstantOrNull,
   normalizeSchedule,
 } from '@myactivity/shared/domain';
 import { ApiError } from './http';
+import { listNotes } from './notes';
+import type { Note } from '@myactivity/shared/domain';
 
 export type ProjectResource = {
   id: string;
@@ -27,6 +35,27 @@ type AttachmentResource = {
 };
 
 export type AttachmentRecord = AttachmentResource & { objectKey: string };
+
+type ChangeEntity = 'task' | 'project' | 'attachment';
+
+/** Appends change-log entries so other devices can catch up incrementally.
+ *  Entries are pointers, not payloads: the delta endpoint re-reads the current
+ *  row state, so logging must happen whenever a mutation commits, even when
+ *  the caller already returns the saved row. */
+export async function recordChanges(
+  db: Database,
+  userId: string,
+  entries: { entity: ChangeEntity; rowId: string }[],
+) {
+  if (!entries.length) return;
+  await db.insert(workspaceChanges).values(
+    entries.map((entry) => ({
+      userId,
+      entity: entry.entity,
+      rowId: entry.rowId,
+    })),
+  );
+}
 
 /** The API serializes every stored instant canonically (`…Z`): historical rows
  *  can hold compatible older forms (SQLite space-separated UTC, explicit
@@ -73,6 +102,7 @@ const taskSelection = {
   date: tasks.dueDate,
   time: tasks.dueTime,
   end_time: tasks.endTime,
+  dayPart: tasks.dayPart,
   completedAt: tasks.completedAt,
   position: tasks.position,
   createdAt: tasks.createdAt,
@@ -157,6 +187,7 @@ export async function createAttachment(
     size: attachment.size,
     createdAt: attachment.createdAt,
   });
+  await recordChanges(db, userId, [{ entity: 'attachment', rowId: taskId }]);
   return attachment;
 }
 
@@ -165,11 +196,21 @@ export async function deleteAttachment(
   userId: string,
   id: string,
 ) {
+  const row = await db
+    .select({ taskId: attachments.taskId })
+    .from(attachments)
+    .where(and(eq(attachments.userId, userId), eq(attachments.id, id)))
+    .get();
   const result = await db
     .delete(attachments)
     .where(and(eq(attachments.userId, userId), eq(attachments.id, id)))
     .run();
-  return result.meta.changes === 1;
+  if (result.meta.changes !== 1) return false;
+  if (row)
+    await recordChanges(db, userId, [
+      { entity: 'attachment', rowId: row.taskId },
+    ]);
+  return true;
 }
 
 export async function listTasks(
@@ -210,6 +251,7 @@ export async function createTask(
     dueDate: schedule.date,
     dueTime: schedule.time,
     endTime: schedule.end_time,
+    dayPart: schedule.dayPart,
     completedAt: task.completedAt,
     position: task.position,
     createdAt: now,
@@ -217,6 +259,7 @@ export async function createTask(
   });
   const saved = await findTask(db, userId, task.id);
   if (!saved) throw new ApiError(500, 'Task could not be saved.');
+  await recordChanges(db, userId, [{ entity: 'task', rowId: task.id }]);
   return saved;
 }
 
@@ -248,6 +291,8 @@ export async function updateTask(
   if (shouldUpdate('title')) fields.title = task.title;
   if (shouldUpdate('notes')) fields.notes = task.notes;
   if (shouldUpdate('date')) fields.dueDate = schedule.date;
+  if (shouldUpdate('dayPart') || (shouldUpdate('date') && !schedule.date))
+    fields.dayPart = schedule.dayPart ?? null;
   if (shouldUpdate('time')) fields.dueTime = schedule.time;
   if (shouldUpdate('end_time')) fields.endTime = schedule.end_time;
   // A partial schedule patch must carry the dependent columns along, or the
@@ -292,6 +337,7 @@ export async function updateTask(
 
   const saved = await findTask(db, userId, id);
   if (!saved) throw new ApiError(500, 'Task could not be saved.');
+  await recordChanges(db, userId, [{ entity: 'task', rowId: id }]);
   return saved;
 }
 
@@ -303,7 +349,8 @@ export async function deleteTask(db: Database, userId: string, id: string) {
     .where(and(eq(tasks.userId, userId), eq(tasks.id, id)))
     .returning({ id: tasks.id })
     .get();
-  return Boolean(result);
+  if (!result) return false;
+  return true;
 }
 
 export async function attachmentKeysForTaskTree(
@@ -406,6 +453,7 @@ export async function createProject(
   });
   const saved = await findProject(db, userId, project.id);
   if (!saved) throw new ApiError(500, 'Project could not be saved.');
+  await recordChanges(db, userId, [{ entity: 'project', rowId: project.id }]);
   return saved;
 }
 
@@ -436,7 +484,10 @@ export async function updateProject(
       updatedAt: nowIso(),
     })
     .where(and(eq(projects.userId, userId), eq(projects.id, id)));
-  return findProject(db, userId, id);
+  const saved = await findProject(db, userId, id);
+  if (!saved) return null;
+  await recordChanges(db, userId, [{ entity: 'project', rowId: id }]);
+  return saved;
 }
 
 export async function deleteProject(db: Database, userId: string, id: string) {
@@ -447,7 +498,141 @@ export async function deleteProject(db: Database, userId: string, id: string) {
     .where(and(eq(projects.userId, userId), eq(projects.id, id)))
     .returning({ id: projects.id })
     .get();
-  return Boolean(result);
+  if (!result) return false;
+  await recordChanges(db, userId, [{ entity: 'project', rowId: id }]);
+  return true;
+}
+
+export type WorkspaceChangeSet = {
+  cursor: number;
+  tasks: TaskResource[];
+  deletedTaskIds: string[];
+  projects: ProjectResource[];
+  deletedProjectIds: string[];
+  notes?: Note[];
+  deletedNoteIds?: string[];
+  hasAttachments: Record<string, boolean>;
+};
+
+/** Everything a device needs to move from `since` to the current state.
+ *  `since: null` returns the full snapshot; otherwise only rows named by the
+ *  change log since that cursor, with tombstones for rows that no longer
+ *  exist. Rows changed and deleted within the window collapse into their
+ *  tombstone because the read cannot find them. */
+export async function workspaceDelta(
+  db: Database,
+  userId: string,
+  since: number | null,
+  includeNotes = false,
+): Promise<WorkspaceChangeSet> {
+  const head = await db
+    .select({ seq: workspaceChanges.seq })
+    .from(workspaceChanges)
+    .orderBy(desc(workspaceChanges.seq))
+    .limit(1)
+    .get();
+  const cursor = head?.seq ?? 0;
+  if (since === null) {
+    const [projectRows, taskRows, attachmentRows] = await Promise.all([
+      listProjects(db, userId),
+      listTasks(db, userId, null),
+      db
+        .select({ taskId: attachments.taskId })
+        .from(attachments)
+        .where(eq(attachments.userId, userId))
+        .groupBy(attachments.taskId),
+    ]);
+    return {
+      cursor,
+      tasks: taskRows,
+      deletedTaskIds: [],
+      projects: projectRows,
+      deletedProjectIds: [],
+      ...(includeNotes
+        ? { notes: await listNotes(db, userId), deletedNoteIds: [] }
+        : {}),
+      hasAttachments: Object.fromEntries(
+        attachmentRows.map((row) => [row.taskId, true]),
+      ),
+    };
+  }
+  const entries = await db
+    .select({ entity: workspaceChanges.entity, rowId: workspaceChanges.rowId })
+    .from(workspaceChanges)
+    .where(
+      and(eq(workspaceChanges.userId, userId), gt(workspaceChanges.seq, since)),
+    );
+  const noteIds = new Set<string>();
+  const taskIds = new Set<string>();
+  const projectIds = new Set<string>();
+  for (const entry of entries) {
+    if (entry.entity === 'project') projectIds.add(entry.rowId);
+    else if (entry.entity === 'note') noteIds.add(entry.rowId);
+    else taskIds.add(entry.rowId); // Tasks and attachment flags resolve as rows.
+  }
+  const [projectRows, taskRows] = await Promise.all([
+    projectIds.size
+      ? db
+          .select(projectSelection)
+          .from(projects)
+          .where(
+            and(
+              eq(projects.userId, userId),
+              inArray(projects.id, [...projectIds]),
+            ),
+          )
+      : Promise.resolve([]),
+    taskIds.size
+      ? db
+          .select(taskSelection)
+          .from(tasks)
+          .where(and(eq(tasks.userId, userId), inArray(tasks.id, [...taskIds])))
+      : Promise.resolve([]),
+  ]);
+  const changedProjects = projectRows.map(canonicalProjectRow);
+  const changedTasks = taskRows.map(canonicalTaskRow);
+  const flagIds = [
+    ...new Set([...taskIds, ...changedTasks.map((row) => row.id)]),
+  ];
+  const flagRows = flagIds.length
+    ? await db
+        .select({ taskId: attachments.taskId })
+        .from(attachments)
+        .where(
+          and(
+            eq(attachments.userId, userId),
+            inArray(attachments.taskId, flagIds),
+          ),
+        )
+        .groupBy(attachments.taskId)
+    : [];
+  const survivingTasks = new Set(changedTasks.map((row) => row.id));
+  const survivingProjects = new Set(changedProjects.map((row) => row.id));
+  const withAttachments = new Set(flagRows.map((row) => row.taskId));
+  const changedNotes = includeNotes
+    ? await listNotes(db, userId, [...noteIds])
+    : undefined;
+  const survivingNotes = new Set(changedNotes?.map((note) => note.id));
+  return {
+    cursor,
+    ...(changedNotes
+      ? {
+          notes: changedNotes,
+          deletedNoteIds: [...noteIds].filter((id) => !survivingNotes.has(id)),
+        }
+      : {}),
+    tasks: changedTasks,
+    deletedTaskIds: [...taskIds].filter((id) => !survivingTasks.has(id)),
+    projects: changedProjects,
+    deletedProjectIds: [...projectIds].filter(
+      (id) => !survivingProjects.has(id),
+    ),
+    // Every touched task reports its current truth, including `false`, so a
+    // device whose last attachment was deleted elsewhere clears its flag.
+    hasAttachments: Object.fromEntries(
+      flagIds.map((id) => [id, withAttachments.has(id)]),
+    ),
+  };
 }
 
 export function nowIso() {

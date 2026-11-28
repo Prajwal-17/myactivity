@@ -24,6 +24,7 @@ function taskWrite(
     date: task.date ?? null,
     time: task.date ? (task.time ?? null) : null,
     end_time: task.end_time ?? null,
+    ...(task.dayPart !== undefined ? { dayPart: task.dayPart } : {}),
     completedAt,
     position,
   });

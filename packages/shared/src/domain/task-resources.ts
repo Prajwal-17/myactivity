@@ -30,6 +30,7 @@ function asSubtask(task: Task): TaskSubtask {
     date: task.date,
     time: task.time,
     end_time: task.end_time,
+    dayPart: task.dayPart ?? null,
     completedAt: task.completedAt,
     createdAt: task.createdAt,
     position: task.position,
@@ -53,4 +54,11 @@ export function nestTasks(records: TaskResource[]): Task[] {
   for (const root of roots)
     root.subtasks.sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
   return roots;
+}
+
+/** A flat server row in the client's view shape — what `rows()` builds from
+ *  the nested workspace — so synced deltas can be diffed against local rows. */
+export function taskRow(resource: TaskResource): Omit<Task, 'subtasks'> {
+  const { subtasks: _subtasks, ...row } = taskView(resource);
+  return row;
 }
