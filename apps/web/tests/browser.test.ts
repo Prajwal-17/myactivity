@@ -7,6 +7,7 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { afterAll, beforeAll, describe, test } from 'vitest';
+import { checkDarkPalettePreview } from './visual-checks.browser.ts';
 
 // Keep the existing browser assertions, but let Vitest own servers and cleanup.
 // Each run gets disposable D1/R2 state; no running app or credentials are needed.
@@ -207,6 +208,41 @@ describe('production browser', { concurrent: false }, () => {
     );
   }, 600000);
   afterAll(cleanup, 30000);
+
+  test('dark palettes', async () => {
+    const browser = await chromium.launch({
+      executablePath: env.BROWSER_EXECUTABLE_PATH,
+    });
+    try {
+      for (const width of [280, 375, 1440]) {
+        const context = await browser.newContext({
+          viewport: { width, height: width === 280 ? 480 : 800 },
+          serviceWorkers: 'block',
+        });
+        const page = await context.newPage();
+        await page.route('**/api/**', (route) => {
+          const pathname = new URL(route.request().url()).pathname;
+          return route.fulfill({
+            json:
+              pathname === '/api/me'
+                ? {
+                    user: {
+                      id: 'appearance',
+                      email: 'appearance@example.test',
+                    },
+                  }
+                : { projects: [], tasks: [] },
+          });
+        });
+        await page.goto(base + '/calendar?view=week');
+        await page.locator('.app-shell').waitFor();
+        await checkDarkPalettePreview(page);
+        await context.close();
+      }
+    } finally {
+      await browser.close();
+    }
+  }, 90000);
 
   for (const suite of [
     'production-auth',

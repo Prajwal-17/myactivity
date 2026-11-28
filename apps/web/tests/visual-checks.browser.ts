@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import type { Page } from 'playwright';
+import { darkPalettes } from '@myactivity/shared/design-tokens/colors';
 
 export async function checkPalette(
   page: Page,
@@ -183,4 +184,106 @@ export async function checkAppearance(
   } finally {
     await otherTab.close();
   }
+}
+
+export async function checkDarkPalettePreview(page: Page): Promise<void> {
+  const trigger = page.getByRole('button', {
+    name: 'Dark palettes',
+    exact: true,
+  });
+  const overlay = page.getByRole('dialog', {
+    name: 'Dark palettes',
+    exact: true,
+  });
+  const waitForPalette = (id: keyof typeof darkPalettes) =>
+    page.waitForFunction(
+      ({ id, tokens }) => {
+        const root = document.documentElement;
+        const style = getComputedStyle(root);
+        const sample = document.createElement('span').style;
+        const normalize = (color: string) => {
+          sample.color = '';
+          sample.color = color;
+          return sample.color;
+        };
+        return (
+          root.classList.contains('dark') &&
+          root.dataset.palette === id &&
+          Object.entries(tokens).every(
+            ([role, value]) =>
+              normalize(style.getPropertyValue('--' + role).trim()) ===
+              normalize(value),
+          )
+        );
+      },
+      {
+        id,
+        tokens: {
+          background: darkPalettes.graphite.background,
+          sidebar: darkPalettes.graphite.sidebar,
+          card: darkPalettes.graphite.card,
+          popover: darkPalettes.graphite.popover,
+          border: darkPalettes.graphite.border,
+          foreground: darkPalettes.graphite.foreground,
+          primary: darkPalettes[id].primary,
+        },
+      },
+      { timeout: 5000 },
+    );
+
+  await trigger.click();
+  assert.equal(await overlay.getByRole('radio').count(), 5);
+  for (const [id, label] of [
+    ['graphite', 'Blue'],
+    ['lagoon', 'Cyan'],
+    ['orchid', 'Purple'],
+    ['copper', 'Orange'],
+    ['jade', 'Green'],
+  ] as const) {
+    await overlay.getByText(label, { exact: true }).click();
+    await waitForPalette(id);
+    await checkPalette(page);
+    const bounds = await overlay.boundingBox();
+    const viewport = page.viewportSize()!;
+    assert(
+      bounds && bounds.x >= 0 && bounds.x + bounds.width <= viewport.width,
+    );
+    assert(
+      bounds && bounds.y >= 0 && bounds.y + bounds.height <= viewport.height,
+    );
+  }
+  await page.keyboard.press('Escape');
+  await overlay.waitFor({ state: 'hidden' });
+  await waitForPalette('graphite');
+  assert.equal(
+    await page.evaluate(() => localStorage.getItem('myactivity-dark-palette')),
+    null,
+  );
+
+  await trigger.click();
+  await overlay.getByText('Orange', { exact: true }).click();
+  await overlay
+    .getByRole('button', { name: 'Apply palette', exact: true })
+    .click();
+  await overlay.waitFor({ state: 'hidden' });
+  await page.reload();
+  await waitForPalette('copper');
+
+  await trigger.click();
+  await overlay.getByText('Blue', { exact: true }).click();
+  await overlay
+    .getByRole('button', { name: 'Apply palette', exact: true })
+    .click();
+  await overlay.waitFor({ state: 'hidden' });
+  await waitForPalette('graphite');
+
+  await chooseAppearance(page, 'Light');
+  await trigger.click();
+  await overlay.getByText('Green', { exact: true }).click();
+  await waitForPalette('jade');
+  await overlay.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await overlay.waitFor({ state: 'hidden' });
+  await page.waitForFunction(
+    () => !document.documentElement.classList.contains('dark'),
+  );
 }

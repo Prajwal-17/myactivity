@@ -2,27 +2,29 @@
 name: MyActivity
 description: A personal planner that is a calendar which happens to hold tasks.
 colors:
-  canvas: '#131314'
-  rail: '#0e0f10'
-  rail-fill: '#303034'
-  well: '#1d1e20'
-  raised: '#28292d'
+  canvas: '#0a0a0a'
+  rail: '#000000'
+  rail-fill: '#202020'
+  well: '#111111'
+  raised: '#181818'
+  card: '#111111'
+  grid-line: '#202020'
   ink: '#f5f5f5'
-  ink-secondary: '#d0d0d5'
-  ink-tertiary: '#aaaab3'
-  accent: '#4965e8'
+  ink-secondary: '#b5b5b5'
+  ink-tertiary: '#929292'
+  accent: '#346bf1'
   on-accent: '#ffffff'
-  accent-soft: '#293d78'
-  hairline: '#ffffff1f'
-  hairline-strong: '#ffffff33'
-  now-line: '#e93850'
-  completion: '#19d49b'
-  destructive: 'oklch(0.5551 0.1762 21.65)'
-  project-violet: '#bd90ff'
-  project-blue: '#49b7ff'
-  project-green: '#12d6a1'
-  project-orange: '#ffac40'
-  project-rose: '#ff6f91'
+  accent-soft: '#172642'
+  hairline: '#242424'
+  hairline-strong: '#686868'
+  now-line: '#ff5776'
+  completion: '#47dfa0'
+  destructive: '#ad3048'
+  project-violet: '#c5a5ff'
+  project-blue: '#67b9ff'
+  project-green: '#50d99c'
+  project-orange: '#ffb76c'
+  project-rose: '#ff8fb1'
 typography:
   display:
     fontFamily: 'Geist Variable, Geist, sans-serif'
@@ -106,7 +108,7 @@ as a flat block or chip colored only by its project. The chrome around the grid
 — a sunken graphite rail holding the account, counted navigation
 and a compact bottom action row — comes from Any.do's "My Day" framing; the
 grid keeps its compact calendar density, hairlines and type discipline. Depth is communicated by lightness steps between three
-planes (sunken rail < canvas < raised), never by boxes or shadows. Electric blue anchors actions and selection, while vivid project hues and status colors make a dense schedule easier to scan.
+planes (sunken rail < canvas < raised), never by boxes or shadows. Each palette gives actions and selection a vivid accent, while project hues and status colors make a dense schedule easier to scan.
 
 Restraint is the carry-over from the app's previous identity: Geist Variable,
 the green completion with its check-draw animation, the shared spacing/motion
@@ -115,50 +117,27 @@ one quiet line and one action. Nothing bounces; drag is the only rich motion.
 
 **Key characteristics:**
 
-- Three neutral graphite planes: sunken rail `#0e0f10`, canvas `#131314`, raised `#28292d`.
-- Neutral hairlines instead of borders-plus-fills; one device per element.
-- One accent (Electric Blue) reserved for today, selection, primary actions, focus.
+- A sunken rail, a calendar canvas, and raised cards and overlays.
+- Neutral separators follow their surfaces. Control outlines are brighter than grid lines.
+- One accent per palette for today, selection, primary actions, and focus.
 - Project colors are data: hue bars, dots, chips — never UI decoration.
 - Tabular numerals everywhere time appears.
 - Keyboard-complete: `D W M A`, `T`, `J`/`K`, `C`, `⌥T`, `⌘K`, `Del`, `Esc`.
 
 ## Colors
 
-The palette pairs neutral graphite surfaces with saturated blue actions and vivid project hues. The default face is dark; a light theme remains
-token-complete (canvas `#ffffff`, chrome `#f4f4f5`, text `#18181b`/`#52525b`,
-accent `#3858e9`, same project hue families in their light variants).
+T3 Code’s default dark theme anchors the black rail, near-black canvas, and blue
+action color. All five options share grayscale surfaces, borders, and text. The
+overlay previews Blue, Cyan, Purple, Orange, or Green on actions, selections,
+and focus indicators.
 
-### Primary
-
-- **Electric Blue** (`#4965e8`, on-accent `#ffffff`): today's date circle, the
-  Create/New-task button, primary buttons, selection rings, the focus ring base,
-  and focus. Light theme uses `#3858e9`.
-
-### Secondary
-
-- **Now Red** (`#e93850`): exclusively the current-time indicator (2px line +
-  gutter dot). Never decorative.
-- **Done Green** (`#19d49b`, dark check on the dark theme): completion checkmarks and
-  completed affordances — the one retained moment of delight.
-
-### Neutral
-
-- **Sunken Rail** (`#0e0f10`): sidebar; darker than the canvas.
-- **Rail Fill** (`#303034`): hover/active fills on the rail (selected nav).
-- **Well** (`#1d1e20`): quiet wells on canvas, skeletons, count badges.
-- **Raised Plane** (`#28292d`): menus, popovers, dialogs, quick-create,
-  month chips.
-- **Ink** (`#f5f5f5`): titles, day numbers, event titles (Text 1).
-- **Ink Secondary** (`#d0d0d5`): times, secondary labels, counts (Text 2).
-- **Ink Tertiary** (`#aaaab3`): disabled, out-of-month day numbers (Text 3).
-- **Hairline** (`rgba(255,255,255,0.12)`): grid lines, separators.
-- **Hairline Strong** (`rgba(255,255,255,0.20)`): input borders, chip outlines.
-
-### Project hues (data, not decoration)
-
-**Violet** `#bd90ff` · **Blue** `#49b7ff` · **Green** `#12d6a1` ·
-**Amber** `#ffac40` · **Rose** `#ff6f91` (dark values; light theme uses the
-deeper, high-chroma variants). They appear in task fills, project labels, dots and filter toggles. Text on colored fills uses a high-contrast foreground.
+| Role                | Color     |
+| ------------------- | --------- |
+| Rail                | `#000000` |
+| Canvas              | `#0a0a0a` |
+| Overlay             | `#181818` |
+| Separator           | `#242424` |
+| Default blue accent | `#346bf1` |
 
 ### Named Rules
 
@@ -252,7 +231,7 @@ bar on the left inside their radius. Grid lines are 1px; only the now-line is
 ### Buttons
 
 - **Shape:** softly squared rectangles (6px); toolbar controls are 32px tall.
-- **Primary:** Electric Blue fill, on-accent text (`#ffffff`) — Create, New task.
+- **Primary:** palette accent with on-accent text — Create, New task.
 - **Ghost/quiet:** transparent on their plane, Text 2, `rail-fill`/`accent`
   hover fills; press feedback `scale(0.97)` 120ms ease-out.
 - **Focus:** 2px `--ring` outline at 2px offset, visible on all three planes.
@@ -274,13 +253,13 @@ bar on the left inside their radius. Grid lines are 1px; only the now-line is
 ### Inputs
 
 - **Style:** 6px radius, transparent fill, hairline-strong border, 13–14px.
-- **Focus:** caret in Electric Blue; ring outline per the global focus rule.
+- **Focus:** caret uses `primary-text`; ring outline per the global focus rule.
 - **Wells:** search and per-column Add Task use `well` fills inside pills.
 
 ### Navigation (sidebar)
 
 - **Rows:** 32px, 16px icon + 13px Text 2 label + count (11px/500; hidden at 0).
-  Active = neutral `rail-fill` and Text 1. Project rows show a color dot and task count.
+  Active uses `sidebar-accent` and `sidebar-accent-foreground`. Project rows show a color dot and task count.
 - **Projects:** 10px hue dot rows; hover reveals the visibility checkbox.
 
 ### Popovers / dialogs
@@ -299,7 +278,7 @@ bar on the left inside their radius. Grid lines are 1px; only the now-line is
 - Do use hue at fixed mixes for event fills and verify event text ≥ 4.5:1.
 - Do label every block/chip with its title text; color is never the only cue.
 - Do keep `prefers-reduced-motion` faithful: opacity/color only, no movement.
-- Do use hairlines at exactly 8% (grid) and 14% (controls) white.
+- Do use the palette's grid, divider, and control tokens for their respective edges.
 
 ### Don't:
 

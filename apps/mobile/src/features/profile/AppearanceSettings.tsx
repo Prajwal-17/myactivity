@@ -2,6 +2,7 @@ import { Pressable, View } from 'react-native';
 import { Check, MonitorSmartphone, Moon, Sun } from 'lucide-react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { Text } from '@/components/ui/text';
+import { DarkPalettePicker } from './DarkPalettePicker';
 
 const options = [
   { value: 'system', label: 'Use device setting', icon: MonitorSmartphone },
@@ -61,6 +62,7 @@ export function AppearanceSettings() {
           );
         })}
       </View>
+      <DarkPalettePicker />
     </View>
   );
 }

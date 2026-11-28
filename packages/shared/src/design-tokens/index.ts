@@ -1,4 +1,24 @@
-export { light, dark } from './colors.generated';
+import { darkPalettes } from './colors.generated';
+
+export { light, dark, darkPalettes } from './colors.generated';
+export type DarkPalette = keyof typeof darkPalettes;
+export const defaultDarkPalette: DarkPalette = 'graphite';
+export const darkPaletteOptions = [
+  { id: 'graphite', label: 'Blue' },
+  { id: 'lagoon', label: 'Cyan' },
+  { id: 'orchid', label: 'Purple' },
+  { id: 'copper', label: 'Orange' },
+  { id: 'jade', label: 'Green' },
+] as const satisfies readonly {
+  id: DarkPalette;
+  label: string;
+}[];
+
+export function readDarkPalette(value: string | null): DarkPalette {
+  return (
+    darkPaletteOptions.find(({ id }) => id === value)?.id ?? defaultDarkPalette
+  );
+}
 export const spacing = {
   tight: 4,
   compact: 8,

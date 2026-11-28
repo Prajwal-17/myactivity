@@ -1,8 +1,9 @@
-/* High-chroma action and project colors on crisp neutral surfaces.
-   Author colors here and generate the shared palettes. */
+/* Shared appearance roles. Edit here, then regenerate the native palettes. */
 :root {
   color-scheme: light;
   --background: #ffffff;
+  --grid-line: #e4e8ef;
+  --scrollbar: #bbc3cf;
   --foreground: #18181b;
   --card: #ffffff;
   --popover: #ffffff;
@@ -11,24 +12,24 @@
   --primary-hover: #2946cf;
   --primary-text: #304ed4;
   --primary-soft: #d6e5ff;
-  --secondary: #e8e8eb;
+  --secondary: #e6eaf2;
   --secondary-foreground: #18181b;
-  --muted: #f4f4f5;
+  --muted: #f3f5f9;
   --muted-foreground: #52525b;
   --subtle-foreground: #52525b;
   --text-tertiary: #666670;
-  --accent: #f4f4f5;
+  --accent: #ebeff6;
   --task-hover: #00000008;
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.5551 0.1762 21.65);
   --destructive-foreground: oklch(0.4944 0.1686 22.3);
-  --border: #d4d4d8;
+  --border: #d9dfe8;
   --input: #666670;
   --control-border: #666670;
   --ring: #3858e9;
-  --sidebar: #f4f4f5;
-  --sidebar-foreground: #52525b;
-  --sidebar-border: #d4d4d8;
+  --sidebar: #f1f3f8;
+  --sidebar-foreground: var(--muted-foreground);
+  --sidebar-border: #d9dfe8;
   --now-line: #e93850;
   --project-violet: #7046e8;
   --project-blue: #006ce5;
@@ -48,8 +49,8 @@
   --popover-foreground: var(--foreground);
   --sidebar-primary: var(--primary);
   --sidebar-primary-foreground: var(--primary-foreground);
-  --sidebar-accent: var(--secondary);
-  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-accent: var(--primary-soft);
+  --sidebar-accent-foreground: var(--primary-text);
   --sidebar-ring: var(--ring);
   --radius: 0.75rem;
   --motion-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
@@ -57,69 +58,86 @@
   --motion-duration-feedback: 140ms;
   --motion-duration-panel: 200ms;
 }
+/* T3 Code’s default dark theme anchors the grayscale surfaces and blue accent. */
 .dark {
   color-scheme: dark;
-  --background: #1c1c1f;
+  --sidebar: #000000;
+  --background: #0a0a0a;
+  --card: #111111;
+  --popover: #181818;
+  --muted: #111111;
+  --secondary: #202020;
+  --secondary-foreground: var(--foreground);
+  --accent: #232323;
   --foreground: #f5f5f5;
-  --card: #29292d;
-  --popover: #29292d;
-  --primary: #415fec;
+  --muted-foreground: #b5b5b5;
+  --subtle-foreground: #a6a6a6;
+  --text-tertiary: #929292;
+  --border: #242424;
+  --sidebar-border: #191919;
+  --grid-line: #202020;
+  --input: #686868;
+  --scrollbar: #505050;
+  --primary: #346bf1;
+  --primary-hover: #3061d9;
   --primary-foreground: #ffffff;
-  --primary-hover: #3450d3;
-  --primary-text: #d6e3ff;
-  --primary-soft: #2b4db1;
-  --secondary: #303035;
-  --secondary-foreground: #f5f5f5;
-  --muted: #242427;
-  --muted-foreground: #d0d0d5;
-  --subtle-foreground: #d0d0d5;
-  --text-tertiary: #aaaab3;
-  --accent: #38383e;
-  --task-hover: #ffffff08;
-  --accent-foreground: var(--foreground);
-  --destructive: oklch(0.5551 0.1762 21.65);
-  --destructive-foreground: oklch(0.7827 0.1275 16.2);
-  --border: #ffffff1f;
-  --input: #ffffff33;
-  --control-border: #ffffff33;
-  --ring: #a8c8ff;
-  --sidebar: #141416;
-  --sidebar-foreground: #d0d0d5;
-  --sidebar-border: #ffffff1f;
-  --now-line: #e93850;
-  --project-violet: #bd90ff;
-  --project-blue: #49b7ff;
-  --project-green: #12d6a1;
-  --project-orange: #ffac40;
-  --project-rose: #ff6f91;
-  --success: #12d6a1;
-  --completion: #19d49b;
-  --completion-foreground: #08251d;
-  --overlay: #00000099;
-  --elevation-floating: 0 20px 64px #00000080;
-  --elevation-capture: 0 6px 20px #00000073;
+  --primary-text: #9bbcff;
+  --primary-soft: #172642;
+  --ring: #85a9ff;
+  --overlay: #00000070;
+  --task-hover: var(--muted);
+  --control-border: var(--input);
+  --destructive: #ad3048;
+  --destructive-foreground: #ff9eaa;
+  --now-line: #ff5776;
+  --project-violet: #c5a5ff;
+  --project-blue: #67b9ff;
+  --project-green: #50d99c;
+  --project-orange: #ffb76c;
+  --project-rose: #ff8fb1;
+  --success: #47dfa0;
+  --completion: #47dfa0;
+  --completion-foreground: #071b13;
+  --elevation-floating: 0 20px 58px #000000a6;
+  --elevation-capture: 0 6px 20px #0000008c;
   --shadow-2xs: 0 1px 2px 0 #0000004d;
   --shadow-xs: 0 1px 2px 0 #00000059;
   --shadow-subtle: 0 1px 3px 0 #0000004d, 0 1px 2px -1px #00000040;
 }
 
-/* Web's graphite surfaces are scoped to the document root. Native uses
-   the generated .dark palette above and remains unchanged. */
-:root.dark {
-  --background: #131314;
-  --card: #28292d;
-  --popover: #28292d;
-  --primary: #4965e8;
-  --primary-hover: #3b57d5;
-  --primary-text: #d2deff;
-  --primary-soft: #293d78;
-  --secondary: #303034;
-  --muted: #1d1e20;
-  --accent: #3a3a3e;
-  --task-hover: #ffffff0d;
-  --border: #ffffff1c;
-  --input: #ffffff38;
-  --control-border: #ffffff38;
-  --sidebar: #0e0f10;
-  --sidebar-border: #ffffff1c;
+/* Palette choices change the accent, while all surfaces stay neutral. */
+.dark[data-palette='lagoon'] {
+  --primary: #22b8cf;
+  --primary-hover: #4dd0e1;
+  --primary-foreground: #041820;
+  --primary-text: #81e5ff;
+  --primary-soft: #17343c;
+  --ring: #65dfff;
+}
+
+.dark[data-palette='orchid'] {
+  --primary: #a78bfa;
+  --primary-hover: #bba7fc;
+  --primary-foreground: #1b0b33;
+  --primary-text: #d7bdff;
+  --primary-soft: #302742;
+  --ring: #c8a9ff;
+}
+
+.dark[data-palette='copper'] {
+  --primary: #fb923c;
+  --primary-hover: #fdad66;
+  --primary-foreground: #271105;
+  --primary-text: #ffc49e;
+  --primary-soft: #3d2b20;
+  --ring: #ffb280;
+}
+
+.dark[data-palette='jade'] {
+  --primary: #4ade80;
+  --primary-hover: #86efac;
+  --primary-foreground: #041c14;
+  --primary-text: #9debb2;
+  --primary-soft: #1c3324;
+  --ring: #79dd96;
 }

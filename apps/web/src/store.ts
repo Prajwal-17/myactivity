@@ -1,5 +1,4 @@
 import { createId } from '@myactivity/shared/domain/ids';
-import { authClient } from '@/lib/auth-client';
 import { toast } from 'sonner';
 import { create } from 'zustand';
 import {
@@ -249,6 +248,9 @@ export const useStore = create<Store>((set, get) => ({
       toast.error('Let your pending changes sync before signing out.');
       return;
     }
+    // Sign-out is rare and Better Auth's client is large; load it only when
+    // needed so it stays out of the workspace boot chunk.
+    const { authClient } = await import('@/lib/auth-client');
     const result = await authClient.signOut();
     if (result.error) {
       toast.error(

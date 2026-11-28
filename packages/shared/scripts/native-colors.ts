@@ -33,15 +33,20 @@ function color(value: string): string {
     (alpha === undefined ? '' : hex(alpha))
   );
 }
-function readPalette(selector: string): Palette {
-  const block = css.match(new RegExp(selector + '\\s*\\{([^}]+)\\}'))?.[1];
-  if (!block) throw new Error('Missing palette: ' + selector);
-  const values: Palette = Object.fromEntries(
+function readDeclarations(block: string): Palette {
+  return Object.fromEntries(
     [...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, key, value]) => [
       key,
       value.trim(),
     ]),
   );
+}
+function readPalette(selector: RegExp): Palette {
+  const block = css.match(selector)?.[1];
+  if (!block) throw new Error('Missing palette: ' + selector);
+  return readDeclarations(block);
+}
+function resolveColors(values: Palette): Palette {
   function resolve(key: string, visited = new Set<string>()): string {
     if (!values[key] || visited.has(key))
       throw new Error('Invalid color reference: ' + key);
@@ -58,12 +63,23 @@ function readPalette(selector: string): Palette {
 }
 // Only color declarations, not shadows (which also start with OKLCH), belong in
 // the native palette. Shadows begin with a length in the shared source.
-const light = readPalette(':root');
-const dark = { ...light, ...readPalette('\\.dark') };
+const lightTokens = readPalette(/:root\s*\{([^}]+)\}/);
+const darkTokens = { ...lightTokens, ...readPalette(/\.dark\s*\{([^}]+)\}/) };
+const light = resolveColors(lightTokens);
+const dark = resolveColors(darkTokens);
+const alternatives = [
+  ...css.matchAll(/\.dark\[data-palette='([a-z-]+)'\]\s*\{([^}]+)\}/g),
+].map(
+  ([, name, block]) =>
+    [
+      name,
+      resolveColors({ ...darkTokens, ...readDeclarations(block) }),
+    ] as const,
+);
 const generated =
   '// Generated from styles/tokens.css. Run pnpm --filter @myactivity/shared generate.\n';
 const declaration = (name: string, palette: Palette): string =>
-  'export const ' +
+  'const ' +
   name +
   ' = {\n' +
   Object.entries(palette)
@@ -79,7 +95,15 @@ const declaration = (name: string, palette: Palette): string =>
   '\n} as const;\n';
 const files = {
   'colors.generated.ts':
-    generated + declaration('light', light) + declaration('dark', dark),
+    generated +
+    'export ' +
+    declaration('light', light) +
+    'export ' +
+    declaration('dark', dark) +
+    alternatives.map(([name, palette]) => declaration(name, palette)).join('') +
+    'export const darkPalettes = {\n  graphite: dark,\n' +
+    alternatives.map(([name]) => '  ' + name + ',\n').join('') +
+    '} as const;\n',
   'styles/native.css':
     '/* Generated from tokens.css; do not edit. */\n@layer theme {\n  :root {\n' +
     Object.entries({ light, dark })

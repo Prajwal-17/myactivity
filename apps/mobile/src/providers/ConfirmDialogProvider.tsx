@@ -50,7 +50,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
       >
         <View
           className="flex-1 items-center justify-center px-6"
-          style={{ backgroundColor: '#00000080' }}
+          style={{ backgroundColor: colors.overlay }}
         >
           <Pressable
             className="absolute inset-0"

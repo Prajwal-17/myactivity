@@ -9,10 +9,10 @@ import { Toaster as Sonner, type ToasterProps } from 'sonner';
 import { useTheme } from '@/src/lib/theme';
 
 const Toaster = ({ ...props }: ToasterProps) => {
-  const { preference } = useTheme();
+  const { mode } = useTheme();
   return (
     <Sonner
-      theme={preference}
+      theme={mode}
       className="toaster group font-sans max-[760px]:hidden"
       icons={{
         success: <CircleCheckIcon className="size-4" />,

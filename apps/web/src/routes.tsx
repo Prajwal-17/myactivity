@@ -1,10 +1,7 @@
-import { Auth } from '@/src/components/Auth';
 import { TaskScheduleProvider } from '@/src/components/TaskSchedule';
 import { Button } from '@/src/components/ui/button';
 import { Toaster } from '@/src/components/ui/sonner';
 import { TooltipProvider } from '@/src/components/ui/tooltip';
-import { AccountPage } from '@/src/features/account/AccountPage';
-import { ProjectsPage } from '@/src/features/projects/ProjectsPage';
 import { AccountBoundary } from '@/src/features/workspace/AccountBoundary';
 import Workspace from '@/src/features/workspace/Workspace';
 import { WorkspaceCommands } from '@/src/features/workspace/WorkspaceCommands';
@@ -24,6 +21,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  lazyRouteComponent,
 } from '@tanstack/react-router';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { useEffect, type ReactNode } from 'react';
@@ -116,6 +114,21 @@ const rootRoute = createRootRoute({
   notFoundComponent: NotFound,
 });
 
+// Sign-in and the secondary pages are only needed on navigation, so keep their
+// code (including the Better Auth client) out of the workspace boot chunk.
+const SignInPage = lazyRouteComponent(
+  () => import('@/src/components/Auth'),
+  'Auth',
+);
+const ProjectsRoutePage = lazyRouteComponent(
+  () => import('@/src/features/projects/ProjectsPage'),
+  'ProjectsPage',
+);
+const AccountRoutePage = lazyRouteComponent(
+  () => import('@/src/features/account/AccountPage'),
+  'AccountPage',
+);
+
 const indexRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/',
@@ -127,7 +140,7 @@ const indexRoute = createRoute({
 const signInRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/sign-in',
-  component: () => <Auth />,
+  component: SignInPage,
 });
 
 const calendarRoute = createRoute({
@@ -168,7 +181,7 @@ const legacySomedayRoute = createRoute({
 const projectsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/projects',
-  component: () => <ProjectsPage />,
+  component: ProjectsRoutePage,
 });
 
 const projectRoute = createRoute({
@@ -180,7 +193,7 @@ const projectRoute = createRoute({
 const accountRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: '/account',
-  component: () => <AccountPage />,
+  component: AccountRoutePage,
 });
 
 const routeTree = rootRoute.addChildren([

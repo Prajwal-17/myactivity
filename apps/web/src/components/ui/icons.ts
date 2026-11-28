@@ -53,6 +53,7 @@ export {
   ZoomOut,
   MoreHorizontal,
   CircleX as OctagonXIcon,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   PanelRight,

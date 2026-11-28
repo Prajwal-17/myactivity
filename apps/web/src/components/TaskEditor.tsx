@@ -1,4 +1,5 @@
 import { createId } from '@myactivity/shared/domain/ids';
+import { toggleMarkdownTask } from '@myactivity/shared/domain/markdown';
 import { CopyTextButton } from './CopyTextButton';
 import { TaskLinkFields } from '@/src/features/tasks/TaskLinkFields';
 import {
@@ -9,12 +10,18 @@ import {
   Plus,
   Trash2,
 } from '@/src/components/ui/icons';
-import { MarkdownPreview, toggleMarkdownTask } from './MarkdownPreview';
 import { Input } from '@/src/components/ui/input';
 import { Label } from '@/src/components/ui/label';
 import { Textarea } from '@/src/components/ui/textarea';
 import { isValidSpan, pairEndTime } from '@/src/lib/end-time';
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import {
+  lazy,
+  Suspense,
+  useEffect,
+  useRef,
+  useState,
+  type SubmitEvent,
+} from 'react';
 import { toast } from 'sonner';
 import { useStore } from '../store';
 import type { Task } from '@myactivity/shared/domain';
@@ -27,6 +34,14 @@ import { TaskAttachments } from './TaskAttachments';
 import { TimePicker } from './TimePicker';
 import { Button } from './ui/button';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+
+// Markdown rendering (react-markdown + remark) is heavy and only needed when a
+// description preview is open, so keep it out of the workspace boot chunk.
+const MarkdownPreview = lazy(() =>
+  import('./MarkdownPreview').then((module) => ({
+    default: module.MarkdownPreview,
+  })),
+);
 
 export function TaskEditor({
   open,
@@ -375,13 +390,23 @@ export function TaskEditor({
                   className="min-h-24 text-sm leading-6 [overflow-wrap:anywhere] [&>*:first-child]:mt-0 [&>*:last-child]:mb-0 [&_table]:block [&_table]:overflow-x-auto"
                 >
                   {notes.trim() ? (
-                    <MarkdownPreview
-                      text={notes}
-                      onToggleTask={(line) =>
-                        setNotes((current) => toggleMarkdownTask(current, line))
+                    <Suspense
+                      fallback={
+                        <p className="py-1.5 text-muted-foreground">
+                          Loading preview…
+                        </p>
                       }
-                      disabled={saving}
-                    />
+                    >
+                      <MarkdownPreview
+                        text={notes}
+                        onToggleTask={(line) =>
+                          setNotes((current) =>
+                            toggleMarkdownTask(current, line),
+                          )
+                        }
+                        disabled={saving}
+                      />
+                    </Suspense>
                   ) : (
                     <p className="py-1.5 text-muted-foreground">
                       No description yet.

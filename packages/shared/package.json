@@ -9,6 +9,7 @@
     "./api": "./src/api/index.ts",
     "./api/*": "./src/api/*.ts",
     "./design-tokens": "./src/design-tokens/index.ts",
+    "./design-tokens/colors": "./src/design-tokens/colors.generated.ts",
     "./design-tokens/tokens.css": "./src/design-tokens/styles/tokens.css",
     "./design-tokens/native.css": "./src/design-tokens/styles/native.css"
   },
