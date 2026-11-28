@@ -182,25 +182,39 @@ everything, with larger headings reserved for page titles.
 
 ## Layout
 
-The shell pairs a full-height sidebar with a flexible main area:
+Two shells share the canvas language. The planner shell pairs a sunken rail
+with a flexible main area; the legacy calendar keeps the full-height sidebar.
 
-- **Sidebar** (248px, collapsible to 0): counted
-  navigation (Today / Next 7 days / Calendar / All tasks / Inbox,
-  36px rows), Projects with `+`, and a bottom row with New task and account controls.
-- **Page controls**: sidebar toggle, sync status, shortcuts and theme control are integrated into the workspace headers.
+- **Planner rail** (232px, hidden below 1100px where it becomes a left
+  drawer dialog): brand row, Search with its `⌘K`/`Ctrl K` hint, counted
+  navigation (Today / Inbox with an unread-style count / Upcoming /
+  Projects / Notes, 36px rows), live sync status, keyboard shortcuts, active
+  Projects with `+` and color-dot rail links, then Calendar (legacy) and
+  Settings at the bottom.
+- **Planner top bar** (below 1100px only): navigation drawer trigger, search
+  and settings. Below **768px** a five-slot bottom navigation mirrors the
+  rail destinations and the top bar disappears on notes detail.
+- **Legacy calendar sidebar** (248px, collapsible to 0, `/calendar` only):
+  counted navigation (Today / Next 7 days / Calendar / All tasks / Inbox,
+  36px rows), Projects with `+`, and a bottom row with New task and account
+  controls.
+- **Page controls**: sync status, shortcuts and theme control are integrated
+  into the planner pages; the calendar keeps its workspace header.
 - **View toolbar**: Today button, `‹ ›` chevrons, 22px period label, right-aligned
   `D W M A` switcher and hide-completed.
 - **Day view**: 56px time gutter, sticky header + all-day row, 24×56px hour
   rows (half-hour lines at half opacity), now-line on a minute interval,
   initial scroll at 7:00 AM.
-- **Calendar week**: seven timed columns with a shared time axis and all-day row; narrow screens scroll horizontally. The separate Next 7 days page offers a seven-column task board and a day-grouped list, with the selected layout in the URL. Board days sit directly on the canvas; compact outlined cards put the task title first and project and schedule details beneath. The board scrolls as one surface, and dragging shows a destination and insertion line. Today is a dated task list.
+- **Calendar week**: seven timed columns with a shared time axis and all-day row; narrow screens scroll horizontally.
+- **Upcoming**: a list-first 720px column of seven day sections. Each section has a weekday/number header that opens the Day view and a per-day add control; tasks are plain rows, drag targets highlight on hover, and completed tasks fold into a `Completed` disclosure. `‹ ›` shifts the seven-day window and an explicit `?date=` anchor pins a different week. Today is a dated task list.
 - **Month view**: six equal Monday-first weeks fit the available viewport; task capacity adapts to row height and remaining tasks open from the overflow control.
 - **Agenda**: 840px max-width column, sticky day headers.
 
 Spacing rhythm is 4px-based (4/8/16/24/28/40 constants shared with mobile);
-rows breathe 6–8px block-padding, regions 12–16px. Below **760px** the shell
-becomes the mobile navigation + compact layouts; below **1050px** the sidebar
-starts collapsed.
+rows breathe 6–8px block-padding, regions 12–16px. Below **760px** the calendar
+shell becomes the mobile navigation + compact layouts; below **1050px** the
+legacy calendar sidebar starts collapsed, while the planner rail already
+switches to its drawer at **1100px**.
 
 ## Elevation & Depth
 
