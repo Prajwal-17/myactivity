@@ -186,3 +186,48 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Apply to the planner shell and its portalled overlays. */
+[data-planner-theme] {
+  --background: var(--planner-canvas);
+  --foreground: var(--planner-ink);
+  --card: var(--planner-panel);
+  --popover: var(--planner-panel);
+  --primary: var(--planner-action);
+  --primary-foreground: var(--planner-on-action);
+  --primary-hover: var(--planner-action-hover);
+  --primary-text: var(--planner-link);
+  --primary-soft: var(--planner-selected);
+  --secondary: var(--planner-hover);
+  --secondary-foreground: var(--planner-ink);
+  --muted: var(--planner-hover);
+  --muted-foreground: var(--planner-muted);
+  --subtle-foreground: var(--planner-quiet);
+  --text-tertiary: var(--planner-quiet);
+  --accent: var(--planner-hover);
+  --accent-foreground: var(--planner-ink);
+  --destructive: var(--planner-danger);
+  --destructive-foreground: var(--planner-danger);
+  --border: var(--planner-line);
+  --input: var(--planner-outline);
+  --control-border: var(--planner-outline);
+  --ring: var(--planner-focus);
+  --sidebar: var(--planner-rail);
+  --sidebar-foreground: var(--planner-muted);
+  --sidebar-border: var(--planner-line);
+  --sidebar-primary: var(--planner-action);
+  --sidebar-primary-foreground: var(--planner-on-action);
+  --sidebar-accent: var(--planner-selected);
+  --sidebar-accent-foreground: var(--planner-link);
+  --sidebar-ring: var(--planner-focus);
+  --project-violet: var(--planner-project-violet);
+  --project-blue: var(--planner-project-blue);
+  --project-green: var(--planner-project-green);
+  --project-orange: var(--planner-project-orange);
+  --project-rose: var(--planner-project-rose);
+  --success: var(--planner-positive);
+  --completion: var(--planner-positive);
+  --completion-foreground: var(--planner-on-positive);
+  --overlay: var(--planner-scrim);
+  --elevation-floating: var(--planner-shadow-floating);
+}

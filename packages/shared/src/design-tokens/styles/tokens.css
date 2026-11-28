@@ -141,3 +141,77 @@
   --primary-soft: #1c3324;
   --ring: #79dd96;
 }
+
+/* Planner tokens are opt-in so Calendar and native retain their palettes. */
+[data-planner-theme] {
+  --planner-canvas: #ffffff;
+  --planner-rail: #f3f5f8;
+  --planner-panel: #f8fafd;
+  --planner-hover: #ecf0f6;
+  --planner-selected: #e4eeff;
+  --planner-ink: #202631;
+  --planner-muted: #4d596b;
+  --planner-quiet: #5d697b;
+  --planner-line: #dde4ed;
+  --planner-outline: #7b899d;
+  --planner-action: #1f63d6;
+  --planner-action-hover: #1858c4;
+  --planner-action-press: #174fac;
+  --planner-on-action: #ffffff;
+  --planner-link: #1458b5;
+  --planner-focus: #1458b5;
+  --planner-positive: #187146;
+  --planner-on-positive: #ffffff;
+  --planner-danger: #a62d41;
+  --planner-on-danger: #ffffff;
+  --planner-warning: #6b4909;
+  --planner-scrim: rgba(17, 29, 48, 0.32);
+  --planner-project-violet: #7550ba;
+  --planner-project-blue: #226ab9;
+  --planner-project-green: #227354;
+  --planner-project-orange: #9a5515;
+  --planner-project-rose: #a04469;
+  --planner-shadow-floating:
+    0 8px 24px rgba(22, 40, 66, 0.12), 0 1px 3px rgba(22, 40, 66, 0.08);
+  --planner-shadow-drag: 0 4px 12px rgba(22, 40, 66, 0.16);
+  --planner-motion-fast: 100ms;
+  --planner-motion-feedback: 140ms;
+  --planner-motion-settle: 180ms;
+  --planner-motion-panel: 220ms;
+  --planner-motion-exit: 120ms;
+  --planner-motion-out: cubic-bezier(0.2, 0.75, 0.25, 1);
+  --planner-motion-in: cubic-bezier(0.4, 0, 1, 1);
+}
+
+.dark [data-planner-theme],
+.dark[data-planner-theme] {
+  --planner-canvas: #1c222b;
+  --planner-rail: #161b23;
+  --planner-panel: #242c37;
+  --planner-hover: #2a3442;
+  --planner-selected: #283e5b;
+  --planner-ink: #ebf0f7;
+  --planner-muted: #b0bbcb;
+  --planner-quiet: #a2aec0;
+  --planner-line: #354151;
+  --planner-outline: #8291a7;
+  --planner-action: #8dbbff;
+  --planner-action-hover: #a4cbff;
+  --planner-action-press: #76aafa;
+  --planner-on-action: #102039;
+  --planner-link: #9ac6ff;
+  --planner-focus: #9ac6ff;
+  --planner-positive: #75cea1;
+  --planner-on-positive: #102b20;
+  --planner-danger: #ff9cab;
+  --planner-on-danger: #34121b;
+  --planner-warning: #f3ca74;
+  --planner-scrim: rgba(5, 10, 18, 0.58);
+  --planner-project-violet: #c4a8fa;
+  --planner-project-blue: #8bc3ff;
+  --planner-project-green: #75cfa8;
+  --planner-project-orange: #f4b57a;
+  --planner-project-rose: #f2a6c4;
+  --planner-shadow-floating: 0 10px 30px rgba(0, 0, 0, 0.42);
+  --planner-shadow-drag: 0 4px 14px rgba(0, 0, 0, 0.44);
+}
