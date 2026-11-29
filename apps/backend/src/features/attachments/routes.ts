@@ -14,7 +14,7 @@ export const files = new Hono<{ Bindings: Cloudflare.Env }>()
       });
       if (response.ok)
         c.executionCtx.waitUntil(
-          c.env.WORKSPACES.getByName(user.id)
+          c.env.WORKSPACE_SESSIONS.getByName(user.id)
             .notify()
             .catch((error: unknown) => {
               console.error('MyActivity attachment notification failed', error);

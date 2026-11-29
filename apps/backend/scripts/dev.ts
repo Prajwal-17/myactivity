@@ -24,7 +24,7 @@ if (isolated || built)
     'd1',
     'migrations',
     'apply',
-    'DB',
+    'MYACTIVITY_DB',
     '--local',
     '--config',
     config,
