@@ -26,10 +26,6 @@
     "test": {
       "dependsOn": ["^check"],
       "cache": false
-    },
-    "@myactivity/backend#build": {
-      "dependsOn": ["@myactivity/web#build"],
-      "outputs": ["dist/**"]
     }
   }
 }
