@@ -1,5 +1,3 @@
-'use client';
-
 import {
   createContext,
   useContext,
@@ -63,7 +61,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.style.colorScheme = preference;
     document
       .querySelector('meta[name="theme-color"]')
-      ?.setAttribute('content', dark ? '#141414' : '#f6f6f4');
+      ?.setAttribute(
+        'content',
+        getComputedStyle(document.body).backgroundColor,
+      );
   }, [preference]);
   return (
     <ThemeContext.Provider value={{ preference, setPreference }}>

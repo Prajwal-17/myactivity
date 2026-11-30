@@ -1,9 +1,10 @@
 // Command navigation and project selection use an isolated workspace fixture.
+import { mockWorkspace, waitForWorkspaceResult } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
-const base = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
+const base = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 const output = process.env.COMMAND_SCREENSHOT_DIR || 'outputs/commands';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
@@ -53,7 +54,7 @@ try {
       },
     ];
     let writes = 0;
-    await page.route('**/api/**', async (route) => {
+    await mockWorkspace(page, async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
       if (request.method() === 'PATCH' && path === '/api/tasks/task-fixture') {
@@ -71,21 +72,14 @@ try {
               ? { tasks }
               : path.endsWith('/attachments')
                 ? { attachments: [] }
-                : path.startsWith('/api/weeks/')
-                  ? {
-                      week: {
-                        weekStart: path.split('/').at(-1),
-                        plan: '',
-                        review: '',
-                        updatedAt: null,
-                      },
-                    }
-                  : null;
+                : null;
       assert(json, `Unexpected API request: ${path}`);
       return route.fulfill({ json });
     });
-    await page.goto(base + '/week');
-    await page.getByRole('heading', { name: 'Week 42', exact: true }).waitFor();
+    await page.goto(base + '/week?date=2026-10-12');
+    await page
+      .getByRole('heading', { name: 'Upcoming', exact: true })
+      .waitFor();
     const search = page.getByRole('combobox', {
       name: 'Search projects, weeks, and commands',
     });
@@ -148,7 +142,7 @@ try {
           url.searchParams.get('date') === '2027-01-04',
       );
       await page
-        .getByRole('heading', { name: 'Week 1', exact: true })
+        .getByRole('heading', { name: 'Upcoming', exact: true })
         .waitFor();
       await page.keyboard.press('Control+k');
       await search.fill('2026-W42');
@@ -157,7 +151,7 @@ try {
         (url) => url.searchParams.get('date') === '2026-10-12',
       );
       await page
-        .getByRole('heading', { name: 'Week 42', exact: true })
+        .getByRole('heading', { name: 'Upcoming', exact: true })
         .waitFor();
 
       await page.keyboard.press('Control+k');
@@ -186,20 +180,20 @@ try {
       await search.fill('add task');
       await page.keyboard.press('Enter');
       await page.getByPlaceholder('What needs to be done?').waitFor();
-      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+      await page.getByLabel('Task name', { exact: true }).press('Escape');
       await page.getByRole('dialog').waitFor({ state: 'hidden' });
 
-      // The global command remains available on the project directory.
-      await page.goto(base + '/projects');
+      // The global command remains available on a project page.
+      await page.goto(base + '/projects/voxtype');
       await page
-        .getByRole('heading', { name: 'Projects', exact: true })
+        .getByRole('heading', { name: 'Voxtype', exact: true })
         .waitFor();
       await page.keyboard.press('Control+k');
       await search.fill('this week');
       await page.keyboard.press('Enter');
       await page.waitForURL((url) => url.pathname === '/week');
       await page
-        .getByRole('heading', { name: 'Week 42', exact: true })
+        .getByRole('heading', { name: 'Upcoming', exact: true })
         .waitFor();
 
       if (width === 1280) {
@@ -245,11 +239,34 @@ try {
       assert.equal(await dialog.count(), 0, 'Do not interrupt an open editor');
     }
     const picker = page.getByRole('button', {
-      name: 'Move to project',
+      name: 'Move task',
       exact: true,
     });
-    await picker.click();
-    const projectSearch = page.getByRole('combobox', {
+    const projectActions = page.getByRole('button', {
+      name: 'Project actions',
+      exact: true,
+    });
+    const moveDialog = page.getByRole('dialog', {
+      name: 'Move task',
+      exact: true,
+    });
+    assert.match(await projectActions.innerText(), /No project/);
+    await projectActions.click();
+    const projectMenu = page.getByRole('menu', { name: 'Project actions' });
+    assert.deepEqual(
+      await projectMenu.getByRole('menuitem').allTextContents(),
+      ['Move', 'Go to project'],
+    );
+    assert(
+      await projectMenu
+        .getByRole('menuitem', { name: 'Go to project', exact: true })
+        .isDisabled(),
+      'A task without a project cannot navigate to one',
+    );
+    await projectMenu
+      .getByRole('menuitem', { name: 'Move', exact: true })
+      .click();
+    const projectSearch = moveDialog.getByRole('combobox', {
       name: 'Search projects',
       exact: true,
     });
@@ -278,8 +295,20 @@ try {
       });
     await page.keyboard.press('Enter');
     await projectSearch.waitFor({ state: 'hidden' });
-    assert.match(await picker.innerText(), /Grill Me/);
-    await picker.click();
+    assert.match(await projectActions.innerText(), /Grill Me/);
+    await projectActions.click();
+    assert.deepEqual(
+      await projectMenu.getByRole('menuitem').allTextContents(),
+      ['Move', 'Go to project'],
+    );
+    assert(
+      await projectMenu
+        .getByRole('menuitem', { name: 'Go to project', exact: true })
+        .isEnabled(),
+    );
+    await projectMenu
+      .getByRole('menuitem', { name: 'Move', exact: true })
+      .click();
     await projectSearch.waitFor();
     assert.equal(await projectSearch.inputValue(), '');
     await projectSearch.fill('project 0');
@@ -287,20 +316,121 @@ try {
     await page.keyboard.press('ArrowUp');
     await page.keyboard.press('Escape');
     await projectSearch.waitFor({ state: 'hidden' });
+    await page.waitForFunction(
+      () =>
+        document.activeElement?.getAttribute('aria-label') ===
+        'Project actions',
+    );
     assert.match(
-      await picker.innerText(),
+      await projectActions.innerText(),
       /Grill Me/,
       'Cancel search preserves the draft selection',
     );
     await picker.click();
     await projectSearch.fill('relay');
     await page.getByRole('option', { name: 'Relay', exact: true }).click();
-    await page
-      .getByRole('button', { name: 'Save changes', exact: true })
-      .click();
+    const saved = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' && call.params.id === 'task-fixture',
+    );
+    await page.getByLabel('Task name', { exact: true }).press('Control+Enter');
     await title.waitFor({ state: 'hidden' });
+    await saved;
     assert.equal(writes, 1);
     assert.equal(tasks[0].projectId, 'relay');
+    await page
+      .getByRole('button', {
+        name: 'Task: Refine the weekly workspace',
+        exact: true,
+      })
+      .click();
+    await projectActions.click();
+    await projectMenu
+      .getByRole('menuitem', { name: 'Go to project', exact: true })
+      .click();
+    await page.getByRole('heading', { name: 'Relay', exact: true }).waitFor();
+    assert.equal(writes, 1);
+
+    // Moving a dated task to Someday removes the date, and scheduling it
+    // again removes it from Someday without requiring a project.
+    const task = page.getByRole('button', {
+      name: 'Task: Refine the weekly workspace',
+      exact: true,
+    });
+    await task.click();
+    await projectActions.click();
+    await projectMenu
+      .getByRole('menuitem', { name: 'Move', exact: true })
+      .click();
+    await moveDialog
+      .getByRole('option', { name: 'Someday', exact: true })
+      .click();
+    assert.match(await projectActions.innerText(), /Someday/);
+    assert.equal(
+      await page
+        .getByRole('button', { name: 'Task date' })
+        .getAttribute('aria-description'),
+      null,
+    );
+    const movedToSomeday = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' && call.params.id === 'task-fixture',
+    );
+    await page.getByLabel('Task name', { exact: true }).press('Control+Enter');
+    await movedToSomeday;
+    assert.equal(tasks[0].projectId, null);
+    assert.equal(tasks[0].date, null);
+    assert.equal(tasks[0].time, null);
+    await page.goto(base + '/someday');
+    await task.waitFor();
+    await page.reload();
+    await task.waitFor();
+    await task.click();
+    await page.getByRole('button', { name: 'Task date', exact: true }).click();
+    await page
+      .getByRole('dialog', { name: 'Choose date' })
+      .getByRole('button', { name: 'Today', exact: true })
+      .click();
+    assert.match(await projectActions.innerText(), /No project/);
+    const scheduled = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' && call.params.id === 'task-fixture',
+    );
+    await page.getByLabel('Task name', { exact: true }).press('Control+Enter');
+    await scheduled;
+    await task.waitFor({ state: 'hidden' });
+    assert.equal(tasks[0].date, '2026-10-12');
+    await page.goto(base + '/today');
+    await task.waitFor();
+
+    if (width === 1280) {
+      const source = await task.boundingBox();
+      const destination = await page
+        .getByRole('navigation', { name: 'Task lists' })
+        .getByRole('button', { name: 'Someday', exact: true })
+        .boundingBox();
+      assert(source && destination);
+      const dragged = waitForWorkspaceResult(
+        page,
+        (call) =>
+          call.operation === 'taskUpdate' && call.params.id === 'task-fixture',
+      );
+      await page.mouse.move(source.x + 30, source.y + 14);
+      await page.mouse.down();
+      await page.mouse.move(source.x + 50, source.y + 20, { steps: 4 });
+      await page.mouse.move(destination.x + 40, destination.y + 12, {
+        steps: 12,
+      });
+      await page.mouse.up();
+      await dragged;
+      assert.equal(tasks[0].date, null);
+      assert.equal(tasks[0].projectId, null);
+      await page.goto(base + '/someday');
+      await task.waitFor();
+    }
     assert.deepEqual(errors, []);
     console.log(
       `PASS commands ${width}px: palette gating/navigation/actions/weeks and searchable project selection`,

@@ -35,6 +35,6 @@ export function webApiOrigin(
   return development &&
     hostname &&
     ['localhost', '127.0.0.1', '[::1]'].includes(hostname)
-    ? `http://${hostname}:3000`
+    ? `http://${hostname}:5173`
     : configured;
 }

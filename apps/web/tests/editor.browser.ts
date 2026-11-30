@@ -1,13 +1,15 @@
+import { mockWorkspace, waitForWorkspaceResult } from './workspace-browser.ts';
 import { checkSchedule } from './schedule.browser.ts';
 import { checkResponsiveWorkflows } from './responsive.browser.ts';
 import { checkTaskWorkflows } from './task-workflows.browser.ts';
+import { checkDescription } from './description.browser.ts';
 // Run by Vitest through tests/browser.test.ts.
 // All API calls are intercepted. These checks never mutate a real workspace.
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, type BrowserContext, type Page } from 'playwright';
 
-const baseURL = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
+const baseURL = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 const output = 'outputs/editor-browser';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
@@ -46,15 +48,6 @@ interface EditorState {
   tasks: EditorTask[];
   attachments: EditorAttachment[];
   writes: Array<{ path: string; method: string }>;
-  weeklyNotes: Record<
-    string,
-    {
-      weekStart: string;
-      plan: string;
-      review: string;
-      updatedAt: string | null;
-    }
-  >;
   failNext: boolean;
   [key: string]: unknown;
 }
@@ -63,6 +56,7 @@ interface EditorFixtureOptions {
   leadingTasks?: number;
   taskTitle?: string;
   signedOut?: boolean;
+  notes?: string;
 }
 
 const task = (
@@ -117,14 +111,14 @@ async function fixture(
       ),
       task('review', options.taskTitle || 'Review task details', {
         position: options.leadingTasks || 0,
+        notes: options.notes ?? '',
       }),
     ],
     attachments: [],
     writes: [],
-    weeklyNotes: {},
     failNext: false,
   };
-  await page.route('**/api/**', async (route) => {
+  await mockWorkspace(page, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
@@ -138,20 +132,6 @@ async function fixture(
       });
     if (path === '/api/projects')
       return route.fulfill({ json: { projects: [] } });
-    if (path.startsWith('/api/weeks/')) {
-      const weekStart = path.split('/').at(-1) ?? '';
-      const note = state.weeklyNotes[weekStart] || {
-        weekStart,
-        plan: '',
-        review: '',
-        updatedAt: null,
-      };
-      if (method === 'PATCH') {
-        Object.assign(note, request.postDataJSON(), { updatedAt: stamp });
-        state.weeklyNotes[weekStart] = note;
-      }
-      return route.fulfill({ json: { weeklyNote: note } });
-    }
     if (path.endsWith('/download'))
       return route.fulfill({
         contentType: 'image/png',
@@ -165,7 +145,7 @@ async function fixture(
       if (state.failNext) {
         state.failNext = false;
         return route.fulfill({
-          status: 500,
+          status: 400,
           json: { error: 'Test save failed. Try again.' },
         });
       }
@@ -218,7 +198,10 @@ async function fixture(
     }
     throw new Error('Unmocked API request: ' + method + ' ' + path);
   });
-  await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
+  await page.goto(baseURL + '/week?date=2026-09-25', {
+    waitUntil: 'domcontentloaded',
+    timeout: 60000,
+  });
   return { page, state, errors, context };
 }
 
@@ -237,108 +220,56 @@ async function openEditor(
   await settled(page);
 }
 
-interface EditorGeometry {
-  width: number;
-  top: number;
-  bottom: number;
-  footerTop: number;
-  footerBottom: number;
-  scrollWidth: number;
-  clientWidth: number;
-  fields: Array<{
-    background: string;
-    clientHeight: number;
-    scrollHeight: number;
-  }>;
-}
-
-async function geometry(
-  page: Page,
-  width: number,
-  height: number,
-): Promise<EditorGeometry> {
+async function geometry(page: Page, width: number, _height: number) {
   const result = await page.locator('.task-editor-form').evaluate((form) => {
-    const dialog = (form as HTMLElement).closest('[role=dialog]')!;
-    const rect = dialog.getBoundingClientRect();
-    const footer = (form as HTMLElement)
-      .querySelector('.task-editor-actions')!
-      .getBoundingClientRect();
-    const scroll = (form as HTMLElement).querySelector('.task-editor-scroll')!;
+    const rect = form.getBoundingClientRect();
     return {
-      width: rect.width,
-      top: rect.top,
-      bottom: rect.bottom,
-      footerTop: footer.top,
-      footerBottom: footer.bottom,
-      scrollWidth: scroll.scrollWidth,
-      clientWidth: scroll.clientWidth,
-      fields: [
-        ...(form as HTMLElement).querySelectorAll(
-          'input:not([type=file]),textarea',
-        ),
-      ].map((el) => ({
-        background: getComputedStyle(el as Element).backgroundColor,
-        clientHeight: (el as HTMLElement).clientHeight,
-        scrollHeight: (el as HTMLElement).scrollHeight,
-      })),
+      inline: Boolean(form.closest('main')) && !form.closest('[role=dialog]'),
+      viewportWidth: document.documentElement.clientWidth,
+      left: rect.left,
+      right: rect.right,
+      scrollWidth: form.scrollWidth,
+      clientWidth: form.clientWidth,
+      backgrounds: Array.from(
+        form.querySelectorAll('textarea'),
+        (field) => getComputedStyle(field).backgroundColor,
+      ),
     };
   });
   assert(
-    result.top >= -1 && result.bottom <= height + 1,
-    JSON.stringify(result),
+    result.inline,
+    'Task editor must be in the task list on every viewport',
   );
-  assert(
-    result.footerBottom <= height + 1 && result.footerTop >= 0,
-    'Footer outside viewport',
-  );
+  assert(result.left >= 0 && result.right <= result.viewportWidth + 1);
   assert(
     result.scrollWidth <= result.clientWidth + 1,
-    `Horizontal overflow at ${width}px: ${JSON.stringify(result)}`,
+    `Horizontal overflow at ${width}px`,
   );
-  if (width > 760)
-    assert(
-      Math.abs(result.width - Math.min(680, width - 32)) < 2,
-      'Desktop editor width regressed: ' + result.width,
-    );
-  for (const field of result.fields) {
-    assert.equal(
-      field.background,
-      'rgba(0, 0, 0, 0)',
-      'Field became an opaque input box',
-    );
-    assert(
-      field.scrollHeight <= field.clientHeight + 2,
-      'Growing field content is clipped',
-    );
-  }
-  return result;
-}
-
-async function touchDrag(page: Page, delta: number): Promise<void> {
-  const handle = page.locator('.task-mobile-drawer > div').first();
-  const rect = await handle.boundingBox();
-  assert(rect, 'Drawer handle must be measurable');
-  const cdp = await page.context().newCDPSession(page);
-  const x = rect.x + rect.width / 2;
-  const y = rect.y + rect.height / 2;
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchStart',
-    touchPoints: [{ x, y }],
-  });
-  for (let i = 1; i <= 5; i++)
-    await cdp.send('Input.dispatchTouchEvent', {
-      type: 'touchMove',
-      touchPoints: [{ x, y: y + (delta * i) / 5 }],
-    });
-  await cdp.send('Input.dispatchTouchEvent', {
-    type: 'touchEnd',
-    touchPoints: [],
-  });
-  await cdp.detach();
-  await settled(page);
+  assert(result.backgrounds.every((color) => color === 'rgba(0, 0, 0, 0)'));
+  const toolbar = page.locator('[data-composer-toolbar]');
+  await toolbar.scrollIntoViewIfNeeded();
+  const controls = await toolbar.getByRole('button').evaluateAll((buttons) =>
+    buttons.map((button) => ({
+      y:
+        button.getBoundingClientRect().top +
+        button.getBoundingClientRect().height / 2,
+      fill: getComputedStyle(button).backgroundColor,
+    })),
+  );
+  assert(controls.every((control) => Math.abs(control.y - controls[0].y) < 1));
+  assert(controls.every((control) => control.fill === 'rgba(0, 0, 0, 0)'));
+  assert.equal(
+    await page
+      .getByRole('form')
+      .getByRole('button', { name: /^(Save changes|Cancel)$/ })
+      .count(),
+    0,
+  );
 }
 
 try {
+  if (process.env.DESCRIPTION_ONLY)
+    await checkDescription({ fixture, openEditor });
   if (process.env.SCHEDULE_ONLY) await checkSchedule({ fixture, output });
   for (const [width, height] of [
     [1920, 1080],
@@ -353,6 +284,7 @@ try {
   ].filter(
     ([width]) =>
       !process.env.SCHEDULE_ONLY &&
+      !process.env.DESCRIPTION_ONLY &&
       (!process.env.EDITOR_WIDTHS ||
         process.env.EDITOR_WIDTHS.split(',').includes(String(width))),
   )) {
@@ -360,29 +292,28 @@ try {
     await openEditor(page);
     await page
       .getByRole('button', { name: 'Delete task', exact: true })
-      .click();
-    await page.getByRole('alertdialog').waitFor();
-    await page.getByRole('button', { name: 'Keep task', exact: true }).click();
-    await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
-    const markdown = '- [ ] First todo\n- [x] Finished todo';
-    await page.getByLabel('Notes', { exact: true }).fill(markdown);
-    await page
-      .getByRole('button', { name: 'Preview description', exact: true })
-      .click();
-    await page
-      .getByLabel('Description preview', { exact: true })
-      .getByRole('checkbox', { name: 'Mark todo done', exact: true })
-      .click();
-    await page
-      .getByRole('button', { name: 'Edit description', exact: true })
-      .click();
-    assert.equal(
-      await page.getByLabel('Notes', { exact: true }).inputValue(),
-      markdown.replace('- [ ] First', '- [x] First'),
+      .waitFor();
+    const description = page.getByLabel('Notes', { exact: true });
+    await description.click();
+    await page.keyboard.type('- [ ] First todo');
+    await description.getByRole('checkbox').click();
+    assert.equal(await description.getByRole('checkbox').isChecked(), true);
+    const descriptionSaved = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'taskUpdate' && call.params.id === 'review',
     );
-    await page.getByLabel('Notes', { exact: true }).fill('');
-    const initial = await geometry(page, width, height);
-    if (width <= 760) assert(initial.top > 0, 'Mobile must open as a drawer');
+    await page.getByLabel('Task name', { exact: true }).press('Control+Enter');
+    await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
+    await descriptionSaved;
+    assert.match(
+      state.tasks.find((item) => item.id === 'review')?.notes ?? '',
+      /\[x\] First todo/i,
+    );
+    await page.reload();
+    await openEditor(page);
+    assert.equal(await description.getByRole('checkbox').isChecked(), true);
+    await description.fill('');
+    await geometry(page, width, height);
     await page.screenshot({
       animations: 'disabled',
       path: `${output}/${width}-short.png`,
@@ -406,6 +337,7 @@ try {
       { length: 65 },
       (_, i) => `Note ${i + 1}: a useful detail that must remain reachable.`,
     ).join('\n');
+    const savedLongNotes = longNotes.replaceAll('\n', '\n\n');
     await page.getByLabel('Notes', { exact: true }).fill(longNotes);
     await page
       .getByLabel('Task name', { exact: true })
@@ -413,54 +345,37 @@ try {
         'A longer task title that should wrap naturally without pushing the save controls beyond the visible screen',
       );
     await geometry(page, width, height);
-    if (width <= 760) {
-      await touchDrag(page, -90);
-      assert.equal(
-        await page.locator('.task-mobile-drawer').getAttribute('data-expanded'),
-        'true',
-        'Pull up did not expand',
-      );
-      await geometry(page, width, height);
-      await touchDrag(page, 100);
-      assert.equal(
-        await page.locator('.task-mobile-drawer').getAttribute('data-expanded'),
-        null,
-        'Pull down did not restore',
-      );
-      await page
-        .getByRole('button', { name: 'Expand drawer', exact: true })
-        .click();
-      await settled(page);
-      await geometry(page, width, height);
-    }
+    await page.getByRole('button', { name: 'Checklist', exact: true }).click();
     await page
       .getByRole('textbox', { name: 'New subtask', exact: true })
       .fill('Check the finishing details');
     await page
       .getByRole('textbox', { name: 'New subtask', exact: true })
       .press('Enter');
-    const scroll = page.locator('.task-editor-scroll');
-    await scroll.evaluate((el) => {
-      el.scrollTop = el.scrollHeight;
-    });
+    const notes = page.getByLabel('Notes', { exact: true });
     assert(
-      await scroll.evaluate(
-        (el) =>
-          el.scrollTop > 100 &&
-          el.scrollTop + el.clientHeight >= el.scrollHeight - 2,
+      await notes.evaluate(
+        (field) =>
+          field.parentElement!.scrollHeight > field.parentElement!.clientHeight,
       ),
-      'Cannot reach bottom of long editor',
     );
     await geometry(page, width, height);
     await page.screenshot({
       animations: 'disabled',
       path: `${output}/${width}-long-bottom.png`,
     });
-    await page
-      .getByRole('button', { name: 'Save changes', exact: true })
-      .click();
+    const childSaved = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskCreate' && call.body?.parentId === 'review',
+    );
+    await page.getByLabel('Task name', { exact: true }).press('Control+Enter');
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
-    assert.equal(state.tasks.find((t) => t.id === 'review')?.notes, longNotes);
+    await childSaved;
+    assert.equal(
+      state.tasks.find((t) => t.id === 'review')?.notes,
+      savedLongNotes,
+    );
     assert(
       state.tasks.some(
         (t) =>
@@ -469,25 +384,45 @@ try {
     );
     await page.reload();
     await openEditor(page, state.tasks.find((t) => t.id === 'review')?.title);
-    await page
-      .getByRole('button', { name: 'Edit description', exact: true })
-      .click();
     assert.equal(
-      await page.getByLabel('Notes', { exact: true }).inputValue(),
-      longNotes,
+      await page.getByLabel('Notes', { exact: true }).innerText(),
+      savedLongNotes,
       'Saved notes did not survive reload',
     );
-    if (width <= 760)
-      assert.equal(
-        await page.locator('.task-mobile-drawer').getAttribute('data-expanded'),
-        null,
-        'Reopened drawer unexpectedly fullscreen',
-      );
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    if (width < 760) await page.locator('.mobile-fab').click();
+    const savedChild = state.tasks.find((item) => item.parentId === 'review')!;
+    const selectedChild = page.getByRole('button', {
+      name: 'Subtask: Check the finishing details',
+      exact: true,
+    });
+    await notes.fill('Keep this draft open');
+    await selectedChild.click();
+    const childDeleted = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskDelete' && call.params.id === savedChild.id,
+    );
+    if (width > 760) await selectedChild.press('Delete');
+    else
+      await page
+        .getByRole('button', { name: 'Delete subtask', exact: true })
+        .click();
+    await selectedChild.waitFor({ state: 'detached' });
+    await childDeleted;
+    assert.equal(await notes.innerText(), 'Keep this draft open');
+    assert.equal(
+      state.tasks.find((item) => item.id === 'review')?.notes,
+      savedLongNotes,
+    );
+    await page.getByLabel('Task name', { exact: true }).press('Escape');
+    if (width <= 760) await page.locator('.mobile-fab').click();
     else await page.keyboard.press('Alt+n');
     const newTaskTitle = page.getByLabel('Task name', { exact: true });
     await newTaskTitle.waitFor();
+    await page.waitForFunction(
+      () =>
+        document.activeElement?.getAttribute('name') ===
+        'myactivity-task-title',
+    );
     assert(
       await newTaskTitle.evaluate(
         (element) => element === document.activeElement,
@@ -497,21 +432,26 @@ try {
     await newTaskTitle.fill('A fresh task');
     await settled(page);
     await geometry(page, width, height);
-    await page
-      .getByRole('button', {
-        name: 'Create task',
-        exact: true,
-      })
-      .click();
+    const taskSaved = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskCreate' && call.body?.title === 'A fresh task',
+    );
+    await page.getByLabel('Task name', { exact: true }).press('Enter');
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
+    await taskSaved;
     assert(state.tasks.some((t) => t.title === 'A fresh task'));
     assert.deepEqual(errors, []);
     console.log(
-      `PASS editor ${width} × ${height}: fields, wrapping, scroll, fixed footer, gestures, edit/reload/create`,
+      `PASS editor ${width} × ${height}: in-flow editor, wrapping, checklist, edit/reload/create`,
     );
     await context.close();
   }
-  if (!process.env.EDITOR_ONLY && !process.env.SCHEDULE_ONLY) {
+  if (
+    !process.env.EDITOR_ONLY &&
+    !process.env.SCHEDULE_ONLY &&
+    !process.env.DESCRIPTION_ONLY
+  ) {
     await checkTaskWorkflows({ fixture, openEditor, geometry, output, png });
     await checkResponsiveWorkflows(browser, baseURL);
   }

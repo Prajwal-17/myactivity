@@ -11,18 +11,17 @@ vi.mock('../src/components/ui/checkbox', () => ({
   },
 }));
 describe('Markdown task preview', () => {
-  it('highlights visible search matches while preserving Markdown and link destinations', () => {
+  it('renders lists, checklists, and links in descriptions', () => {
     const html = renderToStaticMarkup(
       <MarkdownPreview
-        text="**Café** and [courage](https://example.test/courage), including `courage`."
-        highlightWords={['cafe', 'courage']}
+        text={'- Item\n- [ ] Todo\n\n1. First\n\nhttps://example.com'}
         onToggleTask={() => {}}
       />,
     );
-    expect(html.match(/<mark /g)).toHaveLength(3);
-    expect(html).toMatch(/<strong><mark[^>]*>Café<\/mark><\/strong>/);
-    expect(html).toContain('href="https://example.test/courage"');
-    expect(html).toMatch(/<code[^>]*><mark[^>]*>courage<\/mark><\/code>/);
+    expect(html).toContain('<ul');
+    expect(html).toContain('<ol');
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain('href="https://example.com"');
   });
   it('toggles the rendered task source, ignoring fenced examples and preserving other content', () => {
     handlers.length = 0;

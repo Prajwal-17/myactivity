@@ -9,13 +9,13 @@ cp apps/mobile/.env.example apps/mobile/.env
 pnpm dev:local
 ```
 
-In another terminal, set `EXPO_PUBLIC_API_URL=http://localhost:3000` in `apps/mobile/.env`, then run:
+In another terminal, set `EXPO_PUBLIC_API_URL=http://localhost:5173` in `apps/mobile/.env`, then run:
 
 ```sh
 pnpm --filter @myactivity/mobile dev:go
 ```
 
-For an Android emulator or USB device, forward the local backend with `adb reverse tcp:3000 tcp:3000`. Email entry is available only in development against the isolated backend. Expo web can use `pnpm --filter @myactivity/mobile exec expo start --web --port 8081`.
+For an Android emulator or USB device, forward the local backend with `adb reverse tcp:5173 tcp:5173`. Email entry is available only in development against the isolated backend. Expo web can use `pnpm --filter @myactivity/mobile exec expo start --web --port 8081`.
 
 Native Google sign-in uses Android Credential Manager and the iOS Google SDK, following [Expo’s Google authentication guide](https://docs.expo.dev/guides/google-authentication/). It requires a native development/release build; Expo Go supports the isolated email workspace only. Point `EXPO_PUBLIC_API_URL` to the HTTPS backend and configure:
 
@@ -36,7 +36,7 @@ pnpm --filter @myactivity/mobile export
 
 Run the [Android development workflow](../../.github/workflows/mobile-dev-build.yaml) manually in Actions. Select the branch and set `api_url` (default: `https://myactivity-dev-tunnel.prajwal.sh`). Download `myactivity--dev-<commit>.apk` and install with `adb install -r <apk>`. This standalone **MyActivity Dev** app needs neither Metro nor Expo Go and uses the separate package `com.prajwal.myactivity.dev`.
 
-For direct email entry on your phone, run `pnpm dev:local` and forward the dev tunnel to port 3000. Enter an email and choose **Continue with email**. Matching emails restore the same isolated workspace; other emails use separate workspaces. Native sessions stay in SecureStore. This requires both a development client and the isolated backend, and cannot authenticate to production. Run `pnpm dev` behind the tunnel instead when testing Google sign-in.
+For direct email entry on your phone, run `pnpm dev:local` and forward the dev tunnel to port 5173. Enter an email and choose **Continue with email**. Matching emails restore the same isolated workspace; other emails use separate workspaces. Native sessions stay in SecureStore. This requires both a development client and the isolated backend, and cannot authenticate to production. Run `pnpm dev` behind the tunnel instead when testing Google sign-in.
 
 The [release workflow](../../.github/workflows/release-mobile.yml) builds a standalone production APK with Gradle on GitHub runners against `https://myactivity.prajwal.sh`. Pushing `mobile-v<version>` attaches `MyActivity-mobile-<version>.apk` to a GitHub Release for direct download and installation. The tag must match `version` in `app.config.ts` and `package.json`. Increment `android.versionCode` in `app.config.ts` for each new APK release. There is no Play Store submission or EAS Build dependency. To retry a failed release with updated CI configuration, run the release workflow from `master` and provide the existing `release_tag`; this builds that tag without moving it.
 
@@ -78,4 +78,4 @@ The MyActivity identity and OTA setup require a fresh install/build before testi
 
 Production/preview Google sign-in needs the updated web backend deployed first. Development testing can use the current code through the dev tunnel.
 
-Tasks, projects, and visited weekly notes are cached per backend/account in AsyncStorage. Explicit saves enqueue durable sparse edits, including while offline. A single sync runs after edits, on reconnect/focus, and once per minute while active; no background polling runs. Failed network writes retry without losing drafts; rejected changes roll back with a retry action. Changes to the same field on different devices use the last server write. Files upload/download online after their task has synced. Sign out after pending edits finish syncing.
+Tasks and projects are cached per backend/account in AsyncStorage. Explicit saves enqueue durable sparse edits, including while offline. The workspace syncs after edits, on reconnect, and when the server reports a change. Failed network writes retry without losing drafts; rejected changes roll back with a retry action. Changes to the same field on different devices use the last server write. Files upload/download online after their task has synced. Sign out after pending edits finish syncing.

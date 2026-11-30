@@ -4,6 +4,7 @@ import {
   createApiClient,
   type ApiClient,
 } from '@myactivity/shared/api';
+import { WorkspaceChannel } from '@myactivity/shared/api/workspace-channel';
 import { isDevelopmentApiOrigin } from '@myactivity/shared/api/development';
 import { backend } from '@/lib/config';
 import { developmentClient } from '@/lib/development-client';
@@ -42,7 +43,31 @@ export function createAccountClient(
   session: AccountSession | null,
   onExpired: () => void,
 ) {
+  const channel =
+    session &&
+    new WorkspaceChannel({
+      origin: backend.origin,
+      account: session.userId,
+      open: async (url) => {
+        if (Platform.OS === 'web') {
+          session.assertActive();
+          return new WebSocket(url);
+        }
+        // React Native exposes request headers on its WebSocket constructor.
+        const NativeSocket = WebSocket as typeof WebSocket & {
+          new (
+            url: string,
+            protocols: string[],
+            options: { headers: Record<string, string> },
+          ): WebSocket;
+        };
+        return new NativeSocket(url, [], {
+          headers: { ...(await session.headers()), Origin: backend.origin },
+        });
+      },
+    });
   return createApiClient({
+    channel: channel ?? undefined,
     baseURL: backend.origin + '/api',
     credentials: Platform.OS === 'web' ? 'include' : 'omit',
     headers: async (): Promise<HeadersInit> => {

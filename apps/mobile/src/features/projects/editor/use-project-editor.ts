@@ -76,7 +76,8 @@ export function useProjectEditor(existing?: Project) {
     if (!existing) return;
     confirm({
       title: 'Delete project?',
-      message: 'The project will be deleted. Its tasks will move to Someday.',
+      message:
+        'The project will be deleted. Its tasks will be kept without a project.',
       icon: 'delete',
       confirmLabel: 'Delete project',
       onConfirm: () => {

@@ -1,37 +1,33 @@
 import {
   Archive,
-  CalendarDays,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
-  FolderKanban,
-  Hash,
-  Inbox,
-  Keyboard,
+  CircleHelp,
+  CircleIcon,
   LogOut,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
-  Notebook,
+  Settings,
 } from '@/src/components/ui/icons';
-import { usePathname, useRouter } from 'next/navigation';
 import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
+import type { TaskListView } from '@/src/features/workspace/routes';
 import {
-  dayKey,
-  shiftDay,
-  weekNumber,
-  weekStart,
-} from '@myactivity/shared/domain/dates';
-import { projectText } from '@/src/lib/project-colors';
+  matchesTaskList,
+  taskListGroups,
+  taskLists,
+} from '@/src/features/workspace/task-lists';
+import { dayKey, shiftDay } from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
 import { useShallow } from 'zustand/react/shallow';
 import type { Project } from '@myactivity/shared/domain';
 import { useEffect, useRef, useState } from 'react';
-import { ArchivedProjects } from './ArchivedProjects';
-import { Logo } from './Logo';
+import { useNavigate } from 'react-router';
 import { TaskDestination } from './TaskDestination';
 import { ThemeControl } from './ThemeControl';
 import { Button } from './ui/button';
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from './ui/collapsible';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -40,32 +36,21 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
-import { Kbd } from './ui/kbd';
+
+const navItemClass =
+  'nav-item h-8 w-full min-w-0 justify-start gap-2.5 rounded-md px-2.5 text-left text-sm font-medium text-sidebar-foreground focus-visible:ring-inset [--task-list-icon-cutout:var(--sidebar)] hover:bg-sidebar-accent/65 hover:text-foreground hover:[--task-list-icon-cutout:var(--sidebar-accent)] aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground aria-[current=page]:hover:bg-sidebar-accent aria-[current=page]:[--task-list-icon-cutout:var(--sidebar-accent)]';
+const countedLists = [...taskListGroups[0], ...taskListGroups[1]];
 
 export function Navigation({
-  collapsed,
-  mobile,
-  onCollapse,
-  onAdd,
   onShortcuts,
   onProject,
 }: {
-  collapsed: boolean;
-  mobile: boolean;
-  onCollapse: () => void;
-  onAdd: () => void;
   onShortcuts: () => void;
-  onProject: (project?: Project) => void;
+  onProject: () => void;
 }) {
-  const {
-    projects: allProjects,
-    tasks,
-    pendingCount,
-    user,
-    logout,
-  } = useStore(
+  const { allProjects, tasks, pendingCount, user, logout } = useStore(
     useShallow((state) => ({
-      projects: state.projects,
+      allProjects: state.projects,
       tasks: state.tasks,
       pendingCount: state.pendingCount,
       user: state.user,
@@ -73,327 +58,291 @@ export function Navigation({
     })),
   );
   const { view, navigate } = useWorkspaceNavigation();
-  const router = useRouter();
-  const writing = usePathname() === '/writing';
-  const currentWeekStart = weekStart(dayKey());
-  const currentWeekEnd = shiftDay(currentWeekStart, 6);
+  const navigateTo = useNavigate();
   const [archiveOpen, setArchiveOpen] = useState(false);
-  const projects = allProjects.filter((project) => !project.archived);
-  const archivedCount = allProjects.filter(
-    (project) => project.archived,
-  ).length;
-  const [page, setPage] = useState(0);
-  const [pageOverrideView, setPageOverrideView] = useState<string | null>(null);
-  const [capacity, setCapacity] = useState(6);
-  const projectRegion = useRef<HTMLDivElement>(null);
-  const compact = collapsed && !mobile;
-  const currentWeek = weekNumber(dayKey());
-  const navItemClass =
-    'nav-item relative flex h-9 min-h-9 w-full items-center justify-start gap-2.5 rounded-md px-2.5 text-left text-[13px] font-[450] text-sidebar-foreground hover:bg-accent hover:text-foreground [&.active]:bg-sidebar-accent [&.active]:font-[550] [&.active]:text-sidebar-accent-foreground [&.active]:before:hidden [&_>_span:first-of-type]:min-w-0 [&_>_span:first-of-type]:flex-1 [&_>_span:first-of-type]:truncate';
+  const [projectsOpen, setProjectsOpen] = useState(true);
+  const [scrolled, setScrolled] = useState(false);
+  const [canScrollDown, setCanScrollDown] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const scrollContentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    const element = projectRegion.current;
-    if (!element) return;
-    const observer = new ResizeObserver(([entry]) =>
-      setCapacity(
-        Math.max(1, Math.floor((entry.contentRect.height - 38) / 38)),
-      ),
-    );
+    const element = scrollRef.current;
+    const content = scrollContentRef.current;
+    if (!element || !content) return;
+    const update = () => {
+      setScrolled(element.scrollTop > 0);
+      setCanScrollDown(
+        element.scrollTop + element.clientHeight < element.scrollHeight - 1,
+      );
+    };
+    const observer = new ResizeObserver(update);
     observer.observe(element);
-    return () => observer.disconnect();
+    observer.observe(content);
+    update();
+    element.addEventListener('scroll', update, { passive: true });
+    return () => {
+      observer.disconnect();
+      element.removeEventListener('scroll', update);
+    };
   }, []);
-  const pages = Math.max(1, Math.ceil(projects.length / capacity));
-  const selectedProjectIndex = projects.findIndex(
-    (project) => view === `project:${project.id}`,
+  const projects = allProjects.filter((project) => !project.archived);
+  const archivedIds = new Set(
+    allProjects
+      .filter((project) => project.archived)
+      .map((project) => project.id),
   );
-  const selectedProjectPage =
-    selectedProjectIndex < 0
-      ? page
-      : Math.floor(selectedProjectIndex / capacity);
-  const currentPage = Math.min(
-    pageOverrideView === view ? page : selectedProjectPage,
-    pages - 1,
-  );
-  function navigatePage(nextPage: number) {
-    setPage(nextPage);
-    setPageOverrideView(view);
+  const today = dayKey();
+  const tomorrow = shiftDay(today, 1);
+  const listCounts: Partial<Record<TaskListView, number>> = {};
+  const totals = new Map<string | null, { total: number; open: number }>();
+  for (const task of tasks) {
+    const count = totals.get(task.projectId) ?? { total: 0, open: 0 };
+    count.total++;
+    if (!task.done) {
+      count.open++;
+      if (!archivedIds.has(task.projectId ?? '')) {
+        for (const list of countedLists) {
+          if (matchesTaskList(task, list, today, tomorrow))
+            listCounts[list] = (listCounts[list] ?? 0) + 1;
+        }
+      }
+    }
+    totals.set(task.projectId, count);
   }
-  const active = tasks.filter((t) => !t.done);
-  const count = (id: string | null) =>
-    active.filter((t) => t.projectId === id).length;
+
   return (
-    <div
-      className={`sidebar-body flex h-[100dvh] min-h-0 flex-col overflow-hidden p-3 [&_>_*]:shrink-0 [&_>_.sidebar-projects]:relative [&_>_.sidebar-projects]:min-h-0 [&_>_.sidebar-projects]:flex-1 [&_>_.sidebar-projects]:overflow-hidden [@media(max-height:_600px)]:pt-2 ${compact ? 'sidebar-compact px-2 [&_.sidebar-top]:justify-center [&_.sidebar-add]:justify-center [&_.sidebar-add]:px-0 [&_.nav-item]:justify-center [&_.nav-item]:px-0 [&_.nav-item]:before:hidden [&_.projects-heading]:justify-center [&_.projects-heading]:px-0 [&_.project-pages_button]:w-6' : '[@media(min-width:_1500px)]:px-3'}`}
-    >
-      <div className="sidebar-top mb-4 flex h-9 min-h-9 items-center justify-between gap-3 px-2">
-        {!compact && <Logo small />}
-        <div className="flex shrink-0 items-center gap-0.5 [&_.theme-control]:size-8">
-          <ThemeControl />
-          {!mobile && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="sidebar-collapse size-8 text-muted-foreground"
-              aria-label={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-              aria-expanded={!compact}
-              onClick={onCollapse}
-              title={compact ? 'Expand sidebar' : 'Collapse sidebar'}
-            >
-              {compact ? (
-                <PanelLeftOpen size={18} />
-              ) : (
-                <PanelLeftClose size={18} />
-              )}
-            </Button>
-          )}
-        </div>
-      </div>
-      <Button
-        className="sidebar-add mb-3 h-9 w-full justify-start gap-2.5 rounded-md bg-secondary px-2.5 text-[13px] font-medium text-secondary-foreground shadow-none hover:bg-accent [&_svg]:text-primary-text [&_span]:flex-1 [&_span]:text-left [&_[data-slot=kbd]]:border-0 [&_[data-slot=kbd]]:bg-transparent [&_[data-slot=kbd]]:text-[10px] [&_[data-slot=kbd]]:text-muted-foreground"
-        variant="secondary"
-        onClick={onAdd}
-        title="Add task"
-        aria-label={compact ? 'Add task' : undefined}
-      >
-        <Plus size={18} />
-        {!compact && (
-          <>
-            <span>Add task</span>
-            <Kbd>Alt N</Kbd>
-          </>
-        )}
-      </Button>
-      <nav className="main-nav flex flex-col gap-[2px]" aria-label="Task lists">
-        {(
-          [
-            { id: 'inbox', name: 'Someday', icon: Inbox, count: count(null) },
-            {
-              id: 'upcoming',
-              name: `Week ${currentWeek}`,
-              icon: CalendarDays,
-              count: active.filter(
-                (t) =>
-                  t.date &&
-                  t.date >= currentWeekStart &&
-                  t.date <= currentWeekEnd &&
-                  !allProjects.find((p) => p.id === t.projectId)?.archived,
-              ).length,
-            },
-          ] as const
-        ).map((item) => (
-          <TaskDestination
-            key={item.id}
-            id={item.id}
-            projectId={null}
-            enabled={item.id === 'inbox'}
-          >
-            <Button
-              variant="ghost"
-              className={`${navItemClass} ${!writing && view === item.id ? 'active [&_.nav-count]:text-muted-foreground [&_svg]:text-primary-text' : ''}`}
-              onClick={() => navigate(item.id)}
-              aria-current={!writing && view === item.id ? 'page' : undefined}
-              aria-label={compact ? item.name : undefined}
-              title={item.name}
-            >
-              <item.icon size={18} />
-              {!compact && (
-                <>
-                  <span>{item.name}</span>
-                  <span className="nav-count min-w-5 text-right text-[11px] text-subtle-foreground [font-variant-numeric:tabular-nums]">
-                    {item.count || ''}
-                  </span>
-                </>
-              )}
-            </Button>
-          </TaskDestination>
-        ))}
-        <Button
-          variant="ghost"
-          className={`${navItemClass} ${writing ? 'active [&_svg]:text-primary-text' : ''}`}
-          onClick={() => router.push('/writing')}
-          aria-current={writing ? 'page' : undefined}
-          aria-label={compact ? 'Writing' : undefined}
-          title="Writing"
-        >
-          <Notebook size={18} />
-          {!compact && <span>Writing</span>}
-        </Button>
-      </nav>
-      <div className="projects-heading flex items-center justify-between px-2.5 pb-1.5 pt-5 text-[11px] font-[550] text-muted-foreground [&_button:last-child]:size-7">
-        {!compact && (
-          <div className="flex h-7 items-center gap-2.5" aria-label="Projects">
-            <FolderKanban size={16} />
-            <span>Projects</span>
-          </div>
-        )}
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => onProject()}
-          aria-label="Add project"
-          title="Add project"
-        >
-          <Plus size={16} />
-        </Button>
-      </div>
-      <div ref={projectRegion} className="sidebar-projects">
-        <nav
-          className="project-nav flex flex-col gap-[2px]"
-          aria-label="Projects"
-        >
-          {projects
-            .slice(currentPage * capacity, (currentPage + 1) * capacity)
-            .map((project) => (
-              <TaskDestination
-                key={project.id}
-                id={project.id}
-                projectId={project.id}
-                className={`project-nav-row relative rounded-md [&.active_.nav-item]:bg-sidebar-accent [&.active_.nav-item]:font-[550] [&.active_.nav-item]:text-sidebar-accent-foreground [&.active_.project-edit]:bg-accent [&:focus-within_.nav-count]:text-foreground [&:hover_.nav-count]:text-foreground ${view === `project:${project.id}` ? 'active [&_.nav-count]:text-muted-foreground' : ''}`}
-              >
-                <Button
-                  variant="ghost"
-                  className={navItemClass}
-                  onClick={() => navigate(`project:${project.id}`)}
-                  aria-current={
-                    view === `project:${project.id}` ? 'page' : undefined
-                  }
-                  aria-label={compact ? project.name : undefined}
-                  title={project.name}
-                >
-                  <Hash
-                    size={16}
-                    className={`${projectText[project.color as keyof typeof projectText] || ''}`}
-                  />
-                  {!compact && (
-                    <>
-                      <span>{project.name}</span>
-                      <span className="nav-count min-w-5 text-right text-[11px] text-subtle-foreground [font-variant-numeric:tabular-nums]">
-                        {count(project.id) || ''}
-                      </span>
-                    </>
-                  )}
-                </Button>
-              </TaskDestination>
-            ))}
-          {!projects.length && !compact && (
-            <Button
-              variant="ghost"
-              className="empty-projects h-auto w-full justify-start whitespace-normal px-2.5 py-2 text-left text-[12px] font-normal leading-5 text-muted-foreground"
-              onClick={() => onProject()}
-            >
-              Create a project
-            </Button>
-          )}
-        </nav>
-        {pages > 1 && (
-          <div className="project-pages flex items-center justify-between h-[32px] text-subtle-foreground text-[10px] [&_button]:w-[26px] [&_button]:h-[28px]">
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Previous projects"
-              disabled={currentPage === 0}
-              onClick={() => navigatePage(currentPage - 1)}
-            >
-              <ChevronLeft size={15} />
-            </Button>
-            {!compact && (
-              <span aria-live="polite">
-                {currentPage + 1} / {pages}
-              </span>
-            )}
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="Next projects"
-              disabled={currentPage >= pages - 1}
-              onClick={() => navigatePage(currentPage + 1)}
-            >
-              <ChevronRight size={15} />
-            </Button>
-          </div>
-        )}
-      </div>
-      {!compact && (
-        <Button
-          variant="ghost"
-          className="mt-1 h-9 w-full justify-start gap-2.5 px-2.5 text-[13px] font-normal text-muted-foreground hover:text-foreground"
-          onClick={() => setArchiveOpen(true)}
-        >
-          <Archive size={16} />
-          <span className="flex-1 text-left">Archived projects</span>
-          {archivedCount > 0 && (
-            <span className="min-w-5 text-right text-[11px] tabular-nums text-subtle-foreground">
-              {archivedCount}
-            </span>
-          )}
-        </Button>
-      )}
-      {!compact && (
-        <Button
-          variant="ghost"
-          className="mt-0.5 h-9 w-full justify-start gap-2.5 px-2.5 text-[13px] font-normal text-muted-foreground hover:text-foreground [&_[data-slot=kbd]]:ml-auto [&_[data-slot=kbd]]:border-0 [&_[data-slot=kbd]]:bg-transparent [&_[data-slot=kbd]]:text-[10px] [&_[data-slot=kbd]]:text-muted-foreground"
-          onClick={onShortcuts}
-        >
-          <Keyboard size={16} />
-          <span>Keyboard shortcuts</span>
-          <Kbd>Alt /</Kbd>
-        </Button>
-      )}
-      <div className="sidebar-account mt-3 border-t border-sidebar-border pt-3">
+    <div className="flex h-full min-h-0 flex-col px-2 py-2.5">
+      <div className="mb-4 flex shrink-0 items-center gap-1">
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              className={`w-full justify-start gap-2.5 overflow-hidden rounded-md text-[12px] font-normal text-sidebar-foreground hover:bg-accent hover:text-foreground ${compact ? 'h-9 justify-center px-0' : 'h-9 px-2.5'}`}
+              className="h-8 min-w-0 shrink justify-start gap-1.5 rounded-md px-1.5 text-sidebar-foreground hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent"
               aria-label="Account"
-              title={compact ? 'Account' : undefined}
+              title={user?.email}
             >
               <span
-                className="grid size-5 shrink-0 place-items-center rounded-full bg-secondary text-[10px] font-semibold text-secondary-foreground"
+                className="grid size-5 shrink-0 place-items-center rounded-full border border-sidebar-border bg-background text-[10px] font-semibold"
                 aria-hidden="true"
               >
                 {user?.email?.charAt(0).toUpperCase() || 'U'}
               </span>
-              {!compact && (
-                <>
-                  <span
-                    className="min-w-0 flex-1 truncate text-left"
-                    title={user?.email}
-                  >
-                    {user?.email}
-                  </span>
-                  <ChevronDown size={15} />
-                </>
-              )}
+              <span className="truncate text-sm font-medium">
+                {user?.email || 'Account'}
+              </span>
+              <ChevronDown className="size-3.5 text-muted-foreground" />
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent
-            side={compact ? 'right' : 'top'}
             align="start"
-            sideOffset={8}
-            className="max-w-[280px]"
+            sideOffset={6}
+            className="min-w-48 max-w-64"
           >
             <DropdownMenuLabel
-              className="truncate text-[13px] font-medium"
+              className="truncate text-[13px]"
               title={user?.email}
             >
               {user?.email}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => void navigateTo('/account')}>
+              <Settings className="size-4" /> Settings
+            </DropdownMenuItem>
             <DropdownMenuItem
               disabled={pendingCount > 0}
               onSelect={() => void logout()}
-              className="text-[14px]"
             >
-              <LogOut size={16} /> Sign out
+              <LogOut className="size-4" /> Sign out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 [&_.theme-control]:size-8 [&_.theme-control[aria-pressed=true]]:bg-transparent [&_.theme-control[aria-pressed=true]:hover]:bg-sidebar-accent">
+          <ThemeControl />
+        </div>
       </div>
-      <ArchivedProjects
+
+      <div className="relative min-h-0 flex-1">
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 top-0 z-10 h-4 bg-gradient-to-b from-sidebar to-transparent transition-opacity duration-feedback ${scrolled ? 'opacity-100' : 'opacity-0'}`}
+        />
+        <div
+          aria-hidden="true"
+          className={`pointer-events-none absolute inset-x-0 bottom-0 z-10 h-4 bg-gradient-to-t from-sidebar to-transparent transition-opacity duration-feedback ${canScrollDown ? 'opacity-100' : 'opacity-0'}`}
+        />
+        <div ref={scrollRef} className="sidebar-scroll h-full overflow-y-auto">
+          <div ref={scrollContentRef}>
+            <nav
+              className="main-nav shrink-0 space-y-4"
+              aria-label="Task lists"
+            >
+              {taskListGroups.map((group) => (
+                <div key={group[0]} className="space-y-0.5">
+                  {group.map((id) => {
+                    const { label, icon: Icon, tone, fill } = taskLists[id];
+                    const count = listCounts[id];
+                    const row = (
+                      <Button
+                        key={id}
+                        variant="ghost"
+                        className={navItemClass}
+                        onClick={() => navigate(id)}
+                        aria-current={view === id ? 'page' : undefined}
+                        aria-label={label}
+                      >
+                        <Icon
+                          aria-hidden="true"
+                          className={`size-3.5 ${tone} ${fill}`}
+                        />
+                        <span className="min-w-0 flex-1 truncate">{label}</span>
+                        {count && (
+                          <span className="text-2xs tabular-nums text-subtle-foreground">
+                            {count}
+                          </span>
+                        )}
+                      </Button>
+                    );
+                    return id === 'inbox' ? (
+                      <TaskDestination
+                        key={id}
+                        id={id}
+                        projectId={null}
+                        className="rounded-lg"
+                      >
+                        {row}
+                      </TaskDestination>
+                    ) : (
+                      row
+                    );
+                  })}
+                </div>
+              ))}
+            </nav>
+
+            <Collapsible
+              open={projectsOpen}
+              onOpenChange={setProjectsOpen}
+              className="mt-4"
+            >
+              <div className="flex shrink-0 items-center justify-between">
+                <CollapsibleTrigger className="min-w-0 flex-1 px-2.5 text-xs">
+                  Your projects
+                  <ChevronDown aria-hidden="true" />
+                </CollapsibleTrigger>
+                <Button
+                  variant="ghost"
+                  size="icon-sm"
+                  className="text-muted-foreground"
+                  onClick={onProject}
+                  aria-label="Add project"
+                  title="Add project"
+                >
+                  <Plus className="size-3.5" />
+                </Button>
+              </div>
+              <CollapsibleContent className="project-collapse overflow-hidden">
+                <nav className="project-nav" aria-label="Projects">
+                  {projects.map((project: Project) => {
+                    const count = totals.get(project.id);
+                    const progress = count
+                      ? (count.total - count.open) / count.total
+                      : 0;
+                    const destination = `project:${project.id}` as const;
+                    return (
+                      <TaskDestination
+                        key={project.id}
+                        id={project.id}
+                        projectId={project.id}
+                        className="rounded-lg"
+                      >
+                        <Button
+                          variant="ghost"
+                          className={navItemClass}
+                          onClick={() => navigate(destination)}
+                          aria-current={
+                            view === destination ? 'page' : undefined
+                          }
+                          title={project.name}
+                        >
+                          <span
+                            aria-hidden="true"
+                            className="relative size-4 shrink-0 text-project-blue"
+                          >
+                            <CircleIcon className="size-full" />
+                            {progress > 0 && (
+                              <span
+                                className="absolute inset-[3px] rounded-full"
+                                style={{
+                                  background: `conic-gradient(currentColor ${progress}turn, transparent 0)`,
+                                }}
+                              />
+                            )}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">
+                            {project.name}
+                          </span>
+                        </Button>
+                      </TaskDestination>
+                    );
+                  })}
+                </nav>
+              </CollapsibleContent>
+            </Collapsible>
+          </div>
+        </div>
+      </div>
+
+      <Collapsible
         open={archiveOpen}
         onOpenChange={setArchiveOpen}
-        mobile={mobile}
-      />
+        className="mt-2 shrink-0"
+      >
+        <CollapsibleTrigger asChild>
+          <Button
+            variant="ghost"
+            className={`${navItemClass} text-muted-foreground`}
+          >
+            <Archive className="size-3.5" />
+            <span className="flex-1 truncate">Archived projects</span>
+            {archivedIds.size > 0 && (
+              <span className="text-2xs tabular-nums text-subtle-foreground">
+                {archivedIds.size}
+              </span>
+            )}
+          </Button>
+        </CollapsibleTrigger>
+        <CollapsibleContent className="sidebar-scroll max-h-40 overflow-y-auto">
+          {allProjects
+            .filter((project) => project.archived)
+            .map((project) => (
+              <Button
+                key={project.id}
+                variant="ghost"
+                className={navItemClass}
+                onClick={() => navigate(`project:${project.id}`)}
+                aria-current={
+                  view === `project:${project.id}` ? 'page' : undefined
+                }
+              >
+                <CircleIcon className="size-4 text-project-blue" />
+                <span className="min-w-0 truncate">{project.name}</span>
+              </Button>
+            ))}
+        </CollapsibleContent>
+      </Collapsible>
+
+      <div className="mt-2 shrink-0">
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="rounded-full text-muted-foreground"
+          onClick={onShortcuts}
+          aria-label="Keyboard shortcuts"
+          title="Keyboard shortcuts"
+        >
+          <CircleHelp className="size-4.5" strokeWidth={1.5} />
+        </Button>
+      </div>
     </div>
   );
 }

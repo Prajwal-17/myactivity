@@ -13,7 +13,7 @@ try {
       permissions: ['clipboard-read', 'clipboard-write'],
     });
     const page = await context.newPage();
-    await page.goto('http://127.0.0.1:3000/sign-in');
+    await page.goto('http://localhost:5173/sign-in');
     await page
       .getByLabel('Local workspace email')
       .fill(`copy-${Date.now()}@example.test`);
@@ -28,10 +28,9 @@ try {
     else
       await page.getByRole('button', { name: 'Add task', exact: true }).click();
     await page.getByPlaceholder('What needs to be done?').fill('Clipboard QA');
+    await page.getByRole('button', { name: 'Checklist', exact: true }).click();
     await page.getByLabel('New subtask').fill('First step');
-    await page
-      .getByRole('button', { name: 'Create task', exact: true })
-      .click();
+    await page.getByLabel('Task name', { exact: true }).press('Enter');
     await page
       .getByRole('button', { name: 'Task: Clipboard QA', exact: true })
       .waitFor();
@@ -77,30 +76,6 @@ try {
         .getByRole('menuitem', { name: 'Copy full tasks', exact: true })
         .count(),
       0,
-    );
-    const subtaskCopy = page.getByRole('button', {
-      name: 'Copy subtask: First step',
-      exact: true,
-    });
-    if (width > 760) {
-      assert.equal(
-        await subtaskCopy.evaluate((node) => getComputedStyle(node).opacity),
-        '0',
-      );
-      await page.getByLabel('Subtask name', { exact: true }).hover();
-    }
-    assert.equal(
-      await subtaskCopy.evaluate((node) => getComputedStyle(node).opacity),
-      '1',
-    );
-    await subtaskCopy.click();
-    await subtaskCopy
-      .getByRole('status')
-      .filter({ hasText: 'Copied' })
-      .waitFor({ state: 'attached' });
-    assert.equal(
-      await page.evaluate(() => navigator.clipboard.readText()),
-      'First step',
     );
     await page.screenshot({ path: `outputs/copy-ui/${width}-dialog.png` });
     assert.equal(

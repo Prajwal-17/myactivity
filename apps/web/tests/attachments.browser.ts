@@ -1,4 +1,5 @@
 // All API responses and image bytes are fixtures. No real files are read or changed.
+import { mockWorkspace } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, type Page, type Locator } from 'playwright';
@@ -6,7 +7,7 @@ import { chromium, type Page, type Locator } from 'playwright';
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE_PATH,
 });
-const baseURL = process.env.BROWSER_BASE_URL || 'http://localhost:3000';
+const baseURL = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 const stamp = '2026-10-10T10:00:00Z';
 const attachment = {
   id: 'diagram',
@@ -51,7 +52,7 @@ try {
     let outcome: 'error' | 'success' | 'empty' = 'error';
     let calls = 0;
     let release: (() => void) | undefined;
-    await page.route('**/api/**', async (route) => {
+    await mockWorkspace(page, async (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path === '/api/me')
         return route.fulfill({
@@ -123,6 +124,10 @@ try {
     const task = page
       .locator('[data-task-id="review"]')
       .locator('[data-task-main]');
+    assert.match(
+      (await task.getAttribute('aria-description'))!,
+      /Has attachments/,
+    );
     await task.click();
     const form = page.locator('.task-editor-form');
     const panel = form.locator(
@@ -136,17 +141,21 @@ try {
       await panel.getByText('No files attached yet.', { exact: true }).count(),
       0,
     );
-    assert.match(
-      (await task.getAttribute('aria-description'))!,
-      /Has attachments/,
-    );
     await panel.getByRole('button', { name: 'Retry', exact: true }).click();
-    await panel.getByText('Loading files…', { exact: true }).waitFor();
+    const skeleton = panel.getByRole('status', {
+      name: 'Loading attachments',
+      exact: true,
+    });
+    await skeleton.waitFor();
+    assert.equal(await skeleton.innerText(), '');
+    await skeleton.screenshot({
+      path: `outputs/attachments/loading-${width}.png`,
+    });
     assert.equal(
       await panel
         .getByRole('button', { name: 'Add files', exact: true })
-        .isDisabled(),
-      true,
+        .count(),
+      0,
     );
     assert.equal(await panel.getByRole('alert').count(), 0);
     await page.waitForFunction(
@@ -166,10 +175,13 @@ try {
       exact: true,
     });
     await thumbnail.waitFor();
+    await skeleton.waitFor({ state: 'hidden' });
     assert.equal(calls, 3);
     assert.equal(await panel.getByRole('alert').count(), 0);
     assert.equal(
-      await panel.getByRole('list', { name: 'Attached documents' }).count(),
+      await panel
+        .getByRole('link', { name: 'Download Release notes.pdf', exact: true })
+        .count(),
       1,
     );
     await thumbnail.click();
@@ -325,7 +337,7 @@ try {
       await thumbnail.evaluate((node) => node === document.activeElement),
       'Closing restores focus to the image thumbnail',
     );
-    await form.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await form.getByLabel('Task name', { exact: true }).press('Escape');
     await form.waitFor({ state: 'hidden' });
     outcome = 'empty';
     await task.click();

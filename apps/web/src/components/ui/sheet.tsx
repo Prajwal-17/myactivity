@@ -1,9 +1,9 @@
-'use client';
-
 import { XIcon } from '@/src/components/ui/icons';
 import { cn } from '@/src/lib/utils';
 import { Dialog as SheetPrimitive } from 'radix-ui';
 import * as React from 'react';
+import { buttonVariants } from './button';
+import { overlaySurface } from './styles';
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
@@ -29,7 +29,8 @@ function SheetOverlay({
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
       className={cn(
-        'fixed inset-0 z-50 bg-overlay duration-panel ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
+        'fixed inset-0 z-50 duration-panel ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
+        overlaySurface,
         className,
       )}
       {...props}
@@ -53,7 +54,7 @@ function SheetContent({
       <SheetPrimitive.Content
         data-slot="sheet-content"
         className={cn(
-          'fixed z-50 flex flex-col gap-4 bg-popover shadow-floating transition ease-drawer duration-panel motion-reduce:duration-[0.01ms] data-[state=closed]:animate-out data-[state=closed]:duration-panel data-[state=open]:animate-in data-[state=open]:duration-panel',
+          'fixed z-50 flex flex-col gap-3 border-(--ui-edge) bg-(--ui-dialog) text-(--ui-ink) shadow-(--ui-dialog-shadow) transition ease-drawer duration-panel motion-reduce:duration-[0.01ms] data-[state=closed]:animate-out data-[state=closed]:duration-panel data-[state=open]:animate-in data-[state=open]:duration-panel',
           side === 'right' &&
             'inset-y-0 right-0 h-full w-3/4 border-l data-[state=closed]:slide-out-to-right data-[state=open]:slide-in-from-right sm:max-w-sm',
           side === 'left' &&
@@ -70,7 +71,10 @@ function SheetContent({
         {showCloseButton && (
           <SheetPrimitive.Close
             data-slot="sheet-close"
-            className="absolute top-3 right-3 grid size-9 place-items-center rounded-lg text-muted-foreground opacity-100 ring-offset-background transition-colors hover:bg-accent focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:outline-hidden disabled:pointer-events-none data-[state=open]:bg-accent"
+            className={cn(
+              buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
+              'absolute top-2 right-2 max-[760px]:size-10 text-(--ui-muted)',
+            )}
           >
             <XIcon className="size-4" />
             <span className="sr-only">Close</span>
@@ -85,7 +89,7 @@ function SheetHeader({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="sheet-header"
-      className={cn('flex flex-col gap-1.5 p-4', className)}
+      className={cn('flex flex-col gap-1 px-4 pt-4 pb-2', className)}
       {...props}
     />
   );
@@ -111,7 +115,7 @@ function SheetDescription({
   return (
     <SheetPrimitive.Description
       data-slot="sheet-description"
-      className={cn('text-sm text-muted-foreground', className)}
+      className={cn('text-sm text-(--ui-muted)', className)}
       {...props}
     />
   );

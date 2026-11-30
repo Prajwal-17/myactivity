@@ -3,7 +3,7 @@ import type { Project, Task, TaskSubtask, Workspace } from './types';
 type Row = Omit<Task, 'subtasks'>;
 type Edit<T> = { id: string; before?: T; after?: T; patch?: Partial<T> };
 export type WorkspaceChange = {
-  tasks: Edit<Row>[];
+  tasks: (Edit<Row> & { restore?: boolean })[];
   projects: Edit<Project>[];
 };
 

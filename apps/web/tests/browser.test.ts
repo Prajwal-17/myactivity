@@ -1,6 +1,6 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import { createWriteStream } from 'node:fs';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -16,7 +16,12 @@ const env: NodeJS.ProcessEnv = {
   ...process.env,
   WRANGLER_SEND_METRICS: 'false',
 };
-for (const key of ['SCHEDULE_ONLY', 'EDITOR_ONLY', 'EDITOR_WIDTHS']) {
+for (const key of [
+  'SCHEDULE_ONLY',
+  'EDITOR_ONLY',
+  'EDITOR_WIDTHS',
+  'DESCRIPTION_ONLY',
+]) {
   delete env[key];
 }
 let state: string;
@@ -95,7 +100,7 @@ async function port() {
   const server = createServer();
   await new Promise<void>((resolve, reject) => {
     server.once('error', reject);
-    server.listen(0, '127.0.0.1', resolve);
+    server.listen(0, 'localhost', resolve);
   });
   const address = server.address();
   if (!address || typeof address === 'string') throw new Error('No local port');
@@ -103,7 +108,7 @@ async function port() {
   return address.port;
 }
 
-async function ready(job: ReturnType<typeof start>) {
+async function ready(job: ReturnType<typeof start>, url = base + '/sign-in') {
   const deadline = Date.now() + 240000;
   while (Date.now() < deadline) {
     if (job.child.exitCode !== null || job.child.signalCode !== null) {
@@ -113,7 +118,7 @@ async function ready(job: ReturnType<typeof start>) {
       );
     }
     try {
-      const response = await fetch(`${base}/sign-in`, {
+      const response = await fetch(url, {
         signal: AbortSignal.timeout(10000),
       });
       await response.text();
@@ -138,15 +143,6 @@ async function cleanup() {
         }),
     ),
   );
-  // SIGKILL cannot run Vinext's lock cleanup. Remove only this test server's
-  // lock; a different development server and its local data remain untouched.
-  const lockPath = path.join(root, '.vinext/dev/lock.json');
-  try {
-    const lock = JSON.parse(await readFile(lockPath, 'utf8'));
-    if (lock.appUrl === base) await rm(lockPath, { force: true });
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-  }
   if (state) await rm(state, { recursive: true, force: true });
 }
 
@@ -163,49 +159,35 @@ describe('production browser', { concurrent: false }, () => {
   beforeAll(async () => {
     state = await mkdtemp(path.join(tmpdir(), 'myactivity-production-tests-'));
     const listenPort = await port();
-    base = `http://127.0.0.1:${listenPort}`;
+    base = `http://localhost:${listenPort}`;
     // The opt-in must be disabled by every production build.
-    await run('build', 'pnpm', ['build'], {
+    await run('build', 'pnpm', ['-w', 'build'], {
       MYACTIVITY_LOCAL_DEV: '1',
       NODE_ENV: 'production',
     });
-    const config = JSON.parse(
-      await readFile(path.join(root, 'dist/server/wrangler.json'), 'utf8'),
+    const envFile = path.join(state, 'test.env');
+    await writeFile(
+      envFile,
+      [
+        'BETTER_AUTH_URL=' + base,
+        'BETTER_AUTH_SECRET=test-only-placeholder-not-a-real-secret',
+        'OWNER_EMAILS=guard@example.test',
+        'LOCAL_DEV_MODE=isolated-local',
+        'NODE_ENV=development',
+      ].join('\n'),
     );
-    delete config.configPath;
-    delete config.userConfigPath;
-    config.main = path.join(root, 'dist/server/index.js');
-    config.assets.directory = path.join(root, 'dist/client');
-    config.d1_databases = [
-      {
-        binding: 'DB',
-        database_name: 'myactivity-test',
-        database_id: '00000000-0000-0000-0000-000000000000',
-        remote: false,
-      },
-    ];
-    config.r2_buckets = [
-      { binding: 'FILES', bucket_name: 'myactivity-test', remote: false },
-    ];
-    config.vars = {
-      BETTER_AUTH_URL: base,
-      BETTER_AUTH_SECRET: 'test-only-placeholder-not-a-real-secret',
-      OWNER_EMAILS: 'guard@example.test',
-      LOCAL_DEV_MODE: 'isolated-local',
-      NODE_ENV: 'development',
-    };
-    const configPath = path.join(state, 'wrangler.json');
-    await writeFile(configPath, JSON.stringify(config));
     await ready(
       start('production-server', 'pnpm', [
+        '--filter',
+        '@myactivity/backend',
         'exec',
         'wrangler',
         'dev',
-        '--config',
-        configPath,
+        '--env-file',
+        envFile,
         '--local',
         '--ip',
-        '127.0.0.1',
+        'localhost',
         '--port',
         String(listenPort),
         '--inspector-port',
@@ -248,49 +230,44 @@ describe('production browser', { concurrent: false }, () => {
       }),
     );
   }, 330000);
+  test('description', async () => {
+    console.log(
+      await run('description', process.execPath, ['tests/editor.browser.ts'], {
+        BROWSER_BASE_URL: base,
+        DESCRIPTION_ONLY: '1',
+      }),
+    );
+  }, 330000);
 });
 
 describe('local browser', { concurrent: false }, () => {
   beforeAll(async () => {
     state = await mkdtemp(path.join(tmpdir(), 'myactivity-local-tests-'));
     const listenPort = await port();
-    base = `http://127.0.0.1:${listenPort}`;
+    base = `http://localhost:${listenPort}`;
+    const workerPort = await port();
+    const workerOrigin = 'http://localhost:' + workerPort;
     const localEnv = {
       MYACTIVITY_LOCAL_DEV: '1',
       MYACTIVITY_LOCAL_STATE: state,
+      MYACTIVITY_WORKER_PORT: String(workerPort),
+      MYACTIVITY_WORKER_ORIGIN: workerOrigin,
       NODE_ENV: 'development',
     };
-    await run(
-      'migrate',
-      'pnpm',
-      [
-        'exec',
-        'wrangler',
-        'd1',
-        'migrations',
-        'apply',
-        'DB',
-        '--local',
-        '--config',
-        'dev-local/wrangler.jsonc',
-        '--persist-to',
-        state,
-      ],
-      localEnv,
+    await ready(
+      start(
+        'local-worker',
+        'pnpm',
+        ['--filter', '@myactivity/backend', 'dev:local'],
+        localEnv,
+      ),
+      workerOrigin + '/health',
     );
     await ready(
       start(
-        'local-server',
+        'local-web',
         'pnpm',
-        [
-          'exec',
-          'vinext',
-          'dev',
-          '--hostname',
-          '127.0.0.1',
-          '--port',
-          String(listenPort),
-        ],
+        ['exec', 'vite', '--port', String(listenPort)],
         localEnv,
       ),
     );
@@ -300,7 +277,8 @@ describe('local browser', { concurrent: false }, () => {
   for (const suite of [
     'local-dev',
     'local-features',
-    'writing',
+    'trash',
+    'task-context-menu',
     'workspace-performance',
   ]) {
     test(

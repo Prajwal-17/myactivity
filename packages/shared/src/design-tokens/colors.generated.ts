@@ -1,6 +1,8 @@
 // Generated from styles/tokens.css. Run pnpm --filter @myactivity/shared generate.
 export const light = {
   background: '#f6f6f4',
+  'workspace-action-background': '#f1f0ee',
+  'workspace-action-editing-background': '#f1f0ee',
   foreground: '#272727',
   card: '#fafaf8',
   popover: '#fafaf8',
@@ -45,7 +47,9 @@ export const light = {
 } as const;
 export const dark = {
   background: '#141414',
-  foreground: '#eeeeee',
+  'workspace-action-background': '#292927',
+  'workspace-action-editing-background': '#1f1e1c',
+  foreground: '#f5f5f5',
   card: '#1b1b1b',
   popover: '#202020',
   primary: '#a6be18',
@@ -68,7 +72,7 @@ export const dark = {
   'control-border': '#868686',
   ring: '#a6be18',
   sidebar: '#101010',
-  'sidebar-foreground': '#bcbcbc',
+  'sidebar-foreground': '#cecece',
   'sidebar-border': '#2b2b2b',
   'project-violet': '#c6a5f7',
   'project-blue': '#82bcfc',

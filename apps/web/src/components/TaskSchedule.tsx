@@ -2,7 +2,6 @@ import {
   CalendarBlank,
   CalendarCheck,
   CalendarDays,
-  Clock,
   X,
 } from '@/src/components/ui/icons';
 import {
@@ -16,6 +15,7 @@ import { useStore } from '@/src/store';
 import type { Task } from '@myactivity/shared/domain';
 import {
   createContext,
+  useCallback,
   useContext,
   useState,
   useSyncExternalStore,
@@ -27,7 +27,6 @@ import { Button } from './ui/button';
 import { Calendar } from './ui/calendar';
 import { Popover, PopoverAnchor, PopoverContent } from './ui/popover';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from './ui/sheet';
-import { TimePicker } from './TimePicker';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 const mobileQuery = '(max-width: 760px)';
@@ -65,6 +64,21 @@ export function TaskScheduleProvider({ children }: { children: ReactNode }) {
   );
 }
 
+export function useOpenTaskSchedule() {
+  const openSchedule = useContext(ScheduleContext);
+  return useCallback(
+    (task: Task, anchor: HTMLElement) => {
+      openSchedule?.({
+        task,
+        anchor,
+        rect: anchor.getBoundingClientRect(),
+        key: Date.now(),
+      });
+    },
+    [openSchedule],
+  );
+}
+
 export function TaskSchedule({
   task,
   children,
@@ -72,18 +86,12 @@ export function TaskSchedule({
   task: Task;
   children: ReactNode;
 }) {
-  const openSchedule = useContext(ScheduleContext);
+  const openSchedule = useOpenTaskSchedule();
   return (
     <Slot.Root
       aria-haspopup="dialog"
       onClick={(event) => {
-        const anchor = event.currentTarget as HTMLElement;
-        openSchedule?.({
-          task,
-          anchor,
-          rect: anchor.getBoundingClientRect(),
-          key: Date.now(),
-        });
+        openSchedule(task, event.currentTarget as HTMLElement);
       }}
     >
       {children}
@@ -106,7 +114,6 @@ function SchedulePanel({
   const updateTask = useStore((state) => state.updateTask);
   const [open, setOpen] = useState(true);
   const [date, setDate] = useState(task.date ?? '');
-  const [time, setTime] = useState(task.time ?? '');
   const [month, setMonth] = useState(() => calendarDate(task.date || dayKey()));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
@@ -124,7 +131,6 @@ function SchedulePanel({
     if (saving) return;
     if (next) {
       setDate(task.date ?? '');
-      setTime(task.time ?? '');
       setMonth(calendarDate(task.date || today));
       setError(false);
     }
@@ -134,7 +140,6 @@ function SchedulePanel({
   function chooseDate(next: string) {
     setDate(next);
     if (next) setMonth(calendarDate(next));
-    else setTime('');
     setError(false);
   }
   async function save() {
@@ -143,7 +148,7 @@ function SchedulePanel({
     setError(false);
     const saved = await updateTask(task.id, {
       date: date || null,
-      time: date ? time || null : null,
+      ...(date ? {} : { time: null }),
     });
     setSaving(false);
     if (saved) {
@@ -172,7 +177,7 @@ function SchedulePanel({
           )}
           {mobile && (
             <SheetDescription className="sr-only">
-              Choose a date and time for this task.
+              Choose a date for this task.
             </SheetDescription>
           )}
         </div>
@@ -236,13 +241,6 @@ function SchedulePanel({
               }}
             />
           </div>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 max-[760px]:px-4">
-          <span className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Clock className="size-4" />
-            Time
-          </span>
-          <TimePicker value={time} onChange={setTime} disabled={!date} />
         </div>
       </div>
       {error && (

@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { chromium, type Page } from 'playwright';
 import { mkdir } from 'node:fs/promises';
-const base = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
+const base = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 assert(['127.0.0.1', 'localhost'].includes(new URL(base).hostname));
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE_PATH,
@@ -49,7 +49,7 @@ try {
     await page
       .getByPlaceholder('What needs to be done?')
       .fill('Canceled draft');
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByLabel('Task name', { exact: true }).press('Escape');
     await page
       .getByPlaceholder('What needs to be done?')
       .waitFor({ state: 'hidden' });
@@ -60,9 +60,7 @@ try {
     await page
       .getByLabel('Notes', { exact: true })
       .fill('Synthetic local-only task.');
-    await page
-      .getByRole('button', { name: 'Create task', exact: true })
-      .click();
+    await page.getByLabel('Task name', { exact: true }).press('Enter');
     await page
       .getByRole('button', { name: `Task: ${title}`, exact: true })
       .waitFor();

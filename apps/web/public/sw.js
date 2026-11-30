@@ -1,5 +1,5 @@
-const SHELL_CACHE = 'myactivity-shell-v2';
-const ASSET_CACHE = 'myactivity-assets-v2';
+const SHELL_CACHE = 'myactivity-shell-v3';
+const ASSET_CACHE = 'myactivity-assets-v3';
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
@@ -55,6 +55,7 @@ self.addEventListener('fetch', (event) => {
   if (
     request.method !== 'GET' ||
     url.origin !== self.location.origin ||
+    url.pathname === '/health' ||
     url.pathname === '/api' ||
     url.pathname.startsWith('/api/')
   ) {
@@ -65,13 +66,26 @@ self.addEventListener('fetch', (event) => {
     const cache = caches.open(SHELL_CACHE);
     const cached = cache.then((value) => value.match(url.pathname));
     const fresh = fetch(request).then(async (response) => {
-      // Routes retain their own server component payload; account data stays in
-      // the account-scoped client store, never in this shell cache.
+      // Store the static app shell. Account data stays in the client workspace.
       if (response.ok) await (await cache).put(url.pathname, response.clone());
       return response;
     });
     event.waitUntil(fresh.then(() => undefined).catch(() => undefined));
-    event.respondWith(cached.then((response) => response ?? fresh));
+    const workspaceRoute =
+      /^\/(week|someday|projects(?:\/[^/]+)?|account|sign-in)\/?$/.test(
+        url.pathname,
+      );
+    event.respondWith(
+      cached.then(
+        (response) =>
+          response ??
+          fresh.catch(async (error) => {
+            const shell = workspaceRoute && (await (await cache).match('/'));
+            if (shell) return shell;
+            throw error;
+          }),
+      ),
+    );
     return;
   }
 

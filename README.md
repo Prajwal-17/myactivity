@@ -1,30 +1,24 @@
 # MyActivity
 
-A personal planner for web, iOS, and Android: tasks, projects, weekly planning, subtasks, Markdown notes, and private attachments.
+MyActivity is a personal planner for tasks and projects. The React web app and Expo mobile app share a Cloudflare Worker backend.
 
 Use Node 24 and pnpm 12.4.1.
 
 ```sh
-corepack enable
 pnpm install --frozen-lockfile
 pnpm dev:local
 ```
 
-Open `http://localhost:3000` and enter a development email. Local workspaces use isolated D1/R2 data in `apps/web/.wrangler/local-dev/`.
+Open `http://localhost:5173` and enter a development email. The Hono Worker listens on `http://localhost:8787`, and its isolated D1 and R2 state is stored in `apps/backend/.wrangler/local-dev/`.
 
-- [Web setup and deployment](apps/web/README.md)
-- [Mobile setup and Android APK](apps/mobile/README.md)
-- [Contributor guidance](AGENTS.md)
-
-The workspace contains `apps/web`, `apps/mobile`, `packages/shared`, and `packages/typescript-config`. Shared code covers domain rules, API transport, local persistence/sync, and design tokens. Both apps open cached workspaces immediately, save task/project/note edits on the device, and sync while active and connected. Files require a connection.
+- [React web app](apps/web/README.md)
+- [Cloudflare Worker setup](apps/backend/README.md)
+- [Expo mobile app](apps/mobile/README.md)
 
 ```sh
-pnpm dev       # Web app with Google authentication
-pnpm build
 pnpm check
 pnpm lint
+pnpm --filter @myactivity/web exec playwright install chromium
 pnpm test
-pnpm format
+pnpm build
 ```
-
-Run app-specific commands through `pnpm --filter @myactivity/web` or `pnpm --filter @myactivity/mobile`.

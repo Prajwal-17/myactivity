@@ -1,8 +1,12 @@
 // Exercise additional discovered features against synthetic local D1/R2 data.
+import {
+  observeWorkspace,
+  waitForWorkspaceResult,
+} from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
-const base = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
+const base = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 assert(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE_PATH,
@@ -17,6 +21,7 @@ try {
       acceptDownloads: true,
     });
     const page = await context.newPage();
+    observeWorkspace(page);
     page.on('pageerror', (error) => console.error('PAGE ERROR', error.message));
     page.setDefaultTimeout(30000);
     page.setDefaultNavigationTimeout(120000);
@@ -97,15 +102,20 @@ try {
       .getByPlaceholder('What needs to be done?')
       .fill('QA attachment and duplication');
     await page.getByLabel('Notes', { exact: true }).fill('Local fixture notes');
-    await page
-      .getByRole('button', { name: 'Move to project', exact: true })
-      .click();
+    await page.getByRole('button', { name: 'Move task', exact: true }).click();
     await page
       .getByRole('option', { name: project + ' edited', exact: true })
       .click();
-    await page
-      .getByRole('button', { name: 'Create task', exact: true })
-      .click();
+    const created = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'taskCreate',
+    );
+    await page.getByLabel('Task name', { exact: true }).press('Enter');
+    assert.equal(
+      (await created).status,
+      201,
+      'The task must be saved before adding files',
+    );
     await page
       .getByRole('button', {
         name: 'Task: QA attachment and duplication',
@@ -113,8 +123,15 @@ try {
       })
       .click();
     await page
+      .getByRole('button', { name: 'Attachments', exact: true })
+      .click();
+    await page
       .locator('input[type=file]:enabled')
-      .waitFor({ state: 'attached' });
+      .waitFor({ state: 'attached' })
+      .catch(async (error) => {
+        console.error(await page.locator('body').innerText());
+        throw error;
+      });
     await page.getByLabel('Choose task attachments').setInputFiles({
       name: 'qa-local.txt',
       mimeType: 'text/plain',
@@ -146,7 +163,10 @@ try {
       .getByRole('link', { name: 'Download qa-local.txt', exact: true })
       .waitFor({ state: 'hidden' });
     await page
-      .getByRole('button', { name: 'Duplicate task', exact: true })
+      .getByRole('button', { name: 'Task actions', exact: true })
+      .click();
+    await page
+      .getByRole('menuitem', { name: 'Duplicate task', exact: true })
       .click();
     const duplicate = page.getByRole('button', {
       name: 'Task: QA attachment and duplication (copy)',
@@ -154,15 +174,6 @@ try {
     });
     await duplicate.click();
     await page
-      .getByRole('button', { name: 'Delete task', exact: true })
-      .click();
-    await page.getByRole('button', { name: 'Keep task', exact: true }).click();
-    await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
-    await page
-      .getByRole('button', { name: 'Delete task', exact: true })
-      .click();
-    await page
-      .getByRole('alertdialog')
       .getByRole('button', { name: 'Delete task', exact: true })
       .click();
     await duplicate.waitFor({ state: 'hidden' });
@@ -186,7 +197,8 @@ try {
       fullPage: true,
     });
     if (width > 760) {
-      await page.keyboard.press('Control+b');
+      const expand = page.getByRole('button', { name: 'Expand sidebar' });
+      if (await expand.isVisible()) await expand.click();
       await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
     } else {
       await page.keyboard.press('Alt+/');
@@ -200,21 +212,20 @@ try {
     await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
     assert.equal(page.url(), projectUrl);
     await menu('Delete project');
-    const deletedProject = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'DELETE' &&
-        response.url().includes('/api/projects/'),
+    const deletedProject = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'projectDelete',
     );
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Delete project', exact: true })
       .click();
     assert.equal(
-      (await deletedProject).status(),
+      (await deletedProject).status,
       200,
       'Project deletion with task reassignment must succeed',
     );
-    await page.waitForURL('**/someday');
+    await page.waitForURL('**/all-tasks');
     await page.goto(base + '/projects');
     assert.equal(
       await page
@@ -228,9 +239,9 @@ try {
     assert.equal(remainingTasks.tasks.length, width > 760 ? 2 : 1);
     assert(
       remainingTasks.tasks.every((task) => task.projectId === null),
-      'Deleting a project must preserve its tasks in Someday',
+      'Deleting a project must preserve its tasks without a project',
     );
-    // Synthetic local fixtures expose pagination without touching real records.
+    // Synthetic local fixtures exercise long project lists without touching real records.
     for (let index = 0; index < 24; index++) {
       const response = await context.request.post(base + '/api/projects', {
         headers: { Origin: base },
@@ -245,27 +256,24 @@ try {
     }
     if (width > 760) {
       await page.goto(base + '/someday');
-      await page
-        .getByRole('button', { name: 'Expand sidebar', exact: true })
+      const expand = page.getByRole('button', { name: 'Expand sidebar' });
+      if (await expand.isVisible()) await expand.click();
+      const projects = page.getByRole('navigation', {
+        name: 'Projects',
+        exact: true,
+      });
+      await projects
+        .getByRole('button', { name: 'Pagination 23', exact: true })
+        .scrollIntoViewIfNeeded();
+      assert.equal(
+        await projects.getByRole('button', { name: /^Pagination/ }).count(),
+        24,
+      );
+      await projects
+        .getByRole('button', { name: 'Pagination 23', exact: true })
         .click();
-      const previous = page.getByRole('button', {
-        name: 'Previous projects',
-        exact: true,
-      });
-      const next = page.getByRole('button', {
-        name: 'Next projects',
-        exact: true,
-      });
-      assert(await previous.isDisabled());
-      let pages = 0;
-      while (await next.isEnabled()) {
-        await next.click();
-        assert(++pages < 10);
-      }
-      assert(pages > 0);
-      while (await previous.isEnabled()) await previous.click();
       await page
-        .getByRole('button', { name: 'Pagination 00', exact: true })
+        .getByRole('heading', { name: 'Pagination 23', exact: true })
         .waitFor();
     } else {
       await page.reload();
@@ -274,7 +282,7 @@ try {
         exact: true,
       });
       await directory
-        .getByRole('link', { name: 'Pagination 00', exact: true })
+        .getByRole('link', { name: 'Pagination 23', exact: true })
         .waitFor();
       assert.equal(await directory.getByRole('link').count(), 24);
       await directory
@@ -289,7 +297,7 @@ try {
         .waitFor();
     }
     console.log(
-      `PASS local features ${width}px: project cancel/create/colors/edit/archive/restore/delete, attachment upload/download/cancel/delete, task duplicate/delete/undo/reload, shortcuts, sidebar and project pagination/directory`,
+      `PASS local features ${width}px: project cancel/create/colors/edit/archive/restore/delete, attachment upload/download/cancel/delete, task duplicate/delete/undo/reload, shortcuts, scrollable sidebar and project directory`,
     );
     await context.close();
   }

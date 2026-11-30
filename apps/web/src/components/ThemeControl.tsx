@@ -1,11 +1,11 @@
-import { Moon, Sun } from './ui/icons';
+import { MoonStar, SunMedium } from './ui/icons';
 import { Button } from './ui/button';
 import { useTheme } from '@/src/lib/theme';
 
 export function ThemeControl() {
   const { preference, setPreference } = useTheme();
   const dark = preference === 'dark';
-  const Icon = dark ? Sun : Moon;
+  const Icon = dark ? SunMedium : MoonStar;
   const label = dark ? 'Switch to light theme' : 'Switch to dark theme';
   return (
     <Button
@@ -17,7 +17,14 @@ export function ThemeControl() {
       title={label}
       onClick={() => setPreference(dark ? 'light' : 'dark')}
     >
-      <Icon className="size-[18px]" />
+      <Icon
+        aria-hidden="true"
+        className={
+          dark
+            ? 'size-4 text-(--ui-today-icon) [&_circle]:fill-current'
+            : 'size-4 text-project-violet [&_path:last-child]:fill-current'
+        }
+      />
     </Button>
   );
 }

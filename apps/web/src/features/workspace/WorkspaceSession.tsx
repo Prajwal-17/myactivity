@@ -1,91 +1,45 @@
-'use client';
-
-import { dayKey } from '@myactivity/shared/domain/dates';
-import { usePathname, useSearchParams } from 'next/navigation';
-import { workspaceDate } from './routes';
+import { useLocation, useSearchParams } from 'react-router';
 import {
-  createContext,
-  useCallback,
-  useContext,
-  useRef,
-  useState,
-  type ReactNode,
-} from 'react';
-
-type Layout = 'list' | 'board';
+  taskListView,
+  workspaceDate,
+  workspaceView,
+  type WorkspaceView,
+} from './routes';
+import { createContext, useContext, useState, type ReactNode } from 'react';
 
 function useSessionState() {
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
-  const [savedLayout, saveLayout] = useState<Layout>('list');
-  const [savedDate, saveDate] = useState(dayKey);
-  const [savedUpcomingLayout, saveUpcomingLayout] = useState<Layout>('list');
-  const isWeek = pathname === '/week';
-  const isTaskPage =
-    pathname === '/someday' || pathname?.startsWith('/projects/');
-  const urlLayout = searchParams.get('layout') === 'board' ? 'board' : 'list';
-  const selectedDate = isWeek
-    ? workspaceDate(searchParams.get('date'), dayKey())
-    : savedDate;
-  const upcomingLayout = isWeek ? urlLayout : savedUpcomingLayout;
-  const layout = isTaskPage ? urlLayout : savedLayout;
-
-  // Remember URL selections for navigation to another destination. Adjusting
-  // this provider's state during render avoids committing stale preferences.
-  if (isWeek && selectedDate !== savedDate) saveDate(selectedDate);
-  if (isWeek && upcomingLayout !== savedUpcomingLayout)
-    saveUpcomingLayout(upcomingLayout);
-  if (isTaskPage && layout !== savedLayout) saveLayout(layout);
-
-  // App Router observes native history changes. UI-only selections stay instant,
-  // preserve scroll/focus, and do not fetch another server component payload.
-  const updateUrl = useCallback((key: string, value: string) => {
-    const url = new URL(window.location.href);
-    url.searchParams.set(key, value);
-    if (url.href !== window.location.href)
-      window.history.pushState(null, '', url.pathname + url.search + url.hash);
-  }, []);
-  const setSelectedDate = useCallback(
-    (date: string) => {
-      saveDate(date);
-      updateUrl('date', date);
-    },
-    [updateUrl],
+  const { pathname } = useLocation();
+  const [searchParams] = useSearchParams();
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(
+    () => window.matchMedia('(max-width: 1100px)').matches,
   );
-  const setUpcomingLayout = useCallback(
-    (next: Layout) => {
-      saveUpcomingLayout(next);
-      updateUrl('layout', next);
-    },
-    [updateUrl],
-  );
-  const setLayout = useCallback(
-    (next: Layout) => {
-      saveLayout(next);
-      updateUrl('layout', next);
-    },
-    [updateUrl],
-  );
+  const weekAnchor =
+    taskListView(pathname) === 'upcoming'
+      ? workspaceDate(searchParams.get('date'), '') || null
+      : null;
   const [hideCompleted, setHideCompleted] = useState(false);
   const [subtasksExpanded, setSubtasksExpanded] = useState(true);
-  const weekScrollPositions = useRef<
-    Partial<Record<Layout, { top: number; left: number }>>
-  >({});
+  const [composerView, setComposerView] = useState<WorkspaceView | null>(null);
+  const [lastPathname, setLastPathname] = useState(pathname);
+  if (lastPathname !== pathname) {
+    setLastPathname(pathname);
+    const nextView = pathname.startsWith('/projects/')
+      ? workspaceView(pathname)
+      : taskListView(pathname);
+    if (composerView !== null && composerView !== nextView)
+      setComposerView(null);
+  }
+
   return {
     sidebarCollapsed,
     setSidebarCollapsed,
-    layout,
-    setLayout,
-    selectedDate,
-    setSelectedDate,
-    upcomingLayout,
-    setUpcomingLayout,
+    weekAnchor,
     hideCompleted,
     setHideCompleted,
     subtasksExpanded,
     setSubtasksExpanded,
-    weekScrollPositions,
+    composerView,
+    setComposerView,
   };
 }
 

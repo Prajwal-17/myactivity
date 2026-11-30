@@ -3,7 +3,6 @@ import { Paperclip } from 'lucide-react-native';
 import type { Task } from '@myactivity/shared/domain';
 import {
   compactCompletionTime,
-  formatTime,
   taskDateLabel,
 } from '@myactivity/shared/domain/dates';
 import { Text } from '@/components/ui/text';
@@ -45,12 +44,6 @@ export function TaskMetadata({
       {task.date && !hideDate && (
         <Text className="text-xs text-muted-foreground">
           {taskDateLabel(task.date)}
-          {task.time ? ' · ' + formatTime(task.time) : ''}
-        </Text>
-      )}
-      {hideDate && task.time && (
-        <Text className="text-xs text-muted-foreground">
-          {formatTime(task.time)}
         </Text>
       )}
       {!!task.notes && (

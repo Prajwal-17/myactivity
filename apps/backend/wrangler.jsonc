@@ -1,0 +1,60 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The original Worker was renamed in place, preserving its deployment history.
+  "name": "myactivity",
+  "routes": [{ "pattern": "myactivity.prajwal.sh", "custom_domain": true }],
+  "main": "src/index.ts",
+  "minify": true,
+  "compatibility_date": "2026-05-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "durable_objects": {
+    "bindings": [
+      { "name": "WORKSPACE_SESSIONS", "class_name": "WorkspaceObject" },
+    ],
+  },
+  "migrations": [
+    { "tag": "workspace-v1", "new_sqlite_classes": ["WorkspaceObject"] },
+  ],
+  "define": { "__LOCAL_DEV__": "false", "__DEV_CLIENT_ORIGINS__": "[]" },
+  "secrets": {
+    "required": [
+      "BETTER_AUTH_SECRET",
+      "GOOGLE_CLIENT_ID",
+      "GOOGLE_CLIENT_SECRET",
+    ],
+  },
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api", "/api/*", "/health"],
+  },
+  "d1_databases": [
+    {
+      "binding": "MYACTIVITY_DB",
+      "database_name": "myactivity-db",
+      "database_id": "d7afaa59-bf27-40b3-90c4-d14bbedf9abf",
+      "migrations_dir": "drizzle",
+      "remote": false,
+    },
+  ],
+  "r2_buckets": [
+    {
+      "binding": "TASK_ATTACHMENTS",
+      "bucket_name": "myactivity-attachments",
+      "remote": false,
+    },
+  ],
+  "observability": {
+    "enabled": true,
+    "traces": { "enabled": true },
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true,
+      "persist": true,
+    },
+  },
+  "vars": {
+    "BETTER_AUTH_URL": "https://myactivity.prajwal.sh",
+    "OWNER_EMAILS": "prajwalreddy.dev@gmail.com",
+  },
+}

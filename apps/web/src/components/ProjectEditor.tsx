@@ -7,6 +7,7 @@ import { useEffect, useRef, useState, type SubmitEvent } from 'react';
 import { toast } from 'sonner';
 import { AppDialog } from './AppDialog';
 import { Button } from './ui/button';
+import { DialogFooter } from './ui/dialog';
 import { Input } from './ui/input';
 import { Label } from './ui/label';
 export function ProjectEditor({
@@ -55,9 +56,10 @@ export function ProjectEditor({
       open={project !== null}
       onOpenChange={(v) => !v && onClose()}
       title={project?.id ? 'Edit project' : 'New project'}
+      compactHeader
     >
-      <form onSubmit={save} className="space-y-6">
-        <div inert={saving} aria-busy={saving} className="space-y-6">
+      <form onSubmit={save} className="space-y-3">
+        <div inert={saving} aria-busy={saving} className="space-y-3">
           <Label className="flex flex-col items-stretch gap-2">
             Project name
             <Input
@@ -69,10 +71,10 @@ export function ProjectEditor({
             />
           </Label>
           <fieldset>
-            <legend className="mb-3 text-xs text-muted-foreground">
+            <legend className="mb-2 text-xs text-muted-foreground">
               Project color
             </legend>
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="flex flex-wrap items-center gap-2">
               <Button
                 type="button"
                 variant="outline"
@@ -100,18 +102,18 @@ export function ProjectEditor({
             </div>
           </fieldset>
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2 border-t border-border pt-5">
-          <Button type="button" variant="secondary" onClick={onClose}>
+        <DialogFooter>
+          <Button type="button" variant="outline" size="sm" onClick={onClose}>
             Cancel
           </Button>
-          <Button type="submit" disabled={!name.trim() || saving}>
+          <Button type="submit" size="sm" disabled={!name.trim() || saving}>
             {saving
               ? 'Saving…'
               : project?.id
                 ? 'Save changes'
                 : 'Create project'}
           </Button>
-        </div>
+        </DialogFooter>
       </form>
     </AppDialog>
   );

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useRouter } from 'expo-router';
+import { isSomedayTask } from '@myactivity/shared/domain/task-lists';
 import { WorkspaceScreen } from '@/components/WorkspaceScreen';
 import { Text } from '@/components/ui/text';
 import { useWorkspace } from '@/features/workspace/workspace-context';
@@ -17,8 +18,8 @@ export function TaskWorkspace({ projectId }: { projectId?: string }) {
   const [board, setBoard] = useState(false);
   const [hideCompleted, setHideCompleted] = useState(false);
   const [undo, setUndo] = useState<(() => void) | null>(null);
-  const tasks = workspace.tasks.filter(
-    (task) => task.projectId === (projectId ?? null),
+  const tasks = workspace.tasks.filter((task) =>
+    projectId ? task.projectId === projectId : isSomedayTask(task),
   );
   return (
     <WorkspaceScreen
