@@ -8,7 +8,7 @@ import {
   LocalWorkspace,
   emptyWeek,
 } from '@myactivity/shared/api/local-workspace';
-import { createSyncSchedule } from '@myactivity/shared/api/sync-schedule';
+import { connectWorkspace } from '@myactivity/shared/api/realtime-workspace';
 import { backend } from '@/lib/config';
 import { useAuth } from '@/features/auth/auth-context';
 import type { WorkspaceValue } from './workspace-context';
@@ -32,9 +32,10 @@ export function useWorkspaceState(): WorkspaceValue {
   const cache = useRef<LocalWorkspace | null>(null);
   const [online, setOnline] = useState(true);
   useEffect(() => {
-    const key = `myactivity.workspace:${backend.origin}:${user!.id}`;
+    if (!user || !api.channel) return;
+    const key = `myactivity.workspace:${backend.origin}:${user.id}`;
     const local = new LocalWorkspace(
-      user!,
+      user,
       {
         get: () => AsyncStorage.getItem(key),
         set: (value) => AsyncStorage.setItem(key, value),
@@ -50,21 +51,22 @@ export function useWorkspaceState(): WorkspaceValue {
         : AppState.currentState === 'active';
     let connected = Platform.OS === 'web' ? navigator.onLine : true;
     let restored = false;
-    const schedule = createSyncSchedule(() => local.sync());
-    local.onChange = () => schedule.request();
+    const realtime = connectWorkspace(local, api.channel, () => api.session());
     const update = () => {
       focusManager.setFocused(active);
       onlineManager.setOnline(connected);
       setOnline(connected);
-      if (restored) schedule.setState(active, connected);
+      if (restored) realtime.setState(active, connected);
     };
     void local
       .restore()
       .then(() => {
+        if (cache.current !== local) return;
         restored = true;
         update();
       })
-      .catch((error) =>
+      .catch((error) => {
+        if (cache.current !== local) return;
         setState((previous) => ({
           ...previous,
           loading: false,
@@ -72,8 +74,8 @@ export function useWorkspaceState(): WorkspaceValue {
             error instanceof Error
               ? error.message
               : 'Could not read your saved workspace.',
-        })),
-      );
+        }));
+      });
     const app = AppState.addEventListener('change', (value) => {
       active = value === 'active';
       update();
@@ -95,7 +97,7 @@ export function useWorkspaceState(): WorkspaceValue {
     }
     return () => {
       cache.current = null;
-      schedule.stop();
+      realtime.stop();
       local.dispose();
       unsubscribe();
       app.remove();

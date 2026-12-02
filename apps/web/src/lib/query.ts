@@ -1,28 +1,52 @@
 import { QueryClient } from '@tanstack/react-query';
-import { createApiClient } from '@myactivity/shared/api';
+import {
+  ApiError,
+  createApiClient,
+  type ApiClient,
+} from '@myactivity/shared/api';
+import { WorkspaceChannel } from '@myactivity/shared/api/workspace-channel';
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: { retry: false, refetchOnWindowFocus: false },
     mutations: { retry: false },
   },
 });
-let account: string | null = null;
+
+let current: ApiClient | null = null;
 let unauthorized = () => {};
 export const setUnauthorizedHandler = (handler: () => void) => {
   unauthorized = handler;
 };
-export const setRequestAccount = (id: string | null) => {
-  account = id;
+
+export function clearRequestAccount() {
+  current = null;
+}
+
+export function openRequestAccount(id: string) {
+  const channel = new WorkspaceChannel({
+    origin: window.location.origin,
+    account: id,
+  });
+  const api = createApiClient({
+    baseURL: '/api',
+    channel,
+    headers: () => {
+      if (current !== api)
+        throw new Error('The account changed. This operation was stopped.');
+      return { 'X-MyActivity-Account': id };
+    },
+    onUnauthorized: () => {
+      if (current === api) unauthorized();
+    },
+  });
+  current = api;
+  return { api, channel };
+}
+
+export const request: ApiClient['request'] = (path, options) => {
+  if (!current)
+    return Promise.reject(new ApiError(401, 'Please sign in to continue.'));
+  return current.request(path, options);
 };
-export const apiClient = createApiClient({
-  baseURL: '/api',
-  headers: (): HeadersInit =>
-    account ? { 'X-MyActivity-Account': account } : {},
-  onUnauthorized: (headers) => {
-    if (headers.get('X-MyActivity-Account') === account) unauthorized();
-  },
-});
-const api = apiClient;
-export const request = api.request;
-export const fetchResources = api.resources;
 export const fetchSession = createApiClient({ baseURL: '/api' }).session;

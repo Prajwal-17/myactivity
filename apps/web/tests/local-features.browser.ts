@@ -1,8 +1,12 @@
 // Exercise additional discovered features against synthetic local D1/R2 data.
+import {
+  observeWorkspace,
+  waitForWorkspaceResult,
+} from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
-const base = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
+const base = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 assert(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE_PATH,
@@ -17,6 +21,7 @@ try {
       acceptDownloads: true,
     });
     const page = await context.newPage();
+    observeWorkspace(page);
     page.on('pageerror', (error) => console.error('PAGE ERROR', error.message));
     page.setDefaultTimeout(30000);
     page.setDefaultNavigationTimeout(120000);
@@ -103,9 +108,18 @@ try {
     await page
       .getByRole('option', { name: project + ' edited', exact: true })
       .click();
+    const created = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'taskCreate',
+    );
     await page
       .getByRole('button', { name: 'Create task', exact: true })
       .click();
+    assert.equal(
+      (await created).status,
+      201,
+      'The task must be saved before adding files',
+    );
     await page
       .getByRole('button', {
         name: 'Task: QA attachment and duplication',
@@ -114,7 +128,11 @@ try {
       .click();
     await page
       .locator('input[type=file]:enabled')
-      .waitFor({ state: 'attached' });
+      .waitFor({ state: 'attached' })
+      .catch(async (error) => {
+        console.error(await page.locator('body').innerText());
+        throw error;
+      });
     await page.getByLabel('Choose task attachments').setInputFiles({
       name: 'qa-local.txt',
       mimeType: 'text/plain',
@@ -200,17 +218,16 @@ try {
     await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
     assert.equal(page.url(), projectUrl);
     await menu('Delete project');
-    const deletedProject = page.waitForResponse(
-      (response) =>
-        response.request().method() === 'DELETE' &&
-        response.url().includes('/api/projects/'),
+    const deletedProject = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'projectDelete',
     );
     await page
       .getByRole('alertdialog')
       .getByRole('button', { name: 'Delete project', exact: true })
       .click();
     assert.equal(
-      (await deletedProject).status(),
+      (await deletedProject).status,
       200,
       'Project deletion with task reassignment must succeed',
     );
@@ -274,7 +291,7 @@ try {
         exact: true,
       });
       await directory
-        .getByRole('link', { name: 'Pagination 00', exact: true })
+        .getByRole('link', { name: 'Pagination 23', exact: true })
         .waitFor();
       assert.equal(await directory.getByRole('link').count(), 24);
       await directory

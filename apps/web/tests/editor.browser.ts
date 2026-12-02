@@ -1,3 +1,4 @@
+import { mockWorkspace, waitForWorkspaceResult } from './workspace-browser.ts';
 import { checkSchedule } from './schedule.browser.ts';
 import { checkResponsiveWorkflows } from './responsive.browser.ts';
 import { checkTaskWorkflows } from './task-workflows.browser.ts';
@@ -7,7 +8,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, type BrowserContext, type Page } from 'playwright';
 
-const baseURL = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
+const baseURL = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 const output = 'outputs/editor-browser';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
@@ -124,7 +125,7 @@ async function fixture(
     weeklyNotes: {},
     failNext: false,
   };
-  await page.route('**/api/**', async (route) => {
+  await mockWorkspace(page, async (route) => {
     const request = route.request();
     const url = new URL(request.url());
     const path = url.pathname;
@@ -165,7 +166,7 @@ async function fixture(
       if (state.failNext) {
         state.failNext = false;
         return route.fulfill({
-          status: 500,
+          status: 400,
           json: { error: 'Test save failed. Try again.' },
         });
       }
@@ -456,10 +457,16 @@ try {
       animations: 'disabled',
       path: `${output}/${width}-long-bottom.png`,
     });
+    const childSaved = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskCreate' && call.body?.parentId === 'review',
+    );
     await page
       .getByRole('button', { name: 'Save changes', exact: true })
       .click();
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
+    await childSaved;
     assert.equal(state.tasks.find((t) => t.id === 'review')?.notes, longNotes);
     assert(
       state.tasks.some(
@@ -497,6 +504,11 @@ try {
     await newTaskTitle.fill('A fresh task');
     await settled(page);
     await geometry(page, width, height);
+    const taskSaved = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskCreate' && call.body?.title === 'A fresh task',
+    );
     await page
       .getByRole('button', {
         name: 'Create task',
@@ -504,6 +516,7 @@ try {
       })
       .click();
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
+    await taskSaved;
     assert(state.tasks.some((t) => t.title === 'A fresh task'));
     assert.deepEqual(errors, []);
     console.log(

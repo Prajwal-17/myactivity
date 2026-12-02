@@ -19,7 +19,10 @@ import { nestTasks } from '../domain/task-resources';
 import { dayKey, timeKey } from '../domain/dates';
 import { persistWorkspaceChange } from './persistence';
 import type { ApiClient } from './index';
-import { localSnapshotSchema } from './local-snapshot';
+import {
+  localSnapshotSchema,
+  recoverableSnapshotSchema,
+} from './local-snapshot';
 
 export type LocalStorage = {
   get: () => Promise<string | null>;
@@ -27,6 +30,13 @@ export type LocalStorage = {
   lock?: <T>(action: () => Promise<T>) => Promise<T>;
   lead?: (action: () => Promise<void>) => Promise<void>;
 };
+export class UnreadableWorkspaceError extends Error {
+  constructor() {
+    super(
+      'The saved workspace could not be read. Local changes have been kept.',
+    );
+  }
+}
 type Write =
   | { id: string; kind: 'workspace'; change: WorkspaceChange }
   | {
@@ -250,13 +260,18 @@ export class LocalWorkspace {
   private async read() {
     const raw = await this.storage.get();
     if (!raw) return empty(this.user.id);
-    // A damaged snapshot must not silently erase queued edits.
-    const parsed = localSnapshotSchema.safeParse(JSON.parse(raw));
-    if (!parsed.success || parsed.data.account !== this.user.id)
-      throw new Error(
-        'The saved workspace could not be read. Local changes have been kept.',
-      );
-    return parsed.data;
+    try {
+      const snapshot: unknown = JSON.parse(raw);
+      const parsed = localSnapshotSchema.safeParse(snapshot);
+      const usable = parsed.success
+        ? parsed
+        : recoverableSnapshotSchema.safeParse(snapshot);
+      if (usable.success && usable.data.account === this.user.id)
+        return usable.data;
+    } catch (error) {
+      if (!(error instanceof SyntaxError)) throw error;
+    }
+    throw new UnreadableWorkspaceError();
   }
   private transaction<T>(
     action: (current: Snapshot) => Promise<{ next: Snapshot; result: T }>,

@@ -1,4 +1,3 @@
-'use client';
 import { useWorkspaceShortcuts } from './useWorkspaceShortcuts';
 import { Hash, CalendarDays, Inbox } from '@/src/components/ui/icons';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';

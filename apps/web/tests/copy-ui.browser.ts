@@ -13,7 +13,7 @@ try {
       permissions: ['clipboard-read', 'clipboard-write'],
     });
     const page = await context.newPage();
-    await page.goto('http://127.0.0.1:3000/sign-in');
+    await page.goto('http://localhost:5173/sign-in');
     await page
       .getByLabel('Local workspace email')
       .fill(`copy-${Date.now()}@example.test`);

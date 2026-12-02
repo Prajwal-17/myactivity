@@ -1,4 +1,3 @@
-/* oxlint-disable next/no-img-element -- Favicons are remote site-owned assets with a local fallback. */
 import { useState } from 'react';
 import { GlobeIcon } from '@phosphor-icons/react';
 

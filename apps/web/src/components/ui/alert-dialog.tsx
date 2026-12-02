@@ -1,5 +1,3 @@
-'use client';
-
 import { cn } from '@/src/lib/utils';
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui';
 import * as React from 'react';

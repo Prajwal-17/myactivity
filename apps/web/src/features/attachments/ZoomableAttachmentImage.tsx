@@ -1,4 +1,3 @@
-/* oxlint-disable next/no-img-element -- Private attachment previews require the authenticated image route. */
 import type { Attachment } from '@myactivity/shared/domain';
 import {
   useEffect,

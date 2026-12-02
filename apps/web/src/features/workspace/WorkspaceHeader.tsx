@@ -1,6 +1,5 @@
-'use client';
 import { CopyTaskMenuItems } from '@/src/components/CopyTaskMenuItems';
-import { useRouter } from 'next/navigation';
+import { useNavigate } from 'react-router';
 import { Button } from '@/src/components/ui/button';
 import * as Dropdown from '@/src/components/ui/dropdown-menu';
 import {
@@ -33,7 +32,7 @@ import { dayKey, shiftDay, weekNumber } from '@myactivity/shared/domain/dates';
 import { projectText } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { type Project, type Task } from '@myactivity/shared/domain';
-import { type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
 import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';
 import { useWorkspaceCommands } from './WorkspaceCommands';
@@ -110,9 +109,11 @@ export function WorkspaceHeader({
   setDeleteProject,
 }: HeaderProps) {
   const store = useStore();
-  const router = useRouter();
+  const navigateTo = useNavigate();
   const { view, navigate } = useWorkspaceNavigation();
   const openCommands = useWorkspaceCommands();
+  const optionsButton = useRef<HTMLButtonElement>(null);
+  const restoringLayout = useRef(false);
   const ViewIcon = currentProject
     ? Hash
     : view === 'upcoming'
@@ -266,6 +267,7 @@ export function WorkspaceHeader({
           <Dropdown.DropdownMenu>
             <Dropdown.DropdownMenuTrigger asChild>
               <Button
+                ref={optionsButton}
                 variant="ghost"
                 size="icon"
                 className="size-8 shrink-0 rounded-lg border border-border/60 bg-secondary/50 text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground max-[760px]:size-9 max-[350px]:size-8"
@@ -279,6 +281,12 @@ export function WorkspaceHeader({
               aria-label="Page options"
               align="end"
               sideOffset={7}
+              onCloseAutoFocus={(event) => {
+                if (!restoringLayout.current) return;
+                restoringLayout.current = false;
+                event.preventDefault();
+                optionsButton.current?.focus({ preventScroll: true });
+              }}
             >
               <Dropdown.DropdownMenuLabel className="px-2.5 pb-1.5 pt-2 text-[11px] font-medium text-muted-foreground">
                 Layout
@@ -287,9 +295,10 @@ export function WorkspaceHeader({
                 value={pageLayout}
                 onValueChange={(nextLayout) => {
                   const next = nextLayout as 'list' | 'board';
-                  if (view === 'upcoming')
-                    setUpcomingLayout(nextLayout as 'list' | 'board');
-                  else setLayout(next);
+                  if (view === 'upcoming') {
+                    restoringLayout.current = true;
+                    setUpcomingLayout(next);
+                  } else setLayout(next);
                 }}
               >
                 {(['list', 'board'] as const).map((value) => {
@@ -377,7 +386,7 @@ export function WorkspaceHeader({
               {mobile && (
                 <>
                   <Dropdown.DropdownMenuSeparator />
-                  <MenuItem onSelect={() => router.push('/account')}>
+                  <MenuItem onSelect={() => navigateTo('/account')}>
                     <UserRound className="size-4" />
                     Account
                   </MenuItem>

@@ -1,5 +1,3 @@
-'use client';
-
 import { cn } from '@/src/lib/utils';
 import { CheckIcon } from '@/src/components/ui/icons';
 import { Checkbox as CheckboxPrimitive } from 'radix-ui';

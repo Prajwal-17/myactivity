@@ -1,10 +1,11 @@
 // Run by Vitest through tests/browser.test.ts.
 // API fixtures are synthetic; this never reads or changes a real workspace.
+import { mockWorkspace, waitForWorkspaceResult } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, type Page } from 'playwright';
 
-const baseURL = process.env.BROWSER_BASE_URL || 'http://localhost:3000';
+const baseURL = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 const output = 'outputs/task-links';
 const stamp = '2026-10-09T10:00:00Z';
 const parentTitle =
@@ -84,7 +85,7 @@ try {
         body: '<title>Reference fixture</title>',
       }),
     );
-    await page.route('**/api/**', async (route) => {
+    await mockWorkspace(page, async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
       if (path === '/api/me')
@@ -281,6 +282,7 @@ try {
       assert.equal(popup.url(), 'https://react.dev/reference/react');
       assert.equal(await popup.evaluate(() => window.opener), null);
       await popup.close();
+      await page.bringToFront();
       assert.equal(await page.locator('.task-editor-form').count(), 0);
       assert.equal(writes.length, 0);
 
@@ -309,10 +311,16 @@ try {
         .fill('Release PR');
       await editingChild.scrollIntoViewIfNeeded();
       await screenshot(page, 'desktop-editor');
+      const childSaved = waitForWorkspaceResult(
+        page,
+        (call) =>
+          call.operation === 'taskUpdate' && call.params.id === 'review-docs',
+      );
       await form
         .getByRole('button', { name: 'Save changes', exact: true })
         .click();
       await form.waitFor({ state: 'hidden' });
+      await childSaved;
       assert.equal(
         writes.length,
         2,
@@ -408,11 +416,12 @@ try {
           .querySelector('.task-drag-preview output')
           ?.textContent?.includes('task Prepare release'),
       );
-      const promotion = page.waitForResponse(
-        (response) =>
-          response.url().endsWith('/api/tasks/review-docs') &&
-          response.request().method() === 'PATCH' &&
-          response.request().postDataJSON().parentId === null,
+      const promotion = waitForWorkspaceResult(
+        page,
+        (call) =>
+          call.operation === 'taskUpdate' &&
+          call.params.id === 'review-docs' &&
+          call.body?.parentId === null,
       );
       await drag.press('Space');
       await promotion;

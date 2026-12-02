@@ -1,9 +1,10 @@
 // Command navigation and project selection use an isolated workspace fixture.
+import { mockWorkspace, waitForWorkspaceResult } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
-const base = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
+const base = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 const output = process.env.COMMAND_SCREENSHOT_DIR || 'outputs/commands';
 await mkdir(output, { recursive: true });
 const browser = await chromium.launch({
@@ -53,7 +54,7 @@ try {
       },
     ];
     let writes = 0;
-    await page.route('**/api/**', async (route) => {
+    await mockWorkspace(page, async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
       if (request.method() === 'PATCH' && path === '/api/tasks/task-fixture') {
@@ -295,10 +296,16 @@ try {
     await picker.click();
     await projectSearch.fill('relay');
     await page.getByRole('option', { name: 'Relay', exact: true }).click();
+    const saved = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' && call.params.id === 'task-fixture',
+    );
     await page
       .getByRole('button', { name: 'Save changes', exact: true })
       .click();
     await title.waitFor({ state: 'hidden' });
+    await saved;
     assert.equal(writes, 1);
     assert.equal(tasks[0].projectId, 'relay');
     assert.deepEqual(errors, []);

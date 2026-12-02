@@ -3,7 +3,7 @@ import { GoogleLogo, SpinnerGap } from '@/src/components/ui/icons';
 import { useState } from 'react';
 import { Button } from './ui/button';
 import { ThemeControl } from './ThemeControl';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'react-router';
 import { signInDestination } from '@/src/features/workspace/routes';
 import { Logo } from './Logo';
 
@@ -12,7 +12,7 @@ export function Auth() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const searchParams = useSearchParams();
+  const [searchParams] = useSearchParams();
   const destination = signInDestination(searchParams.get('next'));
   const errorCallbackURL =
     '/sign-in?' +

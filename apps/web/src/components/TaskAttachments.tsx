@@ -1,4 +1,3 @@
-/* oxlint-disable next/no-img-element -- Private attachment previews require the authenticated image route. */
 import { Button } from '@/src/components/ui/button';
 import {
   Dialog,
