@@ -1,0 +1,32 @@
+export const controlFocus =
+  'outline-hidden focus-visible:ring-2 focus-visible:ring-(--ui-focus)';
+
+export const buttonFocus = `${controlFocus} focus-visible:ring-(--ui-ink)`;
+
+export const iconTone = {
+  action: 'text-(--ui-selected-ink)',
+  info: 'text-(--ui-info-icon)',
+  today: 'text-(--ui-today-icon)',
+  success: 'text-success',
+  warning: 'text-(--ui-warning-icon)',
+  danger: 'text-(--ui-danger-ink)',
+  project: 'text-project-violet',
+};
+
+export const fieldSurface = `${controlFocus} focus-visible:ring-(--ui-focus)/25 rounded-md border border-(--ui-control-edge) bg-(--ui-field) px-2.5 text-(--ui-ink) placeholder:text-(--ui-muted) contrast-more:border-(--ui-muted) hover:enabled:border-(--ui-control-edge-hover) focus-visible:border-(--ui-focus) aria-invalid:border-(--ui-invalid-edge) aria-invalid:hover:enabled:border-(--ui-invalid-edge) aria-invalid:focus-visible:border-(--ui-danger-focus) aria-invalid:focus-visible:ring-(--ui-danger-focus)/35`;
+
+export const floatingSurface =
+  'rounded-lg bg-(--ui-surface) text-(--ui-ink) shadow-(--ui-popover-shadow) forced-colors:outline';
+
+export const modalSurface =
+  'fixed top-1/2 left-1/2 z-50 grid max-h-[85dvh] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-2.5 overflow-y-auto rounded-lg bg-(--ui-dialog) p-(--ui-dialog-inset) text-(--ui-ink) shadow-(--ui-dialog-shadow) outline-hidden forced-colors:outline duration-panel ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0';
+
+export const dialogHeader = 'flex flex-col gap-1 text-left';
+export const dialogTitle = 'text-[15px] leading-5 font-semibold';
+export const dialogDescription = 'text-[13px] leading-[19px] text-(--ui-muted)';
+export const dialogFooter = 'flex flex-wrap items-center justify-end gap-2';
+
+export const overlaySurface = 'bg-(--ui-scrim)';
+
+export const menuItemState =
+  'rounded-md text-sm outline-hidden select-none data-[highlighted]:bg-(--ui-menu-hover) data-[highlighted]:text-(--ui-ink) data-[disabled]:pointer-events-none data-[disabled]:opacity-50';

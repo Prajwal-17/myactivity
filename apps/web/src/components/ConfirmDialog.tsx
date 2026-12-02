@@ -34,9 +34,14 @@ export function ConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter className="flex-wrap items-center justify-end border-t border-border pt-5">
+        <AlertDialogFooter>
           <AlertDialogCancel>{cancelLabel}</AlertDialogCancel>
-          <Button variant="destructive" disabled={busy} onClick={onConfirm}>
+          <Button
+            variant="destructive"
+            size="sm"
+            disabled={busy}
+            onClick={onConfirm}
+          >
             {busy ? 'Deleting…' : confirmLabel}
           </Button>
         </AlertDialogFooter>

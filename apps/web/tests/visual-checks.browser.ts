@@ -27,7 +27,6 @@ export async function checkPalette(
       const b = luminance(token(background));
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     };
-    const destructive = luminance('oklch(0.99 0 0)');
     for (const name of ['input', 'control-border', 'ring', 'completion']) {
       const ratio = contrast(name, 'popover');
       if (ratio < 3)
@@ -41,8 +40,9 @@ export async function checkPalette(
       completion: contrast('completion-foreground', 'completion'),
       selection: contrast('primary-text', 'primary-soft'),
       destructiveText: contrast('destructive-foreground', 'popover'),
-      destructive:
-        (destructive + 0.05) / (luminance(token('destructive')) + 0.05),
+      destructive: contrast('ui-danger-ink', 'ui-danger'),
+      destructiveHover: contrast('ui-danger-ink', 'ui-danger-hover'),
+      destructivePressed: contrast('ui-danger-ink', 'ui-danger-pressed'),
       ...Object.fromEntries(
         ['violet', 'blue', 'green', 'orange', 'rose'].map((name) => [
           'project-' + name,

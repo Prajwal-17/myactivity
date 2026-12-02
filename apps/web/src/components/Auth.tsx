@@ -1,5 +1,5 @@
 import { authClient } from '@/lib/auth-client';
-import { GoogleLogo, SpinnerGap } from '@/src/components/ui/icons';
+import { LogIn, SpinnerGap } from '@/src/components/ui/icons';
 import { useState } from 'react';
 import { Button } from './ui/button';
 import { ThemeControl } from './ThemeControl';
@@ -117,7 +117,7 @@ export function Auth() {
               {loading ? (
                 <SpinnerGap className="size-[18px] animate-spin" />
               ) : (
-                <GoogleLogo className="size-[18px]" weight="bold" />
+                <LogIn className="size-[18px]" aria-hidden="true" />
               )}
               {loading ? 'Connecting…' : 'Continue with Google'}
             </Button>

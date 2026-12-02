@@ -29,7 +29,7 @@ function TooltipTrigger({
 
 function TooltipContent({
   className,
-  sideOffset = 0,
+  sideOffset = 5,
   children,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Content>) {
@@ -39,13 +39,13 @@ function TooltipContent({
         data-slot="tooltip-content"
         sideOffset={sideOffset}
         className={cn(
-          'z-50 w-fit animate-in rounded-md bg-foreground px-2 py-1 text-[11px] text-balance text-background fade-in-0 duration-100 data-[state=closed]:animate-out data-[state=closed]:fade-out-0',
+          'z-50 w-fit animate-in rounded-xl bg-(--ui-tooltip) px-2.5 py-1.5 text-xs text-balance text-(--ui-tooltip-ink) shadow-(--ui-popover-shadow) fade-in-0 duration-100 data-[state=closed]:animate-out data-[state=closed]:fade-out-0',
           className,
         )}
         {...props}
       >
         {children}
-        <TooltipPrimitive.Arrow className="z-50 size-2.5 translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] bg-foreground fill-foreground" />
+        <TooltipPrimitive.Arrow className="fill-(--ui-tooltip)" />
       </TooltipPrimitive.Content>
     </TooltipPrimitive.Portal>
   );
