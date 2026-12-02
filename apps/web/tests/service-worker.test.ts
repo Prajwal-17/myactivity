@@ -87,5 +87,8 @@ test('only app routes can use the shell offline, and private APIs bypass the cac
   expect(await (await request('/projects/example').response!)?.text()).toBe(
     'root shell',
   );
+  expect(await (await request('/archived-projects').response!)?.text()).toBe(
+    'root shell',
+  );
   await expect(request('/unknown').response).rejects.toThrow('offline');
 });

@@ -1,4 +1,4 @@
-import { CheckIcon, CircleIcon } from '@/src/components/ui/icons';
+import { CheckIcon } from '@/src/components/ui/icons';
 import { cn } from '@/src/lib/utils';
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
 import * as React from 'react';
@@ -39,7 +39,7 @@ function DropdownMenuContent({
         sideOffset={sideOffset}
         className={cn(
           menuSurface,
-          'max-h-(--radix-dropdown-menu-content-available-height) w-max min-w-40 max-w-[min(18rem,calc(100vw-2rem))] origin-(--radix-dropdown-menu-content-transform-origin)',
+          'max-h-(--radix-dropdown-menu-content-available-height) w-max min-w-32 max-w-[min(18rem,calc(100vw-2rem))] origin-(--radix-dropdown-menu-content-transform-origin)',
           className,
         )}
         {...props}
@@ -66,7 +66,7 @@ function DropdownMenuItem({
         menuRow,
         menuItemState,
         menuDangerState,
-        'data-[inset]:pl-7',
+        'data-[inset]:ps-6.5',
         className,
       )}
       {...props}
@@ -83,49 +83,17 @@ function DropdownMenuCheckboxItem({
   return (
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
-      className={cn(menuRow, menuItemState, 'pl-7', className)}
+      className={cn(menuRow, menuItemState, 'ps-6.5', className)}
       checked={checked}
       {...props}
     >
-      <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
+      <span className="pointer-events-none absolute start-1.5 flex size-3.5 items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-4 text-(--ui-selected-ink)" />
+          <CheckIcon className="size-3.5 text-(--ui-selected-ink)" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
     </DropdownMenuPrimitive.CheckboxItem>
-  );
-}
-
-function DropdownMenuRadioGroup({
-  ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioGroup>) {
-  return (
-    <DropdownMenuPrimitive.RadioGroup
-      data-slot="dropdown-menu-radio-group"
-      {...props}
-    />
-  );
-}
-
-function DropdownMenuRadioItem({
-  className,
-  children,
-  ...props
-}: React.ComponentProps<typeof DropdownMenuPrimitive.RadioItem>) {
-  return (
-    <DropdownMenuPrimitive.RadioItem
-      data-slot="dropdown-menu-radio-item"
-      className={cn(menuRow, menuItemState, 'pl-7', className)}
-      {...props}
-    >
-      <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
-        <DropdownMenuPrimitive.ItemIndicator>
-          <CircleIcon className="size-2 fill-current text-(--ui-selected-ink)" />
-        </DropdownMenuPrimitive.ItemIndicator>
-      </span>
-      {children}
-    </DropdownMenuPrimitive.RadioItem>
   );
 }
 
@@ -141,7 +109,7 @@ function DropdownMenuLabel({
       data-slot="dropdown-menu-label"
       data-inset={inset}
       className={cn(
-        'px-1.5 py-1 text-xs font-medium text-(--ui-muted) data-[inset]:pl-7',
+        'px-1.5 py-0.5 text-xs font-medium text-(--ui-muted) data-[inset]:ps-6.5',
         className,
       )}
       {...props}
@@ -168,8 +136,6 @@ export {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 };

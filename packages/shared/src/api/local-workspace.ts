@@ -168,19 +168,23 @@ export class LocalWorkspace {
   async commit(
     transform: (current: Workspace) => Workspace,
     movedId?: string,
-    restoreId?: string,
+    restoreId?: string | ReadonlySet<string>,
   ) {
+    const restoreIds =
+      typeof restoreId === 'string' ? new Set([restoreId]) : restoreId;
     await this.transaction(async (current) => {
       this.data = current;
       const previous = this.state;
       const change = workspaceChange(
         previous,
-        normalizeOrder(previous, transform(previous), movedId),
+        normalizeOrder(previous, transform(previous), movedId, restoreIds),
       );
-      const restored = change.tasks.find(
-        (edit) => edit.id === restoreId && !edit.before && edit.after,
-      );
-      if (restored) restored.restore = true;
+      if (restoreIds) {
+        for (const edit of change.tasks) {
+          if (!edit.before && edit.after && restoreIds.has(edit.id))
+            edit.restore = true;
+        }
+      }
       const queue =
         change.tasks.length || change.projects.length
           ? [

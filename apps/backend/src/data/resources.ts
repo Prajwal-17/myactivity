@@ -14,13 +14,18 @@ import {
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { attachments, projects, tasks, trashFiles } from '@/db/schema';
-import type { TaskResource, TrashDestination } from '@myactivity/shared/domain';
+import type {
+  Project,
+  TaskResource,
+  TrashDestination,
+} from '@myactivity/shared/domain';
 import { dayKey, shiftDay } from '@myactivity/shared/domain/dates';
 import { ApiError } from '@/src/http';
 
 export type ProjectResource = {
   id: string;
   name: string;
+  description: string;
   color: string;
   archived: boolean;
   position: number;
@@ -55,6 +60,7 @@ const taskSelection = {
 const projectSelection = {
   id: projects.id,
   name: projects.name,
+  description: projects.description,
   color: projects.color,
   archived: projects.archived,
   position: projects.position,
@@ -489,13 +495,7 @@ export async function listProjects(db: Database, userId: string) {
 export async function createProject(
   db: Database,
   userId: string,
-  project: {
-    id: string;
-    name: string;
-    color: string;
-    archived?: boolean;
-    position?: number;
-  },
+  project: Project,
 ) {
   let position = project.position;
   if (position === undefined) {
@@ -513,6 +513,7 @@ export async function createProject(
       id: project.id,
       userId,
       name: project.name,
+      description: project.description ?? '',
       color: project.color,
       archived: project.archived ?? false,
       position,
@@ -529,12 +530,7 @@ export async function updateProject(
   db: Database,
   userId: string,
   id: string,
-  project: {
-    name: string;
-    color: string;
-    archived?: boolean;
-    position?: number;
-  },
+  project: Omit<Project, 'id'>,
   fields?: string[],
 ) {
   const current = await findProject(db, userId, id);
@@ -544,6 +540,9 @@ export async function updateProject(
     .update(projects)
     .set({
       ...(changed('name') ? { name: project.name } : {}),
+      ...(changed('description')
+        ? { description: project.description ?? '' }
+        : {}),
       ...(changed('color') ? { color: project.color } : {}),
       ...(changed('archived') ? { archived: project.archived ?? false } : {}),
       ...(changed('position')

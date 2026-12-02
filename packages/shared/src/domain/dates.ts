@@ -91,6 +91,13 @@ export function taskDateLabel(key: string, today = dayKey()) {
   return day + ' ' + month + ' ' + weekday;
 }
 
+export function overdueLabel(key: string, today = dayKey()) {
+  const days = Math.round(
+    (dateObject(today).getTime() - dateObject(key).getTime()) / 86_400_000,
+  );
+  return `${days} ${days === 1 ? 'day' : 'days'} overdue`;
+}
+
 export function formatTime(value: string) {
   const [rawHour, rawMinute] = value.split(':').map(Number);
   if (

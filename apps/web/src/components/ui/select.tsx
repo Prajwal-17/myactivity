@@ -95,7 +95,7 @@ function SelectItem({
     <SelectPrimitive.Item
       data-slot="select-item"
       className={cn(
-        "relative flex min-h-8 w-full cursor-default items-center gap-2 py-1.5 pr-8 pl-2 max-[760px]:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-(--ui-muted) [&_[class^='color-']_svg]:text-inherit *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
+        "relative flex min-h-8 w-full cursor-default items-center gap-2 py-1.5 pr-8 pl-2 text-sm max-mobile:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-(--ui-muted) [&_[class^='color-']_svg]:text-inherit *:[span]:last:flex *:[span]:last:items-center *:[span]:last:gap-2",
         menuItemState,
         className,
       )}

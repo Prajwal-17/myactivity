@@ -1,4 +1,4 @@
-// Isolated UI fixtures for task-focus keyboard traversal on both layouts.
+// Isolated UI fixtures for keyboard traversal and the shortcut guide.
 import { mockWorkspace } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
@@ -71,8 +71,40 @@ try {
     await page
       .getByPlaceholder('What needs to be done?')
       .waitFor({ state: 'hidden' });
+
+    const desktop = width > 760;
+    const shortcutTrigger = page.getByRole('button', {
+      name: desktop ? 'Keyboard shortcuts' : 'More page options',
+      exact: true,
+    });
+    const guide = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+    const closeGuide = guide.getByRole('button', {
+      name: 'Close',
+      exact: true,
+    });
+    await shortcutTrigger.click();
+    if (!desktop)
+      await page.getByRole('menuitem', { name: 'Keyboard shortcuts' }).click();
+    await closeGuide.and(page.locator(':focus')).waitFor();
+    await guide.getByRole('heading', { name: 'Reordering tasks' }).waitFor();
+    assert.equal(
+      await guide.getByText('Open Quick Find').count(),
+      desktop ? 1 : 0,
+    );
+    assert.equal(
+      await guide.getByText('Toggle sidebar').count(),
+      desktop ? 1 : 0,
+    );
+    await page.keyboard.press('Escape');
+    await shortcutTrigger.and(page.locator(':focus')).waitFor();
+
+    await first.focus();
+    await page.keyboard.press('Alt+/');
+    await closeGuide.and(page.locator(':focus')).waitFor();
+    await closeGuide.click();
+    await first.and(page.locator(':focus')).waitFor();
     console.log(
-      `PASS task keyboard ${width}px: Up/Down focus, Enter editor, Escape back`,
+      `PASS task keyboard ${width}px: task focus, editor, shortcut guide, and focus restoration`,
     );
     await context.close();
   }

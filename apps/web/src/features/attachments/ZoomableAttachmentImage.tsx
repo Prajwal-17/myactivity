@@ -1,3 +1,4 @@
+import { viewerZoomButton } from './viewer-styles';
 import type { Attachment } from '@myactivity/shared/domain';
 import {
   useEffect,
@@ -506,7 +507,7 @@ export function ZoomableAttachmentImage({
       </div>
       <div
         ref={controls}
-        className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-1 bg-black/80 px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] text-white"
+        className="absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-1 bg-(--image-viewer-controls) px-3 pt-2 pb-[max(12px,env(safe-area-inset-bottom))] text-(--image-viewer-ink)"
       >
         <p id={instructionsId} className="sr-only">
           Plus or minus zooms. Arrow keys pan the image; hold Shift for a larger
@@ -520,7 +521,7 @@ export function ZoomableAttachmentImage({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-10 text-white hover:bg-white/15 hover:text-white"
+            className={viewerZoomButton}
             aria-label="Zoom out"
             title="Zoom out (−)"
             disabled={transform.scale <= MIN_IMAGE_SCALE}
@@ -540,7 +541,7 @@ export function ZoomableAttachmentImage({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-10 text-white hover:bg-white/15 hover:text-white"
+            className={viewerZoomButton}
             aria-label="Zoom in"
             title="Zoom in (+)"
             disabled={transform.scale >= MAX_IMAGE_SCALE}
@@ -552,7 +553,7 @@ export function ZoomableAttachmentImage({
             type="button"
             variant="ghost"
             size="icon"
-            className="size-10 text-white hover:bg-white/15 hover:text-white"
+            className={viewerZoomButton}
             aria-label="Reset image"
             title="Reset image (0)"
             onClick={reset}
@@ -574,7 +575,7 @@ export function ZoomableAttachmentImage({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="size-10 text-white hover:bg-white/15 hover:text-white"
+                className={viewerZoomButton}
                 aria-label={label}
                 title={label}
                 disabled={transform.scale <= MIN_IMAGE_SCALE}
@@ -587,7 +588,7 @@ export function ZoomableAttachmentImage({
         </fieldset>
         <p
           aria-hidden="true"
-          className="text-[11px] text-white/70 max-[760px]:hidden"
+          className="text-[11px] text-(--image-viewer-hint) max-mobile:hidden"
         >
           + / − zoom · Arrow keys pan · 0 reset
         </p>

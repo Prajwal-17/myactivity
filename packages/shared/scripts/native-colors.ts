@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 type Palette = Record<string, string>;
 
 const root = new URL('../src/design-tokens/', import.meta.url);
-const css = readFileSync(new URL('styles/tokens.css', root), 'utf8');
+const css = readFileSync(new URL('styles/native-tokens.css', root), 'utf8');
 const hex = (value: number): string =>
   Math.round(Math.max(0, Math.min(1, value)) * 255)
     .toString(16)
@@ -61,7 +61,7 @@ function readPalette(selector: string): Palette {
 const light = readPalette(':root');
 const dark = { ...light, ...readPalette('\\.dark') };
 const generated =
-  '// Generated from styles/tokens.css. Run pnpm --filter @myactivity/shared generate.\n';
+  '// Generated from styles/native-tokens.css. Run pnpm --filter @myactivity/shared generate.\n';
 const declaration = (name: string, palette: Palette): string =>
   'export const ' +
   name +
@@ -81,7 +81,7 @@ const files = {
   'colors.generated.ts':
     generated + declaration('light', light) + declaration('dark', dark),
   'styles/native.css':
-    '/* Generated from tokens.css; do not edit. */\n@layer theme {\n  :root {\n' +
+    '/* Generated from native-tokens.css; do not edit. */\n@layer theme {\n  :root {\n' +
     Object.entries({ light, dark })
       .map(
         ([theme, values]) =>

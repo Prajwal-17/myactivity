@@ -1,4 +1,3 @@
-import { projectText } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { Check, CircleIcon, Inbox } from './ui/icons';
 import {
@@ -14,18 +13,21 @@ import {
   DialogDescription,
   DialogTitle,
 } from './ui/dialog';
+import { commandDialog, commandOverlay } from './ui/styles';
 
 export function ProjectMoveDialog({
   open,
   value,
   date,
+  count = 1,
   onClose,
   onRestoreFocus,
   onSelect,
 }: {
   open: boolean;
-  value: string | null;
+  value: string | null | undefined;
   date: string;
+  count?: number;
   onClose: () => void;
   onRestoreFocus: () => void;
   onSelect: (id: string | null) => void;
@@ -42,23 +44,37 @@ export function ProjectMoveDialog({
   return (
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent
-        className="flex max-h-[min(28rem,80dvh)] flex-col gap-0 overflow-hidden p-0"
+        showCloseButton={false}
+        overlayClassName={commandOverlay}
+        className={commandDialog}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onRestoreFocus();
         }}
       >
-        <DialogTitle className="py-3 pl-3.5">Move task</DialogTitle>
+        <DialogTitle className="sr-only">
+          {count === 1 ? 'Move task' : `Move ${count} tasks`}
+        </DialogTitle>
         <DialogDescription className="sr-only">
-          Choose a project or move the task to Someday.
+          Choose a project or Someday.
         </DialogDescription>
-        <Command loop defaultValue={value || 'someday'} label="Search projects">
+        <Command
+          loop
+          vimBindings={false}
+          defaultValue={
+            value ?? (value === null && !date ? 'someday' : undefined)
+          }
+          label="Search projects"
+        >
           <CommandInput
             aria-label="Search projects"
             placeholder="Search projects…"
+            className="h-10.5 text-base"
           />
-          <CommandList>
-            <CommandEmpty>No projects found.</CommandEmpty>
+          <CommandList className="p-1.5 scroll-p-1.5">
+            <CommandEmpty className="px-2 py-4 text-start text-sm">
+              No projects found.
+            </CommandEmpty>
             <CommandItem
               value="someday"
               aria-label="Someday"
@@ -66,7 +82,9 @@ export function ProjectMoveDialog({
             >
               <Inbox className="text-muted-foreground" />
               <span className="flex-1">Someday</span>
-              {!value && !date && <Check aria-label="Current destination" />}
+              {value === null && !date && (
+                <Check aria-label="Current destination" />
+              )}
             </CommandItem>
             {projects.map((project) => (
               <CommandItem
@@ -76,7 +94,7 @@ export function ProjectMoveDialog({
                 aria-label={project.name}
                 onSelect={() => select(project.id)}
               >
-                <CircleIcon className={projectText[project.color]} />
+                <CircleIcon className="text-project-blue" />
                 <span className="min-w-0 flex-1 wrap-anywhere">
                   {project.name}
                 </span>

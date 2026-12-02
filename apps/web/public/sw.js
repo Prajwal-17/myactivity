@@ -1,14 +1,14 @@
-const SHELL_CACHE = 'myactivity-shell-v3';
-const ASSET_CACHE = 'myactivity-assets-v3';
+const SHELL_CACHE = 'myactivity-shell-v4';
+const ASSET_CACHE = 'myactivity-assets-v4';
 const SHELL_URLS = [
   '/',
   '/manifest.webmanifest',
-  '/favicon.svg?v=3',
-  '/favicon.ico?v=3',
-  '/apple-touch-icon.png?v=3',
-  '/icon-192.png?v=3',
-  '/icon-512.png?v=3',
-  '/icon-maskable.png?v=3',
+  '/favicon.svg?v=4',
+  '/favicon.ico?v=4',
+  '/apple-touch-icon.png?v=4',
+  '/icon-192.png?v=4',
+  '/icon-512.png?v=4',
+  '/icon-maskable.png?v=4',
 ];
 const CACHE_PREFIXES = ['myactivity-', 'todo-'];
 const STATIC_DESTINATIONS = new Set([
@@ -72,7 +72,7 @@ self.addEventListener('fetch', (event) => {
     });
     event.waitUntil(fresh.then(() => undefined).catch(() => undefined));
     const workspaceRoute =
-      /^\/(week|someday|projects(?:\/[^/]+)?|account|sign-in)\/?$/.test(
+      /^\/(week|someday|projects(?:\/[^/]+)?|archived-projects|account|sign-in)\/?$/.test(
         url.pathname,
       );
     event.respondWith(

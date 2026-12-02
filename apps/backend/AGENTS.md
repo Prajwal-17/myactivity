@@ -1,11 +1,17 @@
-# Backend Worker
+# Backend
 
-Follow the root `AGENTS.md`. This app owns the Cloudflare Worker, Better Auth, D1 schema and migrations, private R2 files, and the workspace Durable Object.
+Follow the [root instructions](../../AGENTS.md).
 
-- Put API handlers in `src/features/<feature>`. Reuse the feature handlers across the WebSocket protocol and any existing HTTP routes.
-- Validate incoming payloads with Zod. Keep account identity and authorization in the Worker and authorize every operation against the verified account.
-- Route each verified account to its own hibernating Durable Object. Use D1 for workspace records and keep existing migration history intact.
-- Keep the isolated email entry in the local Wrangler config. Production builds must exclude its implementation.
-- Keep backend tests in `tests`. Use local bindings and disposable state for integration tests.
-
-Run `pnpm --filter @myactivity/backend check`, `pnpm --filter @myactivity/backend lint`, `pnpm --filter @myactivity/backend test`, and `pnpm build` from the root.
+- Keep route wiring in `src/index.ts`, feature handlers in
+  `src/features/<feature>`, and D1 resource queries in `src/data/resources.ts`.
+  Reuse handlers across workspace WebSocket operations and existing HTTP routes.
+  Update shared protocol contracts when changing workspace operations.
+- Validate payloads with Zod and scope every resource lookup and mutation to
+  the verified account. Route each account to its own hibernating Durable
+  Object. Preserve command serialization, session checks, and change
+  notifications. D1 is authoritative and R2 attachments are private.
+- Keep existing migrations intact. Preserve queued R2 cleanup on Trash purge
+  so a failed file deletion can be retried after the D1 change commits.
+- Gate email sign-in behind the `dev-local` configuration. Serve the web
+  bypass only on loopback or `myactivity-dev-tunnel.prajwal.sh`. Production
+  builds must exclude it. Use disposable state and local bindings in tests.

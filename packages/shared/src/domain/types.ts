@@ -1,13 +1,23 @@
 import { z } from 'zod';
+import {
+  colors,
+  MAX_PROJECT_NAME_LENGTH,
+  MAX_TASK_NOTES_LENGTH,
+  MAX_TASK_TITLE_LENGTH,
+  projectDescriptionLimit,
+  trashListDestinations,
+} from './constants';
 
-export const colors = ['violet', 'blue', 'green', 'orange', 'rose'] as const;
+export { colors, projectDescriptionLimit } from './constants';
+
 // Demo rows are namespaced with colons; keep IDs URL-safe while accepting them.
 const idSchema = z.string().regex(/^[a-zA-Z0-9_.~:-]{1,100}$/);
 
 export const projectWriteSchema = z
   .object({
     id: idSchema,
-    name: z.string().trim().min(1).max(60),
+    name: z.string().trim().min(1).max(MAX_PROJECT_NAME_LENGTH),
+    description: z.string().trim().max(projectDescriptionLimit).optional(),
     color: z.enum(colors),
     archived: z.boolean().optional(),
     position: z.number().optional(),
@@ -17,8 +27,8 @@ export const projectWriteSchema = z
 const taskFieldsSchema = z
   .object({
     id: idSchema,
-    title: z.string().trim().min(1).max(300),
-    notes: z.string().max(10000),
+    title: z.string().trim().min(1).max(MAX_TASK_TITLE_LENGTH),
+    notes: z.string().max(MAX_TASK_NOTES_LENGTH),
     projectId: idSchema.nullable(),
     parentId: idSchema.nullable(),
     date: z.iso.date().nullable(),
@@ -49,6 +59,7 @@ export const taskPatchSchema = taskFieldsSchema
 export type Project = {
   id: string;
   name: string;
+  description?: string;
   color: (typeof colors)[number];
   archived?: boolean;
   position?: number;
@@ -71,7 +82,7 @@ export type TaskResource = {
 export type TrashedTaskResource = TaskResource & { deletedAt: string | null };
 
 export type TrashDestination =
-  | { destination: 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' }
+  | { destination: (typeof trashListDestinations)[number] }
   | { destination: 'project'; projectId: string };
 
 type TaskViewFields = Omit<

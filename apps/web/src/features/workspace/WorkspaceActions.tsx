@@ -2,13 +2,12 @@ import { CopyTaskMenuItems } from '@/src/components/CopyTaskMenuItems';
 import { Button } from '@/src/components/ui/button';
 import * as Dropdown from '@/src/components/ui/dropdown-menu';
 import {
-  Archive,
+  CircleCheckIcon,
+  CircleHelp,
+  Copy,
   MagnifyingGlass,
   MoreHorizontal,
-  Pencil,
   Plus,
-  SquareCheck,
-  Trash2,
   UserRound,
 } from '@/src/components/ui/icons';
 import {
@@ -16,17 +15,15 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/src/components/ui/tooltip';
-import { useStore } from '@/src/store';
-import type { Project, Task } from '@myactivity/shared/domain';
-import { type ReactNode } from 'react';
+import type { Task } from '@myactivity/shared/domain';
+import { useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';
 import { useWorkspaceCommands } from './WorkspaceCommands';
 import { useWorkspaceSession } from './WorkspaceSession';
 
 const actionClass =
-  'h-7.5 w-full rounded-md text-foreground hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent';
+  'h-8 w-full rounded-md text-foreground hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent';
 
 export function WorkspaceActionBar({
   onAdd,
@@ -34,10 +31,12 @@ export function WorkspaceActionBar({
   disableAdd,
   moveAction,
   deleteAction,
+  selectionMode,
   children,
 }: {
-  onAdd: () => void;
-  editing: boolean;
+  onAdd?: () => void;
+  editing?: boolean;
+  selectionMode?: boolean;
   disableAdd?: boolean;
   moveAction?: ReactNode;
   deleteAction?: ReactNode;
@@ -46,11 +45,12 @@ export function WorkspaceActionBar({
   const openCommands = useWorkspaceCommands();
   return (
     <section
-      className={`fixed inset-e-0 start-(--workspace-rail-offset) bottom-0 z-20 flex h-(--workspace-action-height) items-center border-t border-sidebar-border px-3 transition-[inset-inline-start,background-color] duration-panel ease-out motion-reduce:transition-none ${editing ? 'bg-(--workspace-action-editing-background)' : 'bg-(--workspace-action-background)'}`}
-      aria-label="Workspace actions"
+      className={`fixed inset-e-0 start-(--workspace-rail-offset) bottom-0 z-20 flex h-(--workspace-action-height) items-center border-t border-sidebar-border px-3 transition-[inset-inline-start,background-color] duration-panel ease-out motion-reduce:transition-none ${editing ? 'bg-(--workspace-action-editing-background)' : 'bg-(--workspace-action-background)'} ${selectionMode ? 'max-mobile:h-(--workspace-mobile-navigation-height) max-mobile:pb-[env(safe-area-inset-bottom)]' : ''}`}
+      aria-label={selectionMode ? 'Selection actions' : 'Workspace actions'}
       data-workspace-actions
+      data-task-selection-actions={selectionMode || undefined}
     >
-      <div className="mx-auto grid w-full max-w-(--workspace-action-content-width) grid-cols-3 gap-1">
+      <div className="mx-auto grid h-full w-full max-w-(--workspace-action-content-width) grid-cols-3 items-center gap-1">
         {deleteAction ?? (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -73,13 +73,15 @@ export function WorkspaceActionBar({
               <Button
                 variant="ghost"
                 className={actionClass}
-                aria-label="Search and commands"
+                aria-label="Quick Find"
+                aria-haspopup="dialog"
+                aria-keyshortcuts="Control+K Meta+K"
                 onClick={openCommands}
               >
                 <MagnifyingGlass className="size-4.5" />
               </Button>
             </TooltipTrigger>
-            <TooltipContent side="top">Search and commands</TooltipContent>
+            <TooltipContent side="top">Quick Find</TooltipContent>
           </Tooltip>
         )}
         {children}
@@ -88,125 +90,103 @@ export function WorkspaceActionBar({
   );
 }
 
-function MenuItem({
-  children,
-  onSelect,
-  danger = false,
-}: {
-  children: ReactNode;
-  onSelect: () => void;
-  danger?: boolean;
-}) {
-  return (
-    <Dropdown.DropdownMenuItem
-      className="menu-item gap-2.5 px-2.5"
-      variant={danger ? 'destructive' : 'default'}
-      onSelect={onSelect}
-    >
-      {children}
-    </Dropdown.DropdownMenuItem>
-  );
-}
-
 export function WorkspacePageOptions({
   copyTasks,
   mobile,
-  currentProject,
-  openProject,
-  setDeleteProject,
+  onDuplicate,
+  onShortcuts,
+  bottom = !mobile,
+  onSelectTasks,
 }: {
   copyTasks: Task[];
   mobile: boolean;
-  currentProject?: Project;
-  openProject: (project: Project) => void;
-  setDeleteProject: (project: Project) => void;
+  onDuplicate?: () => void;
+  onShortcuts?: (trigger: HTMLElement) => void;
+  bottom?: boolean;
+  onSelectTasks?: () => void;
 }) {
-  const saveProject = useStore((state) => state.saveProject);
   const navigateTo = useNavigate();
-  const { view, navigate } = useWorkspaceNavigation();
-  const { hideCompleted, setHideCompleted } = useWorkspaceSession();
+  const { view } = useWorkspaceNavigation();
+  const inArchive = view === 'archived-projects';
+  const { hideCompleted } = useWorkspaceSession();
+  const trigger = useRef<HTMLButtonElement>(null);
+  const showShortcutsAfterClose = useRef(false);
   return (
     <Dropdown.DropdownMenu>
       <Dropdown.DropdownMenuTrigger asChild>
         <Button
+          ref={trigger}
           variant="ghost"
           size="icon"
           className={
-            mobile
+            mobile && !bottom
               ? 'size-9 rounded-lg border border-border/60 bg-secondary/50 text-muted-foreground hover:bg-accent hover:text-foreground max-[350px]:size-8'
               : actionClass
           }
-          aria-label="More page options"
+          aria-label={
+            mobile && bottom ? 'More task options' : 'More page options'
+          }
           title="More page options"
         >
           <MoreHorizontal className={mobile ? 'size-[19px]' : 'size-4.5'} />
         </Button>
       </Dropdown.DropdownMenuTrigger>
       <Dropdown.DropdownMenuContent
-        className="w-52"
+        className="min-w-44"
         aria-label="Page options"
-        side={mobile ? 'bottom' : 'top'}
+        side={bottom ? 'top' : 'bottom'}
         align={mobile ? 'end' : 'center'}
         sideOffset={7}
+        onCloseAutoFocus={(event) => {
+          if (!showShortcutsAfterClose.current) return;
+          showShortcutsAfterClose.current = false;
+          if (!onShortcuts || !trigger.current) return;
+          // Let the menu release focus before the dialog opens.
+          event.preventDefault();
+          onShortcuts(trigger.current);
+        }}
       >
-        {view !== 'logbook' && view !== 'trash' && (
+        {onSelectTasks && (
+          <Dropdown.DropdownMenuItem onSelect={onSelectTasks}>
+            <CircleCheckIcon />
+            Select tasks
+          </Dropdown.DropdownMenuItem>
+        )}
+        {onDuplicate && (
           <>
-            <Dropdown.DropdownMenuCheckboxItem
-              className="gap-2.5 pl-2.5 pr-8 [&>span:first-child]:left-auto [&>span:first-child]:right-2.5"
-              checked={hideCompleted}
-              onCheckedChange={(checked) => setHideCompleted(checked === true)}
-            >
-              <SquareCheck className="size-4 text-muted-foreground" />
-              <span className="flex-1">Hide completed</span>
-            </Dropdown.DropdownMenuCheckboxItem>
+            <Dropdown.DropdownMenuItem onSelect={onDuplicate}>
+              <Copy />
+              Duplicate task
+            </Dropdown.DropdownMenuItem>
             <Dropdown.DropdownMenuSeparator />
           </>
         )}
-        <CopyTaskMenuItems
-          tasks={copyTasks}
-          hideCompletedSubtasks={hideCompleted && view !== 'logbook'}
-        />
-        {currentProject && (
-          <>
-            <Dropdown.DropdownMenuSeparator />
-            <MenuItem onSelect={() => openProject(currentProject)}>
-              <Pencil className="size-4" />
-              Edit project
-            </MenuItem>
-            <MenuItem
-              onSelect={async () => {
-                if (
-                  await saveProject({
-                    ...currentProject,
-                    archived: !currentProject.archived,
-                  })
-                ) {
-                  toast.success(
-                    currentProject.archived
-                      ? 'Project restored'
-                      : 'Project archived',
-                  );
-                  navigate('inbox');
-                }
-              }}
-            >
-              <Archive className="size-4" />
-              {currentProject.archived ? 'Restore project' : 'Archive project'}
-            </MenuItem>
-            <MenuItem danger onSelect={() => setDeleteProject(currentProject)}>
-              <Trash2 className="size-4" />
-              Delete project
-            </MenuItem>
-          </>
+        {!inArchive && (
+          <CopyTaskMenuItems
+            compact
+            tasks={copyTasks}
+            hideCompletedSubtasks={hideCompleted && view !== 'logbook'}
+          />
+        )}
+        {!inArchive && (onShortcuts || mobile) && (
+          <Dropdown.DropdownMenuSeparator />
+        )}
+        {onShortcuts && (
+          <Dropdown.DropdownMenuItem
+            aria-haspopup="dialog"
+            onSelect={() => {
+              showShortcutsAfterClose.current = true;
+            }}
+          >
+            <CircleHelp />
+            Keyboard shortcuts
+          </Dropdown.DropdownMenuItem>
         )}
         {mobile && (
-          <>
-            <Dropdown.DropdownMenuSeparator />
-            <MenuItem onSelect={() => navigateTo('/account')}>
-              <UserRound className="size-4" />
-              Account
-            </MenuItem>
-          </>
+          <Dropdown.DropdownMenuItem onSelect={() => navigateTo('/account')}>
+            <UserRound />
+            Account
+          </Dropdown.DropdownMenuItem>
         )}
       </Dropdown.DropdownMenuContent>
     </Dropdown.DropdownMenu>

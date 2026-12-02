@@ -1,10 +1,20 @@
 # MyActivity backend
 
-Hono serves Better Auth, private file transfers, and the workspace WebSocket. Each account connects to its own Cloudflare Durable Object, which coordinates workspace commands and tells connected clients when data changes. D1 holds the existing workspace and authentication records. R2 holds attachments.
+The Hono Worker serves Better Auth, the workspace WebSocket, and private file
+transfers. Cloudflare Pages serves the web app. Account Durable Objects
+coordinate workspace commands. D1 stores records and R2 stores attachments.
 
 ## Local development
 
-Run `pnpm dev:local` from the repository root for isolated email sign-in with disposable local resources. To test Google sign-in, copy `.env.example` in this directory to `.dev.vars` and fill in the Google credentials, Better Auth secret, configured origins, and verified-owner allowlist. Register the origin's `/api/auth/callback/google` URL with Google.
+Run `pnpm dev:local` from the root for isolated email sign-in. It applies
+migrations automatically and keeps its state separate from regular development.
+
+For Google sign-in, copy `.env.example` to `.dev.vars` in this directory. Set
+the Better Auth secret, Google client credentials, `OWNER_EMAILS`, and
+`BETTER_AUTH_URL`. Use the origin you open in the browser and register its
+`/api/auth/callback/google` URL with Google. The default web origins are
+`http://localhost:5173` for `pnpm dev` and `http://localhost:4173` for
+`pnpm start`.
 
 ```sh
 pnpm --filter @myactivity/backend db:local
@@ -12,22 +22,24 @@ pnpm dev
 pnpm --filter @myactivity/backend test
 ```
 
-For the configured development tunnel, forward `myactivity-dev-tunnel.prajwal.sh` to Vite on port 5173 and start with `MYACTIVITY_DEV_HOST=myactivity-dev-tunnel.prajwal.sh pnpm dev`. Vite proxies API requests and WebSocket upgrades to the loopback Worker.
+For the configured development tunnel, forward
+`myactivity-dev-tunnel.prajwal.sh` to Vite on port 5173. Set
+`MYACTIVITY_DEV_HOST=myactivity-dev-tunnel.prajwal.sh` when running `pnpm dev`
+and use the HTTPS tunnel origin for OAuth.
 
-Regular `pnpm dev` uses `http://localhost:5173` for authentication; `pnpm start`
-uses `http://localhost:4173`. Register the corresponding
-`/api/auth/callback/google` URLs with Google. `MYACTIVITY_WEB_PORT` changes the
-local web port for either command. The deployed Worker uses its configured
-HTTPS origin independently of these local settings.
+## Cloudflare
 
-## Cloudflare setup
-
+Run `pnpm build` from the root to build the SPA and dry-run the Worker bundle.
 The `myactivity` Worker serves the API through the Pages service binding.
 Production uses `myactivity-db` for workspace data and `myactivity-attachments`
-for private task files. Configure the database ID, bucket name, auth origin, and
-owner allowlist in `wrangler.jsonc`. Set Better Auth and Google secrets on the
-Worker and register the Pages custom domain's OAuth callback with Google.
+for private task files. Configure the database ID, bucket name, auth origin,
+and owner allowlist in `wrangler.jsonc`. Set Better Auth and Google secrets on
+this Worker and register the Pages custom domain's OAuth callback with Google.
 
-From the repository root, run `pnpm --filter @myactivity/backend build` to check
-Worker packaging. Deploy with `pnpm --filter @myactivity/backend exec wrangler deploy`.
-Apply the migrations in `drizzle/` before serving traffic from a fresh D1 database.
+Apply D1 migrations before deploying the backend, then deploy the Pages frontend:
+
+```sh
+pnpm --filter @myactivity/backend exec wrangler d1 migrations apply MYACTIVITY_DB --remote
+pnpm --filter @myactivity/backend exec wrangler deploy
+pnpm --filter @myactivity/backend exec wrangler pages deploy --cwd ../web --branch master
+```

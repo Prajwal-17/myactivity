@@ -1,21 +1,20 @@
-import { SpinnerGap } from '@/src/components/ui/icons';
-import { Logo } from './Logo';
+import { AccessLayout } from './AccessLayout';
+import './session-loading.css';
 
 export function SessionLoading({ workspace = false }: { workspace?: boolean }) {
+  const title = workspace ? 'Opening your workspace' : 'Checking your session';
+
   return (
-    <main
-      className="flex min-h-dvh flex-col items-center justify-center gap-7 bg-background px-6 py-12"
-      data-testid={workspace ? 'workspace-loading' : 'session-loading'}
-      aria-busy="true"
+    <AccessLayout
+      title={title}
+      testId={workspace ? 'workspace-loading' : 'session-loading'}
     >
-      <Logo />
-      <output className="flex items-center gap-2 text-sm text-muted-foreground">
-        <SpinnerGap
-          className="size-4 motion-safe:animate-spin"
-          aria-hidden="true"
-        />
-        {workspace ? 'Loading your workspace…' : 'Checking your session…'}
-      </output>
-    </main>
+      <output className="sr-only">{title}…</output>
+      <div className="flex h-5 items-center" aria-hidden="true">
+        <div className="h-1 w-24 overflow-hidden rounded-full bg-accent">
+          <div className="session-progress h-full w-1/3 rounded-full bg-primary-text" />
+        </div>
+      </div>
+    </AccessLayout>
   );
 }

@@ -179,13 +179,15 @@ try {
       let menu = await openMenu(page, title);
       await menu.getByRole('menuitem', { name: 'When…', exact: true }).click();
       await page.getByRole('dialog', { name: 'Schedule ' + title }).waitFor();
-      await page.getByRole('button', { name: 'Close schedule' }).click();
+      await page.getByRole('button', { name: 'Close date picker' }).click();
 
       menu = await openMenu(page, title);
       await menu
         .getByRole('menuitem', { name: 'Copy link', exact: true })
         .click();
-      await page.getByText('Task link copied', { exact: true }).waitFor();
+      await page.waitForFunction(async () =>
+        (await navigator.clipboard.readText()).includes('task='),
+      );
       const link = await page.evaluate(() => navigator.clipboard.readText());
       assert.equal(new URL(link).searchParams.get('task'), prefix + ':today');
       await page.goto(link);
@@ -219,7 +221,7 @@ try {
         .getByRole('combobox', { name: 'Search projects' })
         .fill('launch');
       await page.getByRole('option', { name: 'Launch project' }).click();
-      await page.getByText('Task moved', { exact: true }).waitFor();
+      await page.getByRole('dialog').waitFor({ state: 'hidden' });
 
       menu = await openMenu(page, title);
       await menu.getByRole('menuitem', { name: 'Move to Trash' }).waitFor();

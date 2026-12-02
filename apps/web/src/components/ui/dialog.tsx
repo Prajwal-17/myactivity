@@ -9,6 +9,7 @@ import {
   dialogHeader,
   dialogTitle,
   modalSurface,
+  overlayCloseButton,
   overlaySurface,
 } from './styles';
 
@@ -31,11 +32,7 @@ function DialogOverlay({
   return (
     <DialogPrimitive.Overlay
       data-slot="dialog-overlay"
-      className={cn(
-        'fixed inset-0 z-50 duration-panel ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
-        overlaySurface,
-        className,
-      )}
+      className={cn(overlaySurface, className)}
       {...props}
     />
   );
@@ -44,14 +41,16 @@ function DialogOverlay({
 function DialogContent({
   className,
   children,
+  overlayClassName,
   showCloseButton = true,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
+  overlayClassName?: string;
   showCloseButton?: boolean;
 }) {
   return (
     <DialogPortal data-slot="dialog-portal">
-      <DialogOverlay />
+      <DialogOverlay className={overlayClassName} />
       <DialogPrimitive.Content
         data-slot="dialog-content"
         className={cn(modalSurface, 'sm:max-w-[25rem]', className)}
@@ -63,7 +62,7 @@ function DialogContent({
             data-slot="dialog-close"
             className={cn(
               buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
-              'absolute top-2 right-2 max-[760px]:size-10 text-(--ui-muted)',
+              overlayCloseButton,
             )}
           >
             <XIcon />

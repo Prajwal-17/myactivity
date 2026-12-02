@@ -100,6 +100,7 @@ export const projects = sqliteTable(
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
+    description: text('description').notNull().default(''),
     color: text('color').notNull(),
     archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
     position: real('position').notNull().default(0),

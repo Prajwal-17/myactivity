@@ -32,6 +32,7 @@ import type { Project, Task, User, Workspace } from '@myactivity/shared/domain';
 
 const empty: Workspace = { tasks: [], projects: [] };
 export const api = request;
+type NewTask = Partial<Task> & { title: string };
 type Store = Workspace & {
   remoteTaskIds: string[];
   hasAttachments: Record<string, boolean>;
@@ -49,9 +50,10 @@ type Store = Workspace & {
   commit: (
     next: Workspace,
     movedId?: string,
-    restoreId?: string,
+    restoreId?: string | ReadonlySet<string>,
   ) => Promise<boolean>;
-  addTask: (data: Partial<Task> & { title: string }) => Promise<boolean>;
+  addTask: (data: NewTask) => Promise<boolean>;
+  addTasks: (items: NewTask[]) => Promise<boolean>;
   updateTask: (id: string, patch: Partial<Task>) => Promise<boolean>;
   removeTask: (id: string) => Promise<boolean>;
   reorderTasks: (
@@ -60,6 +62,7 @@ type Store = Workspace & {
     overId: string,
   ) => Promise<boolean>;
   saveProject: (project: Project) => Promise<boolean>;
+  duplicateProject: (id: string) => Promise<string | null>;
   removeProject: (id: string) => Promise<boolean>;
 };
 let local: LocalWorkspace | null = null;
@@ -305,14 +308,16 @@ export const useStore = create<Store>((set, get) => ({
     if (!local) return false;
     try {
       const before = get();
+      const restoreIds =
+        typeof restoreId === 'string' ? new Set([restoreId]) : restoreId;
       const change = workspaceChange(
         before,
-        normalizeOrder(before, next, movedId),
+        normalizeOrder(before, next, movedId, restoreIds),
       );
       return await local.commit(
         (current) => applyWorkspaceChange(current, change),
         movedId,
-        restoreId,
+        restoreIds,
       );
     } catch (error) {
       toast.error(
@@ -323,8 +328,15 @@ export const useStore = create<Store>((set, get) => ({
       return false;
     }
   },
-  addTask: async (data) => {
-    const newTask: Task = {
+  addTask: (data) => get().addTasks([data]),
+  addTasks: (items) => {
+    const { projects, tasks, commit } = get();
+    const last = tasks.reduce(
+      (position, task) => Math.max(position, task.position),
+      -1024,
+    );
+    const now = Date.now();
+    const added: Task[] = items.map((data, index) => ({
       id: crypto.randomUUID(),
       title: data.title.trim(),
       notes: data.notes ?? '',
@@ -333,17 +345,12 @@ export const useStore = create<Store>((set, get) => ({
       done: data.done ?? false,
       date: data.date ?? null,
       time: data.date ? (data.time ?? null) : null,
-      createdAt: data.createdAt ?? Date.now(),
-      completedAt: data.done ? (data.completedAt ?? Date.now()) : null,
-      position:
-        data.position ??
-        Math.max(-1024, ...get().tasks.map((task) => task.position)) + 1024,
+      createdAt: data.createdAt ?? now,
+      completedAt: data.done ? (data.completedAt ?? now) : null,
+      position: data.position ?? last + (index + 1) * 1024,
       subtasks: data.subtasks ?? [],
-    };
-    return get().commit({
-      projects: get().projects,
-      tasks: [...get().tasks, newTask],
-    });
+    }));
+    return commit({ projects, tasks: [...tasks, ...added] });
   },
   updateTask: async (id, patch) => {
     const { subtasks: nextSubtasks, ...fields } = patch;
@@ -392,6 +399,41 @@ export const useStore = create<Store>((set, get) => ({
           )
         : [...get().projects, project],
     });
+  },
+  duplicateProject: async (id) => {
+    const { projects, tasks, commit } = get();
+    const original = projects.find((project) => project.id === id);
+    if (!original) return null;
+    const project = {
+      ...original,
+      id: crypto.randomUUID(),
+      name: `${original.name.slice(0, 53).trimEnd()} (copy)`,
+      archived: false,
+    };
+    const createdAt = Date.now();
+    const copies = tasks
+      .filter((task) => task.projectId === id)
+      .map((task) => {
+        const taskId = crypto.randomUUID();
+        return {
+          ...task,
+          id: taskId,
+          projectId: project.id,
+          createdAt,
+          subtasks: task.subtasks.map((subtask) => ({
+            ...subtask,
+            id: crypto.randomUUID(),
+            parentId: taskId,
+            projectId: project.id,
+            createdAt,
+          })),
+        };
+      });
+    const saved = await commit({
+      projects: [...projects, project],
+      tasks: [...tasks, ...copies],
+    });
+    return saved ? project.id : null;
   },
   removeProject: async (id) =>
     get().commit({

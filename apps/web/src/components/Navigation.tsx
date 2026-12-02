@@ -1,14 +1,17 @@
 import {
   Archive,
   ChevronDown,
-  CircleHelp,
   CircleIcon,
   LogOut,
   Plus,
   Settings,
 } from '@/src/components/ui/icons';
 import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
-import type { TaskListView } from '@/src/features/workspace/routes';
+import { keyboardModifiers } from '@/src/lib/keyboard-modifiers';
+import {
+  archivedProjectsPath,
+  type TaskListView,
+} from '@/src/features/workspace/routes';
 import {
   matchesTaskList,
   taskListGroups,
@@ -19,7 +22,7 @@ import { useStore } from '@/src/store';
 import { useShallow } from 'zustand/react/shallow';
 import type { Project } from '@myactivity/shared/domain';
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router';
+import { Link, useNavigate } from 'react-router';
 import { TaskDestination } from './TaskDestination';
 import { ThemeControl } from './ThemeControl';
 import { Button } from './ui/button';
@@ -36,6 +39,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
+import { Kbd } from './ui/kbd';
 
 const navItemClass =
   'nav-item h-8 w-full min-w-0 justify-start gap-2.5 rounded-md px-2.5 text-left text-sm font-medium text-sidebar-foreground focus-visible:ring-inset [--task-list-icon-cutout:var(--sidebar)] hover:bg-sidebar-accent/65 hover:text-foreground hover:[--task-list-icon-cutout:var(--sidebar-accent)] aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground aria-[current=page]:hover:bg-sidebar-accent aria-[current=page]:[--task-list-icon-cutout:var(--sidebar-accent)]';
@@ -43,10 +47,8 @@ const countedLists = [...taskListGroups[0], ...taskListGroups[1]];
 
 export function Navigation({
   onShortcuts,
-  onProject,
 }: {
-  onShortcuts: () => void;
-  onProject: () => void;
+  onShortcuts: (trigger: HTMLElement) => void;
 }) {
   const { allProjects, tasks, pendingCount, user, logout } = useStore(
     useShallow((state) => ({
@@ -57,9 +59,9 @@ export function Navigation({
       logout: state.logout,
     })),
   );
-  const { view, navigate } = useWorkspaceNavigation();
+  const { view, navigate, startProject } = useWorkspaceNavigation();
   const navigateTo = useNavigate();
-  const [archiveOpen, setArchiveOpen] = useState(false);
+  const { alt } = keyboardModifiers();
   const [projectsOpen, setProjectsOpen] = useState(true);
   const [scrolled, setScrolled] = useState(false);
   const [canScrollDown, setCanScrollDown] = useState(false);
@@ -136,7 +138,7 @@ export function Navigation({
           <DropdownMenuContent
             align="start"
             sideOffset={6}
-            className="min-w-48 max-w-64"
+            className="max-w-[min(16rem,calc(100vw-2rem))]"
           >
             <DropdownMenuLabel
               className="truncate text-[13px]"
@@ -146,17 +148,17 @@ export function Navigation({
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem onSelect={() => void navigateTo('/account')}>
-              <Settings className="size-4" /> Settings
+              <Settings /> Settings
             </DropdownMenuItem>
             <DropdownMenuItem
               disabled={pendingCount > 0}
               onSelect={() => void logout()}
             >
-              <LogOut className="size-4" /> Sign out
+              <LogOut /> Sign out
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <div className="ml-auto flex shrink-0 items-center gap-0.5 [&_.theme-control]:size-8 [&_.theme-control[aria-pressed=true]]:bg-transparent [&_.theme-control[aria-pressed=true]:hover]:bg-sidebar-accent">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 [&_.theme-control]:size-8">
           <ThemeControl />
         </div>
       </div>
@@ -233,7 +235,7 @@ export function Navigation({
                   variant="ghost"
                   size="icon-sm"
                   className="text-muted-foreground"
-                  onClick={onProject}
+                  onClick={startProject}
                   aria-label="Add project"
                   title="Add project"
                 >
@@ -292,55 +294,43 @@ export function Navigation({
         </div>
       </div>
 
-      <Collapsible
-        open={archiveOpen}
-        onOpenChange={setArchiveOpen}
-        className="mt-2 shrink-0"
-      >
-        <CollapsibleTrigger asChild>
-          <Button
-            variant="ghost"
-            className={`${navItemClass} text-muted-foreground`}
+      <div className="mt-2 shrink-0">
+        <Button
+          asChild
+          variant="ghost"
+          className={`${navItemClass} text-muted-foreground`}
+        >
+          <Link
+            to={archivedProjectsPath}
+            aria-current={view === 'archived-projects' ? 'page' : undefined}
           >
-            <Archive className="size-3.5" />
+            <Archive aria-hidden="true" className="size-3.5" />
             <span className="flex-1 truncate">Archived projects</span>
             {archivedIds.size > 0 && (
-              <span className="text-2xs tabular-nums text-subtle-foreground">
+              <span
+                aria-hidden="true"
+                className="text-2xs tabular-nums text-subtle-foreground"
+              >
                 {archivedIds.size}
               </span>
             )}
-          </Button>
-        </CollapsibleTrigger>
-        <CollapsibleContent className="sidebar-scroll max-h-40 overflow-y-auto">
-          {allProjects
-            .filter((project) => project.archived)
-            .map((project) => (
-              <Button
-                key={project.id}
-                variant="ghost"
-                className={navItemClass}
-                onClick={() => navigate(`project:${project.id}`)}
-                aria-current={
-                  view === `project:${project.id}` ? 'page' : undefined
-                }
-              >
-                <CircleIcon className="size-4 text-project-blue" />
-                <span className="min-w-0 truncate">{project.name}</span>
-              </Button>
-            ))}
-        </CollapsibleContent>
-      </Collapsible>
+          </Link>
+        </Button>
+      </div>
 
       <div className="mt-2 shrink-0">
         <Button
           variant="ghost"
-          size="icon-sm"
-          className="rounded-full text-muted-foreground"
-          onClick={onShortcuts}
-          aria-label="Keyboard shortcuts"
-          title="Keyboard shortcuts"
+          className={`${navItemClass} justify-between text-muted-foreground`}
+          onClick={(event) => onShortcuts(event.currentTarget)}
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Alt+/"
         >
-          <CircleHelp className="size-4.5" strokeWidth={1.5} />
+          <span className="min-w-0 truncate">Keyboard shortcuts</span>
+          <span aria-hidden="true" className="flex shrink-0 items-center gap-1">
+            <Kbd>{alt === 'Option' ? '⌥' : alt}</Kbd>
+            <Kbd>/</Kbd>
+          </span>
         </Button>
       </div>
     </div>

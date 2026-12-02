@@ -1,120 +1,165 @@
-import { Check, Shuffle } from '@/src/components/ui/icons';
-import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
-import { projectColorNames, projectFill } from '@/src/lib/project-colors';
-import { useStore } from '@/src/store';
-import { colors, type Project } from '@myactivity/shared/domain';
-import { useEffect, useRef, useState, type SubmitEvent } from 'react';
+import { MAX_PROJECT_NAME_LENGTH } from '@myactivity/shared/domain/constants';
+import { CircleIcon } from '@/src/components/ui/icons';
 import { toast } from 'sonner';
-import { AppDialog } from './AppDialog';
-import { Button } from './ui/button';
-import { DialogFooter } from './ui/dialog';
+import { useStore } from '@/src/store';
+import {
+  projectDescriptionLimit,
+  type Project,
+} from '@myactivity/shared/domain';
+import {
+  useEffect,
+  useRef,
+  useState,
+  type FocusEvent,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
+import { createProjectAutosave, type ProjectField } from './project-autosave';
 import { Input } from './ui/input';
-import { Label } from './ui/label';
+import { Textarea } from './ui/textarea';
+
 export function ProjectEditor({
   project,
-  onClose,
+  actions,
+  onCreated,
 }: {
-  project: Partial<Project> | null;
-  onClose: () => void;
+  project?: Project;
+  actions?: ReactNode;
+  onCreated?: (id: string) => void;
 }) {
-  const store = useStore();
-  const { navigate } = useWorkspaceNavigation();
-  const [saving, setSaving] = useState(false);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => {
-      mounted.current = false;
-    };
-  }, []);
-  const [name, setName] = useState(project?.name || '');
-  const [color, setColor] = useState<Project['color']>(
-    project?.color || 'violet',
+  const fields = useRef<HTMLFormElement>(null);
+  const [arrival] = useState({
+    newProject: !project,
+    onCreated,
+  });
+  const [autosave] = useState(() =>
+    createProjectAutosave({
+      project,
+      accountId: useStore.getState().user?.id,
+      getWorkspace: useStore.getState,
+    }),
   );
-  async function save(e: SubmitEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (saving || !name.trim()) return;
-    setSaving(true);
-    const id = project?.id || crypto.randomUUID();
-    const saved = await store.saveProject({
-      id,
-      name: name.trim(),
-      color,
-      archived: project?.archived || false,
+
+  useEffect(() => {
+    const unsubscribe = autosave.subscribe({
+      onError: (message) => {
+        if (message)
+          toast.error(message, {
+            id: 'project-save-error',
+            action: { label: 'Retry', onClick: () => void autosave.flush() },
+          });
+        else toast.dismiss('project-save-error');
+      },
+      onCreated: (id) => arrival.onCreated?.(id),
     });
-    if (mounted.current) setSaving(false);
-    if (saved) {
-      if (mounted.current) {
-        onClose();
-        navigate(`project:${id}`);
+    if (arrival.newProject) {
+      const field = fields.current?.elements.namedItem('name');
+      if (field instanceof HTMLInputElement)
+        field.focus({ preventScroll: true });
+    }
+    return () => {
+      unsubscribe();
+      void autosave.flush();
+    };
+  }, [autosave, arrival]);
+
+  useEffect(() => {
+    for (const name of ['name', 'description'] as const) {
+      const field = fields.current?.elements.namedItem(name);
+      if (
+        (field instanceof HTMLInputElement ||
+          field instanceof HTMLTextAreaElement) &&
+        document.activeElement !== field &&
+        !autosave.hasPending(name)
+      ) {
+        field.value = project?.[name] ?? '';
       }
-      toast.success(project?.id ? 'Project updated' : 'Project created');
+    }
+  }, [autosave, project]);
+
+  async function handleBlur(
+    event: FocusEvent<HTMLInputElement | HTMLTextAreaElement>,
+  ) {
+    const field = event.currentTarget;
+    const name = field.name as ProjectField;
+    await autosave.flush();
+    if (
+      field.isConnected &&
+      document.activeElement !== field &&
+      !autosave.hasPending(name)
+    ) {
+      const current = useStore
+        .getState()
+        .projects.find((item) => item.id === autosave.id);
+      if (current) field.value = current[name] ?? '';
     }
   }
+
+  function handleKeys(
+    event: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>,
+  ) {
+    if (event.nativeEvent.isComposing) return;
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      (event.target as HTMLElement).blur();
+    } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+      event.preventDefault();
+      void autosave.flush();
+    }
+  }
+
   return (
-    <AppDialog
-      open={project !== null}
-      onOpenChange={(v) => !v && onClose()}
-      title={project?.id ? 'Edit project' : 'New project'}
-      compactHeader
+    <form
+      ref={fields}
+      aria-label={project ? 'Edit project' : 'New project'}
+      onSubmit={(event) => {
+        event.preventDefault();
+        void autosave.flush();
+      }}
+      className="grid w-full min-w-0 grid-cols-[2rem_minmax(0,1fr)] items-start gap-x-2.5"
     >
-      <form onSubmit={save} className="space-y-3">
-        <div inert={saving} aria-busy={saving} className="space-y-3">
-          <Label className="flex flex-col items-stretch gap-2">
-            Project name
-            <Input
-              required
-              maxLength={60}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="Project name"
-            />
-          </Label>
-          <fieldset>
-            <legend className="mb-2 text-xs text-muted-foreground">
-              Project color
-            </legend>
-            <div className="flex flex-wrap items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() =>
-                  setColor(colors[Math.floor(Math.random() * colors.length)])
-                }
-              >
-                <Shuffle size={15} />
-                Random
-              </Button>
-              {colors.map((c) => (
-                <Button
-                  key={c}
-                  type="button"
-                  variant="ghost"
-                  aria-label={projectColorNames[c]}
-                  title={projectColorNames[c]}
-                  aria-pressed={color === c}
-                  onClick={() => setColor(c)}
-                  className={`size-9 rounded-full p-0 text-background hover:opacity-90 ${projectFill[c]} ${color === c ? 'outline-2 outline-offset-3 outline-foreground' : ''}`}
-                >
-                  {color === c && <Check size={15} />}
-                </Button>
-              ))}
-            </div>
-          </fieldset>
+      <CircleIcon
+        aria-hidden="true"
+        className="mt-1 size-7 justify-self-center text-project-blue max-mobile:mt-2"
+        strokeWidth={2.3}
+      />
+      <div className="min-w-0">
+        <h1 className="sr-only" tabIndex={-1}>
+          {project?.name ?? 'New project'}
+        </h1>
+        <div className="flex min-w-0 items-center gap-1">
+          <Input
+            onKeyDown={handleKeys}
+            onBlur={(event) => void handleBlur(event)}
+            name="name"
+            required
+            maxLength={MAX_PROJECT_NAME_LENGTH}
+            aria-label="Project name"
+            placeholder="New project"
+            autoComplete="off"
+            autoCapitalize="words"
+            defaultValue={project?.name ?? ''}
+            onChange={(event) => autosave.update('name', event.target.value)}
+            className="h-9 w-auto max-w-full field-sizing-content rounded-none border-0 border-b border-transparent bg-transparent px-0 py-0 text-2xl leading-9 font-semibold tracking-[-0.025em] shadow-none hover:enabled:border-transparent focus-visible:border-(--ui-focus) focus-visible:ring-0 sm:text-[28px] max-mobile:min-h-11 max-mobile:text-2xl dark:bg-transparent"
+          />
+          {actions}
         </div>
-        <DialogFooter>
-          <Button type="button" variant="outline" size="sm" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" size="sm" disabled={!name.trim() || saving}>
-            {saving
-              ? 'Saving…'
-              : project?.id
-                ? 'Save changes'
-                : 'Create project'}
-          </Button>
-        </DialogFooter>
-      </form>
-    </AppDialog>
+        <Textarea
+          onKeyDown={handleKeys}
+          onBlur={(event) => void handleBlur(event)}
+          name="description"
+          rows={1}
+          maxLength={projectDescriptionLimit}
+          aria-label="Project description"
+          placeholder="Add a description…"
+          autoCapitalize="sentences"
+          defaultValue={project?.description ?? ''}
+          onChange={(event) =>
+            autosave.update('description', event.target.value)
+          }
+          className="mt-1 max-h-60 min-h-9 max-w-[64ch] resize-none rounded-none border-0 border-b border-transparent bg-transparent px-0 py-1.5 text-[15px] leading-6 text-muted-foreground shadow-none hover:enabled:border-transparent focus-visible:border-(--ui-focus) focus-visible:ring-0 focus-visible:text-foreground max-mobile:min-h-11 dark:bg-transparent"
+        />
+      </div>
+    </form>
   );
 }

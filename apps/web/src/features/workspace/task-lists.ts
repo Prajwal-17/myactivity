@@ -26,37 +26,37 @@ export const taskLists = {
   capture: {
     label: 'Inbox',
     icon: Inbox,
-    tone: 'text-(--ui-info-icon)',
+    tone: 'text-(--task-list-inbox-icon)',
     fill: '[&_path]:fill-current/25',
   },
   today: {
     label: 'Today',
     icon: Star,
-    tone: 'text-(--ui-today-icon)',
+    tone: 'text-(--task-list-today-icon)',
     fill: 'fill-current',
   },
   upcoming: {
     label: 'Upcoming',
     icon: CalendarBlank,
-    tone: 'text-(--ui-week-icon)',
+    tone: 'text-(--task-list-upcoming-icon)',
     fill: '[&_rect]:fill-current [&_path:last-child]:stroke-(--task-list-icon-cutout)',
   },
   anytime: {
     label: 'Anytime',
     icon: Layers,
-    tone: 'text-project-violet',
+    tone: 'text-(--task-list-anytime-icon)',
     fill: '[&_path:first-child]:fill-current',
   },
   inbox: {
     label: 'Someday',
     icon: Archive,
-    tone: 'text-project-orange',
+    tone: 'text-(--task-list-someday-icon)',
     fill: '[&_rect]:fill-current [&_path:first-of-type]:fill-current [&_path:last-child]:stroke-(--task-list-icon-cutout)',
   },
   all: {
     label: 'All tasks',
     icon: ListTodo,
-    tone: 'text-project-blue',
+    tone: 'text-(--task-list-all-tasks-icon)',
     fill: '[&_rect]:fill-current',
   },
   logbook: {

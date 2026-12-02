@@ -1,35 +1,24 @@
-import {
-  CalendarBlank,
-  CalendarCheck,
-  CalendarDays,
-  X,
-} from '@/src/components/ui/icons';
-import {
-  calendarDate,
-  calendarDayKey,
-  dayKey,
-  shiftDay,
-  weekStart,
-} from '@myactivity/shared/domain/dates';
+import { mobileQuery } from '@/src/lib/responsive';
 import { useStore } from '@/src/store';
 import type { Task } from '@myactivity/shared/domain';
 import {
   createContext,
   useCallback,
   useContext,
+  useRef,
   useState,
   useSyncExternalStore,
   type ReactNode,
 } from 'react';
 import { Slot } from 'radix-ui';
-import { toast } from 'sonner';
-import { Button } from './ui/button';
-import { Calendar } from './ui/calendar';
-import { Popover, PopoverAnchor, PopoverContent } from './ui/popover';
+import { updateTasks } from './task-actions';
+import { Popover, PopoverAnchor } from './ui/popover';
+import {
+  DatePickerContent,
+  DatePickerPopoverContent,
+} from './DatePickerContent';
 import { Sheet, SheetContent, SheetTitle, SheetDescription } from './ui/sheet';
-import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
-const mobileQuery = '(max-width: 760px)';
 function subscribeMobile(listener: () => void) {
   const query = window.matchMedia(mobileQuery);
   query.addEventListener('change', listener);
@@ -39,7 +28,10 @@ const getMobile = () => window.matchMedia(mobileQuery).matches;
 const serverMobile = () => false;
 
 type ScheduleRequest = {
-  task: Task;
+  date: string | undefined;
+  label: string;
+  noDateLabel: 'Inbox' | 'Anytime';
+  saveDate: (date: string) => Promise<boolean>;
   anchor: HTMLElement;
   rect: DOMRect;
   key: number;
@@ -67,9 +59,29 @@ export function TaskScheduleProvider({ children }: { children: ReactNode }) {
 export function useOpenTaskSchedule() {
   const openSchedule = useContext(ScheduleContext);
   return useCallback(
-    (task: Task, anchor: HTMLElement) => {
+    (target: Task | Task[], anchor: HTMLElement) => {
+      const tasks = Array.isArray(target) ? target : [target];
+      const task = tasks[0];
+      if (!task) return;
+      const count = tasks.length;
+      const title = count === 1 ? 'Schedule task' : `Schedule ${count} tasks`;
       openSchedule?.({
-        task,
+        date: tasks.every((item) => item.date === task.date)
+          ? (task.date ?? '')
+          : undefined,
+        label: count === 1 ? `Schedule ${task.title}` : title,
+        noDateLabel: tasks.every((item) => !item.projectId)
+          ? 'Inbox'
+          : 'Anytime',
+        saveDate(date) {
+          const patch = { date: date || null, ...(date ? {} : { time: null }) };
+          return count === 1
+            ? useStore.getState().updateTask(task.id, patch)
+            : updateTasks(new Set(tasks.map(({ id }) => id)), (item) => ({
+                ...item,
+                ...patch,
+              }));
+        },
         anchor,
         rect: anchor.getBoundingClientRect(),
         key: Date.now(),
@@ -106,181 +118,83 @@ function SchedulePanel({
   request: ScheduleRequest;
   onClose: () => void;
 }) {
-  const { task } = request;
   const [virtualAnchor] = useState(() => ({
-    current: { getBoundingClientRect: () => request.rect },
+    current: {
+      getBoundingClientRect: () =>
+        request.anchor.isConnected
+          ? request.anchor.getBoundingClientRect()
+          : request.rect,
+      contextElement: request.anchor.isConnected ? request.anchor : undefined,
+    },
   }));
   const mobile = useSyncExternalStore(subscribeMobile, getMobile, serverMobile);
-  const updateTask = useStore((state) => state.updateTask);
   const [open, setOpen] = useState(true);
-  const [date, setDate] = useState(task.date ?? '');
-  const [month, setMonth] = useState(() => calendarDate(task.date || dayKey()));
+  const [date, setDate] = useState(request.date);
+  const inFlight = useRef(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
-  const today = dayKey();
-  const shortcuts = [
-    { label: 'Today', value: today, icon: CalendarCheck },
-    { label: 'Tomorrow', value: shiftDay(today, 1), icon: CalendarDays },
-    {
-      label: 'This Sunday',
-      value: shiftDay(weekStart(today), 6),
-      icon: CalendarBlank,
-    },
-  ];
   function changeOpen(next: boolean) {
     if (saving) return;
     if (next) {
-      setDate(task.date ?? '');
-      setMonth(calendarDate(task.date || today));
+      setDate(request.date);
       setError(false);
     }
     setOpen(next);
     if (!next) onClose();
   }
-  function chooseDate(next: string) {
+  async function chooseDate(next: string) {
+    if (inFlight.current) return;
+    inFlight.current = true;
     setDate(next);
-    if (next) setMonth(calendarDate(next));
-    setError(false);
-  }
-  async function save() {
-    if (saving) return;
     setSaving(true);
     setError(false);
-    const saved = await updateTask(task.id, {
-      date: date || null,
-      ...(date ? {} : { time: null }),
-    });
+    let saved = false;
+    try {
+      saved = await request.saveDate(next);
+    } catch {
+      // Keep the attempted date selected if the local write could not queue.
+    }
+    inFlight.current = false;
     setSaving(false);
     if (saved) {
       setOpen(false);
       onClose();
-      toast.success(date ? 'Task rescheduled' : 'Task date removed');
     } else setError(true);
   }
   function restoreFocus(event: Event) {
     event.preventDefault();
     const target = request.anchor.isConnected
       ? request.anchor
-      : document.querySelector<HTMLElement>('[aria-label="More page options"]');
+      : document.querySelector<HTMLElement>('.workspace-content h1');
     target?.focus({ preventScroll: true });
   }
   const content = (
-    <>
-      <header className="flex shrink-0 items-center gap-3 px-3 py-2 max-[760px]:px-4 max-[760px]:pt-3">
-        <div className="min-w-0 flex-1">
-          {mobile ? (
-            <SheetTitle className="text-sm font-semibold">
-              Schedule task
-            </SheetTitle>
-          ) : (
-            <h2 className="text-sm font-semibold">Schedule task</h2>
-          )}
-          {mobile && (
-            <SheetDescription className="sr-only">
-              Choose a date for this task.
-            </SheetDescription>
-          )}
-        </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          className="size-8 text-muted-foreground"
-          aria-label="Close schedule"
-          disabled={saving}
-          onClick={() => changeOpen(false)}
-        >
-          <X className="size-4" />
-        </Button>
-      </header>
-      <div
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain"
-        inert={saving}
-      >
-        <div className="border-y border-border">
-          <fieldset
-            aria-label="Quick dates"
-            className="flex items-center justify-center gap-2 px-3 pt-2"
-          >
-            {shortcuts.map(({ label, value, icon: Icon }) => (
-              <Tooltip key={label}>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    aria-label={label}
-                    title={label}
-                    aria-pressed={date === value}
-                    onClick={() => chooseDate(value)}
-                    className={`size-8 rounded-md max-[760px]:size-10 ${date === value ? 'bg-primary-soft text-primary-text hover:bg-primary-soft' : 'text-muted-foreground hover:text-foreground'}`}
-                  >
-                    <Icon className="size-4" />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>{label}</TooltipContent>
-              </Tooltip>
-            ))}
-          </fieldset>
-          <div className="min-w-0">
-            <Calendar
-              mode="single"
-              weekStartsOn={1}
-              fixedWeeks
-              selected={date ? calendarDate(date) : undefined}
-              month={month}
-              onMonthChange={setMonth}
-              onSelect={(next) => next && chooseDate(calendarDayKey(next))}
-              today={calendarDate(today)}
-              className="mx-auto bg-transparent p-2 [--cell-size:32px] max-[760px]:[--cell-size:36px] max-[350px]:[--cell-size:32px]"
-              classNames={{
-                month: 'flex w-full flex-col gap-2',
-                week: 'mt-0.5 flex w-full',
-                weekday:
-                  'flex-1 py-1 text-[11px] font-medium text-muted-foreground',
-              }}
-            />
-          </div>
-        </div>
-      </div>
+    <DatePickerContent
+      value={date}
+      onChange={(date) => void chooseDate(date)}
+      onClose={() => changeOpen(false)}
+      disabled={saving}
+      noDateLabel={request.noDateLabel}
+      title={
+        mobile ? (
+          <SheetTitle className="text-sm font-semibold">When</SheetTitle>
+        ) : undefined
+      }
+    >
+      {mobile && (
+        <SheetDescription className="sr-only">
+          Choose a date for the selected tasks, or leave them without a date.
+        </SheetDescription>
+      )}
       {error && (
         <p
           role="alert"
           className="px-3 pb-2 text-xs text-destructive-foreground"
         >
-          Save failed. Your selection is kept—try again.
+          Couldn’t change the date. Choose a date to try again.
         </p>
       )}
-      <footer className="flex shrink-0 items-center gap-2 border-t border-border bg-secondary/30 px-3 py-2 max-[760px]:px-4 max-[760px]:pb-[max(12px,env(safe-area-inset-bottom))]">
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          className="mr-auto px-2 text-xs text-muted-foreground"
-          disabled={saving || !date}
-          onClick={() => chooseDate('')}
-        >
-          Remove date
-        </Button>
-        <Button
-          type="button"
-          variant="ghost"
-          size="sm"
-          disabled={saving}
-          onClick={() => changeOpen(false)}
-        >
-          Cancel
-        </Button>
-        <Button
-          type="button"
-          size="sm"
-          disabled={saving}
-          onClick={() => void save()}
-        >
-          {saving ? 'Saving…' : 'Save'}
-        </Button>
-      </footer>
-    </>
+    </DatePickerContent>
   );
   if (mobile)
     return (
@@ -289,8 +203,9 @@ function SchedulePanel({
           side="bottom"
           showCloseButton={false}
           onCloseAutoFocus={restoreFocus}
-          aria-label={`Schedule ${task.title}`}
-          className="max-h-[92dvh] gap-0 overflow-hidden rounded-t-2xl border-x-0 border-b-0 p-0"
+          aria-label={request.label}
+          aria-labelledby={undefined}
+          className="max-h-[calc(100dvh-24px)] gap-0 overflow-hidden rounded-t-2xl border-0 bg-(--ui-surface) p-0 pb-[env(safe-area-inset-bottom)]"
         >
           {content}
         </SheetContent>
@@ -299,17 +214,12 @@ function SchedulePanel({
   return (
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverAnchor virtualRef={virtualAnchor} />
-      <PopoverContent
-        side="left"
+      <DatePickerPopoverContent
         onCloseAutoFocus={restoreFocus}
-        align="center"
-        sideOffset={10}
-        collisionPadding={12}
-        className="flex max-h-[min(600px,var(--radix-popover-content-available-height))] w-[320px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl p-0"
-        aria-label={`Schedule ${task.title}`}
+        aria-label={request.label}
       >
         {content}
-      </PopoverContent>
+      </DatePickerPopoverContent>
     </Popover>
   );
 }

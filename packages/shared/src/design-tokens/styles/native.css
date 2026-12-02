@@ -1,35 +1,26 @@
-/* Generated from tokens.css; do not edit. */
+/* Generated from native-tokens.css; do not edit. */
 @layer theme {
   :root {
     @variant light {
       --color-background: #f6f6f4;
-      --color-workspace-action-background: #f1f0ee;
-      --color-workspace-action-editing-background: #f1f0ee;
       --color-foreground: #272727;
       --color-card: #fafaf8;
       --color-popover: #fafaf8;
       --color-primary: #94ad00;
       --color-primary-foreground: #172000;
-      --color-primary-hover: #859c00;
       --color-primary-text: #506000;
       --color-primary-soft: #f0f6cb;
       --color-secondary: #f1f1f1;
       --color-secondary-foreground: #353535;
       --color-muted: #f6f6f6;
       --color-muted-foreground: #636363;
-      --color-subtle-foreground: #696969;
       --color-accent: #e9e9e9;
-      --color-task-hover: #00000006;
       --color-accent-foreground: #272727;
       --color-destructive: #c53942;
       --color-destructive-foreground: #ad2832;
       --color-border: #dfdfdf;
       --color-input: #868686;
-      --color-control-border: #787878;
       --color-ring: #657500;
-      --color-sidebar: #f3f3f3;
-      --color-sidebar-foreground: #464646;
-      --color-sidebar-border: #e0e0e0;
       --color-project-violet: #7f43c1;
       --color-project-blue: #2e73ba;
       --color-project-green: #067d4d;
@@ -39,43 +30,27 @@
       --color-completion: #168443;
       --color-completion-foreground: #ffffff;
       --color-overlay: #0b0b0b59;
-      --color-card-foreground: #272727;
-      --color-popover-foreground: #272727;
-      --color-sidebar-primary: #94ad00;
-      --color-sidebar-primary-foreground: #172000;
-      --color-sidebar-accent: #f0f6cb;
-      --color-sidebar-accent-foreground: #506000;
-      --color-sidebar-ring: #657500;
     }
     @variant dark {
       --color-background: #141414;
-      --color-workspace-action-background: #292927;
-      --color-workspace-action-editing-background: #1f1e1c;
       --color-foreground: #f5f5f5;
       --color-card: #1b1b1b;
       --color-popover: #202020;
       --color-primary: #a6be18;
       --color-primary-foreground: #172000;
-      --color-primary-hover: #b3cb22;
       --color-primary-text: #a6be18;
       --color-primary-soft: #2c3400;
       --color-secondary: #2a2a2a;
       --color-secondary-foreground: #dddddd;
       --color-muted: #1e1e1e;
       --color-muted-foreground: #ababab;
-      --color-subtle-foreground: #a1a1a1;
       --color-accent: #303030;
-      --color-task-hover: #ffffff09;
       --color-accent-foreground: #272727;
       --color-destructive: #c53942;
       --color-destructive-foreground: #ff959c;
       --color-border: #333333;
       --color-input: #787878;
-      --color-control-border: #868686;
       --color-ring: #a6be18;
-      --color-sidebar: #101010;
-      --color-sidebar-foreground: #cecece;
-      --color-sidebar-border: #2b2b2b;
       --color-project-violet: #c6a5f7;
       --color-project-blue: #82bcfc;
       --color-project-green: #6ecf9a;
@@ -85,13 +60,6 @@
       --color-completion: #168443;
       --color-completion-foreground: #ffffff;
       --color-overlay: #000000a6;
-      --color-card-foreground: #272727;
-      --color-popover-foreground: #272727;
-      --color-sidebar-primary: #94ad00;
-      --color-sidebar-primary-foreground: #172000;
-      --color-sidebar-accent: #f0f6cb;
-      --color-sidebar-accent-foreground: #506000;
-      --color-sidebar-ring: #657500;
     }
   }
 }

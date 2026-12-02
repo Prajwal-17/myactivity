@@ -1,3 +1,4 @@
+import { MAX_SUBTASKS } from '@myactivity/shared/domain/constants';
 import type { Task } from './types';
 
 export type HierarchyTarget =
@@ -119,7 +120,7 @@ export function moveTaskHierarchy(
         ? parent.subtasks.length
         : parent.subtasks.findIndex((item) => item.id === target.subtaskId) +
           (target.placement === 'after' ? 1 : 0);
-    if (parent.subtasks.length + asChildren.length > 100) return null;
+    if (parent.subtasks.length + asChildren.length > MAX_SUBTASKS) return null;
     const nextChildren = [...parent.subtasks];
     nextChildren.splice(at, 0, ...asChildren);
     working[parentIndex] = { ...parent, subtasks: nextChildren };

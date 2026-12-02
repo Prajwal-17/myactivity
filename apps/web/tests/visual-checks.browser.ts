@@ -9,15 +9,16 @@ export async function checkPalette(
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 1;
     const paint = canvas.getContext('2d', { willReadFrequently: true })!;
-    const luminance = (value: string): number => {
+    const channels = (value: string): number[] => {
       paint.fillStyle = value;
       paint.fillRect(0, 0, 1, 1);
-      const rgb = [...paint.getImageData(0, 0, 1, 1).data]
-        .slice(0, 3)
-        .map((channel) => {
-          const s = channel / 255;
-          return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-        });
+      return [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3);
+    };
+    const luminance = (value: string): number => {
+      const rgb = channels(value).map((channel) => {
+        const s = channel / 255;
+        return s <= 0.04045 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+      });
       return rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722;
     };
     const token = (name: string): string =>
@@ -27,6 +28,11 @@ export async function checkPalette(
       const b = luminance(token(background));
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     };
+    for (const name of ['primary', 'primary-text', 'ui-focus']) {
+      const rgb = channels(token(name));
+      if (Math.max(...rgb) - Math.min(...rgb) > 16)
+        throw new Error(`The web ${name} token must use a neutral tone`);
+    }
     for (const name of ['input', 'control-border', 'ring', 'completion']) {
       const ratio = contrast(name, 'popover');
       if (ratio < 3)
@@ -43,12 +49,7 @@ export async function checkPalette(
       destructive: contrast('ui-danger-ink', 'ui-danger'),
       destructiveHover: contrast('ui-danger-ink', 'ui-danger-hover'),
       destructivePressed: contrast('ui-danger-ink', 'ui-danger-pressed'),
-      ...Object.fromEntries(
-        ['violet', 'blue', 'green', 'orange', 'rose'].map((name) => [
-          'project-' + name,
-          contrast('project-' + name, 'popover'),
-        ]),
-      ),
+      projectBlue: contrast('project-blue', 'popover'),
     } as Record<string, number>;
   });
   for (const [name, ratio] of Object.entries(ratios))

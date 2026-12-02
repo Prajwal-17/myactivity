@@ -2,6 +2,7 @@ import { useEffect, type ReactNode } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useStore } from '@/src/store';
 import { AppLoading } from '@/src/components/AppLoading';
+import { AccessLayout } from '@/src/components/AccessLayout';
 import { SessionLoading } from '@/src/components/SessionLoading';
 import { Button } from '@/src/components/ui/button';
 import { signInDestination, signInHref, taskListView } from './routes';
@@ -42,26 +43,34 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
   }
   if (mode === 'error')
     return (
-      <main className="mx-auto max-w-lg px-5 py-12" role="alert">
-        <h1 className="mb-3 text-xl font-semibold">
-          Couldn’t load your workspace
-        </h1>
-        <p className="mb-4">{bootError}</p>
-        {canRecoverWorkspace && (
-          <p className="mb-4">
-            You can reload from the server and keep a backup of this browser’s
-            saved copy. Changes in the backup won’t sync automatically.
-          </p>
-        )}
-        <div className="flex flex-wrap gap-2">
-          <Button onClick={() => void boot()}>Try again</Button>
+      <AccessLayout title="Couldn’t load your workspace">
+        <div
+          className="grid gap-2 text-sm leading-5 text-muted-foreground"
+          role="alert"
+        >
+          <p>{bootError}</p>
           {canRecoverWorkspace && (
-            <Button variant="outline" onClick={() => void boot(true)}>
+            <p>
+              You can reload from the server and keep a backup of this browser’s
+              saved copy. Changes in the backup won’t sync automatically.
+            </p>
+          )}
+        </div>
+        <div className="flex flex-wrap gap-2">
+          <Button className="h-11 px-4" onClick={() => void boot()}>
+            Try again
+          </Button>
+          {canRecoverWorkspace && (
+            <Button
+              variant="outline"
+              className="h-11 px-4"
+              onClick={() => void boot(true)}
+            >
               Back up and reopen
             </Button>
           )}
         </div>
-      </main>
+      </AccessLayout>
     );
   return children;
 }

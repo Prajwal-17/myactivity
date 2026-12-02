@@ -62,6 +62,8 @@ export function matchesTaskList(
 export function orderTaskList(tasks: Task[], view: TaskListView) {
   if (view === 'logbook')
     tasks.sort((a, b) => (b.completedAt ?? 0) - (a.completedAt ?? 0));
+  if (view === 'today')
+    tasks.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? ''));
   if (view === 'upcoming')
     tasks.sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
 }

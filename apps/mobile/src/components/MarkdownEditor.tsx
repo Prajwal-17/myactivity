@@ -1,3 +1,4 @@
+import { MAX_TASK_NOTES_LENGTH } from '@myactivity/shared/domain/constants';
 import { Linking, View } from 'react-native';
 import Markdown from 'react-native-markdown-display';
 import { Eye, Pencil } from 'lucide-react-native';
@@ -138,7 +139,7 @@ export function MarkdownEditor({
           editable={!disabled}
           accessibilityLabel={label}
           placeholder={placeholder}
-          maxLength={10000}
+          maxLength={MAX_TASK_NOTES_LENGTH}
           scrollEnabled={false}
         />
       )}

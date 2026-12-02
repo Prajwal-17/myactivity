@@ -17,6 +17,7 @@ export function ConfirmDialog({
   confirmLabel,
   busy,
   onConfirm,
+  onRestoreFocus,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -26,10 +27,19 @@ export function ConfirmDialog({
   confirmLabel: string;
   busy: boolean;
   onConfirm: () => void;
+  onRestoreFocus?: () => void;
 }) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onCloseAutoFocus={
+          onRestoreFocus &&
+          ((event) => {
+            event.preventDefault();
+            onRestoreFocus();
+          })
+        }
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

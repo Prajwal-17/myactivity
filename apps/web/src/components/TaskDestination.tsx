@@ -15,7 +15,7 @@ export function TaskDestination({
   className?: string;
   children: ReactNode;
 }) {
-  const { setNodeRef, isOver, active } = useDroppable({
+  const { setNodeRef, isOver } = useDroppable({
     id: `destination:${id}`,
     disabled: !enabled,
     data: { kind: 'project', projectId, date },
@@ -23,7 +23,8 @@ export function TaskDestination({
   return (
     <div
       ref={setNodeRef}
-      className={`${className} task-destination rounded-[7px] [transition:background_150ms,_box-shadow_150ms] [&.drop-available]:shadow-[inset_0_0_0_1px_var(--border)] [&.drop-over]:bg-primary-soft [&.drop-over]:shadow-[inset_0_0_0_1px_var(--primary-text)] [&.drop-over_.nav-item]:text-primary-text ${isOver ? 'drop-over' : ''} ${active && enabled ? 'drop-available' : ''}`}
+      data-drop-over={isOver || undefined}
+      className={`task-drop-destination ${className}`}
     >
       {children}
     </div>

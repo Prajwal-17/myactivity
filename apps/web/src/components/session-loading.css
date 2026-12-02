@@ -1,0 +1,11 @@
+@media (prefers-reduced-motion: no-preference) {
+  .session-progress {
+    animation: session-progress 1.25s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes session-progress {
+  to {
+    transform: translateX(200%);
+  }
+}

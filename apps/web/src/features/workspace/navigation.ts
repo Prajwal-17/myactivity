@@ -1,7 +1,12 @@
 import { useLocation, useNavigate } from 'react-router';
 import { useCallback } from 'react';
 
-import { workspaceHref, workspaceView, type WorkspaceView } from './routes';
+import {
+  newProjectPath,
+  workspaceHref,
+  workspaceView,
+  type WorkspaceView,
+} from './routes';
 
 export function useWorkspaceNavigation() {
   const { pathname } = useLocation();
@@ -12,5 +17,9 @@ export function useWorkspaceNavigation() {
     },
     [navigateTo],
   );
-  return { view: workspaceView(pathname), navigate };
+  const startProject = useCallback(() => {
+    if (pathname !== newProjectPath)
+      void navigateTo(newProjectPath, { state: { fromWorkspace: true } });
+  }, [navigateTo, pathname]);
+  return { view: workspaceView(pathname), navigate, startProject };
 }

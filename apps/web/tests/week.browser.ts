@@ -1,5 +1,9 @@
 // Run against pnpm dev. All API traffic is mocked; no account data is modified.
-import { mockWorkspace, waitForWorkspaceResult } from './workspace-browser.ts';
+import {
+  mockWorkspace,
+  waitForWorkspaceIdle,
+  waitForWorkspaceResult,
+} from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
@@ -35,6 +39,7 @@ try {
   for (const width of [1440, 390]) {
     const context = await browser.newContext({
       viewport: { width, height: 850 },
+      locale: 'en-US',
       serviceWorkers: 'block',
       hasTouch: width < 760,
     });
@@ -117,10 +122,12 @@ try {
     const day = (date: string) => page.locator(`[data-date="${date}"]`);
     const title = (name: string) =>
       page.getByRole('button', { name: `Task: ${name}`, exact: true });
+    const tomorrow = page.getByRole('heading', {
+      name: 'Tomorrow, October 8, 2026',
+      exact: true,
+    });
     await page.goto(base + '/week');
-    await page
-      .getByRole('heading', { name: 'Tomorrow', exact: true })
-      .waitFor();
+    await tomorrow.waitFor();
     assert.deepEqual(
       await page
         .locator('section[data-date]')
@@ -135,9 +142,44 @@ try {
     await page.goto(base + '/week?date=2026-10-07&layout=board');
     await day('2026-10-05').waitFor();
     assert.equal(await page.locator('section[data-date]').count(), 5);
+    const firstDay = day('2026-10-05');
+    const dayBounds = await firstDay.boundingBox();
+    const numeral = await firstDay
+      .getByText('5', { exact: true })
+      .boundingBox();
+    const weekday = await firstDay
+      .getByText('Monday', { exact: true })
+      .boundingBox();
+    const checkbox = await firstDay
+      .getByRole('checkbox', {
+        name: 'Complete task: Week task 1',
+        exact: true,
+      })
+      .boundingBox();
+    const subtask = await firstDay
+      .getByRole('checkbox', {
+        name: 'Complete subtask: Check the details',
+        exact: true,
+      })
+      .boundingBox();
+    assert(dayBounds && numeral && weekday && checkbox && subtask);
+    assert.ok(Math.abs(numeral.x - dayBounds.x) <= 1);
+    assert.ok(Math.abs(checkbox.x - dayBounds.x - 9) <= 1);
+    assert.ok(
+      subtask.x > checkbox.x && checkbox.y > weekday.y + weekday.height,
+    );
     const main = page.getByRole('main');
-    await main.getByRole('button', { name: 'Add task to this list' }).click();
+    await page.getByRole('button', { name: 'Add task', exact: true }).click();
     const composer = main.getByRole('form', { name: 'New task' });
+    const composerSurface = await composer
+      .locator('[data-composer-surface]')
+      .boundingBox();
+    assert(composerSurface && Math.abs(composerSurface.x - dayBounds.x) <= 1);
+    assert.ok(Math.abs(composerSurface.width - dayBounds.width) <= 1);
+    const composerCheckbox = await composer
+      .getByRole('checkbox', { name: 'Task completed' })
+      .boundingBox();
+    assert(composerCheckbox && Math.abs(composerCheckbox.x - checkbox.x) <= 1);
     await composer.getByLabel('Task name').fill('Capture for this day');
     const captured = waitForWorkspaceResult(
       page,
@@ -177,9 +219,9 @@ try {
       const target = await day('2026-10-06').getByRole('heading').boundingBox();
       assert(source && target);
       const beginDrag = async () => {
-        await page.mouse.move(source.x + 20, source.y + 8);
+        await page.mouse.move(source.x + 48, source.y + 8);
         await page.mouse.down();
-        await page.mouse.move(source.x + 30, source.y + 20, { steps: 4 });
+        await page.mouse.move(source.x + 58, source.y + 20, { steps: 4 });
         await page.mouse.move(target.x + 20, target.y + 8, { steps: 12 });
       };
       const before = writes.length;
@@ -202,26 +244,43 @@ try {
       });
       assert.equal(tasks[0].time, '09:30');
       assert.equal(tasks[0].projectId, 'work');
+      await waitForWorkspaceIdle(page);
       await page.reload();
       await day('2026-10-06')
         .locator('[data-task-id="task-0"] [data-subtask-id="subtask"]')
         .waitFor();
     }
 
+    await waitForWorkspaceIdle(page);
     const beforeNav = writes.length;
     await page
       .getByRole('button', { name: 'All upcoming', exact: true })
       .click();
-    await page
-      .getByRole('heading', { name: 'Tomorrow', exact: true })
-      .waitFor();
+    await tomorrow.waitFor();
     assert.equal(new URL(page.url()).searchParams.get('date'), null);
     await day('2026-10-05').waitFor({ state: 'hidden' });
     assert.equal(
       writes.length,
       beforeNav,
-      'Navigation must not write task data',
+      'Navigation must not write task data: ' +
+        JSON.stringify(writes.slice(beforeNav)),
     );
+
+    const rowTitle = await day('2026-10-08')
+      .getByText('Week task 4', { exact: true })
+      .boundingBox();
+    assert(rowTitle);
+    await title('Week task 4').click();
+    await page.waitForFunction(
+      () =>
+        document.querySelector<HTMLElement>('[data-task-editor="task-3"]')
+          ?.style.height === '',
+    );
+    const editorTitle = await main
+      .getByRole('textbox', { name: 'Task name' })
+      .boundingBox();
+    assert(editorTitle && Math.abs(editorTitle.x - rowTitle.x) <= 1);
+
     assert.deepEqual(errors, []);
     console.log(
       `PASS chronological Upcoming lists, legacy date links and create at ${width}px`,

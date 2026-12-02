@@ -1,8 +1,8 @@
+import { mobileQuery } from '@/src/lib/responsive';
 import { useWorkspaceShortcuts } from './useWorkspaceShortcuts';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { MobileNavigation } from '@/src/components/MobileNavigation';
 import { Navigation } from '@/src/components/Navigation';
-import { ProjectEditor } from '@/src/components/ProjectEditor';
 import { ProjectTaskList } from '@/src/components/ProjectTaskList';
 import { SyncStatus } from '@/src/components/SyncStatus';
 import {
@@ -11,12 +11,7 @@ import {
   type TaskComposerHandle,
 } from '@/src/components/TaskComposer';
 import { Button } from '@/src/components/ui/button';
-import {
-  ArrowRight,
-  CircleIcon,
-  Layers,
-  Trash2,
-} from '@/src/components/ui/icons';
+import { ArrowRight, CircleIcon, Trash2 } from '@/src/components/ui/icons';
 import { ShortcutsDialog } from '@/src/features/workspace/ShortcutsDialog';
 import { useTaskDrag } from '@/src/features/workspace/useTaskDrag';
 import {
@@ -31,8 +26,9 @@ import {
 } from '@myactivity/shared/domain/task-lists';
 import { useStore } from '@/src/store';
 import { type Project, type Task } from '@myactivity/shared/domain';
-import { DndContext, DragOverlay } from '@dnd-kit/core';
-import { useSearchParams } from 'react-router';
+import { DndContext } from '@dnd-kit/core';
+import { TaskDragOverlay } from '@/src/components/TaskDragOverlay';
+import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
   useCallback,
   useEffect,
@@ -40,14 +36,21 @@ import {
   useRef,
   useState,
 } from 'react';
-import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';
-import { isTaskListView } from './routes';
+import { isTaskListView, workspaceHref } from './routes';
+import { ProjectHeading } from './ProjectHeading';
 import { matchesTaskList, taskLists } from './task-lists';
 import { WorkspaceActionBar, WorkspacePageOptions } from './WorkspaceActions';
 import { WorkspaceHeader } from './WorkspaceHeader';
+import { ArchivedProjects } from './ArchivedProjects';
 import { useWorkspaceSession } from './WorkspaceSession';
 import { TaskDayGroup } from './TaskDayGroup';
+import {
+  SelectedTaskActionBar,
+  SelectedTaskMoveDialog,
+  useSelectedTaskActions,
+} from './TaskSelectionActions';
+import { useTaskSelection } from './use-task-selection';
 import { EmptyTrashButton, TrashList, TrashMoveDialog } from './TrashList';
 import { useTrash, type TrashItem } from './use-trash';
 import {
@@ -73,6 +76,10 @@ const listDateFormatter = new Intl.DateTimeFormat(undefined, {
   day: 'numeric',
   timeZone: APP_TIME_ZONE,
 });
+const weekdayFormatter = new Intl.DateTimeFormat(undefined, {
+  weekday: 'long',
+  timeZone: APP_TIME_ZONE,
+});
 
 export default function App() {
   const tasks = useStore((state) => state.tasks);
@@ -81,6 +88,13 @@ export default function App() {
   const updateTask = useStore((state) => state.updateTask);
   const removeProject = useStore((state) => state.removeProject);
   const { view, navigate } = useWorkspaceNavigation();
+  const { key: routeKey } = useLocation();
+  const [createdProject, setCreatedProject] = useState<{
+    id: string;
+    key: string;
+  } | null>(null);
+  const navigateTo = useNavigate();
+  const creatingProject = view === 'new-project';
   const [searchParams] = useSearchParams();
   const linkedTaskId = view === 'all' ? searchParams.get('task') : null;
   const linkedTask = linkedTaskId
@@ -88,6 +102,7 @@ export default function App() {
     : undefined;
   const openedLink = useRef<string | null>(null);
   const inTrash = view === 'trash';
+  const inArchive = view === 'archived-projects';
   const trash = useTrash(inTrash);
   const [selectedTrashId, setSelectedTrashId] = useState<string>();
   const [moveFromTrash, setMoveFromTrash] = useState<TrashItem | null>(null);
@@ -117,7 +132,7 @@ export default function App() {
     window.requestAnimationFrame(() => sidebarToggleRef.current?.focus());
   }
   const [mobile, setMobile] = useState(
-    () => window.matchMedia('(max-width:760px)').matches,
+    () => window.matchMedia(mobileQuery).matches,
   );
   const [editor, setEditor] = useState<{
     task: Task;
@@ -129,33 +144,47 @@ export default function App() {
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ top: 0, behavior: 'instant' });
   }, [listKey]);
-  const creating = composerView === view;
+  useEffect(() => {
+    if (!inArchive) return;
+    const frame = requestAnimationFrame(() =>
+      scrollRef.current?.querySelector('h1')?.focus({ preventScroll: true }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [inArchive]);
+  const creating = !creatingProject && composerView === view;
   const activeEditor = !creating && editor?.key === listKey ? editor : null;
   const [selection, setSelection] = useState<TaskSelection | null>(null);
   const composerRef = useRef<TaskComposerHandle>(null);
   const createTrigger = useRef<HTMLElement | null>(null);
   const moveTrigger = useRef<HTMLElement | null>(null);
+  const moveButtonRef = useRef<HTMLButtonElement>(null);
   const [movingComposer, setMovingComposer] = useState<string | null>(null);
   if (editor && (creating || editor.key !== listKey)) setEditor(null);
   const [shortcuts, setShortcuts] = useState(false);
-  const [projectEditor, setProjectEditor] = useState<Partial<Project> | null>(
-    null,
-  );
+  const shortcutTrigger = useRef<HTMLElement | null>(null);
+  const openShortcuts = useCallback((trigger = document.activeElement) => {
+    shortcutTrigger.current = trigger instanceof HTMLElement ? trigger : null;
+    setShortcuts(true);
+  }, []);
   const [deleteProject, setDeleteProject] = useState<Project | null>(null);
+  const [deletingProject, setDeletingProject] = useState(false);
+  const projectDeleteTrigger = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
-    const media = window.matchMedia('(max-width:760px)');
+    const media = window.matchMedia(mobileQuery);
     const change = () => setMobile(media.matches);
     media.addEventListener('change', change);
     return () => media.removeEventListener('change', change);
   }, []);
 
   const today = dayKey();
-  const historyView = view === 'logbook' || view === 'trash';
+  const historyView = view === 'logbook' || inTrash || inArchive;
   const hideCompleted = userHidesCompleted && !historyView;
   const currentProject = projects.find((p) => view === `project:${p.id}`);
   const list = isTaskListView(view) ? taskLists[view] : null;
   const EmptyIcon = list?.icon ?? CircleIcon;
-  const title = currentProject?.name || list?.label || 'Project';
+  const title = inArchive
+    ? 'Archived projects'
+    : currentProject?.name || list?.label || 'Project';
   const tomorrow = shiftDay(today, 1);
   const { start: firstDate, end: lastDate } = upcomingRange(today, weekAnchor);
   const taskDefaultDate =
@@ -174,6 +203,7 @@ export default function App() {
       )
     : tasks;
   const filtered = listTasks.filter((task) => {
+    if (inArchive || creatingProject) return false;
     if (task.id === linkedTaskId) return true;
     if (hideCompleted && task.done) return false;
     if (!isTaskListView(view)) return `project:${task.projectId}` === view;
@@ -183,6 +213,25 @@ export default function App() {
   });
   if (view === 'today' || view === 'logbook' || view === 'upcoming')
     orderTaskList(filtered, view);
+  const selectable =
+    !creatingProject && !inTrash && !inArchive && !creating && !activeEditor;
+  const bulk = useTaskSelection(
+    listKey,
+    selectable ? filtered.map((task) => task.id) : [],
+  );
+  const { clear: clearBulk, toggle: toggleBulk, active: selecting } = bulk;
+  const toggleTaskSelection = useCallback(
+    (id: string, extend?: boolean) => {
+      if (!selecting) setSelection(null);
+      toggleBulk(id, extend);
+    },
+    [selecting, toggleBulk],
+  );
+  const selectedActions = useSelectedTaskActions(
+    filtered.filter((task) => bulk.ids.has(task.id)),
+    bulk.selectAll,
+    listKey,
+  );
   const showSubtaskToggle = filtered.some((task) =>
     task.subtasks.some((subtask) => !hideCompleted || !subtask.done),
   );
@@ -211,10 +260,9 @@ export default function App() {
     if (group === today) return 'Today';
     if (group === tomorrow) return 'Tomorrow';
     if (group === shiftDay(today, -1)) return 'Yesterday';
-    return listDateFormatter.format(dateObject(group));
-  }
-  function openProject(p?: Project) {
-    setProjectEditor(p || {});
+    const formatter =
+      view === 'upcoming' ? weekdayFormatter : listDateFormatter;
+    return formatter.format(dateObject(group));
   }
   const complete = useCallback(
     async (task: Task) => {
@@ -222,19 +270,7 @@ export default function App() {
         done: !task.done,
         completedAt: task.done ? null : Date.now(),
       };
-      if (await updateTask(task.id, patch)) {
-        toast(task.done ? 'Task reopened' : 'Task completed', {
-          action: {
-            label: 'Undo',
-            onClick: () => {
-              void useStore.getState().updateTask(task.id, {
-                done: task.done,
-                completedAt: task.completedAt,
-              });
-            },
-          },
-        });
-      }
+      await updateTask(task.id, patch);
     },
     [updateTask],
   );
@@ -245,10 +281,11 @@ export default function App() {
       );
       const bounds = row?.getBoundingClientRect();
       const titleBounds = row
-        ?.querySelector('[data-task-main]')
+        ?.querySelector('.task-name')
         ?.getBoundingClientRect();
       setMovingComposer(null);
       setSelection(null);
+      clearBulk();
       setComposerView(null);
       setEditor({
         task,
@@ -263,7 +300,7 @@ export default function App() {
             : undefined,
       });
     },
-    [listKey, setComposerView],
+    [clearBulk, listKey, setComposerView],
   );
   useEffect(() => {
     if (!linkedTaskId) {
@@ -283,6 +320,7 @@ export default function App() {
     return () => cancelAnimationFrame(frame);
   }, [editTask, linkedTask, linkedTaskId]);
   const addTask = useCallback(() => {
+    if (creatingProject) return;
     scrollRef.current?.scrollTo({ top: 0, behavior: 'instant' });
     if (creating) {
       document.querySelector<HTMLElement>('[data-new-task] textarea')?.focus();
@@ -294,10 +332,39 @@ export default function App() {
         : null;
     setMovingComposer(null);
     setSelection(null);
+    clearBulk();
     setEditor(null);
     setComposerView(historyView ? 'capture' : view);
     if (historyView) navigate('capture');
-  }, [creating, historyView, navigate, view, setComposerView]);
+  }, [
+    clearBulk,
+    creating,
+    creatingProject,
+    historyView,
+    navigate,
+    view,
+    setComposerView,
+  ]);
+
+  function startTaskSelection() {
+    setSelection(null);
+    bulk.start();
+    requestAnimationFrame(() =>
+      scrollRef.current
+        ?.querySelector<HTMLElement>('.task-selection-check input')
+        ?.focus(),
+    );
+  }
+
+  function finishTaskSelection() {
+    const focusedRow = document.activeElement?.closest('[data-task-id]');
+    clearBulk();
+    requestAnimationFrame(() => {
+      const row = focusedRow?.querySelector<HTMLElement>('[data-task-main]');
+      const heading = scrollRef.current?.querySelector('h1');
+      (row ?? heading)?.focus({ preventScroll: true });
+    });
+  }
 
   function closeComposer(taskId?: string, restoreFocus = true) {
     setSelection((current) =>
@@ -486,7 +553,10 @@ export default function App() {
       setMovingComposer(null);
     },
     onRestoreFocus() {
-      moveTrigger.current?.focus({ preventScroll: true });
+      const trigger = moveTrigger.current?.isConnected
+        ? moveTrigger.current
+        : moveButtonRef.current;
+      trigger?.focus({ preventScroll: true });
     },
   };
   function openTrashMove(item: TrashItem, anchor: HTMLElement) {
@@ -496,6 +566,7 @@ export default function App() {
   }
   const moveButton = (inTrash ? selectedTrash : composerKey) ? (
     <Button
+      ref={moveButtonRef}
       type="button"
       variant="ghost"
       className="h-7.5 w-full text-foreground hover:bg-sidebar-accent"
@@ -528,6 +599,7 @@ export default function App() {
           <TaskComposer
             key={editedTask.id}
             task={editedTask}
+            alignWithTaskRows={view === 'upcoming'}
             ref={composerRef}
             selectedSubtaskId={
               activeSelection?.inComposer ? deleteSubtaskId : undefined
@@ -544,40 +616,65 @@ export default function App() {
     : undefined;
   const {
     draggingId,
-    draggingTitle,
-    draggingWidth,
     dropHint,
     dropFeedback,
     sensors,
     collisionDetection,
     updateDropFeedback,
-    handleDragEnd,
+    cancelDrop,
     handleDragStart,
-    handleDragCancel,
-  } = useTaskDrag({
-    view,
-    filtered,
-  });
+    clearDrag,
+  } = useTaskDrag(view);
   useWorkspaceShortcuts({
     mode,
     mobile,
     dragging: Boolean(draggingId),
     addTask,
+    onTaskSelectionKey: (event) => {
+      if (!selecting || event.altKey) return false;
+      if (
+        (event.ctrlKey || event.metaKey) &&
+        !event.shiftKey &&
+        event.code === 'KeyA'
+      ) {
+        bulk.selectAll();
+        return true;
+      }
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return false;
+      if (event.key === 'Escape') {
+        finishTaskSelection();
+        return true;
+      }
+      if (event.key === 'Delete') {
+        if (!event.repeat) selectedActions.remove();
+        return true;
+      }
+      return false;
+    },
     onDelete: (focused) =>
       deleteSelection(
         focused.closest('[data-task-delete-trigger]')
           ? activeSelection
           : selectionFrom(focused),
       ),
-    setShortcuts,
+    openShortcuts,
   });
+  const pageOptionsProps = {
+    copyTasks: filtered,
+    mobile,
+    onSelectTasks:
+      selectable && filtered.length ? startTaskSelection : undefined,
+  };
+  const onDuplicate = editedTask
+    ? () => void composerRef.current?.duplicate()
+    : undefined;
   const pageOptions = (
     <WorkspacePageOptions
-      copyTasks={filtered}
-      mobile={mobile}
-      currentProject={currentProject}
-      openProject={openProject}
-      setDeleteProject={setDeleteProject}
+      {...pageOptionsProps}
+      onDuplicate={mobile ? undefined : onDuplicate}
+      onShortcuts={
+        mobile || sidebarCollapsed || inArchive ? openShortcuts : undefined
+      }
     />
   );
   return (
@@ -587,16 +684,26 @@ export default function App() {
       onDragStart={handleDragStart}
       onDragMove={updateDropFeedback}
       onDragOver={updateDropFeedback}
-      onDragCancel={handleDragCancel}
-      onDragEnd={(event) => void handleDragEnd(event)}
+      cancelDrop={cancelDrop}
+      onDragCancel={clearDrag}
+      onDragEnd={clearDrag}
       accessibility={{
         screenReaderInstructions: {
           draggable:
-            'Press Space to pick up a task, use the arrow keys to move it, then press Space to drop. Press Escape to cancel.',
+            'Press Space to pick up a task. Use Up or Down to reorder, then press Space or Enter to drop. Press Escape to cancel.',
+        },
+        announcements: {
+          onDragStart: ({ active }) =>
+            `Picked up ${active.data.current?.title ?? 'task'}.`,
+          onDragOver: () => undefined,
+          onDragEnd: ({ active }) =>
+            `Dropped ${active.data.current?.title ?? 'task'}.`,
+          onDragCancel: () => 'Drag cancelled.',
         },
       }}
     >
       <div
+        data-task-dragging={Boolean(draggingId) || undefined}
         className={`app-shell workspace-frame flex h-dvh overflow-hidden ${sidebarCollapsed || mobile ? '' : '[--workspace-rail-offset:var(--workspace-rail-width)]'}`}
       >
         <SyncStatus />
@@ -607,18 +714,24 @@ export default function App() {
             inert={sidebarCollapsed}
             className={`sidebar fixed inset-[0_auto_0_0] z-[20] w-(--workspace-rail-width) overflow-hidden bg-sidebar border-e border-sidebar-border transition-[transform,opacity] duration-200 ease-out motion-reduce:transition-none ${sidebarCollapsed ? 'pointer-events-none -translate-x-full opacity-0' : 'translate-x-0 opacity-100'}`}
           >
-            <Navigation
-              onShortcuts={() => setShortcuts(true)}
-              onProject={() => openProject()}
-            />
+            <Navigation onShortcuts={openShortcuts} />
           </aside>
         )}
-        {mobile && (
+        {mobile && !selecting && (
           <MobileNavigation
             onAdd={addTask}
-            hideAdd={inTrash}
+            hideAdd={inTrash || inArchive || creatingProject}
             moveAction={moveAction}
             deleteAction={deleteAction}
+            moreAction={
+              editedTask && (
+                <WorkspacePageOptions
+                  {...pageOptionsProps}
+                  bottom
+                  onDuplicate={onDuplicate}
+                />
+              )
+            }
             onNavigate={(nextView) => navigate(nextView)}
           />
         )}
@@ -629,12 +742,13 @@ export default function App() {
           <main
             ref={scrollRef}
             onFocusCapture={(event) => {
-              if (event.currentTarget.contains(event.target))
+              if (!selecting && event.currentTarget.contains(event.target))
                 selectFrom(event.target);
             }}
             onClickCapture={(event) => {
               const target = event.target;
               if (
+                selecting ||
                 !(target instanceof Element) ||
                 !event.currentTarget.contains(target) ||
                 target.closest('[data-row-context-trigger][data-state=open]')
@@ -649,7 +763,7 @@ export default function App() {
                 )
                 ?.focus({ preventScroll: true });
             }}
-            className="workspace-content mb-(--workspace-action-height) min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-inherit scroll-pt-(--workspace-compact-height) max-[760px]:mb-(--workspace-mobile-navigation-height)"
+            className="workspace-content mb-(--workspace-action-height) min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-inherit scroll-pt-(--workspace-compact-height) max-mobile:mb-(--workspace-mobile-navigation-height)"
           >
             <WorkspaceHeader
               scrollRef={scrollRef}
@@ -659,7 +773,48 @@ export default function App() {
               sidebarCollapsed={sidebarCollapsed}
               toggleSidebar={toggleSidebar}
               currentProject={currentProject}
-              title={title}
+              projectHeading={
+                (creatingProject || currentProject) && (
+                  <ProjectHeading
+                    key={
+                      creatingProject
+                        ? routeKey
+                        : createdProject?.id === currentProject?.id
+                          ? createdProject?.key
+                          : currentProject?.id
+                    }
+                    project={currentProject}
+                    onCreated={(id) => {
+                      setCreatedProject({ id, key: routeKey });
+                      void navigateTo(workspaceHref(`project:${id}`), {
+                        replace: true,
+                      });
+                    }}
+                    onDelete={(trigger) => {
+                      projectDeleteTrigger.current = trigger;
+                      if (currentProject) setDeleteProject(currentProject);
+                    }}
+                  />
+                )
+              }
+              title={creatingProject ? 'New project' : title}
+              selectionAction={
+                selecting && (
+                  <div className="flex items-center gap-1.5 sm:gap-2.5">
+                    <output className="whitespace-nowrap text-xs font-medium tabular-nums text-muted-foreground sm:text-sm">
+                      {bulk.ids.size} selected
+                    </output>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="max-mobile:h-10"
+                      onClick={finishTaskSelection}
+                    >
+                      Done
+                    </Button>
+                  </div>
+                )
+              }
               headerAction={
                 inTrash &&
                 trash.items.length > 0 && (
@@ -670,7 +825,11 @@ export default function App() {
                 )
               }
               summary={
-                completedToday > 0 ? (
+                inArchive ? (
+                  projects.some((project) => project.archived) ? (
+                    'Archived projects stay out of active task lists.'
+                  ) : null
+                ) : completedToday > 0 ? (
                   `${completedToday} done today`
                 ) : weekAnchor ? (
                   <div className="flex flex-wrap items-center gap-2">
@@ -695,10 +854,15 @@ export default function App() {
                 setSubtasksExpanded((expanded) => !expanded)
               }
             />
+
             <div
-              className="workspace-column min-w-0 space-y-5 pb-8 max-[760px]:pb-20"
-              aria-label={`${title} tasks`}
+              hidden={creatingProject}
+              className={`workspace-column min-w-0 pb-8 max-mobile:pb-20 ${view === 'upcoming' ? 'space-y-7 sm:space-y-8' : 'space-y-5'}`}
+              aria-label={inArchive ? undefined : `${title} tasks`}
             >
+              {inArchive && (
+                <ArchivedProjects projects={projects} tasks={tasks} />
+              )}
               {inTrash && trash.items.length > 0 && (
                 <>
                   <TrashList
@@ -733,6 +897,7 @@ export default function App() {
                     }
                     projectId={currentProject?.id}
                     defaultDate={taskDefaultDate}
+                    alignWithTaskRows={view === 'upcoming'}
                     projectMove={projectMove}
                     onProjectOpen={(id) => navigate(`project:${id}`)}
                     onClose={(restoreFocus) =>
@@ -750,10 +915,21 @@ export default function App() {
                     onComplete={complete}
                     selectedSubtask={
                       activeSelection &&
+                      !selecting &&
                       !activeSelection.inComposer &&
                       deleteSubtaskId &&
                       deleteTaskId
                         ? { taskId: deleteTaskId, id: deleteSubtaskId }
+                        : undefined
+                    }
+                    selection={
+                      selectable
+                        ? {
+                            active: selecting,
+                            ids: bulk.ids,
+                            actions: selectedActions.actions,
+                            toggle: toggleTaskSelection,
+                          }
                         : undefined
                     }
                     draggable={!historyView}
@@ -761,6 +937,7 @@ export default function App() {
                     subtasksExpanded={subtasksExpanded}
                     hideCompletedSubtasks={hideCompleted}
                     hideDate={view === 'today' || view === 'upcoming'}
+                    hideTodayIndicator={view === 'today'}
                     showCompletionDate={view === 'logbook'}
                     hideProject={Boolean(currentProject)}
                   />
@@ -778,57 +955,77 @@ export default function App() {
                   <div key="unsplit">{contents}</div>
                 );
               })}
-              {(inTrash
-                ? !trash.items.length
-                : !filtered.length && !creating) && (
-                <div className="flex justify-center pt-12 text-foreground sm:pt-14">
-                  <EmptyIcon
-                    aria-hidden="true"
-                    className="size-20 opacity-10"
-                  />
-                  <output className="sr-only">
-                    {inTrash && trash.unavailable
-                      ? 'Trash is unavailable.'
-                      : inTrash && trash.loading
-                        ? 'Loading Trash…'
-                        : `No tasks in ${title}.`}
-                  </output>
-                </div>
-              )}
+              {!inArchive &&
+                (inTrash
+                  ? !trash.items.length
+                  : !filtered.length && !creating) && (
+                  <div className="flex justify-center pt-12 text-foreground sm:pt-14">
+                    <EmptyIcon
+                      aria-hidden="true"
+                      className={`size-20 opacity-10 ${view === 'today' ? 'text-(--task-list-today-icon)' : ''}`}
+                    />
+                    <output className="sr-only">
+                      {inTrash && trash.unavailable
+                        ? 'Trash is unavailable.'
+                        : inTrash && trash.loading
+                          ? 'Loading Trash…'
+                          : `No tasks in ${title}.`}
+                    </output>
+                  </div>
+                )}
             </div>
           </main>
-          {!mobile && (
-            <WorkspaceActionBar
-              onAdd={addTask}
-              editing={Boolean(composerKey)}
-              disableAdd={inTrash}
-              moveAction={moveAction}
-              deleteAction={deleteAction}
-            >
-              {pageOptions}
-            </WorkspaceActionBar>
+          {selecting ? (
+            <SelectedTaskActionBar selection={selectedActions} />
+          ) : (
+            !mobile &&
+            !creatingProject && (
+              <WorkspaceActionBar
+                onAdd={addTask}
+                editing={Boolean(composerKey)}
+                disableAdd={inTrash}
+                moveAction={moveAction}
+                deleteAction={deleteAction}
+              >
+                {pageOptions}
+              </WorkspaceActionBar>
+            )
           )}
         </div>
-        <ProjectEditor
-          key={projectEditor?.id ?? (projectEditor ? 'new' : 'closed')}
-          project={projectEditor}
-          onClose={() => setProjectEditor(null)}
-        />
+        {selecting && selectedActions.moveRequest && (
+          <SelectedTaskMoveDialog
+            request={selectedActions.moveRequest}
+            onClose={selectedActions.closeMove}
+          />
+        )}
         <ConfirmDialog
           open={deleteProject !== null}
-          onOpenChange={(v) => !v && setDeleteProject(null)}
+          onOpenChange={(v) => !v && !deletingProject && setDeleteProject(null)}
           title="Delete this project?"
-          description={`Tasks in ${deleteProject?.name || 'this project'} will be kept without a project.`}
+          description={`Tasks in ${deleteProject?.name || 'this project'} will still be available in All tasks.`}
           cancelLabel="Keep project"
           confirmLabel="Delete project"
-          busy={false}
+          busy={deletingProject}
+          onRestoreFocus={() => {
+            if (projectDeleteTrigger.current?.isConnected)
+              projectDeleteTrigger.current.focus({ preventScroll: true });
+            else
+              scrollRef.current
+                ?.querySelector('h1')
+                ?.focus({ preventScroll: true });
+            projectDeleteTrigger.current = null;
+          }}
           onConfirm={async () => {
-            if (!deleteProject) return;
-            const id = deleteProject.id;
-            setDeleteProject(null);
-            navigate('all');
-            if (await removeProject(id))
-              toast.success('Project deleted. Tasks kept without a project.');
+            if (!deleteProject || deletingProject) return;
+            setDeletingProject(true);
+            try {
+              if (await removeProject(deleteProject.id)) {
+                setDeleteProject(null);
+                navigate('all');
+              }
+            } finally {
+              setDeletingProject(false);
+            }
           }}
         />
         <TrashMoveDialog
@@ -877,41 +1074,28 @@ export default function App() {
             }
           }}
         />
-        <ShortcutsDialog open={shortcuts} onOpenChange={setShortcuts} />
+        <ShortcutsDialog
+          open={shortcuts}
+          onOpenChange={setShortcuts}
+          mobile={mobile}
+          onRestoreFocus={() => {
+            const trigger = shortcutTrigger.current;
+            shortcutTrigger.current = null;
+            const target =
+              trigger &&
+              trigger !== document.body &&
+              trigger.getClientRects().length > 0 &&
+              !trigger.closest('[inert]')
+                ? trigger
+                : scrollRef.current?.querySelector('h1');
+            target?.focus({ preventScroll: true });
+          }}
+        />
       </div>
-      <DragOverlay dropAnimation={null}>
-        {draggingId && (
-          <div
-            className="task-drag-preview flex min-w-0 flex-col gap-2 rounded-[9px] bg-popover p-3 text-[14px] text-foreground shadow-floating [&_svg]:text-primary-text"
-            style={{
-              width: draggingWidth ? `${draggingWidth}px` : undefined,
-              maxWidth: 'calc(100vw - 24px)',
-            }}
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <Layers className="size-4" />
-              <span className="min-w-0 flex-1 truncate">{draggingTitle}</span>
-            </div>
-            {dropFeedback &&
-              (dropHint ? (
-                <output
-                  className="sr-only"
-                  aria-live="polite"
-                  aria-atomic="true"
-                >
-                  {dropFeedback}
-                </output>
-              ) : (
-                <div className="flex min-w-0 items-center gap-2 text-[11px] leading-4 text-muted-foreground">
-                  <span className="size-2 shrink-0 rounded-full bg-primary-text" />
-                  <span className="min-w-0 flex-1 truncate" aria-live="polite">
-                    {dropFeedback}
-                  </span>
-                </div>
-              ))}
-          </div>
-        )}
-      </DragOverlay>
+      <TaskDragOverlay />
+      <output className="sr-only" aria-live="polite" aria-atomic="true">
+        {dropFeedback}
+      </output>
     </DndContext>
   );
 }

@@ -15,6 +15,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db';
 import { taskPatchSchema, taskWriteSchema } from '@myactivity/shared/domain';
+import { trashListDestinations } from '@myactivity/shared/domain/constants';
 import { dayKey } from '@myactivity/shared/domain/dates';
 import {
   matchesTaskList,
@@ -144,7 +145,7 @@ export const taskDelete: FeatureHandler = async ({
 const restoreSchema = z.union([
   z.strictObject({ destination: z.literal('original') }),
   z.strictObject({
-    destination: z.enum(['inbox', 'today', 'upcoming', 'anytime', 'someday']),
+    destination: z.enum(trashListDestinations),
     deletedAt: z.iso.datetime(),
   }),
   z.strictObject({

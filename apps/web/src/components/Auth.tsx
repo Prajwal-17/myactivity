@@ -1,11 +1,12 @@
 import { authClient } from '@/lib/auth-client';
-import { LogIn, SpinnerGap } from '@/src/components/ui/icons';
+import { SpinnerGap } from '@/src/components/ui/icons';
 import { useState } from 'react';
 import { Button } from './ui/button';
-import { ThemeControl } from './ThemeControl';
 import { useSearchParams } from 'react-router';
 import { signInDestination } from '@/src/features/workspace/routes';
-import { Logo } from './Logo';
+import { AccessLayout } from './AccessLayout';
+import { Input } from './ui/input';
+import googleMark from './google-g.png?inline';
 
 export function Auth() {
   const local = typeof __LOCAL_DEV__ !== 'undefined' && __LOCAL_DEV__;
@@ -65,74 +66,80 @@ export function Auth() {
   }
 
   return (
-    <main className="auth-page flex min-h-[100dvh] items-center justify-center px-6 py-12">
-      <div className="absolute right-5 top-5">
-        <ThemeControl />
-      </div>
-      <div className="w-full max-w-[360px]">
-        <div className="flex justify-center">
-          <Logo />
-        </div>
-        <div className="mt-10 border-t border-border pt-8 text-center">
-          <h1 className="text-[22px] font-[620] tracking-[-0.45px]">
-            Sign in to MyActivity
-          </h1>
-          <p className="mt-2 text-[13px] leading-6 text-muted-foreground">
-            {local
-              ? 'Local development only. Your data stays in this local workspace.'
-              : 'Use your Google account to continue.'}
-          </p>
-          {local ? (
-            <form
-              className="mt-7 space-y-3 text-left"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void signInLocal();
-              }}
-            >
-              <label htmlFor="local-email" className="text-sm">
-                Local workspace email
-              </label>
-              <input
-                id="local-email"
-                type="email"
-                required
-                maxLength={254}
-                autoComplete="email"
-                className="h-11 w-full rounded-md border border-border bg-card px-3 text-sm"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-              <Button type="submit" disabled={loading} className="w-full">
-                {loading ? 'Opening…' : 'Open local workspace'}
-              </Button>
-            </form>
+    <AccessLayout
+      title="Sign in to your workspace"
+      description={
+        local
+          ? 'Local development only. Your data stays in this local workspace.'
+          : 'Use your linked Google account.'
+      }
+      prominent
+    >
+      {local ? (
+        <form
+          className="grid gap-3"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void signInLocal();
+          }}
+        >
+          <div className="grid gap-2">
+            <label htmlFor="local-email" className="text-sm font-medium">
+              Local workspace email
+            </label>
+            <Input
+              id="local-email"
+              type="email"
+              required
+              maxLength={254}
+              autoComplete="email"
+              className="h-11 border-input"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </div>
+          <Button type="submit" disabled={loading} className="h-11 w-full">
+            {loading ? 'Opening…' : 'Open local workspace'}
+          </Button>
+        </form>
+      ) : (
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-12 w-full gap-2.5 border-input bg-card px-4 py-2 whitespace-normal"
+          disabled={loading}
+          onClick={() => void signIn()}
+        >
+          {loading ? (
+            <SpinnerGap
+              className="size-[18px] motion-safe:animate-spin"
+              aria-hidden="true"
+            />
           ) : (
-            <Button
-              variant="outline"
-              className="mt-7 h-11 w-full gap-2.5 bg-card text-[14px] font-medium hover:bg-accent"
-              disabled={loading}
-              onClick={() => void signIn()}
-            >
-              {loading ? (
-                <SpinnerGap className="size-[18px] animate-spin" />
-              ) : (
-                <LogIn className="size-[18px]" aria-hidden="true" />
-              )}
-              {loading ? 'Connecting…' : 'Continue with Google'}
-            </Button>
+            <img
+              src={googleMark}
+              width={18}
+              height={18}
+              alt=""
+              className="size-[18px] shrink-0 object-contain"
+            />
           )}
-          {(error || searchParams.has('error')) && (
-            <p
-              className="mt-4 text-[12px] leading-5 text-destructive-foreground"
-              role="alert"
-            >
-              {error ||
-                'Could not sign in. Use the Google account linked to this workspace.'}
-            </p>
-          )}
-        </div>
-      </div>
-    </main>
+          {loading ? 'Connecting…' : 'Continue with Google'}
+        </Button>
+      )}
+      <output className="sr-only">
+        {loading &&
+          (local ? 'Opening local workspace…' : 'Connecting to Google…')}
+      </output>
+      {!loading && (error || searchParams.has('error')) && (
+        <p
+          className="text-sm leading-5 text-destructive-foreground"
+          role="alert"
+        >
+          {error ||
+            'Could not sign in. Use the Google account linked to this workspace.'}
+        </p>
+      )}
+    </AccessLayout>
   );
 }

@@ -37,6 +37,26 @@ try {
       icons: { src: string; sizes: string; purpose: string }[];
     };
     const logo = document.querySelector<HTMLImageElement>('.brand-mark')!;
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const paint = canvas.getContext('2d', { willReadFrequently: true })!;
+    function neutralMark(image: HTMLImageElement) {
+      paint.clearRect(0, 0, 1, 1);
+      paint.drawImage(
+        image,
+        image.naturalWidth / 2,
+        image.naturalHeight / 2,
+        1,
+        1,
+        0,
+        0,
+        1,
+        1,
+      );
+      const rgb = [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3);
+      return Math.max(...rgb) - Math.min(...rgb) <= 16;
+    }
+    await logo.decode();
     const icons = [];
     for (const icon of manifest.icons) {
       const image = new Image();
@@ -47,6 +67,7 @@ try {
         declared: icon.sizes,
         actual: `${image.naturalWidth}x${image.naturalHeight}`,
         purpose: icon.purpose,
+        neutral: neutralMark(image),
       });
     }
     const apple = new Image();
@@ -54,7 +75,7 @@ try {
       'link[rel="apple-touch-icon"]',
     )!.href;
     await apple.decode();
-    const cache = await caches.open('myactivity-shell-v3');
+    const cache = await caches.open('myactivity-shell-v4');
     return {
       name: manifest.name,
       shortName: manifest.short_name,
@@ -62,6 +83,8 @@ try {
       wordmark: document.querySelector('.brand')?.textContent?.trim(),
       icons,
       logo: new URL(logo.src).pathname + new URL(logo.src).search,
+      neutralLogo: neutralMark(logo),
+      neutralAppleIcon: neutralMark(apple),
       svg: Array.from(
         document.querySelectorAll<HTMLLinkElement>('link[rel="icon"]'),
       ).find((link) => link.type === 'image/svg+xml')?.href,
@@ -79,16 +102,18 @@ try {
   assert.equal(branding.shortName, 'MyActivity');
   assert.equal(branding.title, 'MyActivity');
   assert.equal(branding.wordmark, 'MyActivity.');
-  assert.equal(branding.logo, '/favicon.svg?v=3');
+  assert.equal(branding.logo, '/favicon.svg?v=4');
+  assert(branding.neutralLogo && branding.neutralAppleIcon);
   assert(
     branding.svg?.endsWith(branding.logo),
     'The app and tab must use the same logo',
   );
-  assert(branding.ico?.endsWith('/favicon.ico?v=3'));
+  assert(branding.ico?.endsWith('/favicon.ico?v=4'));
   assert.equal(branding.apple, '180x180');
   assert.equal(branding.icons.length, 3);
   for (const icon of branding.icons) {
     assert.equal(icon.actual, icon.declared);
+    assert(icon.neutral, `${icon.src} must use the web palette`);
     assert(
       branding.keys.includes(icon.src),
       'The installed worker must cache each new icon',
@@ -103,11 +128,11 @@ try {
   await page.waitForURL((url) => url.pathname === '/sign-in');
   await page.waitForFunction(async () =>
     Boolean(
-      await (await caches.open('myactivity-shell-v3')).match('/projects'),
+      await (await caches.open('myactivity-shell-v4')).match('/projects'),
     ),
   );
   await page.evaluate(async () => {
-    const cache = await caches.open('myactivity-shell-v3');
+    const cache = await caches.open('myactivity-shell-v4');
     // Give each cached route a distinct shell to prove the worker uses the URL.
     await cache.put(
       '/projects',

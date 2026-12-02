@@ -93,6 +93,7 @@ export const persistWorkspaceChange = async (
     const full = edit.after
       ? {
           name: edit.after.name.trim(),
+          description: edit.after.description?.trim() ?? '',
           color: edit.after.color,
           archived: edit.after.archived ?? false,
           position: edit.after.position ?? 0,
@@ -105,9 +106,14 @@ export const persistWorkspaceChange = async (
             Object.entries(full).filter(([key]) => key in (edit.patch ?? {})),
           )
         : full;
-    if (!edit.before && full)
-      await create('/projects', { ...full, id: edit.id });
-    else
+    if (!edit.before && full) {
+      const { description, ...fields } = full;
+      await create('/projects', {
+        ...fields,
+        id: edit.id,
+        ...(description && { description }),
+      });
+    } else
       await send(path, {
         method: !edit.after ? 'DELETE' : 'PATCH',
         ...(payload ? { body: JSON.stringify(payload) } : {}),

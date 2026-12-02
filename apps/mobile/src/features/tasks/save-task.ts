@@ -1,3 +1,7 @@
+import {
+  MAX_SUBTASKS,
+  MAX_TASK_TITLE_LENGTH,
+} from '@myactivity/shared/domain/constants';
 import type { Task, Workspace } from '@myactivity/shared/domain';
 import { moveTaskHierarchy } from '@myactivity/shared/domain/task-hierarchy';
 import { editTask, findTask } from './task-actions';
@@ -9,12 +13,14 @@ export function prepareDraftSubtasks(
   projectId: string | null,
 ): Task['subtasks'] {
   const populated = children.filter((child) => child.title.trim());
-  if (populated.length > 100)
-    throw new Error('A task can contain up to 100 subtasks.');
+  if (populated.length > MAX_SUBTASKS)
+    throw new Error(`A task can contain up to ${MAX_SUBTASKS} subtasks.`);
   return populated.map((child, position) => {
     const title = child.title.trim();
-    if (title.length > 300)
-      throw new Error('Subtask titles may contain up to 300 characters.');
+    if (title.length > MAX_TASK_TITLE_LENGTH)
+      throw new Error(
+        `Subtask titles may contain up to ${MAX_TASK_TITLE_LENGTH} characters.`,
+      );
     return { ...child, title, parentId, projectId, position };
   });
 }
@@ -27,8 +33,8 @@ export function saveTask(previous: Workspace, task: Task): Workspace {
     const parent = previous.tasks.find((row) => row.id === task.parentId);
     if (!parent)
       throw new Error('The parent task is unavailable. Choose another task.');
-    if (parent.subtasks.length >= 100)
-      throw new Error('A task can contain up to 100 subtasks.');
+    if (parent.subtasks.length >= MAX_SUBTASKS)
+      throw new Error(`A task can contain up to ${MAX_SUBTASKS} subtasks.`);
     return {
       ...previous,
       tasks: previous.tasks.map((row) =>

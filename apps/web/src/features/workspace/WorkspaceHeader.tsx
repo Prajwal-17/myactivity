@@ -9,6 +9,7 @@ import {
 import type { Project } from '@myactivity/shared/domain';
 import { Button } from '@/src/components/ui/button';
 import {
+  Archive,
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
   ChevronUpIcon,
@@ -21,7 +22,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/src/components/ui/tooltip';
-import { projectText } from '@/src/lib/project-colors';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -32,6 +32,11 @@ import { useWorkspaceNavigation } from './navigation';
 import { useWorkspaceSession } from './WorkspaceSession';
 import { isTaskListView } from './routes';
 import { taskLists } from './task-lists';
+import {
+  workspaceHeading,
+  workspaceHeadingColumn,
+  workspacePageTitle,
+} from './workspace-styles';
 
 export function WorkspaceHeader({
   scrollRef,
@@ -41,7 +46,9 @@ export function WorkspaceHeader({
   sidebarToggleRef,
   pageOptions,
   headerAction,
+  selectionAction,
   currentProject,
+  projectHeading,
   title,
   summary,
   showSubtaskToggle,
@@ -55,7 +62,9 @@ export function WorkspaceHeader({
   sidebarToggleRef: Ref<HTMLButtonElement>;
   pageOptions: ReactNode;
   headerAction?: ReactNode;
+  selectionAction?: ReactNode;
   currentProject?: Project;
+  projectHeading?: ReactNode;
   title: string;
   summary?: ReactNode;
   showSubtaskToggle: boolean;
@@ -64,7 +73,7 @@ export function WorkspaceHeader({
 }) {
   const { view } = useWorkspaceNavigation();
   const { hideCompleted, setHideCompleted } = useWorkspaceSession();
-  const headingRef = useRef<HTMLHeadingElement>(null);
+  const headingRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
 
   useEffect(() => {
@@ -86,7 +95,7 @@ export function WorkspaceHeader({
   }, [scrollRef]);
 
   function scrollToTop() {
-    headingRef.current?.focus({ preventScroll: true });
+    headingRef.current?.querySelector('h1')?.focus({ preventScroll: true });
     scrollRef.current?.scrollTo({
       top: 0,
       behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -96,10 +105,10 @@ export function WorkspaceHeader({
   }
 
   const list = isTaskListView(view) ? taskLists[view] : null;
-  const ViewIcon = list?.icon ?? CircleIcon;
-  const iconColor = currentProject
-    ? projectText[currentProject.color]
-    : (list?.tone ?? 'text-muted-foreground');
+  const inArchive = view === 'archived-projects';
+  const ViewIcon = inArchive ? Archive : (list?.icon ?? CircleIcon);
+  const iconColor =
+    list?.tone ?? (currentProject ? 'text-project-blue' : 'text-foreground');
   const toggleLabel = subtasksExpanded
     ? 'Collapse subtasks'
     : 'Expand subtasks';
@@ -150,12 +159,24 @@ export function WorkspaceHeader({
               className="size-3 text-muted-foreground"
             />
           </Button>
+          {selectionAction && (
+            <div className="absolute end-3 flex items-center">
+              {selectionAction}
+            </div>
+          )}
         </div>
       </div>
-      <div className="workspace-column pt-14 max-[760px]:pt-6">
-        <header className="page-title mb-6 px-1.5 pt-2 sm:mb-8">
-          <div className="flex min-w-0 items-start justify-between gap-3">
-            <div className="flex min-w-0 items-center gap-2.5">
+      <div className={workspaceHeadingColumn}>
+        <header
+          className={`${workspacePageTitle} ${view === 'upcoming' ? '' : 'px-1.5'}`}
+        >
+          <div
+            className={`flex min-w-0 items-start justify-between gap-3 ${projectHeading ? 'max-mobile:flex-col max-mobile:items-stretch max-mobile:gap-1' : ''}`}
+          >
+            <div
+              ref={headingRef}
+              className={`flex min-w-0 gap-2.5 ${projectHeading ? 'flex-1 items-start' : 'items-center'}`}
+            >
               {!mobile && sidebarCollapsed && (
                 <Button
                   variant="ghost"
@@ -173,71 +194,90 @@ export function WorkspaceHeader({
                   <PanelLeftOpen className="size-[18px]" />
                 </Button>
               )}
-              <span
-                aria-hidden="true"
-                className={`view-icon flex shrink-0 [--task-list-icon-cutout:var(--background)] ${iconColor}`}
-              >
-                <ViewIcon
-                  className={`size-6 ${list?.fill ?? ''}`}
-                  strokeWidth={1.75}
-                />
-              </span>
-              <h1
-                ref={headingRef}
-                tabIndex={-1}
-                className="min-w-0 break-words text-2xl font-semibold leading-8 tracking-[-0.025em]"
-              >
-                {title}
-              </h1>
-            </div>
-            <div className="flex shrink-0 items-center gap-1">
-              {view !== 'logbook' && view !== 'trash' && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="rounded-full bg-sidebar-accent text-foreground hover:bg-accent max-[760px]:size-10"
-                      aria-label="Filter tasks"
-                      title="Filter tasks"
-                    >
-                      <Filter className="size-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuCheckboxItem
-                      checked={hideCompleted}
-                      onCheckedChange={setHideCompleted}
-                    >
-                      Hide completed
-                    </DropdownMenuCheckboxItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+              {projectHeading || (
+                <>
+                  <span
+                    aria-hidden="true"
+                    className={`view-icon flex shrink-0 [--task-list-icon-cutout:var(--background)] ${iconColor}`}
+                  >
+                    <ViewIcon
+                      className={`size-6 ${list?.fill ?? ''}`}
+                      strokeWidth={1.75}
+                    />
+                  </span>
+                  <h1
+                    tabIndex={-1}
+                    className={`${workspaceHeading} ${inArchive ? 'focus:outline-none' : ''}`}
+                  >
+                    {title}
+                  </h1>
+                </>
               )}
-              {showSubtaskToggle && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-sm"
-                      className="rounded-full bg-sidebar-accent text-foreground hover:bg-accent max-[760px]:size-10"
-                      aria-label={toggleLabel}
-                      aria-pressed={subtasksExpanded}
-                      onClick={onToggleSubtasks}
-                    >
-                      {subtasksExpanded ? (
-                        <ArrowsInLineVertical className="size-4" />
-                      ) : (
-                        <ArrowsOutLineVertical className="size-4" />
-                      )}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom">{toggleLabel}</TooltipContent>
-                </Tooltip>
-              )}
-              {headerAction}
-              {mobile && view !== 'trash' && pageOptions}
             </div>
+            {selectionAction ? (
+              <div
+                className="flex shrink-0 items-center justify-end"
+                inert={compact}
+              >
+                {selectionAction}
+              </div>
+            ) : (
+              <div className="flex shrink-0 items-center justify-end gap-1">
+                {view !== 'new-project' &&
+                  view !== 'logbook' &&
+                  view !== 'trash' &&
+                  !inArchive && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="rounded-full bg-sidebar-accent text-foreground hover:bg-accent max-mobile:size-10"
+                          aria-label="Filter tasks"
+                          title="Filter tasks"
+                        >
+                          <Filter className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuCheckboxItem
+                          checked={hideCompleted}
+                          onCheckedChange={setHideCompleted}
+                        >
+                          Hide completed
+                        </DropdownMenuCheckboxItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                {view !== 'new-project' && showSubtaskToggle && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        className="rounded-full bg-sidebar-accent text-foreground hover:bg-accent max-mobile:size-10"
+                        aria-label={toggleLabel}
+                        aria-pressed={subtasksExpanded}
+                        onClick={onToggleSubtasks}
+                      >
+                        {subtasksExpanded ? (
+                          <ArrowsInLineVertical className="size-4" />
+                        ) : (
+                          <ArrowsOutLineVertical className="size-4" />
+                        )}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">{toggleLabel}</TooltipContent>
+                  </Tooltip>
+                )}
+                {headerAction}
+                {mobile &&
+                  view !== 'new-project' &&
+                  view !== 'trash' &&
+                  !inArchive &&
+                  pageOptions}
+              </div>
+            )}
           </div>
           {summary && (
             <div className="mt-2 text-sm leading-5 text-muted-foreground">
