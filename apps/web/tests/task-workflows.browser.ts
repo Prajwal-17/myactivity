@@ -16,7 +16,6 @@ export interface TaskWorkflowsState {
   tasks: TaskWorkflowsTask[];
   attachments: Array<{ id: string }>;
   writes: unknown[];
-  weeklyNotes: Record<string, { plan: string; review: string }>;
   failNext: boolean;
   [key: string]: unknown;
 }
@@ -142,81 +141,6 @@ export async function checkTaskWorkflows({
     );
     // The authenticated root now opens Week directly, with desktop navigation collapsed.
     assert.equal(new URL(page.url()).pathname, '/week');
-    await page
-      .getByRole('button', { name: 'Weekly plan', exact: true })
-      .click();
-    await page
-      .getByRole('heading', {
-        name: 'Weekly plan · Week 39',
-        exact: true,
-      })
-      .waitFor();
-    assert.equal(
-      await page
-        .getByText('Set the outcome and guardrails for this week.', {
-          exact: true,
-        })
-        .count(),
-      0,
-    );
-    const plan = page.getByRole('textbox', {
-      name: 'Weekly plan text',
-      exact: true,
-    });
-    await plan.fill('# Ship the release\n\n- Keep scope tight');
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: 'Preview', exact: true })
-      .click();
-    await plan.waitFor({ state: 'hidden' });
-    await page
-      .getByRole('heading', { name: 'Ship the release', exact: true })
-      .waitFor();
-    await page.screenshot({
-      path: `${output}/${width}-weekly-note-preview.png`,
-    });
-    const planSaved = waitForWorkspaceResult(
-      page,
-      (call) =>
-        call.operation === 'weekUpdate' && typeof call.body?.plan === 'string',
-    );
-    await page.getByRole('button', { name: 'Save plan', exact: true }).click();
-    await planSaved;
-    await page
-      .getByRole('button', { name: 'Weekly review', exact: true })
-      .click();
-    const review = page.getByRole('textbox', {
-      name: 'Weekly review text',
-      exact: true,
-    });
-    await review.fill('## Review\n\n- The scope stayed focused');
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: 'Preview', exact: true })
-      .click();
-    await review.waitFor({ state: 'hidden' });
-    await page.getByRole('heading', { name: 'Review', exact: true }).waitFor();
-    const reviewSaved = waitForWorkspaceResult(
-      page,
-      (call) =>
-        call.operation === 'weekUpdate' &&
-        typeof call.body?.review === 'string',
-    );
-    await page
-      .getByRole('button', { name: 'Save review', exact: true })
-      .click();
-    await reviewSaved;
-    assert.equal(
-      state.weeklyNotes['2026-09-21'].plan,
-      '# Ship the release\n\n- Keep scope tight',
-    );
-    assert.equal(
-      state.weeklyNotes['2026-09-21'].review,
-      '## Review\n\n- The scope stayed focused',
-    );
-    await page.screenshot({
-      path: `${output}/${width}-weekly-notes.png`,
-    });
     assert.deepEqual(
       errors.filter((error) => !error.includes('status of 500')),
       [],

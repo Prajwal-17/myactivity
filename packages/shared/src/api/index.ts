@@ -1,10 +1,4 @@
-import type {
-  Attachment,
-  Project,
-  TaskResource,
-  User,
-  WeeklyNote,
-} from '../domain/index';
+import type { Attachment, Project, TaskResource, User } from '../domain/index';
 import type { QueryFunctionContext } from '@tanstack/query-core';
 import type { WorkspaceChannel } from './workspace-channel';
 import { workspaceCommand } from './workspace-protocol';
@@ -114,8 +108,6 @@ export function createApiClient(config: {
         `/tasks/${encodeURIComponent(taskId)}/attachments`,
         { signal },
       ),
-    week: (week: string, signal?: AbortSignal) =>
-      request<{ weeklyNote: WeeklyNote }>(`/weeks/${week}`, { signal }),
   };
 }
 export type ApiClient = ReturnType<typeof createApiClient>;
@@ -130,9 +122,5 @@ export const resourceQueries = (api: ApiClient, userId: string) => ({
     queryKey: [...accountKey(userId), 'attachments', taskId],
     queryFn: ({ signal }: QueryFunctionContext) =>
       api.attachments(taskId, signal),
-  }),
-  week: (week: string) => ({
-    queryKey: [...accountKey(userId), 'week', week],
-    queryFn: ({ signal }: QueryFunctionContext) => api.week(week, signal),
   }),
 });

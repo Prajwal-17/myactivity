@@ -8,7 +8,6 @@ import {
   CornerUpLeft,
   EyeOff,
   List,
-  NotebookPen,
   Pencil,
   Trash2,
   Share2,
@@ -31,8 +30,6 @@ export const menuIcons = {
   previous: { component: ArrowLeft, symbol: 'arrow.left' },
   next: { component: ArrowRight, symbol: 'arrow.right' },
   today: { component: CalendarDays, symbol: 'calendar' },
-  plan: { component: List, symbol: 'checklist' },
-  review: { component: NotebookPen, symbol: 'square.and.pencil' },
 } as const;
 
 export type MenuIcon = keyof typeof menuIcons;

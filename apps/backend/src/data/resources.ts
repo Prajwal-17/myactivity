@@ -1,7 +1,7 @@
 import type { Database } from '@/db';
 import { and, asc, eq, max, or } from 'drizzle-orm';
-import { attachments, projects, tasks, weeklyNotes } from '@/db/schema';
-import type { TaskResource, WeeklyNote } from '@myactivity/shared/domain';
+import { attachments, projects, tasks } from '@/db/schema';
+import type { TaskResource } from '@myactivity/shared/domain';
 import { ApiError } from '@/src/http';
 
 export type ProjectResource = {
@@ -401,48 +401,4 @@ export async function deleteProject(db: Database, userId: string, id: string) {
 
 export function nowIso() {
   return new Date().toISOString();
-}
-
-export async function findWeeklyNote(
-  db: Database,
-  userId: string,
-  weekStart: string,
-): Promise<WeeklyNote> {
-  const note = await db
-    .select({
-      weekStart: weeklyNotes.weekStart,
-      plan: weeklyNotes.plan,
-      review: weeklyNotes.review,
-      updatedAt: weeklyNotes.updatedAt,
-    })
-    .from(weeklyNotes)
-    .where(
-      and(eq(weeklyNotes.userId, userId), eq(weeklyNotes.weekStart, weekStart)),
-    )
-    .get();
-  return note ?? { weekStart, plan: '', review: '', updatedAt: null };
-}
-
-export async function updateWeeklyNote(
-  db: Database,
-  userId: string,
-  weekStart: string,
-  patch: { plan?: string; review?: string },
-) {
-  const now = nowIso();
-  const plan = patch.plan ?? '';
-  const review = patch.review ?? '';
-  const set =
-    patch.plan !== undefined
-      ? { plan, updatedAt: now }
-      : { review, updatedAt: now };
-
-  await db
-    .insert(weeklyNotes)
-    .values({ userId, weekStart, plan, review, createdAt: now, updatedAt: now })
-    .onConflictDoUpdate({
-      target: [weeklyNotes.userId, weeklyNotes.weekStart],
-      set,
-    });
-  return findWeeklyNote(db, userId, weekStart);
 }

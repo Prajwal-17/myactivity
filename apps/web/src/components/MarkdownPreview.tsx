@@ -3,7 +3,6 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { cn } from '@/src/lib/utils';
 import { Checkbox } from './ui/checkbox';
-import { rehypeSearchHighlights } from './SearchHighlight';
 const TaskLine = createContext(0);
 function MarkdownTaskCheckbox({
   checked,
@@ -30,22 +29,15 @@ export function MarkdownPreview({
   text,
   onToggleTask,
   disabled = false,
-  highlightWords,
 }: {
   text: string;
   disabled?: boolean;
-  highlightWords?: readonly string[];
   onToggleTask: (index: number) => void;
 }) {
   return (
     <ReactMarkdown
       skipHtml
       remarkPlugins={[remarkGfm]}
-      rehypePlugins={
-        highlightWords?.length
-          ? [rehypeSearchHighlights(highlightWords)]
-          : undefined
-      }
       components={{
         a: ({ children, ...props }) => (
           <a

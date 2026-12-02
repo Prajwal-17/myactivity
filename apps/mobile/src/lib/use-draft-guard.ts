@@ -9,7 +9,7 @@ import { useConfirm } from '@/providers/ConfirmDialogProvider';
 export function useDraftGuard(
   dirty: boolean,
   busy: boolean,
-  fallback: '/(tabs)/week' | '/(tabs)/writing' = '/(tabs)/week',
+  fallback: '/(tabs)/week' = '/(tabs)/week',
 ) {
   const router = useRouter();
   const navigation = useNavigation();

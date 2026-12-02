@@ -94,17 +94,6 @@ try {
         });
       if (path === '/api/projects')
         return route.fulfill({ json: { projects: [] } });
-      if (path.startsWith('/api/weeks/'))
-        return route.fulfill({
-          json: {
-            weeklyNote: {
-              weekStart: path.split('/').at(-1),
-              plan: '',
-              review: '',
-              updatedAt: null,
-            },
-          },
-        });
       if (request.method() === 'GET')
         return route.fulfill({
           json: path.endsWith('/attachments') ? { attachments: [] } : { tasks },

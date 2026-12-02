@@ -43,8 +43,6 @@ try {
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
     const writes: WeekWrite[] = [];
-    const weeklyNotes: Record<string, { plan: string; review: string }> = {};
-    let failNoteSave = false;
     const tasks: WeekTask[] = Array.from({ length: 70 }, (_, i) => ({
       id: `task-${i}`,
       title: `Week task ${i + 1}`,
@@ -86,26 +84,6 @@ try {
           createdAt: stamp,
           updatedAt: stamp,
         });
-      if (path.startsWith('/api/weeks/')) {
-        const key = path.split('/').at(-1) ?? '';
-        const note = (weeklyNotes[key] ??= {
-          weekStart: key,
-          plan: '',
-          review: '',
-          updatedAt: null,
-        } as unknown as { plan: string; review: string });
-        if (req.method() === 'PATCH') {
-          if (failNoteSave) {
-            failNoteSave = false;
-            return route.fulfill({
-              status: 400,
-              json: { error: 'Test save failed' },
-            });
-          }
-          Object.assign(note, req.postDataJSON());
-        }
-        return route.fulfill({ json: { weeklyNote: note } });
-      }
       const json =
         path === '/api/me'
           ? { user: { id: 'fixture', email: 'fixture@example.test' } }
@@ -125,18 +103,9 @@ try {
               }
             : path === '/api/tasks' && req.method() === 'GET'
               ? { tasks }
-              : path.includes('/weeks/')
-                ? {
-                    weeklyNote: {
-                      weekStart: path.split('/').at(-1),
-                      plan: '',
-                      review: '',
-                      updatedAt: null,
-                    },
-                  }
-                : path.includes('/attachments')
-                  ? { attachments: [] }
-                  : {};
+              : path.includes('/attachments')
+                ? { attachments: [] }
+                : {};
       await route.fulfill({ json });
     });
     await page.goto(process.env.BROWSER_BASE_URL || 'http://localhost:5173', {
@@ -226,7 +195,7 @@ try {
           .getByRole('navigation', { name: 'Mobile navigation' })
           .getByRole('button')
           .allTextContents(),
-        ['Someday', 'Week 41', 'Projects', 'Writing', 'Profile'],
+        ['Someday', 'Week 41', 'Projects', 'Profile'],
       );
     }
     const options = page.getByRole('button', { name: 'More page options' });
@@ -468,82 +437,6 @@ try {
         path: `outputs/week-browser/${width}-${theme}-board.png`,
       });
       await selectLayout('Day');
-      for (const kind of ['plan', 'review'] as const) {
-        await page
-          .getByRole('button', { name: `Weekly ${kind}`, exact: true })
-          .click();
-        const dialog = page.getByRole('dialog', {
-          name: new RegExp(`^Weekly ${kind} ·`),
-        });
-        await dialog.getByRole('button', { name: 'Edit', exact: true }).click();
-        const editor = dialog.getByRole('textbox', {
-          name: `Weekly ${kind} text`,
-          exact: true,
-        });
-        const draft =
-          kind === 'plan'
-            ? '# This week\n\nMake steady progress on the work that matters.\n\n- [ ] Finish the release notes\n- [ ] Leave time for a careful review'
-            : '# Looking back\n\nThe smaller scope helped us finish.\n\n## Carry forward\n\nProtect a quiet morning for the next release.';
-        await editor.fill(
-          draft + (theme === 'dark' ? '\n\nNext: keep the same pace.' : ''),
-        );
-        await page.screenshot({
-          animations: 'disabled',
-          path: `outputs/week-browser/${width}-${theme}-${kind}.png`,
-        });
-        await dialog
-          .getByRole('button', { name: 'Preview', exact: true })
-          .click();
-        await dialog
-          .getByRole('region', { name: `Weekly ${kind} preview` })
-          .waitFor();
-        if (kind === 'plan')
-          await dialog
-            .getByRole('checkbox', { name: 'Mark todo done' })
-            .first()
-            .click();
-        const footer = await dialog.locator('footer').boundingBox();
-        assert(footer, 'Save footer must be measurable');
-        assert(
-          footer.y + footer.height <= 850,
-          'Save footer must remain visible',
-        );
-        const saveNote = () =>
-          waitForWorkspaceResult(
-            page,
-            (call) =>
-              call.operation === 'weekUpdate' &&
-              typeof call.body?.[kind] === 'string',
-          );
-        failNoteSave = theme === 'light' && kind === 'plan';
-        const saved = saveNote();
-        await dialog
-          .getByRole('button', { name: `Save ${kind}`, exact: true })
-          .click();
-        await dialog.waitFor({ state: 'hidden' });
-        const result = await saved;
-        assert.equal(
-          result.status,
-          theme === 'light' && kind === 'plan' ? 400 : 200,
-        );
-        if (result.status === 400) {
-          const failed = page
-            .locator('[data-sonner-toast]')
-            .filter({ hasText: 'Test save failed' });
-          await failed.waitFor({ state: 'attached' });
-          const retried = saveNote();
-          await page
-            .getByRole('button', { name: 'Couldn’t sync · Retry', exact: true })
-            .first()
-            .click();
-          assert.equal((await retried).status, 200);
-        }
-        assert(
-          weeklyNotes['2026-10-05'][kind].includes(
-            kind === 'plan' ? '- [x]' : '# Looking back',
-          ),
-        );
-      }
     }
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.getByRole('heading', { name: 'Week 41', exact: true }).waitFor();
@@ -701,7 +594,7 @@ try {
     }
     assert.deepEqual(errors, []);
     console.log(
-      `PASS Day / Board, drag persistence, palette and weekly dialogs at ${width}px`,
+      `PASS Day / Board, drag persistence, and palette at ${width}px`,
     );
     await context.close();
   }

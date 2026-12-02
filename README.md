@@ -1,6 +1,6 @@
 # MyActivity
 
-MyActivity is a personal planner for tasks, projects, weekly notes, and writing. The React web app and Expo mobile app share a Cloudflare Worker backend.
+MyActivity is a personal planner for tasks and projects. The React web app and Expo mobile app share a Cloudflare Worker backend.
 
 Use Node 24 and pnpm 12.4.1.
 

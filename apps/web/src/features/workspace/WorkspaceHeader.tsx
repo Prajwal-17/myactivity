@@ -27,8 +27,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/src/components/ui/tooltip';
-import { WeeklyNotes } from '@/src/components/WeeklyNotes';
-import { dayKey, shiftDay, weekNumber } from '@myactivity/shared/domain/dates';
+import { dayKey, shiftDay } from '@myactivity/shared/domain/dates';
 import { projectText } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { type Project, type Task } from '@myactivity/shared/domain';
@@ -68,7 +67,6 @@ type HeaderProps = {
   title: string;
   selectedDate: string;
   setSelectedDate: (date: string) => void;
-  selectedWeekStart: string;
   selectedWeekRange: string;
   selectedWeekCompactRange: string;
   currentWeek: boolean;
@@ -93,7 +91,6 @@ export function WorkspaceHeader({
   title,
   selectedDate,
   setSelectedDate,
-  selectedWeekStart,
   selectedWeekRange,
   selectedWeekCompactRange,
   currentWeek,
@@ -211,11 +208,6 @@ export function WorkspaceHeader({
                   </TooltipContent>
                 </Tooltip>
               </div>
-              <WeeklyNotes
-                key={selectedWeekStart}
-                weekStart={selectedWeekStart}
-                weekLabel={`Week ${weekNumber(selectedDate)}`}
-              />
             </>
           )}
         </div>

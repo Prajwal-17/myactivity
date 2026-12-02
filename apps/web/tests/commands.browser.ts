@@ -72,16 +72,7 @@ try {
               ? { tasks }
               : path.endsWith('/attachments')
                 ? { attachments: [] }
-                : path.startsWith('/api/weeks/')
-                  ? {
-                      week: {
-                        weekStart: path.split('/').at(-1),
-                        plan: '',
-                        review: '',
-                        updatedAt: null,
-                      },
-                    }
-                  : null;
+                : null;
       assert(json, `Unexpected API request: ${path}`);
       return route.fulfill({ json });
     });

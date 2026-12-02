@@ -132,19 +132,6 @@ export async function checkResponsiveWorkflows(
               ],
             },
           });
-        if (path.startsWith('/api/weeks/')) {
-          const weekStart = path.split('/').at(-1);
-          return route.fulfill({
-            json: {
-              weeklyNote: {
-                weekStart,
-                plan: '',
-                review: '',
-                updatedAt: null,
-              },
-            },
-          });
-        }
         if (method === 'GET')
           return route.fulfill({
             json: path.endsWith('/attachments')

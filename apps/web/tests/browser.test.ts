@@ -264,7 +264,6 @@ describe('local browser', { concurrent: false }, () => {
   for (const suite of [
     'local-dev',
     'local-features',
-    'writing',
     'workspace-performance',
   ]) {
     test(
