@@ -27,7 +27,6 @@ export async function checkPalette(
       const b = luminance(token(background));
       return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
     };
-    const destructive = luminance('oklch(0.99 0 0)');
     for (const name of ['input', 'control-border', 'ring', 'completion']) {
       const ratio = contrast(name, 'popover');
       if (ratio < 3)
@@ -41,8 +40,7 @@ export async function checkPalette(
       completion: contrast('completion-foreground', 'completion'),
       selection: contrast('primary-text', 'primary-soft'),
       destructiveText: contrast('destructive-foreground', 'popover'),
-      destructive:
-        (destructive + 0.05) / (luminance(token('destructive')) + 0.05),
+      destructive: contrast('destructive', 'popover'),
       ...Object.fromEntries(
         ['violet', 'blue', 'green', 'orange', 'rose'].map((name) => [
           'project-' + name,
@@ -63,48 +61,13 @@ export async function chooseAppearance(
   page: Page,
   theme: string,
 ): Promise<void> {
-  const dark = theme === 'Dark';
-  if (
-    (await page.evaluate(() =>
-      document.documentElement.classList.contains('dark'),
-    )) === dark
-  )
-    return;
-  const mobile = (page.viewportSize()?.width ?? 1280) <= 760;
-  if (mobile) {
-    await page
-      .getByRole('navigation', { name: 'Mobile navigation' })
-      .getByRole('button', { name: 'Profile', exact: true })
-      .click();
-  } else {
-    const expand = page.getByRole('button', {
-      name: 'Expand sidebar',
-      exact: true,
-    });
-    if (await expand.isVisible()) await expand.click();
-  }
-  if (mobile) {
-    await page
-      .getByRole('button', {
-        name: dark ? 'Switch to dark theme' : 'Switch to light theme',
-        exact: true,
-      })
-      .click();
-  } else {
-    await page
-      .getByRole('button', { name: 'Account menu', exact: true })
-      .click();
-    await page
-      .getByRole('menuitem', {
-        name: dark ? 'Switch to dark theme' : 'Switch to light theme',
-        exact: true,
-      })
-      .click();
-  }
-  if (mobile) {
-    await page.goBack();
-    await page.locator('.app-shell').waitFor();
-  }
+  await page.evaluate(
+    (name) => {
+      localStorage.setItem('myactivity-theme', name);
+      window.dispatchEvent(new Event('myactivity-theme-change'));
+    },
+    theme === 'Dark' ? 'dark' : 'light',
+  );
 }
 
 export async function checkAppearance(
@@ -139,7 +102,7 @@ export async function checkAppearance(
       (width > 760 ? 'desktop' : 'mobile') + '-' + label.toLowerCase(),
     );
     await page.reload();
-    await page.locator('.app-shell').waitFor();
+    await page.locator('.planner-viewport').waitFor();
     assert.equal(
       await isDark(),
       label === 'Dark',
@@ -154,29 +117,27 @@ export async function checkAppearance(
   assert.equal(await page.getByText('Use device setting').count(), 0);
   const otherTab = await page.context().newPage();
   try {
-    await otherTab.route('**/api/**', (route) =>
-      route.fulfill({ status: 401, json: { error: 'Unauthorized' } }),
-    );
-    await otherTab.goto(page.url(), { waitUntil: 'networkidle' });
-    await otherTab
-      .getByRole('button', { name: 'Switch to light theme', exact: true })
-      .click();
+    await otherTab.goto(page.url(), { waitUntil: 'domcontentloaded' });
+    // Another tab saving its appearance syncs this one live.
+    await otherTab.evaluate((name) => {
+      localStorage.setItem('myactivity-theme', name);
+      window.dispatchEvent(new Event('myactivity-theme-change'));
+    }, 'light');
     await page.waitForFunction(
       () => !document.documentElement.classList.contains('dark'),
     );
-    await otherTab.reload({ waitUntil: 'networkidle' });
-    await otherTab
-      .getByRole('button', { name: 'Continue with Google', exact: true })
-      .waitFor();
+    // A signed-out tab still applies its saved appearance after reload.
+    await otherTab.reload({ waitUntil: 'domcontentloaded' });
     assert.equal(
       await otherTab.evaluate(() =>
         document.documentElement.classList.contains('dark'),
       ),
       false,
     );
-    await otherTab
-      .getByRole('button', { name: 'Switch to dark theme', exact: true })
-      .click();
+    await otherTab.evaluate((name) => {
+      localStorage.setItem('myactivity-theme', name);
+      window.dispatchEvent(new Event('myactivity-theme-change'));
+    }, 'dark');
     await page.waitForFunction(() =>
       document.documentElement.classList.contains('dark'),
     );

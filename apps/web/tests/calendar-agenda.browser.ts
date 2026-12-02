@@ -259,7 +259,11 @@ try {
     0,
     'Days past the window stay out until loaded',
   );
-  await page.locator('[data-agenda-more]').click();
+  // The window grows two weeks per load; walk it to the far-future day.
+  for (let i = 0; i < 6; i++) {
+    if (await page.locator('[data-agenda-day="2026-12-25"]').count()) break;
+    await page.locator('[data-agenda-more]').click();
+  }
   await page.locator('[data-agenda-day="2026-12-25"]').waitFor();
   assert.ok(
     await page

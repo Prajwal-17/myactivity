@@ -2,7 +2,11 @@ import assert from 'node:assert/strict';
 import type { BrowserContext, Page } from 'playwright';
 
 export interface ScheduleFixtureState {
-  tasks: Array<{ date: string | null; time: string | null }>;
+  tasks: Array<{
+    date: string | null;
+    time: string | null;
+    dayPart?: string | null;
+  }>;
   writes: unknown[];
   failNext: boolean;
   [key: string]: unknown;
@@ -46,21 +50,13 @@ export async function checkSchedule({
     );
     await page.locator('[data-task-id="review"]').waitFor();
     const open = async (): Promise<void> => {
-      if (width > 760) {
-        await page.locator('[data-task-id="review"]').hover();
-        await page
-          .getByRole('button', {
-            name: 'Reschedule Review task details',
-            exact: true,
-          })
-          .click();
-      } else
-        await page
-          .getByRole('button', {
-            name: 'Change scheduled date for Review task details',
-            exact: true,
-          })
-          .click();
+      // Planner rows schedule from the date chip in the row meta.
+      await page
+        .getByRole('button', {
+          name: 'Change scheduled date for Review task details',
+          exact: true,
+        })
+        .click();
       await page
         .getByRole('dialog', {
           name: width <= 760 ? 'Schedule task' : 'Schedule Review task details',
@@ -102,38 +98,52 @@ export async function checkSchedule({
     await popup.getByRole('button', { name: 'Cancel', exact: true }).click();
     await popup.waitFor({ state: 'hidden' });
     assert.equal(state.tasks[0].date, '2026-09-25');
+    const row0: {
+      date: string | null;
+      time: string | null;
+      dayPart?: string | null;
+    } = state.tasks[0];
     await open();
     await popup.getByRole('button', { name: 'Tomorrow', exact: true }).click();
-    await popup.getByRole('combobox', { name: 'Hour', exact: true }).click();
-    await page.getByRole('option', { name: '7', exact: true }).click();
+    // Planner scheduling is day-part based; no clock control exists.
+    await popup
+      .getByRole('combobox', { name: 'Time of day', exact: true })
+      .selectOption('afternoon');
     state.failNext = true;
+    // A retryable failure queues the write and closes the popover with the
+    // draft kept; re-saving nudges the drainer into retrying it.
     await popup.getByRole('button', { name: 'Save', exact: true }).click();
-    await popup.getByRole('alert').waitFor();
+    await popup.waitFor({ state: 'hidden' });
+    await open();
     assert.equal(
       await popup
         .getByRole('button', { name: 'Tomorrow', exact: true })
         .getAttribute('aria-pressed'),
       'true',
+      'The queued reschedule keeps its draft',
     );
     await popup.getByRole('button', { name: 'Save', exact: true }).click();
     await popup.waitFor({ state: 'hidden' });
-    assert.equal(state.tasks[0].date, '2026-09-26');
-    assert.equal(state.tasks[0].time, '19:30');
+    for (let i = 0; i < 50 && row0.date !== '2026-09-26'; i++)
+      await page.waitForTimeout(100);
+    assert.equal(row0.date, '2026-09-26');
+    assert.equal(row0.time, '17:30', 'A part edit keeps the legacy clock span');
+    assert.equal(row0.dayPart, 'afternoon');
     // The someday list keeps every task reachable; no day switch is needed.
     await open();
     await popup
       .getByRole('button', { name: 'Remove date', exact: true })
       .click();
+    // Clearing the date clears the part atomically.
     assert.equal(
-      await popup
-        .getByRole('combobox', { name: 'Hour', exact: true })
-        .isDisabled(),
-      true,
+      await popup.getByRole('combobox', { name: 'Time of day' }).count(),
+      0,
     );
     await popup.getByRole('button', { name: 'Save', exact: true }).click();
     await popup.waitFor({ state: 'hidden' });
     assert.equal(state.tasks[0].date, null);
     assert.equal(state.tasks[0].time, null);
+    assert.equal(state.tasks[0].dayPart, null);
     assert.deepEqual(
       errors.filter((error) => !error.includes('status of 500')),
       [],

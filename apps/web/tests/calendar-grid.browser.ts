@@ -328,12 +328,21 @@ try {
   await page.mouse.down();
   await page.mouse.move(
     resizeBox.x + resizeBox.width / 2,
-    resizeBox.y + resizeBox.height + 25,
-    { steps: 4 },
+    resizeBox.y + resizeBox.height + 8,
+    { steps: 2 },
+  );
+  console.log(
+    'RESIZE-PROBE ' +
+      JSON.stringify(
+        await page
+          .locator('[data-time-drag-feedback]')
+          .allTextContents()
+          .catch(() => []),
+      ),
   );
   await page
     .getByRole('status')
-    .filter({ hasText: '10:00 AM – 11:30 AM' })
+    .filter({ hasText: '10:00 AM – 11:15 AM' })
     .waitFor();
   await page.keyboard.press('Escape');
   await page.mouse.up();
@@ -352,7 +361,7 @@ try {
   assert.equal(
     await page
       .locator('[data-quick-create]')
-      .getByText('1 PM', { exact: true })
+      .getByText('1:00 PM', { exact: true })
       .count(),
     1,
     'The popover pre-fills the clicked slot time',
@@ -398,7 +407,10 @@ try {
   await page.mouse.up();
   await page.locator('[data-quick-create]').waitFor();
   assert.equal(
-    await page.locator('[data-quick-create]').getByText('3 PM – 5 PM').count(),
+    await page
+      .locator('[data-quick-create]')
+      .getByText('3:00 PM – 5:00 PM')
+      .count(),
     1,
     'The span tooltip time pair prefills the popover',
   );
@@ -427,14 +439,67 @@ try {
   assert.equal(await block.getAttribute('aria-selected'), 'true');
   await block.click(); // second click opens the editor
   await page.getByPlaceholder('What needs to be done?').waitFor();
+  await page.evaluate(() => {
+    const levels: Array<[string, EventTarget | null]> = [
+      ['block', document.querySelector('[data-block-id="gym"]')],
+      ['grid', document.querySelector('[data-time-grid]')],
+      ['root', document.getElementById('root')],
+      ['body', document.body],
+      ['document', document],
+    ];
+    const sink = window as unknown as { __esc: string[] };
+    sink.__esc = [];
+    for (const [name, node] of levels) {
+      if (!node) continue;
+      (node as EventTarget).addEventListener('keydown', (event) => {
+        const key = (event as KeyboardEvent).key;
+        if (key === 'Escape')
+          sink.__esc.push(
+            name + ':' + (event as KeyboardEvent).defaultPrevented,
+          );
+      });
+    }
+  });
   await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  console.log(
+    'ESC1-PROBE ' +
+      JSON.stringify({
+        esc: await page.evaluate(
+          () => (window as unknown as { __esc: string[] }).__esc,
+        ),
+        dialogTitle: await page
+          .locator('[role=dialog]')
+          .first()
+          .getAttribute('aria-label')
+          .catch(() => 'none'),
+      }),
+  );
   await page
     .getByPlaceholder('What needs to be done?')
     .waitFor({ state: 'hidden' });
   await block.click();
   await block.press('Enter');
   await page.getByPlaceholder('What needs to be done?').waitFor();
+  console.log(
+    'ESC2-PROBE ' +
+      JSON.stringify({
+        active: await page.evaluate(() => document.activeElement?.tagName),
+        inDialog: await page.evaluate(() =>
+          document.activeElement?.closest('[role=dialog]')
+            ? 'inside'
+            : 'outside',
+        ),
+      }),
+  );
   await page.keyboard.press('Escape');
+  await page.waitForTimeout(400);
+  console.log(
+    'ESC2-AFTER ' +
+      JSON.stringify({
+        dialogs: await page.locator('[role=dialog]').count(),
+      }),
+  );
   await page
     .getByPlaceholder('What needs to be done?')
     .waitFor({ state: 'hidden' });

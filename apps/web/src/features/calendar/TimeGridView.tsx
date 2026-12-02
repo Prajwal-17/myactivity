@@ -318,11 +318,16 @@ export function TimeGridView({
       return;
     }
     if (event.key === 'Escape') {
-      if (selection) {
+      closeQuickCreate();
+      // An open dialog owns Escape: only clear the grid selection when no
+      // dialog is up, and never preventDefault in its place.
+      if (
+        selection &&
+        !document.querySelector('[role="dialog"], [role="alertdialog"]')
+      ) {
         event.preventDefault();
         select(null);
       }
-      closeQuickCreate();
     }
   }
 
@@ -339,6 +344,7 @@ export function TimeGridView({
     <div
       className="flex min-h-0 flex-1 flex-col"
       data-time-grid
+      data-calendar-view="day"
       data-calendar-date={date}
     >
       <div

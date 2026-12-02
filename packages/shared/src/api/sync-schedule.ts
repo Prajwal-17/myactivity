@@ -30,12 +30,16 @@ export function createSyncSchedule(
       await sync();
     } finally {
       running = false;
+      const next = delay(requested ? 1000 : interval);
+      console.debug(
+        'DBG-SCHED rearmed=' + next + ' deadline=' + deadline(),
+      );
       if (!stopped && active && online)
         timer = setTimeout(
           () => {
             void run();
           },
-          delay(requested ? 1000 : interval),
+          next,
         );
       requested = false;
     }

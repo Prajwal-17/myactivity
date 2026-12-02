@@ -281,6 +281,10 @@ export function TimeGridBlock({
             event.stopPropagation();
             begin('resize', event);
           }}
+          onPointerMove={track}
+          onPointerUp={finish}
+          onLostPointerCapture={finish}
+          onPointerCancel={cancel}
         />
       </button>
       {preview &&

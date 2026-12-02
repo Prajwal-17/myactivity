@@ -209,7 +209,15 @@ export const TaskRow = memo(function TaskRow({
                   }
                   variant="ghost"
                   className={`task-main h-auto min-h-6 min-w-0 flex-[0_1_auto] items-start justify-start gap-1 whitespace-normal rounded-sm bg-transparent p-0 text-left font-normal hover:bg-transparent dark:hover:bg-transparent [touch-action:pan-y] ${draggable ? 'active:cursor-grabbing' : ''} ${isDragging ? 'cursor-grabbing' : ''}`}
-                  onClick={() => {
+                  onClick={(event) => {
+                    console.debug(
+                      'DBG-EDIT id=' +
+                        task.id +
+                        ' label=' +
+                        event.currentTarget.getAttribute('aria-label') +
+                        ' text=' +
+                        event.currentTarget.textContent?.slice(0, 40),
+                    );
                     if (!isDragging) onEdit(task);
                   }}
                 >

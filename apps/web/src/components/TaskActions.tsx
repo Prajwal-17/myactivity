@@ -40,6 +40,7 @@ export function TaskActions({
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   async function remove() {
+    console.debug('DBG-REMOVE id=' + task.id);
     setConfirmDelete(false);
     if (planner) {
       await deletePlannerTask(task.id);

@@ -122,6 +122,61 @@ async function fixture(page: Page, status: number, resourceStatus = 200) {
           },
         },
       });
+    if (path === '/api/sync') {
+      await session.promise;
+      if (status !== 200)
+        return route.fulfill({
+          status: status === 401 ? 401 : 503,
+          json: {
+            error: status === 401 ? 'Unauthorized' : 'Temporarily unavailable',
+          },
+        });
+      await resources.promise;
+      if (resourceStatus !== 200)
+        return route.fulfill({
+          status: resourceStatus,
+          json: { error: 'Could not load tasks' },
+        });
+      return route.fulfill({
+        json: route.request().url().includes('since=')
+          ? {
+              cursor: 1,
+              tasks: [],
+              projects: [],
+              deletedTaskIds: [],
+              deletedProjectIds: [],
+              hasAttachments: {},
+            }
+          : {
+              projects: [
+                {
+                  id: 'work',
+                  name: 'Work',
+                  color: 'blue',
+                  archived: false,
+                  position: 0,
+                },
+              ],
+              tasks: [
+                {
+                  id: 'fixture-task',
+                  title: 'Prepare the weekly plan',
+                  notes: '',
+                  projectId: 'work',
+                  parentId: null,
+                  date: '2026-10-07',
+                  time: null,
+                  completedAt: null,
+                  position: 1024,
+                  createdAt: stamp,
+                  updatedAt: stamp,
+                },
+              ],
+              notes: [],
+              cursor: 1,
+            },
+      });
+    }
     throw new Error(`Unexpected API request ${path}`);
   });
   return {
@@ -155,7 +210,7 @@ try {
     [390, 'dark', '/sign-in', 200],
     [320, 'light', '/sign-in', 401],
     [761, 'dark', '/', 401],
-    [1280, 'light', '/week?date=2026-10-07&layout=board', 401],
+    [1280, 'light', '/week?date=2026-10-07', 401],
     [390, 'dark', '/projects/work', 401],
     [1280, 'dark', '/', 503],
     [390, 'light', '/sign-in', 503],
@@ -209,7 +264,7 @@ try {
       );
     f.session.release();
     if (status === 200) {
-      const destination = path.includes('next=') ? '/projects/work' : '/week';
+      const destination = path.includes('next=') ? '/projects/work' : '/today';
       await page.waitForURL((url) => url.pathname === destination);
       const loading = page.getByTestId('workspace-loading');
       await loading.waitFor();
@@ -220,19 +275,11 @@ try {
         0,
       );
       await fits(page);
-      if (destination === '/week') {
-        await loading.locator('[data-loading-week="41"]').waitFor();
-        assert.equal(await loading.locator('[data-loading-date]').count(), 7);
-        assert.equal(
-          await loading.locator('[data-loading-mobile-nav]').isVisible(),
-          width < 761,
-        );
-      } else
-        assert.equal(
-          await loading.locator('[data-loading-week]').count(),
-          0,
-          'Project startup must not show a Week shell',
-        );
+      assert.equal(
+        await loading.locator('[data-loading-week]').count(),
+        0,
+        'Startup must not show a Week shell',
+      );
       f.resources.release();
       await page.getByRole('button', { name: 'More page options' }).waitFor();
       await page.locator('[data-task-id="fixture-task"]').waitFor();
@@ -269,7 +316,7 @@ try {
       const expected =
         path.startsWith('/week') || path.startsWith('/projects/')
           ? path
-          : '/week';
+          : '/today';
       assert.equal(
         new URL(request.callbackURL as string, base).pathname +
           new URL(request.callbackURL as string, base).search,
@@ -298,7 +345,7 @@ try {
       f.recover();
       f.resources.release();
       await page.getByRole('button', { name: 'Try again' }).click();
-      await page.waitForURL((url) => url.pathname === '/week');
+      await page.waitForURL((url) => url.pathname === '/today');
       await page.getByRole('button', { name: 'More page options' }).waitFor();
     }
     await page.screenshot({
@@ -323,13 +370,13 @@ try {
     const f = await fixture(page, 200);
     f.session.release();
     f.resources.release();
-    // Old /week bookmarks keep working through the calendar redirect.
+    // The Upcoming page anchors to the requested week and keeps list state.
     await page.goto(base + '/week?date=2026-10-07');
     await page.locator('[data-week-column]').first().waitFor();
     assert.equal(
-      new URL(page.url()).searchParams.get('view'),
-      'week',
-      '/week must land on the calendar week view',
+      new URL(page.url()).searchParams.get('date'),
+      '2026-10-07',
+      '/week must honor its date anchor',
     );
     // A column header opens that day; the URL writes real history entries.
     await page.locator('[data-week-column-header="2026-10-08"]').click();
@@ -343,16 +390,20 @@ try {
     await page.reload({ waitUntil: 'networkidle' });
     await page.locator('[data-time-grid]').waitFor();
     assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-08');
+    await page.goto(base + '/today');
+    await page.goto(base + '/today');
     if (width < 761) {
-      const nav = page.getByRole('navigation', { name: 'Mobile navigation' });
-      await nav.getByRole('button', { name: 'Inbox', exact: true }).click();
+      const nav = page.getByRole('navigation', {
+        name: 'Mobile planner navigation',
+      });
+      await nav.getByRole('link', { name: 'Inbox', exact: true }).click();
       await page.waitForURL((url) => url.pathname === '/inbox');
-      await nav.getByRole('button', { name: 'Projects', exact: true }).click();
+      await nav.getByRole('link', { name: 'Projects', exact: true }).click();
       await page.waitForURL((url) => url.pathname === '/projects');
       await page.getByRole('link', { name: 'Work' }).click();
       await page.waitForURL((url) => url.pathname === '/projects/work');
-      await nav.getByRole('button', { name: 'Profile', exact: true }).click();
-    } else await page.goto(base + '/account');
+    }
+    await page.goto(base + '/account');
     await page.waitForURL((url) => url.pathname === '/account');
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await page.waitForURL((url) => url.pathname === '/sign-in');

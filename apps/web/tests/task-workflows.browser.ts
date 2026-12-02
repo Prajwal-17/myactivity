@@ -62,17 +62,22 @@ export async function checkTaskWorkflows({
       exact: true,
     });
     await complete.click();
-    await row.locator('.task-completion-time:visible').waitFor();
+    // Planner rows are clock-free: completed tasks fold into a disclosure.
+    const disclosure = page.getByText('Completed (1)', { exact: true });
+    await disclosure.waitFor();
+    await disclosure.click();
+    await row.waitFor();
     assert.equal(await page.locator('.completed-toggle').count(), 0);
-    const time = row.locator('time:visible');
     const savedTime = '2026-09-25T10:00:00.000Z';
     assert.equal(
       state.tasks.find((task) => task.id === 'review')?.completedAt,
       savedTime,
     );
-    assert.equal(await time.getAttribute('datetime'), savedTime);
-    assert.equal(await time.textContent(), '25/9 3:30 pm');
-    assert.equal(await time.isVisible(), true);
+    assert.equal(
+      await row.locator('time').count(),
+      0,
+      'Planner rows stay clock-free',
+    );
     for (const theme of ['Light', 'Dark']) {
       // Theme lives in the sidebar's account menu; mobile has no sidebar.
       const account = page.getByRole('button', { name: 'Account menu' });
@@ -88,53 +93,53 @@ export async function checkTaskWorkflows({
           })
           .click();
       }
-      assert.equal(await time.isVisible(), true);
+      assert.equal(await row.isVisible(), true);
       await page.screenshot({
         path: `${output}/${width}-completion-${theme.toLowerCase()}.png`,
       });
     }
     await page.reload();
-    assert.equal(
-      await time.getAttribute('datetime'),
-      savedTime,
-      'Completion time should survive reload',
-    );
+    await disclosure.waitFor();
+    await disclosure.click();
+    await row.waitFor();
     const reopen = row.getByRole('checkbox', {
       name: 'Reopen task: Review task details',
       exact: true,
     });
     state.failNext = true;
     await reopen.click();
-    await page
-      .getByText('Test save failed. Try again.', { exact: true })
-      .waitFor({ state: width > 760 ? 'visible' : 'attached' });
-    assert.equal(
-      await time.getAttribute('datetime'),
-      savedTime,
-      'Failed reopening should retain the saved completion time',
-    );
-    await reopen.click();
+    // A retryable failure keeps the write queued: the row already shows the
+    // reopen while the server keeps the saved completion until it lands.
     await complete.waitFor();
     assert.equal(
       state.tasks.find((task) => task.id === 'review')?.completedAt,
-      null,
+      savedTime,
+      'The server keeps the saved completion until the queued write lands',
     );
     assert.equal(await row.locator('.task-completion-time:visible').count(), 0);
     await page.clock.setFixedTime(new Date('2026-09-26T00:30:00Z'));
     await complete.click();
+    for (
+      let i = 0;
+      i < 30 &&
+      state.tasks.find((task) => task.id === 'review')?.completedAt !==
+        '2026-09-26T00:30:00.000Z';
+      i++
+    )
+      await page.waitForTimeout(100);
     assert.equal(
-      await time.getAttribute('datetime'),
+      state.tasks.find((task) => task.id === 'review')?.completedAt,
       '2026-09-26T00:30:00.000Z',
-      'Completing again should show the new completion time',
+      'Completing again should record the new completion time',
     );
-    // The authenticated root now opens Week directly, with desktop navigation collapsed.
-    assert.equal(new URL(page.url()).pathname, '/week');
+    // The authenticated root opens Today directly.
+    assert.equal(new URL(page.url()).pathname, '/today');
     assert.deepEqual(
       errors.filter((error) => !error.includes('status of 500')),
       [],
     );
     console.log(
-      `PASS completion ${width}px: compact inline time in both themes, reload, failed reopen, fresh timestamp`,
+      `PASS completion ${width}px: clock-free completed disclosure, reload, failed reopen, fresh timestamp`,
     );
     await context.close();
   }
@@ -182,10 +187,9 @@ export async function checkTaskWorkflows({
     });
     await page.goto(new URL('/inbox', page.url()).href);
     const row = page.locator('[data-task-id="review"]');
-    await row.hover();
     await page
       .getByRole('button', {
-        name: 'Reschedule Review task details',
+        name: 'Change scheduled date for Review task details',
         exact: true,
       })
       .click();
@@ -209,36 +213,52 @@ export async function checkTaskWorkflows({
       'Save is offscreen',
     );
     await popup.getByRole('button', { name: /Saturday, September 26/ }).click();
-    await popup.getByRole('combobox', { name: 'Hour', exact: true }).click();
-    await page.getByRole('option', { name: '7', exact: true }).click();
     await popup
-      .getByRole('combobox', { name: 'AM or PM', exact: true })
-      .click();
-    await page.getByRole('option', { name: 'AM', exact: true }).click();
+      .getByRole('combobox', { name: 'Time of day', exact: true })
+      .selectOption('afternoon');
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${output}/${width}-schedule.png` });
     state.failNext = true;
+    // A retryable failure queues the write and closes the popover with the
+    // draft kept; re-saving nudges the drainer into retrying it.
     await save.click();
+    await popup.waitFor({ state: 'hidden' });
     await page
-      .getByText('Test save failed. Try again.', { exact: true })
-      .waitFor({ state: width > 760 ? 'visible' : 'attached' });
-    await popup.getByRole('alert').waitFor();
+      .getByRole('button', {
+        name: 'Change scheduled date for Review task details',
+        exact: true,
+      })
+      .click();
+    await popup.waitFor();
     assert.equal(
-      state.tasks.find((t) => t.id === 'review')?.date,
-      '2026-09-25',
+      await popup
+        .getByRole('combobox', { name: 'Time of day', exact: true })
+        .inputValue(),
+      'afternoon',
+      'The queued reschedule keeps its draft',
     );
-    const retried = page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/tasks/review') &&
-        response.request().method() === 'PATCH',
-    );
-    await popup.getByRole('button', { name: 'Save', exact: true }).click();
-    await retried;
+    await save.click();
+    await popup.waitFor({ state: 'hidden' });
+    for (
+      let i = 0;
+      i < 50 &&
+      state.tasks.find((t) => t.id === 'review')?.date !== '2026-09-26';
+      i++
+    )
+      await page.waitForTimeout(100);
     assert.equal(
       state.tasks.find((t) => t.id === 'review')?.date,
       '2026-09-26',
     );
-    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '07:30');
+    assert.equal(
+      state.tasks.find((t) => t.id === 'review')?.dayPart,
+      'afternoon',
+    );
+    assert.equal(
+      state.tasks.find((t) => t.id === 'review')?.time,
+      '17:30',
+      'A part edit keeps the legacy clock span',
+    );
     await page.reload();
     await row.waitFor();
     assert.match(
@@ -248,12 +268,11 @@ export async function checkTaskWorkflows({
           exact: true,
         })
         .innerText()) ?? '',
-      /26 Sat · 7:30 AM/,
+      /26 Sat · Afternoon/,
     );
-    await row.hover();
     await page
       .getByRole('button', {
-        name: 'Reschedule Review task details',
+        name: 'Change scheduled date for Review task details',
         exact: true,
       })
       .click();
@@ -262,6 +281,13 @@ export async function checkTaskWorkflows({
       .click();
     await save.click();
     await popup.waitFor({ state: 'hidden' });
+    // The queued write drains a beat after the popover closes.
+    for (
+      let i = 0;
+      i < 50 && state.tasks.find((t) => t.id === 'review')?.date !== null;
+      i++
+    )
+      await page.waitForTimeout(100);
     assert.equal(state.tasks.find((t) => t.id === 'review')?.date, null);
     assert.equal(state.tasks.find((t) => t.id === 'review')?.time, null);
     assert.deepEqual(
@@ -323,49 +349,51 @@ export async function checkTaskWorkflows({
       .getByRole('button', { name: /Saturday, September 26/ })
       .click();
     await page
-      .getByRole('button', { name: 'Task time: 5:30 PM', exact: true })
-      .click();
-    await page.getByRole('combobox', { name: 'Hour', exact: true }).click();
-    await page.getByRole('option', { name: '12', exact: true }).click();
-    await page.getByRole('combobox', { name: 'AM or PM', exact: true }).click();
-    await page.getByRole('option', { name: 'AM', exact: true }).click();
-    await page.getByRole('listbox').waitFor({ state: 'hidden' });
-    await page.keyboard.press('Escape');
-    await page
-      .getByRole('dialog', { name: 'Choose a 12-hour task time', exact: true })
-      .waitFor({ state: 'hidden' });
+      .getByRole('combobox', { name: 'Time of day', exact: true })
+      .selectOption('afternoon');
     await geometry(page, width, height);
     state.failNext = true;
-    await page
-      .getByRole('button', { name: 'Save changes', exact: true })
-      .click();
-    await page
-      .getByText('Test save failed. Try again.', { exact: true })
-      .waitFor({ state: width > 760 ? 'visible' : 'attached' });
-    assert(
-      await page.locator('.task-editor-form').isVisible(),
-      'A failed editor save must retain the draft',
-    );
-    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '17:30');
+    // A retryable failure queues the write: the editor closes with the
+    // draft kept and the queued reschedule lands through the retry.
     await page
       .getByRole('button', { name: 'Save changes', exact: true })
       .click();
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
-    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '00:30');
+    // Re-saving the kept draft nudges the drainer into retrying the queue.
+    await openEditor(page, state.tasks.find((t) => t.id === 'review')?.title);
+    await page
+      .getByRole('button', { name: 'Save changes', exact: true })
+      .click();
+    await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
+    for (
+      let i = 0;
+      i < 50 &&
+      state.tasks.find((t) => t.id === 'review')?.date !== '2026-09-26';
+      i++
+    )
+      await page.waitForTimeout(100);
     assert.equal(
       state.tasks.find((t) => t.id === 'review')?.date,
       '2026-09-26',
+    );
+    assert.equal(
+      (state.tasks.find((t) => t.id === 'review') as { dayPart?: string })
+        ?.dayPart,
+      'afternoon',
+    );
+    assert.equal(
+      state.tasks.find((t) => t.id === 'review')?.time,
+      '17:30',
+      'A part edit keeps the legacy clock span',
     );
     assert.equal(new URL(page.url()).pathname, '/inbox');
     const row = page.locator('[data-task-id="review"]');
     if (width > 760) {
       await row.hover();
       await page
-        .getByRole('button', {
-          name: 'Add subtask to Review task details',
-          exact: true,
-        })
+        .getByRole('button', { name: 'Options for Review task details' })
         .click();
+      await page.getByRole('menuitem', { name: 'Add subtask' }).click();
       const quick = page.getByRole('textbox', {
         name: 'New subtask for Review task details',
         exact: true,

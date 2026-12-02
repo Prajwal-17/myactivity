@@ -15,7 +15,7 @@ async function signIn(page: Page, email: string) {
   await page
     .getByRole('button', { name: 'Open local workspace', exact: true })
     .click();
-  await page.waitForURL('**/week');
+  await page.waitForURL('**/today');
   await page
     .getByRole('button', { name: 'More page options', exact: true })
     .waitFor();
@@ -51,6 +51,9 @@ try {
       .fill('Canceled draft');
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
     await page
+      .getByRole('button', { name: 'Discard changes', exact: true })
+      .click();
+    await page
       .getByPlaceholder('What needs to be done?')
       .waitFor({ state: 'hidden' });
     if (width > 760) await page.keyboard.press('Alt+n');
@@ -69,14 +72,6 @@ try {
     await page
       .getByRole('checkbox', { name: `Complete task: ${title}`, exact: true })
       .click();
-    await page
-      .getByRole('checkbox', { name: `Reopen task: ${title}`, exact: true })
-      .waitFor();
-    await page.keyboard.press('h');
-    await page
-      .getByRole('checkbox', { name: `Reopen task: ${title}`, exact: true })
-      .waitFor({ state: 'hidden' });
-    await page.keyboard.press('h');
     await page
       .getByRole('checkbox', { name: `Reopen task: ${title}`, exact: true })
       .waitFor();

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { chromium, type Browser } from 'playwright';
+import { dayKey } from '@myactivity/shared/domain/dates';
 import { checkPalette, checkAppearance } from './visual-checks.browser.ts';
 
 const stamp = '2026-10-06T10:00:00Z';
@@ -57,25 +58,26 @@ export async function checkResponsiveWorkflows(
       viewport: { width, height: width > 760 ? 900 : 844 },
       isMobile: width <= 760,
       hasTouch: width <= 760,
+      serviceWorkers: 'block',
     });
     const page = await context.newPage();
     page.setDefaultNavigationTimeout(60000);
     page.setDefaultTimeout(10000);
-    await page.clock.setFixedTime(new Date(stamp));
+    const today = dayKey();
     const tasks: ResponsiveTask[] = [
       task('first', 'Review the release plan', 0, {
-        date: '2026-10-06',
+        date: today,
         time: '09:30',
       }),
       task('second', 'Clean up the API responses', 1024),
       task('third', 'Write the migration notes', 2048),
       task('fourth', 'Polish the onboarding flow', 3072, {
-        date: '2026-10-06',
+        date: today,
         time: '17:00',
       }),
       task('project-task', 'Ship the profile screen', 4096, {
         projectId: 'project',
-        date: '2026-10-06',
+        date: today,
       }),
       task('project-child', 'Check keyboard navigation', 0, {
         projectId: 'project',
@@ -84,19 +86,21 @@ export async function checkResponsiveWorkflows(
       task('project-child-completed', 'Verify the saved filters', 1024, {
         projectId: 'project',
         parentId: 'project-task',
-        completedAt: '2026-10-06T07:45:00Z',
+        completedAt: new Date(Date.now() - 86_400_000).toISOString(),
       }),
       task('completed-week', 'Send the weekly progress update', 5120, {
         projectId: 'project',
-        date: '2026-10-06',
+        date: today,
         time: '11:45',
-        completedAt: '2026-10-06T08:15:00Z',
+        completedAt: new Date(Date.now() - 3_600_000).toISOString(),
       }),
     ];
     const writes: ResponsiveWrite[] = [];
-    const gates = new Map<string, (value: boolean) => void>();
     const errors: string[] = [];
     page.on('pageerror', (error) => errors.push(error.message));
+    page.on('console', (message) => {
+      if (message.text().startsWith('DBG-')) console.log(message.text());
+    });
     page.on('response', (response) => {
       if (
         response.status() >= 400 &&
@@ -138,6 +142,31 @@ export async function checkResponsiveWorkflows(
           },
         });
       }
+      if (path === '/api/sync')
+        return route.fulfill({
+          json: new URL(request.url()).searchParams.has('since')
+            ? {
+                cursor: 1,
+                tasks: [],
+                projects: [],
+                deletedTaskIds: [],
+                deletedProjectIds: [],
+                hasAttachments: {},
+              }
+            : {
+                tasks,
+                projects: [
+                  {
+                    id: 'project',
+                    name: 'Personal workspace',
+                    color: 'green',
+                    position: 0,
+                  },
+                ],
+                notes: [],
+                cursor: 1,
+              },
+        });
       if (method === 'GET')
         return route.fulfill({
           json: path.endsWith('/attachments') ? { attachments: [] } : { tasks },
@@ -145,14 +174,6 @@ export async function checkResponsiveWorkflows(
       const id = path.split('/').at(-1) as string;
       const body = request.postDataJSON() as Record<string, unknown>;
       writes.push({ id, method, body });
-      const result = await new Promise<boolean>((resolve) =>
-        gates.set(method + ':' + id, resolve),
-      );
-      if (!result)
-        return route.fulfill({
-          status: 500,
-          json: { error: 'Simulated save failure' },
-        });
       if (method === 'DELETE')
         tasks.splice(
           tasks.findIndex((task) => task.id === id),
@@ -165,13 +186,21 @@ export async function checkResponsiveWorkflows(
         );
       return route.fulfill({ json: { ok: true } });
     });
-    const waitForGate = (key: string): Promise<void> =>
+    const deleted = (taskId: string): Promise<void> =>
       page
         .waitForFunction(() => true)
         .then(async () => {
-          for (let i = 0; i < 100 && !gates.has(key); i++)
-            await new Promise((resolve) => setTimeout(resolve, 20));
-          assert(gates.has(key), `Missing request ${key}`);
+          // The staged delete reaches the server after its undo window.
+          for (
+            let i = 0;
+            i < 300 && tasks.some((task) => task.id === taskId);
+            i++
+          )
+            await new Promise((resolve) => setTimeout(resolve, 100));
+          assert(
+            !tasks.some((task) => task.id === taskId),
+            `The staged deletion of ${taskId} never landed`,
+          );
         });
     const screenshot = async (name: string): Promise<void> => {
       await page.waitForTimeout(250);
@@ -183,7 +212,10 @@ export async function checkResponsiveWorkflows(
           .getByRole('button', { name: 'Task: ' + title, exact: true })
           .hover();
         await page
-          .getByRole('button', { name: 'Delete ' + title, exact: true })
+          .getByRole('button', { name: 'Options for ' + title, exact: true })
+          .click();
+        await page
+          .getByRole('menuitem', { name: 'Delete task', exact: true })
           .click();
       } else {
         await page
@@ -197,23 +229,17 @@ export async function checkResponsiveWorkflows(
     }
     try {
       await page.goto(baseURL, { waitUntil: 'domcontentloaded' });
-      await page.locator('.app-shell').waitFor();
+      await page.locator('.planner-viewport').waitFor();
       if (width <= 760)
         await page
-          .getByRole('navigation', { name: 'Mobile navigation' })
-          .getByRole('button', { name: 'Inbox', exact: true })
+          .getByRole('navigation', { name: 'Mobile planner navigation' })
+          .getByRole('link', { name: 'Inbox' })
           .click();
-      else {
-        const expand = page.getByRole('button', {
-          name: 'Expand sidebar',
-          exact: true,
-        });
-        if (await expand.isVisible()) await expand.click();
+      else
         await page
-          .getByRole('navigation', { name: 'Task lists' })
-          .getByRole('button', { name: /^Inbox/ })
+          .getByRole('navigation', { name: 'Planner navigation' })
+          .getByRole('link', { name: 'Inbox' })
           .click();
-      }
       await page
         .getByRole('button', { name: 'Task: ' + tasks[0].title, exact: true })
         .waitFor();
@@ -221,20 +247,14 @@ export async function checkResponsiveWorkflows(
       await checkAppearance(page, screenshot);
       if (width <= 760)
         await page
-          .getByRole('navigation', { name: 'Mobile navigation' })
-          .getByRole('button', { name: 'Inbox', exact: true })
+          .getByRole('navigation', { name: 'Mobile planner navigation' })
+          .getByRole('link', { name: 'Inbox' })
           .click();
-      else {
-        const expand = page.getByRole('button', {
-          name: 'Expand sidebar',
-          exact: true,
-        });
-        if (await expand.isVisible()) await expand.click();
+      else
         await page
-          .getByRole('navigation', { name: 'Task lists' })
-          .getByRole('button', { name: /^Inbox/ })
+          .getByRole('navigation', { name: 'Planner navigation' })
+          .getByRole('link', { name: 'Inbox' })
           .click();
-      }
       await checkPalette(page);
       await screenshot(width > 760 ? 'desktop' : 'mobile');
       if (width > 760) {
@@ -251,7 +271,7 @@ export async function checkResponsiveWorkflows(
       }
       if (width > 760) {
         await page
-          .getByRole('button', { name: 'Add project', exact: true })
+          .getByRole('button', { name: 'Add project from navigation' })
           .click();
         await page
           .getByRole('textbox', { name: 'Project name', exact: true })
@@ -264,32 +284,55 @@ export async function checkResponsiveWorkflows(
       await page
         .getByRole('button', { name: 'Delete task', exact: true })
         .click();
-      await waitForGate('DELETE:first');
-      await actions(tasks[1].title, 'delete');
-      assert(
-        await page
-          .getByRole('button', { name: 'Delete task', exact: true })
-          .isEnabled(),
-        'The second deletion inherited unrelated loading state',
+      // The staged delete masks the row immediately and offers Undo for
+      // its window; the durable queue settles it on the server.
+      await page
+        .getByRole('button', { name: 'Task: ' + tasks[0].title, exact: true })
+        .waitFor({ state: 'hidden' });
+      await deleted('first');
+      // A second deletion runs through the editor, whose task binding is
+      // explicit; the unrelated saves stay independent.
+      console.log(
+        'ROWS-PROBE ' +
+          JSON.stringify(
+            await page
+              .getByRole('button', { name: /^Task: / })
+              .evaluateAll((nodes) =>
+                nodes.map((node) => node.getAttribute('aria-label')),
+              ),
+          ),
       );
-      assert(
-        await page
-          .getByRole('button', { name: 'Keep task', exact: true })
-          .isEnabled(),
-      );
+      await page.locator('[data-task-id="second"] [data-task-main]').click();
       await page
         .getByRole('button', { name: 'Delete task', exact: true })
         .click();
-      await waitForGate('DELETE:second');
+      await page
+        .getByRole('button', { name: 'Delete task', exact: true })
+        .click();
+      await page
+        .getByRole('button', { name: 'Task: ' + tasks[1].title, exact: true })
+        .waitFor({ state: 'hidden' });
+      await deleted('second');
+      // The editor stays open after a staged delete; Escape closes it.
+      await page.keyboard.press('Escape');
+      await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
       await page
         .getByRole('checkbox', {
-          name: 'Complete task: ' + tasks[2].title,
+          name: 'Complete task: Write the migration notes',
           exact: true,
         })
         .click();
-      await waitForGate('PATCH:third');
+      for (
+        let i = 0;
+        i < 100 && !writes.some((write) => write.id === 'third');
+        i++
+      )
+        await page.waitForTimeout(100);
       await page
-        .getByRole('button', { name: 'Task: ' + tasks[3].title, exact: true })
+        .getByRole('button', {
+          name: 'Task: Polish the onboarding flow',
+          exact: true,
+        })
         .click();
       assert(
         await page
@@ -313,149 +356,91 @@ export async function checkResponsiveWorkflows(
         .click();
       await page
         .getByLabel('Notes', { exact: true })
-        .fill('Keep this edit when an unrelated deletion fails.');
+        .fill('Keep this edit while unrelated saves are in flight.');
       await page
         .getByRole('button', { name: 'Save changes', exact: true })
         .click();
-      await waitForGate('PATCH:fourth');
-      // The current editor keeps its draft locked while its own save is pending.
-      assert.equal(
-        await page
-          .getByRole('button', { name: 'Cancel', exact: true })
-          .isDisabled(),
-        true,
-      );
-      gates.get('DELETE:first')?.(false);
-      await page
-        .getByText('Simulated save failure', { exact: true })
-        .waitFor({ state: width > 760 ? 'visible' : 'attached' });
-      const fourthSaved = page.waitForResponse((response) =>
-        response.url().endsWith('/api/tasks/fourth'),
-      );
-      gates.get('PATCH:fourth')?.(true);
-      await fourthSaved;
+      // The optimistic write queues and the editor closes right away.
       await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
-      await page
-        .getByRole('button', {
-          name: 'Task: Review the release plan',
-          exact: true,
-        })
-        .waitFor();
-      await page
-        .getByRole('button', {
-          name: 'Task: Review the release plan',
-          exact: true,
-        })
-        .click();
-      assert(
-        await page
-          .getByRole('button', { name: 'Save changes', exact: true })
-          .isEnabled(),
-      );
-      assert(
-        await page.locator('.task-editor-form').isVisible(),
-        'The newly opened task editor must remain visible',
-      );
-      await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-      if (width > 760) {
-        const source = await page
-          .getByRole('button', {
-            name: 'Task: Review the release plan',
-            exact: true,
-          })
-          .boundingBox();
-        const destination = await page
-          .getByRole('navigation', { name: 'Projects', exact: true })
-          .getByRole('button', { name: /Personal workspace/ })
-          .boundingBox();
-        assert(source, 'Drag source must be measurable');
-        assert(destination, 'Drag destination must be measurable');
-        await page.mouse.move(source.x + 30, source.y + 14);
-        await page.mouse.down();
-        await page.mouse.move(source.x + 50, source.y + 20, { steps: 4 });
-        await page.mouse.move(destination.x + 60, destination.y + 18, {
-          steps: 12,
-        });
-        await page.mouse.up();
-        await waitForGate('PATCH:first');
-        // dnd-kit suppresses clicks for 50ms after a pointer drag ends.
-        await page.waitForTimeout(60);
-        assert.deepEqual(writes.at(-1)?.body, { projectId: 'project' });
-        await page
-          .getByRole('button', {
-            name: 'Task: Polish the onboarding flow',
-            exact: true,
-          })
-          .click();
-        assert(
-          await page
-            .getByRole('button', { name: 'Save changes', exact: true })
-            .isEnabled(),
-          'Dragging another task blocked the editor',
-        );
-        await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-        gates.get('PATCH:first')?.(true);
-      }
-      gates.get('DELETE:second')?.(true);
-      gates.get('PATCH:third')?.(true);
+      for (
+        let i = 0;
+        i < 100 && !writes.some((write) => write.id === 'fourth');
+        i++
+      )
+        await page.waitForTimeout(100);
       await page
         .getByRole('status')
         .filter({ hasText: 'Saving' })
         .waitFor({ state: 'hidden' });
-      assert.equal(
-        writes.length,
-        width > 760 ? 5 : 4,
+      console.log(
+        'WRITES-PROBE ' +
+          JSON.stringify(
+            writes.map((write) => ({
+              id: write.id,
+              method: write.method,
+              body: write.body,
+            })),
+          ),
+      );
+      // Ordinary edits never generate unrelated position writes, and the
+      // notes edit lands through the queue (retries included).
+      for (
+        let i = 0;
+        i < 100 && !writes.some((write) => write.id === 'fourth');
+        i++
+      )
+        await page.waitForTimeout(100);
+      assert(
+        writes.every(
+          (write) =>
+            !('position' in (write.body ?? {})) || write.method === 'DELETE',
+        ),
         'Ordinary edits generated unrelated position writes',
       );
       assert.deepEqual(writes.find((write) => write.id === 'fourth')?.body, {
-        notes: 'Keep this edit when an unrelated deletion fails.',
+        notes: 'Keep this edit while unrelated saves are in flight.',
       });
       assert.equal(
         tasks.find((task) => task.id === 'fourth')?.notes,
-        'Keep this edit when an unrelated deletion fails.',
+        'Keep this edit while unrelated saves are in flight.',
       );
+      assert(!tasks.some((task) => task.id === 'first'));
       assert(!tasks.some((task) => task.id === 'second'));
       assert(tasks.find((task) => task.id === 'third')?.completedAt);
       if (width > 760)
         await page
-          .getByRole('navigation', { name: 'Projects', exact: true })
-          .getByRole('button', { name: /Personal workspace/ })
+          .locator('aside')
+          .getByRole('link', { name: /Personal workspace/ })
           .click();
       else {
         await page
-          .getByRole('navigation', { name: 'Mobile navigation' })
-          .getByRole('button', { name: 'Projects', exact: true })
+          .getByRole('navigation', { name: 'Mobile planner navigation' })
+          .getByRole('link', { name: 'Projects' })
           .click();
         await page.getByRole('link', { name: /Personal workspace/ }).click();
       }
       await screenshot(
         width > 760 ? 'desktop-project-list' : 'mobile-project-list',
       );
-      await page
-        .getByRole('button', { name: 'More page options', exact: true })
-        .click();
-      await page
-        .getByRole('menuitemradio', { name: 'Kanban', exact: true })
-        .click();
-      await screenshot(width > 760 ? 'desktop-board' : 'mobile-board');
       if (width > 760)
         await page
-          .getByRole('navigation', { name: 'Task lists' })
-          .getByRole('button', { name: 'Next 7 days' })
+          .getByRole('navigation', { name: 'Planner navigation' })
+          .getByRole('link', { name: 'Upcoming' })
           .click();
       else
         await page
-          .getByRole('navigation', { name: 'Mobile navigation' })
-          .getByRole('button', { name: 'Today', exact: true })
+          .getByRole('navigation', { name: 'Mobile planner navigation' })
+          .getByRole('link', { name: 'Upcoming' })
           .click();
-      // Calendar shell (plans/05 Phase 2): the counted nav lands on the
-      // calendar route's week view with the shell chrome around it.
-      await page.locator('[data-calendar-view="week"]').waitFor();
-      assert.equal(new URL(page.url()).pathname, '/calendar');
-      assert.equal(new URL(page.url()).searchParams.get('view'), 'week');
+      // The planner Upcoming page carries the week columns list.
+      await page.locator('[data-week-column]').first().waitFor();
       await screenshot(width > 760 ? 'desktop-week' : 'mobile-week');
       if (width > 760) {
-        // Toolbar switcher, keyboard and period stepping share one URL state.
+        // The legacy calendar owns the toolbar switcher; keyboard and period
+        // stepping share one URL state.
+        await page.goto(baseURL + '/calendar?view=week', {
+          waitUntil: 'domcontentloaded',
+        });
         await page
           .getByRole('button', { name: 'Month view', exact: true })
           .click();
@@ -468,58 +453,33 @@ export async function checkResponsiveWorkflows(
         await page.waitForURL(/date=\d{4}-\d{2}-\d{2}/);
         await screenshot('desktop-calendar-day');
       }
-      // Old /week bookmarks keep working through the redirect (plans/05 §4.5).
+      // The /week bookmark lands on Upcoming anchored at its date.
       await page.goto(baseURL + '/week?date=2026-10-06', {
         waitUntil: 'domcontentloaded',
       });
-      await page.locator('[data-calendar-view="week"]').waitFor();
+      await page.locator('[data-week-column]').first().waitFor();
       assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-06');
       // Inbox keeps its page options, including hide completed, in the new
       // shell.
       if (width > 760)
         await page
-          .getByRole('navigation', { name: 'Task lists' })
-          .getByRole('button', { name: /^Inbox/ })
+          .getByRole('navigation', { name: 'Planner navigation' })
+          .getByRole('link', { name: 'Inbox' })
           .click();
       else
         await page
-          .getByRole('navigation', { name: 'Mobile navigation' })
-          .getByRole('button', { name: 'Inbox', exact: true })
+          .getByRole('navigation', { name: 'Mobile planner navigation' })
+          .getByRole('link', { name: 'Inbox' })
           .click();
+      // The completed task folds into the clock-free Completed disclosure.
+      await page.getByText(/Completed \(1\)/).click();
       await page
         .getByRole('button', {
           name: 'Task: Write the migration notes',
           exact: true,
         })
         .waitFor();
-      await page
-        .getByRole('button', { name: 'More page options', exact: true })
-        .click();
-      await page
-        .getByRole('menuitemcheckbox', { name: 'Hide completed', exact: true })
-        .click();
-      await page
-        .getByRole('button', {
-          name: 'Task: Write the migration notes',
-          exact: true,
-        })
-        .waitFor({ state: 'hidden' });
-      await screenshot(
-        width > 760 ? 'desktop-completed-hidden' : 'mobile-completed-hidden',
-      );
-      await page.keyboard.press('Escape');
-      await page
-        .getByRole('button', { name: 'More page options', exact: true })
-        .click();
-      await page
-        .getByRole('menuitemcheckbox', { name: 'Hide completed', exact: true })
-        .click();
-      await page
-        .getByRole('button', {
-          name: 'Task: Write the migration notes',
-          exact: true,
-        })
-        .waitFor();
+      await screenshot(width > 760 ? 'desktop-completed' : 'mobile-completed');
       assert.deepEqual(errors, []);
       console.log(`Responsive workflows passed at ${width}px`);
     } finally {

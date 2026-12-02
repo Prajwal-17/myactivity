@@ -104,6 +104,19 @@ try {
             },
           },
         });
+      if (path === '/api/sync')
+        return route.fulfill({
+          json: new URL(request.url()).searchParams.has('since')
+            ? {
+                cursor: 1,
+                tasks: [],
+                projects: [],
+                deletedTaskIds: [],
+                deletedProjectIds: [],
+                hasAttachments: {},
+              }
+            : { tasks, projects: [], notes: [], cursor: 1 },
+        });
       if (request.method() === 'GET')
         return route.fulfill({
           json: path.endsWith('/attachments') ? { attachments: [] } : { tasks },
@@ -313,6 +326,9 @@ try {
         .getByRole('button', { name: 'Save changes', exact: true })
         .click();
       await form.waitFor({ state: 'hidden' });
+      // The queued write drains a beat after the editor closes.
+      for (let i = 0; i < 50 && writes.length < 2; i++)
+        await page.waitForTimeout(100);
       assert.equal(
         writes.length,
         2,
@@ -394,27 +410,30 @@ try {
           .then((items) => items.join(' ')),
         /Could not copy/,
       );
-      // The existing keyboard drop at the left edge promotes a subtask.
+      // The pointer drop at the row's left edge promotes a subtask.
       // Its labels and URL chips must survive becoming a main task.
       const drag = child.getByRole('button', {
         name: `Subtask: ${savedTitle}`,
         exact: true,
       });
-      await drag.focus();
-      await drag.press('Space');
-      await drag.press('ArrowDown');
-      await page.waitForFunction(() =>
-        document
-          .querySelector('.task-drag-preview output')
-          ?.textContent?.includes('task Prepare release'),
-      );
+      const handle = await drag.boundingBox();
+      const row = await child.boundingBox();
+      assert(handle && row, 'Drag handle and subtask row are on screen');
       const promotion = page.waitForResponse(
         (response) =>
           response.url().endsWith('/api/tasks/review-docs') &&
           response.request().method() === 'PATCH' &&
           response.request().postDataJSON().parentId === null,
       );
-      await drag.press('Space');
+      await page.mouse.move(
+        handle.x + handle.width / 2,
+        handle.y + handle.height / 2,
+      );
+      await page.mouse.down();
+      // The left 30px of the row is the promotion zone.
+      await page.mouse.move(row.x + 10, row.y + row.height / 2, { steps: 10 });
+      await page.waitForTimeout(120);
+      await page.mouse.up();
       await promotion;
       const promoted = page.locator('[data-task-id="review-docs"]');
       await promoted.waitFor();

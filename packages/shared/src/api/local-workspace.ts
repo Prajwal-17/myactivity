@@ -313,6 +313,9 @@ export class LocalWorkspace {
         projects: previous.projects,
         tasks: previous.tasks.filter((root) => root.id !== taskId),
       });
+      console.debug(
+        'DBG-STAGED notBefore=' + notBefore + ' now=' + Date.now(),
+      );
       return {
         next: {
           ...current,
@@ -556,6 +559,7 @@ export class LocalWorkspace {
     const run = () => this.drain();
     this.running = (this.storage.lead ? this.storage.lead(run) : run())
       .catch((error) => {
+        console.debug('DBG-SYNC-ERR ' + message(error));
         if (!this.controller.signal.aborted) {
           this.error = message(error);
           this.publish();
@@ -598,6 +602,12 @@ export class LocalWorkspace {
             break;
         }
         const item = this.data.queue[0];
+        console.debug(
+          'DBG-DRAIN kind=' +
+            item.kind +
+            ' wait=' +
+            ((this.nextWriteAt ?? 0) - Date.now()),
+        );
         const parts: WorkspaceChange[] = [];
         let failure: unknown;
         let savedNote: Note | null = null;
@@ -774,6 +784,7 @@ export class LocalWorkspace {
       }));
       for (const week of this.watchedWeeks) await this.refreshWeek(week);
     } catch (error) {
+      console.debug('DBG-REFRESH-ERR ' + message(error));
       if (!this.controller.signal.aborted) this.error = message(error);
     } finally {
       this.loading = false;

@@ -14,6 +14,34 @@ try {
     const page = await context.newPage();
     await page.route('**/api/**', async (route) => {
       const path = new URL(route.request().url()).pathname;
+      if (path === '/api/sync')
+        return route.fulfill({
+          json: new URL(route.request().url()).searchParams.has('since')
+            ? {
+                cursor: 1,
+                tasks: [],
+                projects: [],
+                deletedTaskIds: [],
+                deletedProjectIds: [],
+                hasAttachments: {},
+              }
+            : {
+                tasks: [],
+                projects: [
+                  {
+                    id: 'archived',
+                    name: 'Archived fixture',
+                    color: 'blue',
+                    archived: true,
+                    position: 0,
+                    createdAt: stamp,
+                    updatedAt: stamp,
+                  },
+                ],
+                notes: [],
+                cursor: 1,
+              },
+        });
       const json =
         path === '/api/me'
           ? { user: { id: 'dialog-test', email: 'dialog@example.test' } }
@@ -91,18 +119,14 @@ try {
     await taskDialog.getByRole('button', { name: 'Close' }).click();
     await taskDialog.waitFor({ state: 'hidden' });
     if (width > 760) {
-      await page.getByRole('button', { name: 'Account menu' }).click();
-      await page.getByRole('menuitem', { name: 'Archived projects' }).click();
-      const archive = page.getByRole('dialog', { name: 'Archived projects' });
-      await archive.waitFor();
-      const bounds = await archive.boundingBox();
-      assert(
-        bounds && bounds.width <= 440,
-        'Archived project dialog uses a compact width',
+      // Archived projects live in the projects directory's archived view.
+      await page.goto(
+        process.env.BROWSER_BASE_URL + '/projects?view=archived',
+        { waitUntil: 'networkidle' },
       );
-      await archive.getByRole('button', { name: 'Restore' }).waitFor();
-      await archive.getByRole('button', { name: 'Close' }).click();
-      await archive.waitFor({ state: 'hidden' });
+      await page
+        .getByRole('button', { name: 'Restore Archived fixture' })
+        .waitFor();
     }
     await context.close();
   }

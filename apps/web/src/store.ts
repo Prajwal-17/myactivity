@@ -473,6 +473,7 @@ export async function undoPlannerDeletion(id: string) {
 
 export async function deletePlannerTask(id: string) {
   try {
+    console.debug('DBG-STAGE notesReady=' + useStore.getState().notesReady);
     if (!useStore.getState().notesReady) {
       toast.error('Connect to sync before deleting a task in the planner.');
       return false;

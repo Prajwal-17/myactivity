@@ -51,6 +51,21 @@ try {
     let outcome: 'error' | 'success' | 'empty' = 'error';
     let calls = 0;
     let release: (() => void) | undefined;
+    const reviewTasks = [
+      {
+        id: 'review',
+        title: 'Review attachments',
+        notes: '',
+        parentId: null,
+        projectId: null,
+        date: null,
+        time: null,
+        completedAt: null,
+        position: 0,
+        createdAt: stamp,
+        updatedAt: stamp,
+      },
+    ];
     await page.route('**/api/**', async (route) => {
       const path = new URL(route.request().url()).pathname;
       if (path === '/api/me')
@@ -61,24 +76,7 @@ try {
         return route.fulfill({ json: { projects: [] } });
       if (path === '/api/tasks')
         return route.fulfill({
-          json: {
-            hasAttachments: { review: true },
-            tasks: [
-              {
-                id: 'review',
-                title: 'Review attachments',
-                notes: '',
-                parentId: null,
-                projectId: null,
-                date: null,
-                time: null,
-                completedAt: null,
-                position: 0,
-                createdAt: stamp,
-                updatedAt: stamp,
-              },
-            ],
-          },
+          json: { hasAttachments: { review: true }, tasks: reviewTasks },
         });
       if (path === '/api/tasks/review/attachments') {
         calls++;
@@ -115,6 +113,25 @@ try {
       }
       if (path.endsWith('/download'))
         return route.fulfill({ contentType: 'image/svg+xml', body: svg });
+      if (path === '/api/sync')
+        return route.fulfill({
+          json: new URL(route.request().url()).searchParams.has('since')
+            ? {
+                cursor: 1,
+                tasks: [],
+                projects: [],
+                deletedTaskIds: [],
+                deletedProjectIds: [],
+                hasAttachments: {},
+              }
+            : {
+                hasAttachments: { review: true },
+                tasks: reviewTasks,
+                projects: [],
+                notes: [],
+                cursor: 1,
+              },
+        });
       assert.fail(
         `Unexpected API request: ${route.request().method()} ${path}`,
       );

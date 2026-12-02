@@ -29,6 +29,19 @@ try {
     await page.route('**/api/**', (route) => {
       const path = new URL(route.request().url()).pathname;
       assert.equal(route.request().method(), 'GET');
+      if (path === '/api/sync')
+        return route.fulfill({
+          json: new URL(route.request().url()).searchParams.has('since')
+            ? {
+                cursor: 1,
+                tasks: [],
+                projects: [],
+                deletedTaskIds: [],
+                deletedProjectIds: [],
+                hasAttachments: {},
+              }
+            : { tasks, projects: [], notes: [], cursor: 1 },
+        });
       const json =
         path === '/api/me'
           ? { user: { id: 'keyboard', email: 'keyboard@example.test' } }
@@ -87,6 +100,19 @@ try {
     await page.route('**/api/**', (route) => {
       const path = new URL(route.request().url()).pathname;
       assert.equal(route.request().method(), 'GET');
+      if (path === '/api/sync')
+        return route.fulfill({
+          json: new URL(route.request().url()).searchParams.has('since')
+            ? {
+                cursor: 1,
+                tasks: [],
+                projects: [],
+                deletedTaskIds: [],
+                deletedProjectIds: [],
+                hasAttachments: {},
+              }
+            : { tasks: [], projects: [], notes: [], cursor: 1 },
+        });
       const json =
         path === '/api/me'
           ? { user: { id: 'keyboard', email: 'keyboard@example.test' } }

@@ -107,7 +107,11 @@ async function fixture(
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   page.on('console', (message) => {
-    if (message.type() === 'error' && !message.text().includes('status of 401'))
+    if (
+      message.type() === 'error' &&
+      !message.text().includes('status of 401') &&
+      !message.text().includes('/api/realtime')
+    )
       errors.push(message.text());
   });
   const state: EditorState = {
@@ -216,6 +220,19 @@ async function fixture(
         json: { task: state.tasks.find((t) => t.id === id) },
       });
     }
+    if (path === '/api/sync')
+      return route.fulfill({
+        json: url.searchParams.has('since')
+          ? {
+              cursor: 1,
+              tasks: [],
+              projects: [],
+              deletedTaskIds: [],
+              deletedProjectIds: [],
+              hasAttachments: {},
+            }
+          : { tasks: state.tasks, projects: [], notes: [], cursor: 1 },
+      });
     throw new Error('Unmocked API request: ' + method + ' ' + path);
   });
   await page.goto(baseURL, { waitUntil: 'domcontentloaded', timeout: 60000 });
@@ -295,9 +312,9 @@ async function geometry(
     result.scrollWidth <= result.clientWidth + 1,
     `Horizontal overflow at ${width}px: ${JSON.stringify(result)}`,
   );
-  if (width > 760)
+  if (width > 767)
     assert(
-      Math.abs(result.width - Math.min(680, width - 32)) < 2,
+      Math.abs(result.width - Math.min(640, width - 32)) < 2,
       'Desktop editor width regressed: ' + result.width,
     );
   for (const field of result.fields) {
@@ -460,6 +477,17 @@ try {
       .getByRole('button', { name: 'Save changes', exact: true })
       .click();
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
+    // The queued write drains a beat after the editor closes.
+    for (
+      let i = 0;
+      i < 50 &&
+      !state.tasks.some(
+        (t) =>
+          t.parentId === 'review' && t.title === 'Check the finishing details',
+      );
+      i++
+    )
+      await page.waitForTimeout(100);
     assert.equal(state.tasks.find((t) => t.id === 'review')?.notes, longNotes);
     assert(
       state.tasks.some(
@@ -484,7 +512,7 @@ try {
         'Reopened drawer unexpectedly fullscreen',
       );
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    if (width < 760) await page.locator('.mobile-fab').click();
+    if (width < 760) await page.locator('.planner-capture').click();
     else await page.keyboard.press('Alt+n');
     const newTaskTitle = page.getByLabel('Task name', { exact: true });
     await newTaskTitle.waitFor();
@@ -504,6 +532,13 @@ try {
       })
       .click();
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
+    // The queued write drains a beat after the editor closes.
+    for (
+      let i = 0;
+      i < 50 && !state.tasks.some((t) => t.title === 'A fresh task');
+      i++
+    )
+      await page.waitForTimeout(100);
     assert(state.tasks.some((t) => t.title === 'A fresh task'));
     assert.deepEqual(errors, []);
     console.log(

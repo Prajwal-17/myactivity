@@ -18,6 +18,49 @@ try {
     const page = await context.newPage();
     await page.route('**/api/**', (route) => {
       const path = new URL(route.request().url()).pathname;
+      if (path === '/api/sync')
+        return route.fulfill({
+          json: new URL(route.request().url()).searchParams.has('since')
+            ? {
+                cursor: 1,
+                tasks: [],
+                projects: [],
+                deletedTaskIds: [],
+                deletedProjectIds: [],
+                hasAttachments: {},
+              }
+            : {
+                tasks: [
+                  {
+                    id: 'task',
+                    title:
+                      'A longer task title that should remain readable on small screens',
+                    notes: '',
+                    projectId: 'project',
+                    parentId: null,
+                    date: '2026-10-07',
+                    time: '09:30',
+                    completedAt: null,
+                    position: 0,
+                    createdAt: stamp,
+                    updatedAt: stamp,
+                  },
+                ],
+                projects: [
+                  {
+                    id: 'project',
+                    name: 'A project with a longer name',
+                    color: 'blue',
+                    position: 0,
+                    archived: false,
+                    createdAt: stamp,
+                    updatedAt: stamp,
+                  },
+                ],
+                notes: [],
+                cursor: 1,
+              },
+        });
       return route.fulfill({
         json:
           path === '/api/me'
@@ -109,8 +152,10 @@ try {
         `${width}px ${route}: toolbar controls overlap`,
       );
       if (width <= 760) {
-        const nav = page.getByRole('navigation', { name: 'Mobile navigation' });
-        const buttons = nav.getByRole('button');
+        const nav = page.getByRole('navigation', {
+          name: /Mobile( planner)? navigation/,
+        });
+        const buttons = nav.getByRole('link');
         for (let i = 0; i < (await buttons.count()); i++) {
           const rect = await buttons.nth(i).boundingBox();
           assert(

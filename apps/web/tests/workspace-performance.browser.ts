@@ -37,7 +37,7 @@ const resources = tasks.flatMap((task, i) => [
 let releaseSave: (() => void) | undefined;
 try {
   await page.route(
-    /\/src\/(components\/TaskRow|features\/workspace\/Workspace|store)\.tsx?(\?|$)/,
+    /\/src\/(components\/TaskRow|features\/workspace\/PlannerPage|store)\.tsx?(\?|$)/,
     async (route) => {
       const response = await route.fetch();
       let body = await response.text();
@@ -51,10 +51,10 @@ try {
           (match) =>
             `${match}\nglobalThis.__profileRows ??= {}; globalThis.__profileRows[task.id] = (globalThis.__profileRows[task.id] || 0) + 1;`,
         );
-      } else if (route.request().url().includes('Workspace.tsx')) {
+      } else if (route.request().url().includes('PlannerPage.tsx')) {
         body = body.replace(
-          'function App() {',
-          'function App() { globalThis.__profileApp = (globalThis.__profileApp || 0) + 1;',
+          'export default function PlannerPage() {',
+          'export default function PlannerPage() { globalThis.__profileApp = (globalThis.__profileApp || 0) + 1;',
         );
       } else {
         body += '\nglobalThis.__profileStore = useStore;';
@@ -82,6 +82,30 @@ try {
               archived: false,
             })),
           },
+        });
+      if (path === '/api/sync')
+        return route.fulfill({
+          json: new URL(request.url()).searchParams.has('since')
+            ? {
+                cursor: 1,
+                tasks: [],
+                projects: [],
+                deletedTaskIds: [],
+                deletedProjectIds: [],
+                hasAttachments: {},
+              }
+            : {
+                tasks: resources,
+                projects: Array.from({ length: 50 }, (_, i) => ({
+                  id: `project-${i}`,
+                  name: `Project ${i}`,
+                  position: i,
+                  color: 'blue',
+                  archived: false,
+                })),
+                notes: [],
+                cursor: 1,
+              },
         });
       if (request.method() === 'GET')
         return route.fulfill({ json: { tasks: resources } });

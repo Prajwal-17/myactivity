@@ -63,6 +63,19 @@ try {
         return route.fulfill({ json: { task: tasks[0] } });
       }
       assert.equal(request.method(), 'GET', `Unexpected write: ${path}`);
+      if (path === '/api/sync')
+        return route.fulfill({
+          json: new URL(request.url()).searchParams.has('since')
+            ? {
+                cursor: 1,
+                tasks: [],
+                projects: [],
+                deletedTaskIds: [],
+                deletedProjectIds: [],
+                hasAttachments: {},
+              }
+            : { tasks, projects, notes: [], cursor: 1 },
+        });
       const json =
         path === '/api/me'
           ? { user: { id: 'fixture', email: 'preview@example.test' } }
@@ -85,14 +98,10 @@ try {
       assert(json, `Unexpected API request: ${path}`);
       return route.fulfill({ json });
     });
-    // The old /week URL still lands on the calendar's week view.
-    await page.goto(base + '/week');
-    await page
-      .getByRole('heading', { name: /Next 7 days/ })
-      .first()
-      .waitFor();
+    await page.goto(base + '/calendar?view=week');
+    await page.locator('[data-week-time-grid]').waitFor();
     const search = page.getByRole('combobox', {
-      name: 'Search tasks, projects, weeks, and commands',
+      name: 'Find tasks, projects, notes, and commands',
     });
     const dialog = page.getByRole('dialog', { name: 'Search and commands' });
     const option = page.getByRole('option');
@@ -111,6 +120,11 @@ try {
       await page.keyboard.press('ArrowDown');
       assert.match(
         await page.locator('[role=option][data-selected=true]').innerText(),
+        /Add task/,
+      );
+      await page.keyboard.press('ArrowDown');
+      assert.match(
+        await page.locator('[role=option][data-selected=true]').innerText(),
         /Inbox/,
       );
       await page.keyboard.press('ArrowUp');
@@ -118,10 +132,23 @@ try {
         await page.locator('[role=option][data-selected=true]').innerText(),
         /Add task/,
       );
+      // ArrowUp past the first option wraps to the last project result.
+      await page.keyboard.press('ArrowUp');
+      assert.match(
+        await page.locator('[role=option][data-selected=true]').innerText(),
+        /Notes/,
+      );
+      // ArrowUp past the first option wraps to the last project result.
       await page.keyboard.press('ArrowUp');
       assert.match(
         await page.locator('[role=option][data-selected=true]').innerText(),
         /Project 30/,
+      );
+      // ArrowDown wraps back to the first option.
+      await page.keyboard.press('ArrowDown');
+      assert.match(
+        await page.locator('[role=option][data-selected=true]').innerText(),
+        /Notes/,
       );
       await page.keyboard.press('ArrowDown');
       assert.match(
@@ -148,16 +175,17 @@ try {
       await option.filter({ hasText: 'Week 1' }).waitFor();
       await page.keyboard.press('Enter');
       await page.waitForURL((url) =>
-        url.href.includes(calendarUrl('week', '2027-01-04')),
+        url.href.includes('/week?date=2027-01-04'),
       );
       await page.keyboard.press('Control+k');
       await search.fill('2026-W42');
       await page.keyboard.press('Enter');
       await page.waitForURL((url) =>
-        url.href.includes(calendarUrl('week', '2026-10-12')),
+        url.href.includes('/week?date=2026-10-12'),
       );
 
-      // Task search: a title hit jumps to the Day view and selects the block.
+      // Task search: a title hit opens the task's planner context, linked
+      // by the task hash.
       await page.keyboard.press('Control+k');
       await search.fill('Refine the weekly workspace');
       const taskHit = option.filter({
@@ -165,12 +193,12 @@ try {
       });
       await taskHit.waitFor();
       await page.keyboard.press('Enter');
-      await page.waitForURL((url) =>
-        url.href.includes(calendarUrl('day', '2026-10-12')),
+      await page.locator('[data-task-id="task-fixture"]').waitFor();
+      assert.match(
+        new URL(page.url()).pathname,
+        /\/(today|week)/,
+        'A task hit opens the task planner context',
       );
-      await page
-        .locator('[data-block-id="task-fixture"][aria-selected="true"]')
-        .waitFor();
 
       // "Go to date" parses day keys and weekday words, keeping the current
       // view and moving only the date.
@@ -199,11 +227,7 @@ try {
 
       await page.keyboard.press('Control+k');
       await search.fill('archived studio');
-      await page
-        .getByText('No results. Try a task, a project name, or “week 42”.', {
-          exact: true,
-        })
-        .waitFor();
+      await page.getByText('No results found.', { exact: true }).waitFor();
       await search.fill('shortcut');
       await option.filter({ hasText: 'Keyboard shortcuts' }).click();
       await page.getByRole('dialog', { name: 'Keyboard shortcuts' }).waitFor();
@@ -230,11 +254,8 @@ try {
       await page.keyboard.press('Control+k');
       await search.fill('this week');
       await page.keyboard.press('Enter');
-      await page.waitForURL((url) => url.pathname === '/calendar');
-      await page
-        .getByRole('heading', { name: /Next 7 days/ })
-        .first()
-        .waitFor();
+      await page.waitForURL((url) => url.pathname === '/week');
+      await page.locator('[data-week-column]').first().waitFor();
 
       if (width === 1280) {
         await page.keyboard.press('Control+k');
@@ -256,12 +277,9 @@ try {
       }
     } else {
       await page.keyboard.press('Control+k');
-      await page.keyboard.press('Meta+k');
-      assert.equal(
-        await dialog.count(),
-        0,
-        'The command palette is desktop-only',
-      );
+      await dialog.waitFor();
+      await page.keyboard.press('Escape');
+      await dialog.waitFor({ state: 'hidden' });
     }
 
     // Project filtering and keyboard selection work in the task editor at every width.

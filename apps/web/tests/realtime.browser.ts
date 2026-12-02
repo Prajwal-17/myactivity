@@ -38,7 +38,7 @@ async function signIn(page: Page, email: string) {
   await page
     .getByRole('button', { name: 'Open local workspace', exact: true })
     .click();
-  await page.waitForURL('**/week');
+  await page.waitForURL('**/today');
 }
 
 // Hidden/offline are simulated: overriding visibilityState and dispatching the
