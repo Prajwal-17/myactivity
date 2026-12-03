@@ -11,6 +11,18 @@ vi.mock('../src/components/ui/checkbox', () => ({
   },
 }));
 describe('Markdown task preview', () => {
+  it('renders lists, checklists, and links in descriptions', () => {
+    const html = renderToStaticMarkup(
+      <MarkdownPreview
+        text={'- Item\n- [ ] Todo\n\n1. First\n\nhttps://example.com'}
+        onToggleTask={() => {}}
+      />,
+    );
+    expect(html).toContain('<ul');
+    expect(html).toContain('<ol');
+    expect(html).toContain('type="checkbox"');
+    expect(html).toContain('href="https://example.com"');
+  });
   it('toggles the rendered task source, ignoring fenced examples and preserving other content', () => {
     handlers.length = 0;
     const markdown =
