@@ -30,6 +30,7 @@ app.get('/api/me', (c) =>
 );
 app.route('/api', workspace);
 app.route('/api', files);
+app.get('/', (c) => c.redirect('/health'));
 app.get('/health', (c) =>
   c.json({ status: 'ok' }, 200, { 'Cache-Control': 'no-store' }),
 );
