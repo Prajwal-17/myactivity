@@ -183,7 +183,6 @@ export const TaskRow = memo(function TaskRow({
         <TaskRowMenu
           task={task}
           disabled={isDragging || completing}
-          onEdit={() => onEdit(task)}
           onComplete={handleComplete}
           onSelectTask={onSelectTask && (() => onSelectTask(task.id))}
           selecting={selecting}

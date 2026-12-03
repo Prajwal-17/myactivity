@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Star } from '@/src/components/ui/icons';
+import { CalendarDays, Star } from '@/src/components/ui/icons';
 import { undatedListOptions } from '@/src/features/workspace/task-lists';
 import type { UndatedTaskList } from '@myactivity/shared/domain/task-lists';
 import { dateLabel, dayKey } from '@myactivity/shared/domain/dates';
@@ -20,7 +20,7 @@ export function DatePicker({
   value: string;
   onChange: (date: string) => void;
   className?: string;
-  noDateList?: UndatedTaskList;
+  noDateList?: UndatedTaskList | null;
 }) {
   const [open, setOpen] = useState(false);
   const today = dayKey();
@@ -29,7 +29,9 @@ export function DatePicker({
     icon: NoDateIcon,
     tone,
     label: noDateLabel,
-  } = undatedListOptions[noDateList];
+  } = noDateList
+    ? undatedListOptions[noDateList]
+    : { icon: CalendarDays, tone: 'text-muted-foreground', label: 'Set date' };
   const label = isToday ? 'Today' : value ? dateLabel(value) : noDateLabel;
 
   function select(date: string) {

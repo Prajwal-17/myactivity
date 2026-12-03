@@ -149,6 +149,12 @@ try {
       await session.detach();
       openActions = menu;
     } else openActions = await openMenu(page, title);
+    assert.equal(
+      await openActions
+        .getByRole('menuitem', { name: 'Edit task', exact: true })
+        .count(),
+      0,
+    );
     const firstAction = openActions.getByRole('menuitem').first();
     const rowHeight = await firstAction.evaluate((item) =>
       parseFloat(getComputedStyle(item).height),

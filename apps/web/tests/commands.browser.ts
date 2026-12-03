@@ -85,7 +85,7 @@ try {
       .waitFor();
     const dialog = page.getByRole('dialog', { name: 'Quick Find' });
     const search = dialog.getByRole('combobox', {
-      name: 'Find a workspace view',
+      name: 'Find lists and projects',
     });
     const trigger = page.getByRole('button', {
       name: 'Quick Find',
@@ -124,7 +124,7 @@ try {
       await page.keyboard.press('ArrowUp');
       assert.match(await selected.innerText(), /Inbox/);
       await page.keyboard.press('ArrowUp');
-      assert.match(await selected.innerText(), /Logbook/);
+      assert.match(await selected.innerText(), /Project 30/);
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
       assert(await trigger.evaluate((node) => node === document.activeElement));
@@ -142,7 +142,11 @@ try {
       await page.keyboard.press('Meta+k');
       assert.equal(await search.inputValue(), '');
       await recent.getByRole('option', { name: 'Upcoming' }).waitFor();
-      assert.equal(await option.count(), 7);
+      assert.equal(
+        (await quickAccess.getByRole('option').count()) +
+          (await recent.getByRole('option').count()),
+        7,
+      );
       await search.fill('Today');
       await option.getByText('Today', { exact: true }).waitFor();
       await page.keyboard.press('Enter');
@@ -159,24 +163,33 @@ try {
 
       for (const removed of [
         'Refine the weekly workspace',
-        'Voxtype',
         'week 42',
         'Add task',
       ]) {
         await search.fill(removed);
-        await dialog.getByText('No matching views', { exact: true }).waitFor();
+        await dialog
+          .getByText('No matching lists or projects', { exact: true })
+          .waitFor();
         assert.equal(await option.count(), 0);
       }
       await page.keyboard.press('Control+k');
       await dialog.waitFor({ state: 'hidden' });
 
-      // The global shortcut also works on project pages.
-      await page.goto(base + '/projects/voxtype');
+      // Project results use the same keyboard flow as lists.
+      await page.keyboard.press('Control+k');
+      await search.fill('archived studio');
+      await option.getByText('Archived studio', { exact: true }).waitFor();
+      await option.getByText('Archived', { exact: true }).waitFor();
+      await search.fill('voxtype');
+      await option.getByText('Voxtype', { exact: true }).waitFor();
+      await page.keyboard.press('Enter');
+      await page.waitForURL('**/projects/voxtype');
       await page
         .getByRole('heading', { name: 'Voxtype', exact: true })
         .waitFor();
       await page.keyboard.press('Control+k');
       await recent.getByRole('option', { name: 'Today' }).waitFor();
+      assert.equal(await current.innerText(), 'Voxtype');
       await option.getByText('Someday', { exact: true }).click();
       await page.waitForURL('**/someday');
       await page
@@ -197,7 +210,9 @@ try {
           animations: 'disabled',
         });
         await search.fill('unknown view');
-        await dialog.getByText('No matching views', { exact: true }).waitFor();
+        await dialog
+          .getByText('No matching lists or projects', { exact: true })
+          .waitFor();
         await page.screenshot({
           path: `${output}/desktop-quick-find-empty.png`,
           animations: 'disabled',
@@ -233,7 +248,15 @@ try {
       assert.equal(await trigger.count(), 0);
       await page.keyboard.press('Control+k');
       await page.keyboard.press('Meta+k');
-      assert.equal(await dialog.count(), 0, 'Quick Find is desktop-only');
+      assert.equal(await dialog.count(), 0, 'The shortcut is desktop-only');
+      await page.getByRole('button', { name: 'Lists', exact: true }).tap();
+      await page
+        .getByRole('menuitem', { name: 'Quick Find', exact: true })
+        .tap();
+      await search.fill('voxtype');
+      await option.getByText('Voxtype', { exact: true }).tap();
+      await page.waitForURL('**/projects/voxtype');
+      await page.goto(base + '/week?date=2026-10-12');
     }
 
     // Project filtering and keyboard selection work in the task editor at every width.

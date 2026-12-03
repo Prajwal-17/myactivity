@@ -11,7 +11,12 @@ import {
   type TaskComposerHandle,
 } from '@/src/components/TaskComposer';
 import { Button } from '@/src/components/ui/button';
-import { ArrowRight, CircleIcon, Trash2 } from '@/src/components/ui/icons';
+import {
+  ArrowRight,
+  ChevronDown,
+  CircleIcon,
+  Trash2,
+} from '@/src/components/ui/icons';
 import { ShortcutsDialog } from '@/src/features/workspace/ShortcutsDialog';
 import { useTaskDrag } from '@/src/features/workspace/useTaskDrag';
 import {
@@ -141,6 +146,8 @@ export default function App() {
   } | null>(null);
   const listKey = `${view}:${weekAnchor ?? ''}`;
   const scrollRef = useRef<HTMLElement>(null);
+  const projectLogTrigger = useRef<HTMLButtonElement>(null);
+  const [projectLogKey, setProjectLogKey] = useState<string | null>(null);
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ top: 0, behavior: 'instant' });
   }, [listKey]);
@@ -202,21 +209,34 @@ export default function App() {
         task.id === activeEditor.task.id ? activeEditor.task : task,
       )
     : tasks;
+  const projectLoggedTasks = currentProject
+    ? listTasks.filter(
+        (task) => task.projectId === currentProject.id && task.done,
+      )
+    : [];
+  orderTaskList(projectLoggedTasks, 'logbook');
+  const showProjectLog =
+    projectLogKey === routeKey ||
+    Boolean(currentProject && activeEditor?.task.done);
   const filtered = listTasks.filter((task) => {
     if (inArchive || creatingProject) return false;
     if (task.id === linkedTaskId) return true;
+    if (!isTaskListView(view))
+      return !task.done && `project:${task.projectId}` === view;
     if (hideCompleted && task.done) return false;
-    if (!isTaskListView(view)) return `project:${task.projectId}` === view;
     if (view !== 'logbook' && task.projectId && archivedIds.has(task.projectId))
       return false;
     return matchesTaskList(task, view, today, firstDate, lastDate);
   });
   if (view === 'today' || view === 'logbook' || view === 'upcoming')
     orderTaskList(filtered, view);
+  const visibleTasks = showProjectLog
+    ? [...filtered, ...projectLoggedTasks]
+    : filtered;
   const selectable = canAddTask && !creating && !activeEditor;
   const bulk = useTaskSelection(
     listKey,
-    selectable ? filtered.map((task) => task.id) : [],
+    selectable ? visibleTasks.map((task) => task.id) : [],
   );
   const { clear: clearBulk, toggle: toggleBulk, active: selecting } = bulk;
   const toggleTaskSelection = useCallback(
@@ -227,11 +247,11 @@ export default function App() {
     [selecting, toggleBulk],
   );
   const selectedActions = useSelectedTaskActions(
-    filtered.filter((task) => bulk.ids.has(task.id)),
+    visibleTasks.filter((task) => bulk.ids.has(task.id)),
     bulk.selectAll,
     listKey,
   );
-  const showSubtaskToggle = filtered.some((task) =>
+  const showSubtaskToggle = visibleTasks.some((task) =>
     task.subtasks.some((subtask) => !hideCompleted || !subtask.done),
   );
 
@@ -269,9 +289,20 @@ export default function App() {
         done: !task.done,
         completedAt: task.done ? null : Date.now(),
       };
-      await updateTask(task.id, patch);
+      const row = `[data-task-id="${CSS.escape(task.id)}"]`;
+      const movingFocusedRow =
+        currentProject && document.activeElement?.closest(row);
+      const saved = await updateTask(task.id, patch);
+      if (saved && movingFocusedRow)
+        requestAnimationFrame(() => {
+          if (document.activeElement !== document.body) return;
+          const taskButton = scrollRef.current?.querySelector<HTMLElement>(
+            `${row} [data-task-main]`,
+          );
+          (taskButton ?? projectLogTrigger.current)?.focus();
+        });
     },
-    [updateTask],
+    [currentProject, updateTask],
   );
   const editTask = useCallback(
     (task: Task) => {
@@ -675,10 +706,10 @@ export default function App() {
     openShortcuts,
   });
   const pageOptionsProps = {
-    copyTasks: canAddTask ? filtered : undefined,
+    copyTasks: canAddTask ? visibleTasks : undefined,
     mobile,
     onSelectTasks:
-      selectable && filtered.length ? startTaskSelection : undefined,
+      selectable && visibleTasks.length ? startTaskSelection : undefined,
   };
   const onDuplicate = editedTask
     ? () => void composerRef.current?.duplicate()
@@ -691,6 +722,43 @@ export default function App() {
       onShortcuts={showPageShortcuts ? openShortcuts : undefined}
     />
   );
+  function renderRows(rows: Task[], logged = false) {
+    return (
+      <ProjectTaskList
+        tasks={rows}
+        editor={inlineEditor}
+        onEdit={editTask}
+        onComplete={complete}
+        selectedSubtask={
+          activeSelection &&
+          !selecting &&
+          !activeSelection.inComposer &&
+          deleteSubtaskId &&
+          deleteTaskId
+            ? { taskId: deleteTaskId, id: deleteSubtaskId }
+            : undefined
+        }
+        selection={
+          selectable
+            ? {
+                active: selecting,
+                ids: bulk.ids,
+                actions: selectedActions.actions,
+                toggle: toggleTaskSelection,
+              }
+            : undefined
+        }
+        draggable={!historyView && !logged}
+        dropHint={dropHint}
+        subtasksExpanded={subtasksExpanded}
+        hideCompletedSubtasks={hideCompleted}
+        hideDate={view === 'today' || view === 'upcoming'}
+        hideTodayIndicator={view === 'today'}
+        showCompletionDate={logged || view === 'logbook'}
+        hideProject={Boolean(currentProject)}
+      />
+    );
+  }
   return (
     <DndContext
       sensors={sensors}
@@ -927,41 +995,7 @@ export default function App() {
                 </div>
               )}
               {[...groups].map(([group, rows]) => {
-                const contents = (
-                  <ProjectTaskList
-                    tasks={rows}
-                    editor={inlineEditor}
-                    onEdit={editTask}
-                    onComplete={complete}
-                    selectedSubtask={
-                      activeSelection &&
-                      !selecting &&
-                      !activeSelection.inComposer &&
-                      deleteSubtaskId &&
-                      deleteTaskId
-                        ? { taskId: deleteTaskId, id: deleteSubtaskId }
-                        : undefined
-                    }
-                    selection={
-                      selectable
-                        ? {
-                            active: selecting,
-                            ids: bulk.ids,
-                            actions: selectedActions.actions,
-                            toggle: toggleTaskSelection,
-                          }
-                        : undefined
-                    }
-                    draggable={!historyView}
-                    dropHint={dropHint}
-                    subtasksExpanded={subtasksExpanded}
-                    hideCompletedSubtasks={hideCompleted}
-                    hideDate={view === 'today' || view === 'upcoming'}
-                    hideTodayIndicator={view === 'today'}
-                    showCompletionDate={view === 'logbook'}
-                    hideProject={Boolean(currentProject)}
-                  />
-                );
+                const contents = renderRows(rows);
                 return group ? (
                   <TaskDayGroup
                     key={group}
@@ -975,7 +1009,39 @@ export default function App() {
                   <div key="unsplit">{contents}</div>
                 );
               })}
+              {currentProject && !filtered.length && !creating && (
+                <p className="px-2 py-3 text-sm text-muted-foreground">
+                  No open tasks
+                </p>
+              )}
+              {projectLoggedTasks.length > 0 && (
+                <section
+                  aria-label="Project history"
+                  className="mt-7 border-t border-border pt-2"
+                >
+                  <Button
+                    ref={projectLogTrigger}
+                    variant="ghost"
+                    className="h-9 justify-start gap-2 px-2 text-muted-foreground hover:text-foreground max-mobile:h-11"
+                    aria-expanded={showProjectLog}
+                    aria-controls="project-logged-items"
+                    onClick={() =>
+                      setProjectLogKey(showProjectLog ? null : routeKey)
+                    }
+                  >
+                    <ChevronDown
+                      className={`size-4 transition-transform motion-reduce:transition-none ${showProjectLog ? '' : '-rotate-90 rtl:rotate-90'}`}
+                      aria-hidden="true"
+                    />
+                    {`${showProjectLog ? 'Hide' : 'Show'} ${projectLoggedTasks.length} logged ${projectLoggedTasks.length === 1 ? 'item' : 'items'}`}
+                  </Button>
+                  <div id="project-logged-items" hidden={!showProjectLog}>
+                    {showProjectLog && renderRows(projectLoggedTasks, true)}
+                  </div>
+                </section>
+              )}
               {!inArchive &&
+                !currentProject &&
                 (inTrash
                   ? !trash.items.length
                   : !filtered.length && !creating) && (

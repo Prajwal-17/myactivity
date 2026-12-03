@@ -108,6 +108,46 @@ try {
     if (width > 760) await page.keyboard.press('Alt+n');
     else
       await page.getByRole('button', { name: 'Add task', exact: true }).click();
+    const newTask = page.getByRole('form', { name: 'New task' });
+    const expectComposerTools = async () => {
+      for (const name of [
+        'Task date',
+        'Project actions',
+        'Checklist',
+        'Attachments',
+      ]) {
+        await page
+          .locator('[data-composer-toolbar]')
+          .getByRole('button', { name, exact: true })
+          .waitFor();
+      }
+      const buttons = await page
+        .locator('[data-composer-toolbar]')
+        .getByRole('button')
+        .evaluateAll((controls) =>
+          controls.map((control) => {
+            const { left, right } = control.getBoundingClientRect();
+            return { left, right };
+          }),
+        );
+      assert(
+        buttons.every(
+          (button, index) =>
+            index === 0 || button.left >= buttons[index - 1].right,
+        ),
+      );
+    };
+    await expectComposerTools();
+    assert.equal(
+      await newTask.getByRole('button', { name: 'Task date' }).innerText(),
+      'Set date',
+    );
+    await newTask
+      .getByRole('button', { name: 'Attachments', exact: true })
+      .click();
+    await newTask
+      .getByRole('button', { name: 'Add files', exact: true })
+      .waitFor();
     await page
       .getByPlaceholder('What needs to be done?')
       .fill('QA attachment and duplication');
@@ -139,6 +179,7 @@ try {
       return canvas.toDataURL('image/png').split(',')[1];
     });
     await pasteFile('pasted.png', 'image/png', png);
+    await pasteFile('second.png', 'image/png', png);
     await page
       .getByRole('list', { name: 'Pending attachments' })
       .getByText('pasted.png')
@@ -166,10 +207,17 @@ try {
       (call) => call.operation === 'taskCreate',
     );
     await page.getByLabel('Task name', { exact: true }).press('Enter');
+    const result = await created;
     assert.equal(
-      (await created).status,
+      result.status,
       201,
       'The draft must sync before its files are uploaded',
+    );
+    assert.equal(result.call.body?.date, null);
+    assert.equal(result.call.body?.undatedList ?? null, null);
+    assert.equal(
+      result.call.body?.projectId,
+      new URL(projectUrl).pathname.split('/').at(-1),
     );
     await page
       .getByRole('form', { name: 'New task' })
@@ -180,6 +228,7 @@ try {
         exact: true,
       })
       .click();
+    await expectComposerTools();
     await page
       .getByRole('button', { name: 'View pasted.png', exact: true })
       .waitFor();
@@ -191,9 +240,23 @@ try {
     await page
       .getByRole('link', { name: 'Download pasted.txt', exact: true })
       .waitFor();
+    const attachments = page.getByRole('button', {
+      name: 'Attachments',
+      exact: true,
+    });
+    await attachments.click();
     await page
-      .getByRole('button', { name: 'Attachments', exact: true })
-      .click();
+      .getByRole('button', { name: 'Add files', exact: true })
+      .waitFor({ state: 'hidden' });
+    await attachments.click();
+    const addFiles = page.getByRole('button', {
+      name: 'Add files',
+      exact: true,
+    });
+    await addFiles.waitFor();
+    const chooserEvent = page.waitForEvent('filechooser');
+    await addFiles.click();
+    const chooser = await chooserEvent;
     await page
       .locator('input[type=file]:enabled')
       .waitFor({ state: 'attached' })
@@ -201,7 +264,7 @@ try {
         console.error(await page.locator('body').innerText());
         throw error;
       });
-    await page.getByLabel('Choose task attachments').setInputFiles({
+    await chooser.setFiles({
       name: 'qa-local.txt',
       mimeType: 'text/plain',
       buffer: Buffer.from('local fixture bytes'),
@@ -263,6 +326,8 @@ try {
       };
     });
     assert.match(copied.html, /data:image\/png;base64,/);
+    assert.match(copied.html, /pasted\.png/);
+    assert.match(copied.html, /second\.png/);
     assert.match(copied.html, /pasted\.txt/);
     assert.match(copied.text, /- \[ \] QA attachment and duplication/);
     assert.ok(copied.pngSize > 0);
@@ -271,7 +336,7 @@ try {
       await page.route(
         imageDownload,
         (route) => route.fulfill({ status: 503 }),
-        { times: 1 },
+        { times: 2 },
       );
       await original.click({ button: 'right' });
       await page
@@ -322,6 +387,19 @@ try {
         return item.types.includes('image/png');
       });
       await retryCopy.waitFor({ state: 'hidden' });
+      await page.keyboard.press('Alt+n');
+      await newTask
+        .getByRole('textbox', { name: 'Task name', exact: true })
+        .waitFor();
+      await page.keyboard.press('Control+v');
+      const pastedImages = newTask.getByRole('list', {
+        name: 'Pending attachments',
+      });
+      await pastedImages.getByText('pasted.png', { exact: true }).waitFor();
+      await pastedImages.getByText('second.png', { exact: true }).waitFor();
+      assert.equal(await pastedImages.getByRole('listitem').count(), 2);
+      await page.keyboard.press('Escape');
+      await newTask.waitFor({ state: 'hidden' });
     }
     await original.click({ button: 'right' });
     const copiedImage = page.waitForResponse(
@@ -361,6 +439,74 @@ try {
       path: `outputs/local-dev/${width}-project.png`,
       fullPage: true,
     });
+    const loggedElsewhere = await page.request.post(base + '/api/tasks', {
+      headers: { Origin: base },
+      data: {
+        id: crypto.randomUUID(),
+        title: 'Logged away from this project',
+        notes: '',
+        date: null,
+        time: null,
+        parentId: null,
+        projectId: null,
+        position: 0,
+        completedAt: new Date().toISOString(),
+      },
+    });
+    assert.equal(loggedElsewhere.status(), 201);
+    const complete = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' && Boolean(call.body?.completedAt),
+    );
+    await page
+      .getByRole('checkbox', {
+        name: 'Complete task: QA attachment and duplication',
+        exact: true,
+      })
+      .click();
+    assert.equal((await complete).status, 200);
+    await original.waitFor({ state: 'hidden' });
+    const showLogged = page.getByRole('button', {
+      name: 'Show 1 logged item',
+      exact: true,
+    });
+    await showLogged.waitFor();
+    await page.reload();
+    await showLogged.click();
+    const history = page.getByRole('region', { name: 'Project history' });
+    await history
+      .getByRole('button', {
+        name: 'Task: QA attachment and duplication',
+        exact: true,
+      })
+      .waitFor();
+    assert.equal(await history.locator('time').count(), 1);
+    assert.equal(
+      await page
+        .getByText('Logged away from this project', { exact: true })
+        .count(),
+      0,
+    );
+    await page.screenshot({
+      path: `outputs/local-dev/${width}-project-history.png`,
+      animations: 'disabled',
+    });
+    await original.click();
+    await expectComposerTools();
+    await page.screenshot({
+      path: `outputs/local-dev/${width}-project-composer.png`,
+      animations: 'disabled',
+    });
+    await page.keyboard.press('Escape');
+    await history
+      .getByRole('checkbox', {
+        name: 'Reopen task: QA attachment and duplication',
+        exact: true,
+      })
+      .click();
+    await history.waitFor({ state: 'hidden' });
+    await original.waitFor();
     if (width > 760) {
       const expand = page.getByRole('button', { name: 'Expand sidebar' });
       if (await expand.isVisible()) await expand.click();
@@ -401,7 +547,10 @@ try {
     const remainingTasks = (await (
       await context.request.get(base + '/api/tasks')
     ).json()) as { tasks: { title: string; projectId: string | null }[] };
-    assert.equal(remainingTasks.tasks.length, 1);
+    assert.deepEqual(remainingTasks.tasks.map((task) => task.title).sort(), [
+      'Logged away from this project',
+      'QA attachment and duplication',
+    ]);
     assert(
       remainingTasks.tasks.every((task) => task.projectId === null),
       'Deleting a project must preserve its tasks without a project',
@@ -468,7 +617,7 @@ try {
         .waitFor();
     }
     console.log(
-      `PASS local features ${width}px: project autosave/archive/restore/delete, attachment upload/download/cancel/delete, task duplicate/delete/undo/reload, shortcuts, and long project lists`,
+      `PASS local features ${width}px: project capture and logged history, clipboard and attachment round trips, project lifecycle, shortcuts, and long project lists`,
     );
     await context.close();
   }

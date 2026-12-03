@@ -244,7 +244,9 @@ export function WorkspaceHeader({
                           checked={hideCompleted}
                           onCheckedChange={setHideCompleted}
                         >
-                          Hide completed
+                          {currentProject
+                            ? 'Hide completed subtasks'
+                            : 'Hide completed'}
                         </DropdownMenuCheckboxItem>
                       </DropdownMenuContent>
                     </DropdownMenu>

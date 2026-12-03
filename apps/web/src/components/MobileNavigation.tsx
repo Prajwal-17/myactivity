@@ -4,6 +4,7 @@ import {
   Archive,
   Folder,
   List,
+  MagnifyingGlass,
   Plus,
   UserRound,
 } from '@/src/components/ui/icons';
@@ -15,6 +16,7 @@ import {
   type WorkspaceView,
 } from '@/src/features/workspace/routes';
 import { taskListGroups, taskLists } from '@/src/features/workspace/task-lists';
+import { useWorkspaceCommands } from '@/src/features/workspace/WorkspaceCommands';
 import { Button } from './ui/button';
 import {
   DropdownMenu,
@@ -38,6 +40,8 @@ export function MobileNavigation({
   moreAction?: ReactNode;
 }) {
   const navigateTo = useNavigate();
+  const openCommands = useWorkspaceCommands();
+  const searchAfterClose = useRef(false);
   const projects = useStore((state) => state.projects);
   const startProjectAfterClose = useRef(false);
   const { pathname } = useLocation();
@@ -100,7 +104,22 @@ export function MobileNavigation({
             align="start"
             sideOffset={8}
             aria-label="Task lists"
+            onCloseAutoFocus={() => {
+              if (!searchAfterClose.current) return;
+              searchAfterClose.current = false;
+              requestAnimationFrame(openCommands);
+            }}
           >
+            <DropdownMenuItem
+              aria-haspopup="dialog"
+              onSelect={() => {
+                searchAfterClose.current = true;
+              }}
+            >
+              <MagnifyingGlass />
+              Quick Find
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             {taskListGroups.map((group, index) => (
               <div key={group[0]}>
                 {index > 0 && <DropdownMenuSeparator />}
