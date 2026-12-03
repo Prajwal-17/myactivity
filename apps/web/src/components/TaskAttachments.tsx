@@ -53,6 +53,7 @@ export function TaskAttachments(props: {
   taskId: string;
   disabled?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
+  onFilesSelected?: () => void;
   uploadRef?: RefObject<UploadFiles | null>;
 }) {
   return <TaskAttachmentPanel key={props.taskId} {...props} />;
@@ -62,11 +63,13 @@ function TaskAttachmentPanel({
   taskId,
   disabled = false,
   inputRef,
+  onFilesSelected,
   uploadRef,
 }: {
   taskId: string;
   disabled?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
+  onFilesSelected?: () => void;
   uploadRef?: RefObject<UploadFiles | null>;
 }) {
   const localInput = useRef<HTMLInputElement>(null);
@@ -226,6 +229,7 @@ function TaskAttachmentPanel({
           accept=".avif,.csv,.docx,.gif,.jpeg,.jpg,.pdf,.png,.pptx,.txt,.webp,.xls,.xlsx,.zip,image/avif,image/gif,image/jpeg,image/png,image/webp,application/pdf,text/csv,text/plain"
           aria-label="Choose task attachments"
           onChange={(event) => {
+            if (event.currentTarget.files?.length) onFilesSelected?.();
             void upload(Array.from(event.currentTarget.files ?? []));
           }}
         />

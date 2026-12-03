@@ -1,7 +1,22 @@
 # Working on MyActivity
 
-Read the app's `AGENTS.md` before editing it. For web UI work, read
-[DESIGN.md](DESIGN.md).
+Read the app's `AGENTS.md` before editing it.
+
+## UI work
+
+- Use [Impeccable](.agents/skills/impeccable/SKILL.md) or
+  [Emil Design Engineering](.agents/skills/emil-design-eng/SKILL.md) for every
+  UI task, including bug fixes. Read [DESIGN.md](DESIGN.md) for web work.
+- Use the current UI as the baseline for targeted changes. Preserve its layout,
+  visible copy, control and icon sizes, spacing, and surfaces. A wider visual
+  change needs an explicit request. Reuse the control or component that already
+  owns the interaction.
+- Match supplied target screenshots in the requested view and state. When a
+  screenshot shows a bug, use it to identify the detail that needs correction.
+  Check the affected flow and compare the rendered UI with the baseline or
+  target at desktop and narrow widths where applicable.
+
+## Project boundaries
 
 - `apps/web` owns React routes, UI, browser persistence, and the PWA.
 - `apps/backend` owns the Cloudflare Worker, authentication, workspace Durable

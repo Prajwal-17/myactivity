@@ -71,7 +71,7 @@ export function DatePicker({
                     aria-hidden="true"
                     className={`size-3.5 ${tone}`}
                   />
-                  <span>{label}</span>
+                  {noDateList && <span>{label}</span>}
                 </>
               )}
             </Button>

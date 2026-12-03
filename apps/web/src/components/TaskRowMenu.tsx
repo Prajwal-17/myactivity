@@ -72,7 +72,6 @@ export function TaskRowMenu({
               : [selectAction]
             : [
                 [
-                  ...selectAction,
                   {
                     label: 'When…',
                     icon: CalendarDays,
@@ -100,6 +99,7 @@ export function TaskRowMenu({
                     icon: Copy,
                     run: () => void duplicateTask(task),
                   },
+                  ...selectAction,
                 ],
                 [
                   {
@@ -144,7 +144,7 @@ export function TaskRowMenu({
               .updateTask(
                 task.id,
                 'list' in destination
-                  ? moveToUndatedList(destination.list, destination.projectId)
+                  ? moveToUndatedList(destination.list)
                   : { projectId: destination.projectId, undatedList: null },
               )
           }

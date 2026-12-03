@@ -272,19 +272,26 @@ try {
     await destinations.waitFor({ state: 'hidden' });
     await unscheduled;
     await page.waitForFunction(
-      async ({ taskIds, expectedProjectId }) => {
+      async ({ taskIds, childId }) => {
         const tasks = await Promise.all(
           taskIds.map(async (id) => (await fetch('/api/tasks/' + id)).json()),
         );
-        return tasks.every(
-          ({ task }) =>
-            task.projectId === expectedProjectId &&
-            task.undatedList === 'anytime' &&
-            task.date === null &&
-            task.time === null,
+        const { task: child } = await (
+          await fetch('/api/tasks/' + childId)
+        ).json();
+        return (
+          child?.projectId === null &&
+          child?.parentId === taskIds[0] &&
+          tasks.every(
+            ({ task }) =>
+              task.projectId === null &&
+              task.undatedList === 'anytime' &&
+              task.date === null &&
+              task.time === null,
+          )
         );
       },
-      { taskIds: ids.slice(0, 2), expectedProjectId: projectId },
+      { taskIds: ids.slice(0, 2), childId },
     );
 
     const movedToSomeday = Promise.all(
@@ -296,7 +303,6 @@ try {
             (call) =>
               call.operation === 'taskUpdate' &&
               call.params.id === id &&
-              call.body?.projectId === null &&
               call.body?.undatedList === 'someday',
           ),
         ),

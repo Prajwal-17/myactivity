@@ -34,7 +34,6 @@ import {
   CircleIcon,
   ListChecks,
   Paperclip,
-  Plus,
   X,
 } from './ui/icons';
 import {
@@ -135,15 +134,18 @@ export function TaskComposer({
   const currentProject = useStore((state) =>
     state.projects.find((item) => item.id === project),
   );
+  const projectProgress = useStore((state) => {
+    const tasks = state.tasks.filter((item) => item.projectId === project);
+    return tasks.length
+      ? tasks.filter((item) => item.done).length / tasks.length
+      : 0;
+  });
   const [done, setDone] = useState(task?.done ?? false);
   const [subtasks, setSubtasks] = useState(task?.subtasks ?? []);
   const [subtaskTitle, setSubtaskTitle] = useState('');
   const [checklistOpen, setChecklistOpen] = useState(subtasks.length > 0);
   const [filesOpen, setFilesOpen] = useState(hasAttachments);
   const [saving, setSaving] = useState(false);
-  const canAttach = useStore(
-    (state) => !task || (state.online && state.remoteTaskIds.includes(task.id)),
-  );
 
   useLayoutEffect(() => {
     const element = form.current;
@@ -293,14 +295,15 @@ export function TaskComposer({
       void removeSubtaskWithUndo(task.id, id).then((removed) => {
         if (!removed) restore();
       });
+    } else {
     }
     return true;
   }
 
   function addFiles(files: File[]) {
     if (!files.length) return;
-    setFilesOpen(true);
     if (task) {
+      setFilesOpen(true);
       void uploadFiles.current?.(files);
       return;
     }
@@ -317,13 +320,13 @@ export function TaskComposer({
   }
 
   const pasteAttachments = useEffectEvent((event: ClipboardEvent) => {
-    const element = form.current;
     const target = event.target;
     const data = event.clipboardData;
-    if (!element || !data || inFlight.current || event.defaultPrevented) return;
+    if (!form.current || !data || inFlight.current || event.defaultPrevented)
+      return;
     if (
       target instanceof Element &&
-      !element.contains(target) &&
+      !form.current.contains(target) &&
       target.closest(
         'input, textarea, [contenteditable], [role=dialog], [role=alertdialog], [role=menu], [data-slot=popover-content]',
       )
@@ -519,7 +522,7 @@ export function TaskComposer({
   }));
 
   const toolbarButton =
-    'task-composer-tool h-8 gap-1.5 px-2 text-muted-foreground hover:text-foreground aria-expanded:text-foreground max-mobile:h-10 max-sm:w-10 max-sm:px-0';
+    'task-composer-tool size-7 text-muted-foreground hover:text-foreground aria-expanded:text-foreground aria-pressed:text-foreground max-mobile:size-9';
 
   return (
     <form
@@ -589,120 +592,10 @@ export function TaskComposer({
               disabled={saving}
               onChange={setNotes}
             />
-          </div>
-          <div
-            data-composer-toolbar
-            data-composer-reveal
-            className="mt-3 flex min-w-0 items-center gap-1 border-t border-border/80 pt-2 ps-(--composer-content-offset)"
-          >
-            <DatePicker
-              value={date}
-              noDateList={project ? null : (undatedList ?? 'inbox')}
-              onChange={setDate}
-              className="task-composer-tool h-8 min-w-0 justify-start gap-1.5 px-2 text-sm font-normal text-muted-foreground max-mobile:h-10"
-            />
-            {currentProject && (
-              <div className="flex min-w-0 max-w-48 max-mobile:max-w-28">
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      ref={projectTrigger}
-                      type="button"
-                      variant="plain"
-                      aria-label="Project actions"
-                      aria-description={currentProject.name}
-                      className="task-composer-tool h-8 min-w-0 max-w-full gap-1.5 px-2 text-sm font-normal text-muted-foreground max-mobile:h-10"
-                    >
-                      <CircleIcon
-                        aria-hidden="true"
-                        className="size-3 text-project-blue"
-                      />
-                      <span className="truncate">{currentProject.name}</span>
-                      <ChevronDown className="size-3" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="end"
-                    aria-label="Project actions"
-                    onCloseAutoFocus={(event) => {
-                      if (projectMove.open) event.preventDefault();
-                    }}
-                  >
-                    <DropdownMenuItem
-                      onSelect={() => {
-                        if (projectTrigger.current)
-                          projectMove.onOpen(projectTrigger.current);
-                      }}
-                    >
-                      <ArrowRight />
-                      Move
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      disabled={!onProjectOpen}
-                      onSelect={() => void save(false, currentProject.id)}
-                    >
-                      <ChevronRight />
-                      Go to project
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              </div>
-            )}
-            <div className="ms-auto flex shrink-0 items-center gap-0.5">
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="plain"
-                    size="sm"
-                    className={toolbarButton}
-                    aria-label="Checklist"
-                    aria-expanded={checklistOpen}
-                    aria-controls={
-                      checklistOpen ? `${formId}-checklist` : undefined
-                    }
-                    onClick={() => {
-                      setChecklistOpen(!checklistOpen);
-                      if (!checklistOpen)
-                        requestAnimationFrame(() =>
-                          subtaskInput.current?.focus(),
-                        );
-                    }}
-                  >
-                    <ListChecks className="size-4" />
-                    <span className="max-sm:hidden">Checklist</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Checklist</TooltipContent>
-              </Tooltip>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    type="button"
-                    variant="plain"
-                    size="sm"
-                    className={toolbarButton}
-                    aria-label="Attachments"
-                    aria-expanded={filesOpen}
-                    aria-controls={`${formId}-files`}
-                    onClick={() => setFilesOpen(!filesOpen)}
-                  >
-                    <Paperclip className="size-4" />
-                    <span className="max-sm:hidden">Files</span>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>Attachments</TooltipContent>
-              </Tooltip>
-            </div>
-          </div>
-          <div
-            data-composer-reveal
-            className="ms-(--composer-content-offset) min-w-0"
-          >
             {checklistOpen && (
               <section
                 id={`${formId}-checklist`}
-                className="mt-3 border-t border-border/80 pt-2"
+                className="mt-4"
                 aria-label="Subtasks"
               >
                 {subtasks.length > 0 && (
@@ -716,7 +609,7 @@ export function TaskComposer({
                   />
                 )}
                 {subtasks.length < MAX_SUBTASKS && (
-                  <div className="composer-subtask-row">
+                  <div className="composer-subtask-row border-b-0">
                     <label
                       htmlFor={`${formId}-new-subtask`}
                       className="flex size-6 -ms-1 items-center justify-center rounded-full text-project-blue"
@@ -748,77 +641,179 @@ export function TaskComposer({
                 )}
               </section>
             )}
-            <div
-              id={`${formId}-files`}
-              className="mt-3 space-y-2 border-t border-border/80 pt-2"
-              hidden={!filesOpen}
-            >
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-8 gap-1.5 px-2 max-mobile:h-10"
-                disabled={!canAttach}
-                onClick={() => attachmentInput.current?.click()}
-              >
-                <Plus className="size-4" />
-                Add files
-              </Button>
-              {task ? (
+            {task && (
+              <div id={`${formId}-files`} className="mt-3" hidden={!filesOpen}>
                 <TaskAttachments
                   taskId={task.id}
                   disabled={saving}
                   inputRef={attachmentInput}
                   uploadRef={uploadFiles}
+                  onFilesSelected={() => setFilesOpen(true)}
                 />
-              ) : (
-                <>
-                  <input
-                    ref={attachmentInput}
-                    type="file"
-                    multiple
-                    className="sr-only"
-                    tabIndex={-1}
-                    aria-label="Choose task attachments"
-                    onChange={(event) => {
-                      addFiles(Array.from(event.currentTarget.files ?? []));
-                      event.currentTarget.value = '';
-                    }}
-                  />
-                  {draftFiles.length > 0 && (
-                    <ul
-                      aria-label="Pending attachments"
-                      className="mt-3 space-y-1"
-                    >
-                      {draftFiles.map(({ id, file }) => (
-                        <li
-                          key={id}
-                          className="flex items-center gap-2 text-sm"
+              </div>
+            )}
+            {!task && (
+              <>
+                <input
+                  ref={attachmentInput}
+                  type="file"
+                  multiple
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-label="Choose task attachments"
+                  onChange={(event) => {
+                    addFiles(Array.from(event.currentTarget.files ?? []));
+                    event.currentTarget.value = '';
+                  }}
+                />
+                {draftFiles.length > 0 && (
+                  <ul
+                    aria-label="Pending attachments"
+                    className="mt-3 space-y-1"
+                  >
+                    {draftFiles.map(({ id, file }) => (
+                      <li key={id} className="flex items-center gap-2 text-sm">
+                        <Paperclip className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 truncate">{file.name}</span>
+                        <Button
+                          type="button"
+                          variant="plain"
+                          size="icon-sm"
+                          aria-label={`Remove ${file.name}`}
+                          onClick={() =>
+                            setDraftFiles((current) =>
+                              current.filter((item) => item.id !== id),
+                            )
+                          }
                         >
-                          <Paperclip className="size-4 shrink-0 text-muted-foreground" />
-                          <span className="min-w-0 truncate">{file.name}</span>
-                          <Button
-                            type="button"
-                            variant="plain"
-                            size="icon-sm"
-                            aria-label={`Remove ${file.name}`}
-                            onClick={() =>
-                              setDraftFiles((current) =>
-                                current.filter((item) => item.id !== id),
-                              )
-                            }
-                          >
-                            <X className="size-4" />
-                          </Button>
-                        </li>
-                      ))}
-                    </ul>
-                  )}
-                </>
-              )}
+                          <X className="size-4" />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </div>
+          <div
+            data-composer-toolbar
+            data-composer-reveal
+            className="mt-2 flex items-center gap-2 ps-(--composer-content-offset) sm:mt-2.5"
+          >
+            <DatePicker
+              value={date}
+              noDateList={project ? null : (undatedList ?? 'inbox')}
+              onChange={setDate}
+              className="task-composer-tool h-8 min-w-0 justify-start gap-1.5 px-0 text-sm font-normal text-muted-foreground max-mobile:h-10"
+            />
+            <div className="ms-auto flex shrink-0 items-center gap-0.5">
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="plain"
+                    size="icon-sm"
+                    className={toolbarButton}
+                    aria-label="Checklist"
+                    aria-expanded={checklistOpen}
+                    aria-controls={
+                      checklistOpen ? `${formId}-checklist` : undefined
+                    }
+                    onClick={() => {
+                      setChecklistOpen(!checklistOpen);
+                      if (!checklistOpen)
+                        requestAnimationFrame(() =>
+                          subtaskInput.current?.focus(),
+                        );
+                    }}
+                  >
+                    <ListChecks className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Checklist</TooltipContent>
+              </Tooltip>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="plain"
+                    size="icon-sm"
+                    className={toolbarButton}
+                    aria-label="Attachments"
+                    onClick={() => {
+                      if (
+                        attachmentInput.current &&
+                        !attachmentInput.current.disabled
+                      )
+                        attachmentInput.current.click();
+                      else setFilesOpen(true);
+                    }}
+                  >
+                    <Paperclip className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Attachments</TooltipContent>
+              </Tooltip>
             </div>
           </div>
         </div>
+        {currentProject && (
+          <div data-composer-reveal className="flex min-w-0 justify-end px-2.5">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  ref={projectTrigger}
+                  type="button"
+                  variant="plain"
+                  aria-label="Project actions"
+                  aria-description={currentProject.name}
+                  className="task-composer-tool h-7 min-w-0 max-w-60 gap-1.5 px-1.5 text-sm font-normal text-muted-foreground max-[761px]:h-10"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="relative size-3 shrink-0 text-project-blue"
+                  >
+                    <CircleIcon className="size-full" />
+                    {projectProgress > 0 && (
+                      <span
+                        className="absolute inset-[2px] rounded-full"
+                        style={{
+                          background: `conic-gradient(currentColor ${projectProgress}turn, transparent 0)`,
+                        }}
+                      />
+                    )}
+                  </span>
+                  <span className="truncate">{currentProject.name}</span>
+                  <ChevronDown className="size-3" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                aria-label="Project actions"
+                onCloseAutoFocus={(event) => {
+                  if (projectMove.open) event.preventDefault();
+                }}
+              >
+                <DropdownMenuItem
+                  onSelect={() => {
+                    if (projectTrigger.current)
+                      projectMove.onOpen(projectTrigger.current);
+                  }}
+                >
+                  <ArrowRight />
+                  Move
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={!onProjectOpen}
+                  onSelect={() => void save(false, currentProject.id)}
+                >
+                  <ChevronRight />
+                  Go to project
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
       </fieldset>
       <ProjectMoveDialog
         open={projectMove.open}
@@ -826,15 +821,16 @@ export function TaskComposer({
         onClose={projectMove.onClose}
         onRestoreFocus={projectMove.onRestoreFocus}
         onSelect={(destination) => {
-          setProject(destination.projectId);
-          setUndatedList(
-            'list' in destination && destination.list !== 'inbox'
-              ? destination.list
-              : null,
-          );
           if ('list' in destination) {
+            setProject(null);
+            setUndatedList(
+              destination.list === 'inbox' ? null : destination.list,
+            );
             setDate('');
             setDone(false);
+          } else {
+            setProject(destination.projectId);
+            setUndatedList(null);
           }
         }}
       />

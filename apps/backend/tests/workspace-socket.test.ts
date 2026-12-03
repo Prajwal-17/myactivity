@@ -266,7 +266,8 @@ test('task list filters agree across HTTP and WebSocket and preserve the selecte
     'lists-unassigned': { projectId: null },
     'lists-archived-task': { projectId: 'lists-archived' },
     'lists-unassigned-today': { projectId: null, date: today },
-    'lists-project-anytime': {},
+    'lists-project-undated': {},
+    'lists-project-marked-anytime': { undatedList: 'anytime' },
     'lists-anytime': { projectId: null, undatedList: 'anytime' },
     'lists-someday': { projectId: null, undatedList: 'someday' },
   };
@@ -304,7 +305,7 @@ test('task list filters agree across HTTP and WebSocket and preserve the selecte
     },
     { view: 'upcoming', ids: ['lists-next', 'lists-later'] },
     { view: 'upcoming', date: later, ids: ['lists-later'] },
-    { view: 'anytime', ids: ['lists-project-anytime', 'lists-anytime'] },
+    { view: 'anytime', ids: ['lists-anytime'] },
     { view: 'someday', ids: ['lists-someday'] },
     {
       view: 'all',
@@ -316,7 +317,8 @@ test('task list filters agree across HTTP and WebSocket and preserve the selecte
         'lists-later',
         'lists-unassigned',
         'lists-unassigned-today',
-        'lists-project-anytime',
+        'lists-project-undated',
+        'lists-project-marked-anytime',
         'lists-anytime',
         'lists-someday',
       ],
@@ -592,7 +594,7 @@ test('Trash retains task trees and files, restores by destination, and purges on
     }),
   ).toMatchObject({ status: 200 });
   expect(await remove('trash-root')).toMatchObject({ status: 200 });
-  const somedayTrash = (await trash()).data as {
+  const trashedProjectTasks = (await trash()).data as {
     tasks: { id: string; deletedAt: string }[];
   };
   expect(
@@ -600,9 +602,10 @@ test('Trash retains task trees and files, restores by destination, and purges on
       operation: 'taskRestore',
       params: { id: 'trash-root' },
       body: {
-        destination: 'someday',
-        deletedAt: somedayTrash.tasks.find(({ id }) => id === 'trash-root')!
-          .deletedAt,
+        destination: 'anytime',
+        deletedAt: trashedProjectTasks.tasks.find(
+          ({ id }) => id === 'trash-root',
+        )!.deletedAt,
       },
     }),
   ).toMatchObject({ status: 200 });
@@ -612,7 +615,17 @@ test('Trash retains task trees and files, restores by destination, and purges on
       params: { id: 'trash-root' },
     }),
   ).toMatchObject({
-    data: { task: { projectId: null, date: null, time: null } },
+    data: {
+      task: { projectId: null, undatedList: 'anytime', date: null, time: null },
+    },
+  });
+  expect(
+    await client.call({
+      operation: 'taskGet',
+      params: { id: 'trash-child' },
+    }),
+  ).toMatchObject({
+    data: { task: { projectId: null, parentId: 'trash-root' } },
   });
   expect(await remove('trash-root')).toMatchObject({ status: 200 });
   expect(

@@ -351,9 +351,9 @@ export async function restoreTask(
   const projectId =
     target.destination === 'project'
       ? target.projectId
-      : target.destination === 'inbox' || target.destination === 'someday'
-        ? null
-        : task.projectId;
+      : target.destination === 'today' || target.destination === 'upcoming'
+        ? task.projectId
+        : null;
   const project = projectId && (await findProject(db, userId, projectId));
   if (target.destination === 'project' && (!project || project.archived))
     throw new ApiError(
@@ -372,8 +372,7 @@ export async function restoreTask(
             completedAt: null,
           }
         : {
-            undatedList: moveToUndatedList(target.destination, nextProjectId)
-              .undatedList,
+            undatedList: moveToUndatedList(target.destination).undatedList,
             dueDate: null,
             dueTime: null,
             completedAt: null,

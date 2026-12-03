@@ -111,12 +111,7 @@ export function useSelectedTaskActions(
       ...task,
       ...(destination.kind === 'project'
         ? { projectId: destination.id, undatedList: null }
-        : moveToUndatedList(
-            destination.kind,
-            task.projectId && activeProjects.has(task.projectId)
-              ? task.projectId
-              : null,
-          )),
+        : moveToUndatedList(destination.kind)),
     }));
     if (document.activeElement === document.body) restoreMoveFocus();
   }

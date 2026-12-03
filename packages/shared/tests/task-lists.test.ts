@@ -29,7 +29,7 @@ describe('task list ordering', () => {
   });
 });
 
-it('keeps open tasks in exactly one undated list, including legacy tasks', () => {
+it('keeps Inbox, Anytime, Someday, and undated project tasks separate', () => {
   const today = '2026-12-03';
   const tomorrow = '2026-12-04';
   const task = { projectId: null, date: null, done: false } as Task;
@@ -38,9 +38,14 @@ it('keeps open tasks in exactly one undated list, including legacy tasks', () =>
       matchesTaskList(task, view, today, tomorrow),
     );
   expect(lists(task)).toEqual(['inbox']);
-  expect(lists({ ...task, projectId: 'project' })).toEqual(['anytime']);
+  const projectTask = { ...task, projectId: 'project' };
+  expect(lists(projectTask)).toEqual([]);
+  expect(lists({ ...projectTask, undatedList: 'anytime' })).toEqual([]);
+  expect(lists({ ...projectTask, undatedList: 'someday' })).toEqual([]);
+  expect(matchesTaskList(projectTask, 'all', today, tomorrow)).toBe(true);
   for (const list of undatedTaskLists) {
-    const moved = { ...task, ...moveToUndatedList(list, 'project') };
+    const moved = { ...projectTask, ...moveToUndatedList(list) };
+    expect(moved.projectId).toBeNull();
     expect(lists(moved)).toEqual([list]);
     expect(lists({ ...moved, date: today })).toEqual([]);
     expect(lists({ ...moved, done: true })).toEqual([]);

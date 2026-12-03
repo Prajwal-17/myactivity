@@ -121,7 +121,7 @@ test('an offline move between undated lists survives restart and syncs as a patc
 
   await local.commit(() => ({
     projects: [],
-    tasks: [{ ...original, ...moveToUndatedList('someday', null) }],
+    tasks: [{ ...original, ...moveToUndatedList('someday') }],
   }));
   local.dispose();
   const restored = create();

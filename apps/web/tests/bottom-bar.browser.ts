@@ -114,7 +114,7 @@ try {
       ['inbox', 'Inbox', 'Undated task'],
       ['today', 'Today', 'Today task'],
       ['week', 'Upcoming', 'Upcoming task'],
-      ['anytime', 'Anytime', 'Project task'],
+      ['anytime', 'Anytime', 'Anytime task'],
       ['someday', 'Someday', 'Someday task'],
       ['all-tasks', 'All tasks', 'Today task'],
       ['logbook', 'Logbook', 'Finished task'],
@@ -210,6 +210,11 @@ try {
       await normalBar.waitFor();
     }
 
+    await tap(page.getByRole('button', { name: 'Add task', exact: true }));
+    await input.fill('Captured in project');
+    await input.press('Enter');
+    await task('Captured in project').waitFor();
+
     await navigateList('Today', 'today');
     await tap(task('Today task'));
     await button('Delete task').waitFor();
@@ -228,6 +233,8 @@ try {
       await task(title).waitFor();
       for (const [, , other] of undated)
         if (other !== title) assert.equal(await task(other).count(), 0);
+      assert.equal(await task('Captured in project').count(), 0);
+      assert.equal(await task('Project task').count(), 0);
     }
     await tap(page.getByRole('button', { name: 'Add task', exact: true }));
     await input.fill('Captured in Someday');
@@ -238,13 +245,31 @@ try {
     await task('Someday task').waitFor({ state: 'hidden' });
     await navigateList('Anytime', 'anytime');
     await task('Anytime task').waitFor();
-    await task('Project task').waitFor();
+    assert.equal(await task('Project task').count(), 0);
     assert.equal(await task('Captured in Someday').count(), 0);
     await tap(task('Anytime task'));
     await tap(button('Delete task'));
     await task('Anytime task').waitFor({ state: 'hidden' });
     await navigateList('Inbox', 'inbox');
     await task('Undated task').waitFor();
+
+    await page.goto(base + '/projects/' + projectId);
+    await task('Project task').waitFor();
+    await tap(task('Captured in project'));
+    await tap(button('Move task'));
+    const projectMove = page.getByRole('dialog', {
+      name: 'Move task',
+      exact: true,
+    });
+    await tap(
+      projectMove.getByRole('option', { name: 'Anytime', exact: true }),
+    );
+    await projectMove.waitFor({ state: 'hidden' });
+    await input.press('Enter');
+    await task('Captured in project').waitFor({ state: 'hidden' });
+    await navigateList('Anytime', 'anytime');
+    await task('Captured in project').waitFor();
+    assert.equal(await task('Project task').count(), 0);
 
     await navigateList('Trash', 'trash');
     await page

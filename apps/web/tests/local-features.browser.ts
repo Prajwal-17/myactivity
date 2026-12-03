@@ -26,7 +26,7 @@ try {
     page.setDefaultTimeout(30000);
     page.setDefaultNavigationTimeout(120000);
     const run = Date.now();
-    const project = `QA project ${run}`;
+    const project = 'QA project';
     await page.goto(base + '/sign-in');
     await page
       .getByLabel('Local workspace email')
@@ -110,19 +110,35 @@ try {
       await page.getByRole('button', { name: 'Add task', exact: true }).click();
     const newTask = page.getByRole('form', { name: 'New task' });
     const expectComposerTools = async () => {
-      for (const name of [
-        'Task date',
-        'Project actions',
-        'Checklist',
-        'Attachments',
-      ]) {
-        await page
-          .locator('[data-composer-toolbar]')
-          .getByRole('button', { name, exact: true })
-          .waitFor();
+      const toolbar = page.locator('[data-composer-toolbar]');
+      await page
+        .getByRole('button', { name: 'Project actions', exact: true })
+        .waitFor();
+      assert.equal(
+        await toolbar.evaluate((row) => getComputedStyle(row).borderTopWidth),
+        '0px',
+      );
+      const tools = [
+        { name: 'Task date', desktopHeight: 32, mobileHeight: 40, icon: 14 },
+        { name: 'Checklist', desktopHeight: 28, mobileHeight: 36, icon: 16 },
+        { name: 'Attachments', desktopHeight: 28, mobileHeight: 36, icon: 16 },
+      ];
+      for (const { name, desktopHeight, mobileHeight, icon } of tools) {
+        const control = toolbar.getByRole('button', { name, exact: true });
+        await control.waitFor();
+        assert.equal(await control.innerText(), '');
+        assert.equal(
+          await control.evaluate((button) => getComputedStyle(button).height),
+          `${width > 760 ? desktopHeight : mobileHeight}px`,
+        );
+        assert.equal(
+          await control
+            .locator('svg')
+            .evaluate((svg) => getComputedStyle(svg).width),
+          `${icon}px`,
+        );
       }
-      const buttons = await page
-        .locator('[data-composer-toolbar]')
+      const buttons = await toolbar
         .getByRole('button')
         .evaluateAll((controls) =>
           controls.map((control) => {
@@ -139,18 +155,31 @@ try {
     };
     await expectComposerTools();
     assert.equal(
-      await newTask.getByRole('button', { name: 'Task date' }).innerText(),
+      await newTask
+        .getByRole('button', { name: 'Task date' })
+        .getAttribute('aria-description'),
       'Set date',
     );
+    const draftChooser = page.waitForEvent('filechooser');
     await newTask
       .getByRole('button', { name: 'Attachments', exact: true })
       .click();
-    await newTask
-      .getByRole('button', { name: 'Add files', exact: true })
-      .waitFor();
+    await (await draftChooser).setFiles([]);
     await page
       .getByPlaceholder('What needs to be done?')
       .fill('QA attachment and duplication');
+    const checklist = newTask.getByRole('button', {
+      name: 'Checklist',
+      exact: true,
+    });
+    await checklist.click();
+    await newTask.getByRole('textbox', { name: 'New subtask' }).waitFor();
+    await page.mouse.move(0, 0);
+    await newTask.screenshot({
+      path: `outputs/local-dev/${width}-project-composer.png`,
+      animations: 'disabled',
+    });
+    await checklist.click();
     const pasteFile = (name: string, type: string, bytes: string) =>
       page.getByLabel('Task name', { exact: true }).evaluate(
         (field, file) => {
@@ -244,18 +273,8 @@ try {
       name: 'Attachments',
       exact: true,
     });
-    await attachments.click();
-    await page
-      .getByRole('button', { name: 'Add files', exact: true })
-      .waitFor({ state: 'hidden' });
-    await attachments.click();
-    const addFiles = page.getByRole('button', {
-      name: 'Add files',
-      exact: true,
-    });
-    await addFiles.waitFor();
     const chooserEvent = page.waitForEvent('filechooser');
-    await addFiles.click();
+    await attachments.click();
     const chooser = await chooserEvent;
     await page
       .locator('input[type=file]:enabled')
@@ -472,9 +491,32 @@ try {
       exact: true,
     });
     await showLogged.waitFor();
+    const history = page.getByRole('region', { name: 'Project history' });
+    const projectTasks = page
+      .locator('.workspace-column')
+      .filter({ has: history });
+    assert.equal(await projectTasks.innerText(), 'Show 1 logged item');
+    assert.equal(await showLogged.locator('svg').count(), 0);
+    assert.equal(
+      await history.evaluate(
+        (section) => getComputedStyle(section).borderTopWidth,
+      ),
+      '0px',
+    );
+    if (width > 760) await showLogged.hover();
+    assert.equal(
+      await showLogged.evaluate(
+        (button) => getComputedStyle(button).backgroundColor,
+      ),
+      'rgba(0, 0, 0, 0)',
+    );
+    await page.mouse.move(0, 0);
+    await projectTasks.screenshot({
+      path: `outputs/local-dev/${width}-project-history.png`,
+      animations: 'disabled',
+    });
     await page.reload();
     await showLogged.click();
-    const history = page.getByRole('region', { name: 'Project history' });
     await history
       .getByRole('button', {
         name: 'Task: QA attachment and duplication',
@@ -488,16 +530,8 @@ try {
         .count(),
       0,
     );
-    await page.screenshot({
-      path: `outputs/local-dev/${width}-project-history.png`,
-      animations: 'disabled',
-    });
     await original.click();
     await expectComposerTools();
-    await page.screenshot({
-      path: `outputs/local-dev/${width}-project-composer.png`,
-      animations: 'disabled',
-    });
     await page.keyboard.press('Escape');
     await history
       .getByRole('checkbox', {

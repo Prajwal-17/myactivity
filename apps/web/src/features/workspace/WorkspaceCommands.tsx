@@ -206,18 +206,17 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
           <Command loop vimBindings={false} label="Find lists and projects">
             <CommandInput
               aria-label="Find lists and projects"
-              placeholder="Search lists and projects…"
+              placeholder="Quick find…"
               value={query}
               onValueChange={setQuery}
               className="h-10.5 text-base max-mobile:pe-10"
             />
             <CommandList className="max-h-[min(26rem,55dvh)] p-1.5 scroll-p-1.5">
               <CommandEmpty className="px-2 py-4 text-start text-sm">
-                No matching lists or projects
+                No matching views
               </CommandEmpty>
               {query.trim() ? (
                 <DestinationGroup
-                  heading="Lists"
                   views={quickFindViews}
                   current={current}
                   onSelect={select}

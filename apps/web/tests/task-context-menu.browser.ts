@@ -69,6 +69,11 @@ try {
         id: prefix + ':someday',
         undatedList: 'someday',
       },
+      {
+        name: 'Anytime task',
+        id: prefix + ':anytime',
+        undatedList: 'anytime',
+      },
       { name: 'Review launch notes', id: prefix + ':today', date: dayKey() },
       {
         name: 'Tomorrow task',
@@ -228,7 +233,7 @@ try {
       for (const [path, name] of [
         ['/inbox', 'Unscheduled task'],
         ['/week', 'Tomorrow task'],
-        ['/anytime', 'Project task'],
+        ['/anytime', 'Anytime task'],
         ['/someday', 'Deferred task'],
         ['/all-tasks', title],
         ['/logbook', 'Finished task'],

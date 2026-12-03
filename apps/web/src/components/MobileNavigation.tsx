@@ -119,7 +119,6 @@ export function MobileNavigation({
               <MagnifyingGlass />
               Quick Find
             </DropdownMenuItem>
-            <DropdownMenuSeparator />
             {taskListGroups.map((group, index) => (
               <div key={group[0]}>
                 {index > 0 && <DropdownMenuSeparator />}

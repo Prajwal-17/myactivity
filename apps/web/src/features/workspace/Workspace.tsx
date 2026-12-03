@@ -11,12 +11,7 @@ import {
   type TaskComposerHandle,
 } from '@/src/components/TaskComposer';
 import { Button } from '@/src/components/ui/button';
-import {
-  ArrowRight,
-  ChevronDown,
-  CircleIcon,
-  Trash2,
-} from '@/src/components/ui/icons';
+import { ArrowRight, CircleIcon, Trash2 } from '@/src/components/ui/icons';
 import { ShortcutsDialog } from '@/src/features/workspace/ShortcutsDialog';
 import { useTaskDrag } from '@/src/features/workspace/useTaskDrag';
 import {
@@ -146,8 +141,8 @@ export default function App() {
   } | null>(null);
   const listKey = `${view}:${weekAnchor ?? ''}`;
   const scrollRef = useRef<HTMLElement>(null);
-  const projectLogTrigger = useRef<HTMLButtonElement>(null);
-  const [projectLogKey, setProjectLogKey] = useState<string | null>(null);
+  const loggedItemsTrigger = useRef<HTMLButtonElement>(null);
+  const [loggedItemsRoute, setLoggedItemsRoute] = useState<string | null>(null);
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ top: 0, behavior: 'instant' });
   }, [listKey]);
@@ -209,15 +204,6 @@ export default function App() {
         task.id === activeEditor.task.id ? activeEditor.task : task,
       )
     : tasks;
-  const projectLoggedTasks = currentProject
-    ? listTasks.filter(
-        (task) => task.projectId === currentProject.id && task.done,
-      )
-    : [];
-  orderTaskList(projectLoggedTasks, 'logbook');
-  const showProjectLog =
-    projectLogKey === routeKey ||
-    Boolean(currentProject && activeEditor?.task.done);
   const filtered = listTasks.filter((task) => {
     if (inArchive || creatingProject) return false;
     if (task.id === linkedTaskId) return true;
@@ -230,9 +216,16 @@ export default function App() {
   });
   if (view === 'today' || view === 'logbook' || view === 'upcoming')
     orderTaskList(filtered, view);
-  const visibleTasks = showProjectLog
-    ? [...filtered, ...projectLoggedTasks]
-    : filtered;
+  const projectLog = currentProject
+    ? listTasks.filter(
+        (task) => task.done && task.projectId === currentProject.id,
+      )
+    : [];
+  const showProjectLog =
+    currentProject &&
+    (loggedItemsRoute === routeKey || activeEditor?.task.done === true);
+  orderTaskList(projectLog, 'logbook');
+  const visibleTasks = showProjectLog ? [...filtered, ...projectLog] : filtered;
   const selectable = canAddTask && !creating && !activeEditor;
   const bulk = useTaskSelection(
     listKey,
@@ -290,17 +283,18 @@ export default function App() {
         completedAt: task.done ? null : Date.now(),
       };
       const row = `[data-task-id="${CSS.escape(task.id)}"]`;
-      const movingFocusedRow =
+      const restoreFocus =
         currentProject && document.activeElement?.closest(row);
       const saved = await updateTask(task.id, patch);
-      if (saved && movingFocusedRow)
+      if (saved && restoreFocus) {
         requestAnimationFrame(() => {
           if (document.activeElement !== document.body) return;
           const taskButton = scrollRef.current?.querySelector<HTMLElement>(
             `${row} [data-task-main]`,
           );
-          (taskButton ?? projectLogTrigger.current)?.focus();
+          (taskButton ?? loggedItemsTrigger.current)?.focus();
         });
+      }
     },
     [currentProject, updateTask],
   );
@@ -722,7 +716,7 @@ export default function App() {
       onShortcuts={showPageShortcuts ? openShortcuts : undefined}
     />
   );
-  function renderRows(rows: Task[], logged = false) {
+  function renderTaskRows(rows: Task[], logged = false) {
     return (
       <ProjectTaskList
         tasks={rows}
@@ -995,7 +989,7 @@ export default function App() {
                 </div>
               )}
               {[...groups].map(([group, rows]) => {
-                const contents = renderRows(rows);
+                const contents = renderTaskRows(rows);
                 return group ? (
                   <TaskDayGroup
                     key={group}
@@ -1009,39 +1003,27 @@ export default function App() {
                   <div key="unsplit">{contents}</div>
                 );
               })}
-              {currentProject && !filtered.length && !creating && (
-                <p className="px-2 py-3 text-sm text-muted-foreground">
-                  No open tasks
-                </p>
-              )}
-              {projectLoggedTasks.length > 0 && (
-                <section
-                  aria-label="Project history"
-                  className="mt-7 border-t border-border pt-2"
-                >
-                  <Button
-                    ref={projectLogTrigger}
-                    variant="ghost"
-                    className="h-9 justify-start gap-2 px-2 text-muted-foreground hover:text-foreground max-mobile:h-11"
+              {projectLog.length > 0 && (
+                <section aria-label="Project history" className="mt-5">
+                  <button
+                    ref={loggedItemsTrigger}
+                    type="button"
+                    className="min-h-9 cursor-pointer px-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-mobile:min-h-11"
                     aria-expanded={showProjectLog}
                     aria-controls="project-logged-items"
                     onClick={() =>
-                      setProjectLogKey(showProjectLog ? null : routeKey)
+                      setLoggedItemsRoute(showProjectLog ? null : routeKey)
                     }
                   >
-                    <ChevronDown
-                      className={`size-4 transition-transform motion-reduce:transition-none ${showProjectLog ? '' : '-rotate-90 rtl:rotate-90'}`}
-                      aria-hidden="true"
-                    />
-                    {`${showProjectLog ? 'Hide' : 'Show'} ${projectLoggedTasks.length} logged ${projectLoggedTasks.length === 1 ? 'item' : 'items'}`}
-                  </Button>
+                    {`${showProjectLog ? 'Hide' : 'Show'} ${projectLog.length} logged ${projectLog.length === 1 ? 'item' : 'items'}`}
+                  </button>
                   <div id="project-logged-items" hidden={!showProjectLog}>
-                    {showProjectLog && renderRows(projectLoggedTasks, true)}
+                    {showProjectLog && renderTaskRows(projectLog, true)}
                   </div>
                 </section>
               )}
               {!inArchive &&
-                !currentProject &&
+                projectLog.length === 0 &&
                 (inTrash
                   ? !trash.items.length
                   : !filtered.length && !creating) && (

@@ -167,9 +167,7 @@ try {
         'Add task',
       ]) {
         await search.fill(removed);
-        await dialog
-          .getByText('No matching lists or projects', { exact: true })
-          .waitFor();
+        await dialog.getByText('No matching views', { exact: true }).waitFor();
         assert.equal(await option.count(), 0);
       }
       await page.keyboard.press('Control+k');
@@ -210,9 +208,7 @@ try {
           animations: 'disabled',
         });
         await search.fill('unknown view');
-        await dialog
-          .getByText('No matching lists or projects', { exact: true })
-          .waitFor();
+        await dialog.getByText('No matching views', { exact: true }).waitFor();
         await page.screenshot({
           path: `${output}/desktop-quick-find-empty.png`,
           animations: 'disabled',

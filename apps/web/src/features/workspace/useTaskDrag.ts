@@ -386,7 +386,7 @@ export function useTaskDrag(view: WorkspaceView) {
       const moved = await updateTask(
         dragged.id,
         projectId === null
-          ? moveToUndatedList('someday', null)
+          ? moveToUndatedList('someday')
           : { projectId, undatedList: null },
       );
 

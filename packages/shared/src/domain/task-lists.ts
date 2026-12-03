@@ -25,16 +25,13 @@ export type UndatedTaskList = (typeof undatedTaskLists)[number];
 
 export function undatedTaskList(
   task: Pick<Task, 'projectId' | 'undatedList'>,
-): UndatedTaskList {
-  return task.projectId ? 'anytime' : (task.undatedList ?? 'inbox');
+): UndatedTaskList | null {
+  return task.projectId ? null : (task.undatedList ?? 'inbox');
 }
 
-export function moveToUndatedList(
-  list: UndatedTaskList,
-  projectId: string | null,
-) {
+export function moveToUndatedList(list: UndatedTaskList) {
   return {
-    projectId: list === 'anytime' ? projectId : null,
+    projectId: null,
     undatedList: list === 'inbox' ? null : list,
     date: null,
     time: null,

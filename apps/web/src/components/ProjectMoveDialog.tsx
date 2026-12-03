@@ -40,11 +40,7 @@ export function ProjectMoveDialog({
   const projects = useStore((state) => state.projects).filter(
     (project) => !project.archived || project.id === task.projectId,
   );
-  const activeProject = projects.find(
-    (project) => project.id === task.projectId && !project.archived,
-  );
-  const currentList =
-    task.projectId || task.date ? undefined : undatedTaskList(task);
+  const currentList = task.date ? null : undatedTaskList(task);
 
   function select(destination: TaskMoveDestination) {
     onSelect(destination);
@@ -72,7 +68,7 @@ export function ProjectMoveDialog({
           loop
           vimBindings={false}
           defaultValue={
-            task.projectId ?? (currentList && `list:${currentList}`)
+            task.projectId ?? (currentList ? `list:${currentList}` : undefined)
           }
           label="Search projects"
         >
@@ -98,13 +94,7 @@ export function ProjectMoveDialog({
                   value={`list:${list}`}
                   keywords={[label]}
                   aria-label={label}
-                  onSelect={() =>
-                    select({
-                      list,
-                      projectId:
-                        list === 'anytime' ? (activeProject?.id ?? null) : null,
-                    })
-                  }
+                  onSelect={() => select({ list })}
                 >
                   <Icon aria-hidden="true" className={`${tone} ${fill}`} />
                   <span className="flex-1">{label}</span>
@@ -144,5 +134,5 @@ export function ProjectMoveDialog({
 }
 
 export type TaskMoveDestination =
-  | { list: UndatedTaskList; projectId: string | null }
+  | { list: UndatedTaskList }
   | { projectId: string };
