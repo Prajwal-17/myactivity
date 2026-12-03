@@ -3,7 +3,7 @@
   "name": "myactivity",
   "workers_dev": false,
   "preview_urls": false,
-  "routes": [],
+  "routes": [{ "pattern": "myactivity-api.prajwal.sh", "custom_domain": true }],
   "main": "src/index.ts",
   "minify": true,
   "compatibility_date": "2026-05-15",
