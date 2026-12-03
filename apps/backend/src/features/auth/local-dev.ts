@@ -21,6 +21,7 @@ export function localDevEnabled(
     env.LOCAL_DEV_MODE === 'isolated-local' &&
     env.NODE_ENV === 'development' &&
     (isDevelopmentApiOrigin(url.origin) ||
+      isDevClientOrigin(url.origin) ||
       // A local tunnel proxy may terminate TLS before forwarding to the local Worker.
       url.origin === developmentApiOrigin.replace('https:', 'http:'))
   );

@@ -12,3 +12,12 @@ pnpm --filter @myactivity/backend start
 ```
 
 Open `http://localhost:5173` for local development. The built SPA is served by the Worker. See the [backend setup](../backend/README.md) for Google sign-in, Cloudflare bindings, and the development tunnel.
+
+To preview the built apps as separate local processes, run `pnpm build` and then
+`pnpm start` from the repository root. Open `http://localhost:4173`; the web
+preview forwards API and WebSocket requests to the Worker on port 8787. Set
+`MYACTIVITY_WORKER_PORT` or `MYACTIVITY_WORKER_ORIGIN` to select a different
+Worker endpoint, and `MYACTIVITY_WEB_PORT` to change the web port. The preview
+also accepts `MYACTIVITY_PREVIEW_WORKER_ORIGIN` as a proxy override.
+Google sign-in requires credentials and an authorized callback for the origin.
+Deployed builds use same-origin API URLs and do not use the preview proxy.

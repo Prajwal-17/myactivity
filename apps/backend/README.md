@@ -12,7 +12,13 @@ pnpm dev
 pnpm --filter @myactivity/backend test
 ```
 
-For the configured development tunnel, forward `myactivity-dev-tunnel.prajwal.sh` to Vite on port 5173. Vite proxies API requests and WebSocket upgrades to the loopback Worker.
+For the configured development tunnel, forward `myactivity-dev-tunnel.prajwal.sh` to Vite on port 5173 and start with `MYACTIVITY_DEV_HOST=myactivity-dev-tunnel.prajwal.sh pnpm dev`. Vite proxies API requests and WebSocket upgrades to the loopback Worker.
+
+Regular `pnpm dev` uses `http://localhost:5173` for authentication; `pnpm start`
+uses `http://localhost:4173`. Register the corresponding
+`/api/auth/callback/google` URLs with Google. `MYACTIVITY_WEB_PORT` changes the
+local web port for either command. The deployed Worker uses its configured
+HTTPS origin independently of these local settings.
 
 ## Cloudflare setup
 

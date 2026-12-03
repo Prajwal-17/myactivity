@@ -9,6 +9,7 @@
     "dev": "vite",
     "dev:local": "vite --mode isolated",
     "build": "vite build",
+    "start": "node scripts/start-preview.ts",
     "check": "tsc --noEmit",
     "lint": "oxlint src lib scripts",
     "format": "oxfmt",
