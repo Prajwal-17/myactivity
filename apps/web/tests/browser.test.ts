@@ -205,6 +205,7 @@ describe('production browser', { concurrent: false }, () => {
     'startup',
     'week',
     'task-links',
+    'task-row',
     'attachments',
     'pwa',
     'keyboard',
@@ -277,8 +278,11 @@ describe('local browser', { concurrent: false }, () => {
   for (const suite of [
     'local-dev',
     'local-features',
+    'project-workflows',
+    'archived-projects',
     'trash',
     'task-context-menu',
+    'task-selection',
     'workspace-performance',
   ]) {
     test(

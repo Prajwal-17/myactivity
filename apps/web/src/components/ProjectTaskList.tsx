@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { HierarchyTarget } from '@myactivity/shared/domain/task-hierarchy';
 import type { Task } from '@myactivity/shared/domain';
 import {
@@ -6,10 +6,17 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable';
 import { TaskRow } from './TaskRow';
+import type { RowMenuActions } from './ui/row-context-menu';
 
 export type TaskListProps = {
   tasks: Task[];
   selectedSubtask?: { taskId: string; id: string };
+  selection?: {
+    active: boolean;
+    ids: ReadonlySet<string>;
+    toggle: (id: string, extend?: boolean) => void;
+    actions: RowMenuActions;
+  };
   onEdit: (task: Task) => void;
   onComplete: (task: Task) => Promise<void>;
   draggable: boolean;
@@ -26,11 +33,19 @@ export function ProjectTaskList({
   tasks,
   editor,
   selectedSubtask,
+  selection,
   ...rowProps
 }: TaskListProps) {
-  const ids = tasks
+  const nextIds = tasks
     .filter((task) => task.id !== editor?.id)
     .map((task) => task.id);
+  // Keep the sortable context stable when only task details or selection change.
+  const [ids, setIds] = useState(nextIds);
+  if (
+    ids.length !== nextIds.length ||
+    nextIds.some((id, index) => id !== ids[index])
+  )
+    setIds(nextIds);
   return (
     <SortableContext items={ids} strategy={verticalListSortingStrategy}>
       <div className="task-list flex flex-col">
@@ -41,6 +56,14 @@ export function ProjectTaskList({
             <TaskRow
               key={`${task.id}:${rowProps.subtasksExpanded}`}
               task={task}
+              selecting={selection?.active}
+              selected={selection?.ids.has(task.id)}
+              onSelectTask={selection?.toggle}
+              selectionActions={
+                selection?.active && selection.ids.has(task.id)
+                  ? selection.actions
+                  : undefined
+              }
               selectedSubtaskId={
                 selectedSubtask?.taskId === task.id
                   ? selectedSubtask.id

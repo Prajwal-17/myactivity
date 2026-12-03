@@ -150,7 +150,7 @@ export function TaskDescription({
   return (
     <EditorContent
       editor={editor}
-      className="composer-note-preview mt-1 max-h-52 overflow-y-auto text-base leading-6 [overflow-wrap:anywhere] sm:text-sm"
+      className="composer-note-preview mt-1 max-h-52 overflow-y-auto text-sm leading-6 [overflow-wrap:anywhere]"
     />
   );
 }

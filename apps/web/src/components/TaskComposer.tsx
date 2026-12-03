@@ -11,6 +11,7 @@ import {
 import { animate } from 'motion/mini';
 import { toast } from 'sonner';
 import type { Task } from '@myactivity/shared/domain';
+import { dayKey, taskDateLabel } from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
 import { projectText } from '@/src/lib/project-colors';
 import { TaskLinkFields } from '@/src/features/tasks/TaskLinkFields';
@@ -23,11 +24,10 @@ import {
   ChevronDown,
   ChevronRight,
   CircleIcon,
-  Copy,
   Inbox,
   ListChecks,
-  MoreHorizontal,
   Paperclip,
+  Star,
 } from './ui/icons';
 import {
   DropdownMenu,
@@ -53,6 +53,7 @@ export type TaskComposerEntry = {
 export type TaskComposerHandle = {
   removeSubtask: (id: string) => boolean;
   canDelete: () => boolean;
+  duplicate: () => Promise<void>;
 };
 
 type Props = {
@@ -62,6 +63,7 @@ type Props = {
   entry?: TaskComposerEntry;
   projectId?: string | null;
   defaultDate?: string;
+  alignWithTaskRows?: boolean;
   onClose: (restoreFocus?: boolean) => void;
   onProjectOpen?: (id: string) => void;
   projectMove: {
@@ -79,6 +81,7 @@ export function TaskComposer({
   entry,
   projectId = null,
   defaultDate = '',
+  alignWithTaskRows = false,
   onClose,
   onProjectOpen,
   projectMove,
@@ -100,6 +103,9 @@ export function TaskComposer({
   const [title, setTitle] = useState(task?.title ?? '');
   const [notes, setNotes] = useState(task?.notes ?? '');
   const [date, setDate] = useState(task ? (task.date ?? '') : defaultDate);
+  const today = dayKey();
+  const isToday = date === today;
+  const dateLabel = isToday ? 'Today' : date ? taskDateLabel(date, today) : '';
   const [project, setProject] = useState(task ? task.projectId : projectId);
   const currentProject = useStore((state) =>
     state.projects.find((item) => item.id === project),
@@ -130,33 +136,73 @@ export function TaskComposer({
     const titleBounds = title.getBoundingClientRect();
     const x = entry.titleLeft - (titleBounds.left - bounds.left);
     const y = entry.titleTop - (titleBounds.top - bounds.top);
-    const timing = { duration: 0.22, ease: [0.2, 0.75, 0.25, 1] as const };
+    const timing = { duration: 0.24, ease: [0.16, 1, 0.3, 1] as const };
+    const surface = element.querySelector<HTMLElement>(
+      '[data-composer-surface]',
+    );
+    const details = Array.from(
+      element.querySelectorAll<HTMLElement>('[data-composer-reveal]'),
+    );
+    const previousTransform = heading.style.transform;
+    const previousShadow = surface?.style.boxShadow;
+    const previousOpacities = details.map((detail) => detail.style.opacity);
+    const previousHeight = element.style.height;
+    const previousOverflow = element.style.overflow;
+    element.style.overflow = 'clip';
 
-    // Animate the slot so the following rows move with it. Height returns to auto at the end.
-    const expansion = element.animate(
-      [
-        { height: `${entry.height}px`, overflow: 'clip' },
-        { height: `${bounds.height}px`, overflow: 'clip' },
-      ],
-      {
-        duration: timing.duration * 1000,
-        easing: `cubic-bezier(${timing.ease.join(',')})`,
-      },
+    // The slot grows in flow so the next row follows the panel, while the
+    // title starts at the resting row's text position.
+    const expansion = animate(
+      element,
+      { height: [`${entry.height}px`, `${bounds.height}px`] },
+      timing,
     );
     const titleMotion = animate(
       heading,
       { transform: [`translate(${x}px, ${y}px)`, 'none'] },
       timing,
     );
-    const details = animate(
-      Array.from(element.querySelectorAll('[data-composer-reveal]')),
+    const detailMotion = animate(
+      details,
       { opacity: [0, 1] },
-      { duration: timing.duration, ease: [0.4, 0, 0.6, 1] },
+      { duration: 0.16, ease: 'easeOut' },
     );
-    return () => {
+    const surfaceMotion = surface
+      ? animate(
+          surface,
+          {
+            boxShadow: [
+              '0 0 0 rgba(0,0,0,0)',
+              getComputedStyle(surface).boxShadow,
+            ],
+          },
+          timing,
+        )
+      : null;
+    let active = true;
+    const restoreStyles = () => {
       expansion.cancel();
       titleMotion.cancel();
-      details.cancel();
+      detailMotion.cancel();
+      surfaceMotion?.cancel();
+      element.style.height = previousHeight;
+      element.style.overflow = previousOverflow;
+      heading.style.transform = previousTransform;
+      if (surface) surface.style.boxShadow = previousShadow ?? '';
+      details.forEach((detail, index) => {
+        detail.style.opacity = previousOpacities[index] ?? '';
+      });
+    };
+    void expansion.finished
+      .then(() => {
+        if (active) restoreStyles();
+      })
+      .catch(() => {
+        // A closed or replaced composer cancels its in-flight animation.
+      });
+    return () => {
+      active = false;
+      restoreStyles();
     };
   }, [entry]);
 
@@ -226,11 +272,6 @@ export function TaskComposer({
     }
     return true;
   }
-
-  useImperativeHandle(ref, () => ({
-    canDelete: () => !inFlight.current,
-    removeSubtask,
-  }));
 
   const save = async (restoreFocus = true, projectDestination?: string) => {
     if (inFlight.current) return;
@@ -331,6 +372,12 @@ export function TaskComposer({
     }
   }
 
+  useImperativeHandle(ref, () => ({
+    canDelete: () => !inFlight.current,
+    duplicate,
+    removeSubtask,
+  }));
+
   const toolbarButton =
     'task-composer-tool size-7 text-muted-foreground hover:text-foreground aria-expanded:text-foreground aria-pressed:text-foreground max-[760px]:size-9';
 
@@ -350,15 +397,17 @@ export function TaskComposer({
       <fieldset disabled={saving} className="min-w-0">
         <div
           data-composer-surface
-          className="rounded-2xl bg-(--workspace-composer-background) px-3 pb-2 pt-3.5 shadow-[0_10px_24px_-18px_rgb(0_0_0/.28)] [--composer-content-offset:26px] sm:px-4 sm:pb-2.5 sm:pt-4 dark:shadow-[0_10px_24px_-18px_rgb(0_0_0/.65)]"
+          className={`rounded-2xl bg-(--workspace-composer-background) pb-2 pt-3.5 shadow-[0_10px_24px_-18px_rgb(0_0_0/.28)] sm:pb-2.5 sm:pt-4 dark:shadow-[0_10px_24px_-18px_rgb(0_0_0/.65)] ${alignWithTaskRows ? '-mx-2 px-2 [--composer-content-offset:24px]' : 'px-3 [--composer-content-offset:26px] sm:px-4'}`}
         >
-          <div className="flex items-start gap-2.5">
+          <div
+            className={`flex items-start ${alignWithTaskRows ? 'gap-2' : 'gap-2.5'}`}
+          >
             <Checkbox
               data-no-drag
               checked={done}
               onCheckedChange={(checked) => setDone(checked === true)}
               aria-label="Task completed"
-              className="task-check mt-1 size-4 rounded-[4px] shadow-none"
+              className={`task-check mt-1 shadow-none ${alignWithTaskRows ? 'mx-px size-3.5 rounded-[3px]' : 'size-4 rounded-[4px]'}`}
             />
             <Textarea
               ref={titleInput}
@@ -464,14 +513,23 @@ export function TaskComposer({
           <div
             data-composer-toolbar
             data-composer-reveal
-            className="mt-2 flex items-center justify-between gap-1 ps-[calc(var(--composer-content-offset)-0.375rem)] sm:mt-2.5"
+            className="mt-2 flex items-center gap-2 ps-(--composer-content-offset) sm:mt-2.5"
           >
-            <DatePicker
-              value={date}
-              onChange={setDate}
-              className="task-composer-tool h-8 min-w-0 shrink gap-1.5 px-1.5 text-sm max-[761px]:h-10"
-            />
-            <div className="flex shrink-0 items-center gap-0.5">
+            {date && (
+              <time
+                dateTime={date}
+                className="inline-flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"
+              >
+                {isToday && (
+                  <Star
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 fill-current text-(--ui-today-icon)"
+                  />
+                )}
+                <span>{dateLabel}</span>
+              </time>
+            )}
+            <div className="ms-auto flex shrink-0 items-center gap-0.5">
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -521,27 +579,14 @@ export function TaskComposer({
                     </TooltipTrigger>
                     <TooltipContent>Attachments</TooltipContent>
                   </Tooltip>
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="plain"
-                        size="icon-sm"
-                        className={toolbarButton}
-                        aria-label="Task actions"
-                      >
-                        <MoreHorizontal className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" sideOffset={6}>
-                      <DropdownMenuItem onSelect={() => void duplicate()}>
-                        <Copy className="size-4" />
-                        Duplicate task
-                      </DropdownMenuItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
                 </>
               )}
+              <DatePicker
+                value={date}
+                label={dateLabel}
+                onChange={setDate}
+                className={`${toolbarButton} text-sm`}
+              />
             </div>
           </div>
         </div>
@@ -554,7 +599,7 @@ export function TaskComposer({
                 variant="plain"
                 aria-label="Project actions"
                 aria-description={projectLabel}
-                className="task-composer-tool h-7 min-w-0 max-w-60 gap-1.5 px-1.5 text-xs font-normal text-muted-foreground max-[761px]:h-10"
+                className="task-composer-tool h-7 min-w-0 max-w-60 gap-1.5 px-1.5 text-sm font-normal text-muted-foreground max-[761px]:h-10"
               >
                 {currentProject ? (
                   <CircleIcon
@@ -580,7 +625,7 @@ export function TaskComposer({
                     projectMove.onOpen(projectTrigger.current);
                 }}
               >
-                <ArrowRight className="size-4" />
+                <ArrowRight />
                 Move
               </DropdownMenuItem>
               <DropdownMenuItem
@@ -589,7 +634,7 @@ export function TaskComposer({
                   if (currentProject) void save(false, currentProject.id);
                 }}
               >
-                <ChevronRight className="size-4" />
+                <ChevronRight />
                 Go to project
               </DropdownMenuItem>
             </DropdownMenuContent>

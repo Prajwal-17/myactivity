@@ -40,7 +40,6 @@ export function CopyTaskMenuItems({
         return (
           <DropdownMenuItem
             key={String(uncheckedOnly)}
-            className="min-h-9 gap-2.5 px-2.5 max-[760px]:min-h-11"
             disabled={
               busy ||
               !taskClipboardText(tasks, uncheckedOnly, hideCompletedSubtasks)
@@ -50,13 +49,13 @@ export function CopyTaskMenuItems({
               void copy(uncheckedOnly);
             }}
           >
-            <Icon className="size-4 text-muted-foreground" />
+            <Icon className="text-muted-foreground" />
             {uncheckedOnly ? 'Copy unchecked tasks' : 'Copy full tasks'}
           </DropdownMenuItem>
         );
       })}
       {feedback && (
-        <output className="block max-w-52 px-2.5 py-2 text-xs text-muted-foreground">
+        <output className="block max-w-44 px-1.5 py-1 text-xs text-muted-foreground">
           {feedback}
         </output>
       )}

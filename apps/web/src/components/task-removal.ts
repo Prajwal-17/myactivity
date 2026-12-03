@@ -53,31 +53,56 @@ export async function removeSubtaskWithUndo(
   return true;
 }
 
-export async function removeTaskWithUndo(task: Task) {
-  const { user, removeTask } = useStore.getState();
-  if (!(await removeTask(task.id))) return;
-  toast('Task deleted', {
-    action: {
-      label: 'Undo',
-      onClick: () => {
-        const current = useStore.getState();
-        const { projects, tasks, commit } = current;
-        if (
-          current.user?.id !== user?.id ||
-          tasks.some((item) => item.id === task.id)
-        )
-          return;
-        const projectId = projects.some(
-          (project) => project.id === task.projectId,
-        )
-          ? task.projectId
-          : null;
-        void commit(
-          { projects, tasks: [...tasks, { ...task, projectId }] },
-          undefined,
-          task.id,
-        );
+export function removeTaskWithUndo(task: Task) {
+  return removeTasksWithUndo(new Set([task.id]));
+}
+
+export async function removeTasksWithUndo(ids: ReadonlySet<string>) {
+  const { user, tasks, projects, commit } = useStore.getState();
+  const removed = tasks.filter((task) => ids.has(task.id));
+  if (
+    !removed.length ||
+    !(await commit({
+      projects,
+      tasks: tasks.filter((task) => !ids.has(task.id)),
+    }))
+  )
+    return false;
+  toast(
+    removed.length === 1
+      ? 'Task deleted'
+      : `${removed.length} tasks moved to Trash`,
+    {
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          const current = useStore.getState();
+          const { projects, tasks, commit } = current;
+          if (current.user?.id !== user?.id) return;
+          const existing = new Set(tasks.map((task) => task.id));
+          const projectIds = new Set(projects.map((project) => project.id));
+          const restored = removed
+            .filter((task) => !existing.has(task.id))
+            .map((task) => ({
+              ...task,
+              projectId: projectIds.has(task.projectId ?? '')
+                ? task.projectId
+                : null,
+            }));
+          if (!restored.length) return;
+          void commit(
+            {
+              projects,
+              tasks: [...tasks, ...restored].sort(
+                (a, b) => a.position - b.position,
+              ),
+            },
+            undefined,
+            new Set(restored.map((task) => task.id)),
+          );
+        },
       },
     },
-  });
+  );
+  return true;
 }

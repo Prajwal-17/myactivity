@@ -263,7 +263,7 @@ function TaskAttachmentPanel({
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium">
+                <p className="text-xs font-medium">
                   Couldn’t load attachments.
                 </p>
                 <p className="mt-1 break-words text-xs text-muted-foreground">
@@ -322,7 +322,7 @@ function TaskAttachmentPanel({
                       <span className="block truncate text-xs font-medium">
                         {name}
                       </span>
-                      <span className="mt-0.5 block text-[11px] tabular-nums text-muted-foreground">
+                      <span className="mt-0.5 block text-xs tabular-nums text-muted-foreground">
                         {fileSize(attachment.size)}
                       </span>
                     </span>

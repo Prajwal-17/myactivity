@@ -36,19 +36,30 @@ try {
       .click();
     await page.waitForURL('**/week');
     await page.goto(base + '/projects');
-    await page
-      .getByRole('button', { name: 'Add project', exact: true })
-      .first()
-      .click();
+    const startProject = async () => {
+      if (width <= 760)
+        await page
+          .getByRole('button', { name: 'Projects', exact: true })
+          .click();
+      await page
+        .getByRole(width <= 760 ? 'menuitem' : 'button', {
+          name: 'Add project',
+          exact: true,
+        })
+        .click();
+      await page.waitForURL('**/new-project');
+    };
+    await startProject();
     await page
       .getByLabel('Project name', { exact: true })
       .fill('Canceled project');
     await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-    await page
-      .getByRole('button', { name: 'Add project', exact: true })
-      .first()
-      .click();
+    await page.waitForURL('**/week');
+    await startProject();
     await page.getByLabel('Project name', { exact: true }).fill(project);
+    await page
+      .getByRole('button', { name: 'Project color', exact: true })
+      .click();
     await page.getByRole('button', { name: 'Random', exact: true }).click();
     await page.getByRole('button', { name: 'Blue', exact: true }).click();
     await page
@@ -62,10 +73,25 @@ try {
         .click();
       await page.getByRole('menuitem', { name, exact: true }).click();
     };
-    await menu('Edit project');
+    const projectMenu = async (name: string) => {
+      await page
+        .getByRole('button', { name: 'Project options', exact: true })
+        .click();
+      await page
+        .getByRole('menu', { name: 'Project options', exact: true })
+        .getByRole('menuitem', { name, exact: true })
+        .click();
+    };
+    await page
+      .getByRole('heading', { name: project, exact: true })
+      .getByRole('button')
+      .click();
     await page
       .getByLabel('Project name', { exact: true })
       .fill(project + ' edited');
+    await page
+      .getByRole('button', { name: 'Project color', exact: true })
+      .click();
     await page.getByRole('button', { name: 'Amber', exact: true }).click();
     await page
       .getByRole('button', { name: 'Save changes', exact: true })
@@ -75,22 +101,22 @@ try {
       .waitFor();
     await menu('Archive project');
     await page.waitForURL('**/someday');
-    await page.goto(base + '/projects');
-    assert.equal(
+    if (width <= 760) {
+      await page.getByRole('button', { name: 'Projects', exact: true }).click();
       await page
-        .getByRole('link', { name: project + ' edited', exact: true })
-        .count(),
-      0,
-    );
+        .getByRole('menuitem', { name: 'Archived projects', exact: true })
+        .click();
+    } else {
+      await page
+        .getByRole('link', { name: 'Archived projects', exact: true })
+        .click();
+    }
+    await page.waitForURL('**/archived-projects');
     await page
-      .getByRole('button', { name: 'Archived projects', exact: true })
+      .getByRole('button', { name: `Restore ${project} edited`, exact: true })
       .click();
-    await page.getByRole('button', { name: 'Restore', exact: true }).click();
     await page.getByText('No archived projects', { exact: true }).waitFor();
-    await page.getByRole('button', { name: 'Close', exact: true }).click();
-    await page
-      .getByRole('link', { name: project + ' edited', exact: true })
-      .click();
+    await page.goto(projectUrl);
     await page
       .getByRole('heading', { name: project + ' edited', exact: true })
       .waitFor();
@@ -102,10 +128,6 @@ try {
       .getByPlaceholder('What needs to be done?')
       .fill('QA attachment and duplication');
     await page.getByLabel('Notes', { exact: true }).fill('Local fixture notes');
-    await page.getByRole('button', { name: 'Move task', exact: true }).click();
-    await page
-      .getByRole('option', { name: project + ' edited', exact: true })
-      .click();
     const created = waitForWorkspaceResult(
       page,
       (call) => call.operation === 'taskCreate',
@@ -162,9 +184,14 @@ try {
     await page
       .getByRole('link', { name: 'Download qa-local.txt', exact: true })
       .waitFor({ state: 'hidden' });
+    await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
+    await page.reload();
     await page
-      .getByRole('button', { name: 'Task actions', exact: true })
-      .click();
+      .getByRole('button', {
+        name: 'Task: QA attachment and duplication',
+        exact: true,
+      })
+      .click({ button: 'right' });
     await page
       .getByRole('menuitem', { name: 'Duplicate task', exact: true })
       .click();
@@ -205,13 +232,13 @@ try {
     }
     await page.getByRole('dialog').waitFor();
     await page.getByRole('button', { name: 'Close', exact: true }).click();
-    await menu('Delete project');
+    await projectMenu('Delete project');
     await page
       .getByRole('button', { name: 'Keep project', exact: true })
       .click();
     await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
     assert.equal(page.url(), projectUrl);
-    await menu('Delete project');
+    await projectMenu('Delete project');
     const deletedProject = waitForWorkspaceResult(
       page,
       (call) => call.operation === 'projectDelete',
@@ -277,27 +304,33 @@ try {
         .waitFor();
     } else {
       await page.reload();
-      const directory = page.getByRole('navigation', {
+      const projects = page.getByRole('button', {
         name: 'Projects',
         exact: true,
       });
-      await directory
-        .getByRole('link', { name: 'Pagination 23', exact: true })
-        .waitFor();
-      assert.equal(await directory.getByRole('link').count(), 24);
-      await directory
-        .getByRole('link', { name: 'Pagination 00', exact: true })
+      await projects.click();
+      const menu = page.getByRole('menu', { name: 'Projects', exact: true });
+      await menu
+        .getByRole('menuitem', { name: 'Pagination 23', exact: true })
+        .scrollIntoViewIfNeeded();
+      assert.equal(
+        await menu.getByRole('menuitem', { name: /^Pagination/ }).count(),
+        24,
+      );
+      await menu
+        .getByRole('menuitem', { name: 'Pagination 00', exact: true })
         .click();
       await page
         .getByRole('heading', { name: 'Pagination 00', exact: true })
         .waitFor();
       await page.goBack();
-      await directory
-        .getByRole('link', { name: 'Pagination 00', exact: true })
+      await projects.click();
+      await menu
+        .getByRole('menuitem', { name: 'Pagination 00', exact: true })
         .waitFor();
     }
     console.log(
-      `PASS local features ${width}px: project cancel/create/colors/edit/archive/restore/delete, attachment upload/download/cancel/delete, task duplicate/delete/undo/reload, shortcuts, scrollable sidebar and project directory`,
+      `PASS local features ${width}px: project cancel/create/colors/edit/archive/restore/delete, attachment upload/download/cancel/delete, task duplicate/delete/undo/reload, shortcuts, and long project lists`,
     );
     await context.close();
   }

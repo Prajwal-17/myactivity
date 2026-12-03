@@ -40,34 +40,24 @@ export async function checkSchedule({
   )) {
     const { page, state, errors, context } = await fixture(width, height);
     await page.goto(new URL('/all-tasks', page.url()).href);
-    const open = async (): Promise<void> => {
-      if (width > 760) {
-        await page.locator('[data-task-id="review"]').hover();
-        await page
-          .getByRole('button', {
-            name: 'Change scheduled date for Review task details',
-            exact: true,
-          })
-          .click();
-      } else
-        await page
-          .getByRole('button', {
-            name: 'Change scheduled date for Review task details',
-            exact: true,
-          })
-          .click();
-      await page
-        .getByRole('dialog', {
-          name: width <= 760 ? 'Schedule task' : 'Schedule Review task details',
-          exact: true,
-        })
-        .waitFor();
-    };
-    await open();
     const popup = page.getByRole('dialog', {
       name: width <= 760 ? 'Schedule task' : 'Schedule Review task details',
       exact: true,
     });
+    const open = async (): Promise<void> => {
+      await page
+        .getByRole('button', {
+          name: 'Task: Review task details',
+          exact: true,
+        })
+        .click({ button: 'right' });
+      await page
+        .getByRole('menu', { name: 'Actions for Review task details' })
+        .getByRole('menuitem', { name: 'When…', exact: true })
+        .click();
+      await popup.waitFor();
+    };
+    await open();
     assert.equal(
       await popup
         .getByRole('button', { name: /^(All day|Morning|Evening)$/ })

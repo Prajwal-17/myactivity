@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 export const colors = ['violet', 'blue', 'green', 'orange', 'rose'] as const;
+export const projectDescriptionLimit = 10000;
 // Demo rows are namespaced with colons; keep IDs URL-safe while accepting them.
 const idSchema = z.string().regex(/^[a-zA-Z0-9_.~:-]{1,100}$/);
 
@@ -8,6 +9,7 @@ export const projectWriteSchema = z
   .object({
     id: idSchema,
     name: z.string().trim().min(1).max(60),
+    description: z.string().trim().max(projectDescriptionLimit).optional(),
     color: z.enum(colors),
     archived: z.boolean().optional(),
     position: z.number().optional(),
@@ -49,6 +51,7 @@ export const taskPatchSchema = taskFieldsSchema
 export type Project = {
   id: string;
   name: string;
+  description?: string;
   color: (typeof colors)[number];
   archived?: boolean;
   position?: number;

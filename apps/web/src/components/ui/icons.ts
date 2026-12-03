@@ -37,7 +37,6 @@ export {
   Filter,
   Inbox,
   Info as InfoIcon,
-  Keyboard,
   Layers,
   Link,
   List,

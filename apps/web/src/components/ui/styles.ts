@@ -1,7 +1,7 @@
 export const controlFocus =
   'outline-hidden focus-visible:ring-2 focus-visible:ring-(--ui-focus)';
 
-export const buttonFocus = `${controlFocus} focus-visible:ring-(--ui-ink)`;
+export const buttonFocus = `${controlFocus} focus-visible:ring-(--ui-focus)/70`;
 
 export const iconTone = {
   action: 'text-(--ui-selected-ink)',
@@ -28,16 +28,21 @@ export const dialogFooter = 'flex flex-wrap items-center justify-end gap-2';
 
 export const overlaySurface = 'bg-(--ui-scrim)';
 
+export const commandOverlay = 'backdrop-blur-sm motion-reduce:animate-none';
+
+export const commandDialog =
+  'top-[max(1rem,calc(50%_-_11rem))] flex max-h-[calc(100dvh-2rem)] translate-y-0 flex-col gap-0 overflow-hidden rounded-[14px] p-0 sm:max-w-[30rem] motion-reduce:animate-none';
+
 export const menuItemState =
-  'rounded-md text-sm outline-hidden select-none data-[highlighted]:bg-(--ui-menu-hover) data-[highlighted]:text-(--ui-ink) data-[disabled]:pointer-events-none data-[disabled]:opacity-50';
+  'rounded-md outline-hidden select-none data-[highlighted]:bg-(--ui-menu-hover) data-[highlighted]:text-(--ui-ink) data-[disabled]:pointer-events-none data-[disabled]:opacity-50';
 
 export const menuSurface =
-  'z-50 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl bg-(--ui-surface) p-1 text-(--ui-ink) shadow-(--ui-popover-shadow) outline-hidden forced-colors:outline motion-safe:duration-feedback motion-safe:ease-out motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-[0.985]';
+  'z-50 overflow-x-hidden overflow-y-auto overscroll-contain rounded-lg bg-(--ui-surface) p-0.5 text-(--ui-ink) shadow-(--ui-popover-shadow) outline-hidden forced-colors:outline motion-safe:duration-feedback motion-safe:ease-out motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-[0.985]';
 
 export const menuRow =
-  'relative flex min-h-8 cursor-default items-center gap-2 px-2 py-1 leading-5 data-[highlighted]:active:bg-(--ui-pressed) max-[760px]:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4';
+  'relative flex min-h-7 cursor-default items-center gap-1.5 px-1.5 py-1 text-[13px] leading-5 data-[highlighted]:active:bg-(--ui-pressed) max-[760px]:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-3.5';
 
 export const menuDangerState =
   'data-[variant=destructive]:text-(--ui-danger-ink) data-[variant=destructive]:data-[highlighted]:bg-(--ui-danger) data-[variant=destructive]:data-[highlighted]:text-(--ui-danger-ink) data-[variant=destructive]:data-[highlighted]:active:bg-(--ui-danger-pressed)';
 
-export const menuDivider = '-mx-1 my-1 h-px bg-(--ui-edge)';
+export const menuDivider = 'mx-1.5 my-0.5 h-px bg-(--ui-edge)';

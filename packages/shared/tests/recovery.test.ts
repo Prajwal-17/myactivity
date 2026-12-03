@@ -9,20 +9,26 @@ const project: Project = {
   archived: false,
   position: 0,
 };
-test('a committed creation with a lost response is reconciled through an owner-authorized read', async () => {
-  const saved = vi.fn();
-  const send = vi
-    .fn()
-    .mockRejectedValueOnce(new TypeError('Connection lost'))
-    .mockResolvedValueOnce({ project });
-  await persistWorkspaceChange(
-    { tasks: [], projects: [{ id: project.id, after: project }] },
-    saved,
-    send,
-  );
-  expect(send.mock.calls[1]).toEqual(['/projects/project', { method: 'GET' }]);
-  expect(saved).toHaveBeenCalledOnce();
-});
+test.each([project, { ...project, description: 'Plan the next release' }])(
+  'a committed creation with a lost response is reconciled through an owner-authorized read',
+  async (draft) => {
+    const saved = vi.fn();
+    const send = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError('Connection lost'))
+      .mockResolvedValueOnce({ project: draft });
+    await persistWorkspaceChange(
+      { tasks: [], projects: [{ id: draft.id, after: draft }] },
+      saved,
+      send,
+    );
+    expect(send.mock.calls[1]).toEqual([
+      '/projects/project',
+      { method: 'GET' },
+    ]);
+    expect(saved).toHaveBeenCalledOnce();
+  },
+);
 test('a conflicting or unauthorized row is never treated as a successful creation', async () => {
   const failure = new TypeError('Connection lost');
   const saved = vi.fn();

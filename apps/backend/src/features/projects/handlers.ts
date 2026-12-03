@@ -55,6 +55,7 @@ export const projectUpdate: FeatureHandler = async ({
   const merged = projectWriteSchema.safeParse({
     id,
     name: current.name,
+    description: current.description,
     color: current.color,
     archived: current.archived,
     position: current.position,
@@ -68,6 +69,7 @@ export const projectUpdate: FeatureHandler = async ({
     id,
     {
       name: project.name,
+      description: project.description,
       color: project.color,
       archived: project.archived,
       position: project.position ?? current.position,

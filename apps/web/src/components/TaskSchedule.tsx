@@ -23,6 +23,7 @@ import {
 } from 'react';
 import { Slot } from 'radix-ui';
 import { toast } from 'sonner';
+import { updateTasks } from './task-actions';
 import { Button } from './ui/button';
 import { Calendar } from './ui/calendar';
 import { Popover, PopoverAnchor, PopoverContent } from './ui/popover';
@@ -39,7 +40,11 @@ const getMobile = () => window.matchMedia(mobileQuery).matches;
 const serverMobile = () => false;
 
 type ScheduleRequest = {
-  task: Task;
+  date: string | undefined;
+  title: string;
+  label: string;
+  saveDate: (date: string) => Promise<boolean>;
+  successMessage: (date: string) => string;
   anchor: HTMLElement;
   rect: DOMRect;
   key: number;
@@ -67,9 +72,34 @@ export function TaskScheduleProvider({ children }: { children: ReactNode }) {
 export function useOpenTaskSchedule() {
   const openSchedule = useContext(ScheduleContext);
   return useCallback(
-    (task: Task, anchor: HTMLElement) => {
+    (target: Task | Task[], anchor: HTMLElement) => {
+      const tasks = Array.isArray(target) ? target : [target];
+      const task = tasks[0];
+      if (!task) return;
+      const count = tasks.length;
+      const title = count === 1 ? 'Schedule task' : `Schedule ${count} tasks`;
       openSchedule?.({
-        task,
+        date: tasks.every((item) => item.date === task.date)
+          ? (task.date ?? '')
+          : undefined,
+        title,
+        label: count === 1 ? `Schedule ${task.title}` : title,
+        saveDate(date) {
+          const patch = { date: date || null, ...(date ? {} : { time: null }) };
+          return count === 1
+            ? useStore.getState().updateTask(task.id, patch)
+            : updateTasks(new Set(tasks.map(({ id }) => id)), (item) => ({
+                ...item,
+                ...patch,
+              }));
+        },
+        successMessage(date) {
+          if (count === 1)
+            return date ? 'Task rescheduled' : 'Task date removed';
+          return date
+            ? `${count} tasks rescheduled`
+            : `Dates removed from ${count} tasks`;
+        },
         anchor,
         rect: anchor.getBoundingClientRect(),
         key: Date.now(),
@@ -106,15 +136,15 @@ function SchedulePanel({
   request: ScheduleRequest;
   onClose: () => void;
 }) {
-  const { task } = request;
   const [virtualAnchor] = useState(() => ({
     current: { getBoundingClientRect: () => request.rect },
   }));
   const mobile = useSyncExternalStore(subscribeMobile, getMobile, serverMobile);
-  const updateTask = useStore((state) => state.updateTask);
   const [open, setOpen] = useState(true);
-  const [date, setDate] = useState(task.date ?? '');
-  const [month, setMonth] = useState(() => calendarDate(task.date || dayKey()));
+  const [date, setDate] = useState(request.date);
+  const [month, setMonth] = useState(() =>
+    calendarDate(request.date || dayKey()),
+  );
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(false);
   const today = dayKey();
@@ -130,8 +160,8 @@ function SchedulePanel({
   function changeOpen(next: boolean) {
     if (saving) return;
     if (next) {
-      setDate(task.date ?? '');
-      setMonth(calendarDate(task.date || today));
+      setDate(request.date);
+      setMonth(calendarDate(request.date || today));
       setError(false);
     }
     setOpen(next);
@@ -143,25 +173,22 @@ function SchedulePanel({
     setError(false);
   }
   async function save() {
-    if (saving) return;
+    if (saving || date === undefined) return;
     setSaving(true);
     setError(false);
-    const saved = await updateTask(task.id, {
-      date: date || null,
-      ...(date ? {} : { time: null }),
-    });
+    const saved = await request.saveDate(date);
     setSaving(false);
     if (saved) {
       setOpen(false);
       onClose();
-      toast.success(date ? 'Task rescheduled' : 'Task date removed');
+      toast.success(request.successMessage(date));
     } else setError(true);
   }
   function restoreFocus(event: Event) {
     event.preventDefault();
     const target = request.anchor.isConnected
       ? request.anchor
-      : document.querySelector<HTMLElement>('[aria-label="More page options"]');
+      : document.querySelector<HTMLElement>('.workspace-content h1');
     target?.focus({ preventScroll: true });
   }
   const content = (
@@ -170,14 +197,14 @@ function SchedulePanel({
         <div className="min-w-0 flex-1">
           {mobile ? (
             <SheetTitle className="text-sm font-semibold">
-              Schedule task
+              {request.title}
             </SheetTitle>
           ) : (
-            <h2 className="text-sm font-semibold">Schedule task</h2>
+            <h2 className="text-sm font-semibold">{request.title}</h2>
           )}
           {mobile && (
             <SheetDescription className="sr-only">
-              Choose a date for this task.
+              Choose a date for the selected tasks.
             </SheetDescription>
           )}
         </div>
@@ -257,7 +284,7 @@ function SchedulePanel({
           variant="ghost"
           size="sm"
           className="mr-auto px-2 text-xs text-muted-foreground"
-          disabled={saving || !date}
+          disabled={saving || date === ''}
           onClick={() => chooseDate('')}
         >
           Remove date
@@ -274,7 +301,7 @@ function SchedulePanel({
         <Button
           type="button"
           size="sm"
-          disabled={saving}
+          disabled={saving || date === undefined}
           onClick={() => void save()}
         >
           {saving ? 'Saving…' : 'Save'}
@@ -289,7 +316,7 @@ function SchedulePanel({
           side="bottom"
           showCloseButton={false}
           onCloseAutoFocus={restoreFocus}
-          aria-label={`Schedule ${task.title}`}
+          aria-label={request.label}
           className="max-h-[92dvh] gap-0 overflow-hidden rounded-t-2xl border-x-0 border-b-0 p-0"
         >
           {content}
@@ -300,13 +327,14 @@ function SchedulePanel({
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverAnchor virtualRef={virtualAnchor} />
       <PopoverContent
-        side="left"
+        side="bottom"
         onCloseAutoFocus={restoreFocus}
-        align="center"
-        sideOffset={10}
+        align="end"
+        sideOffset={7}
         collisionPadding={12}
+        sticky="always"
         className="flex max-h-[min(600px,var(--radix-popover-content-available-height))] w-[320px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl p-0"
-        aria-label={`Schedule ${task.title}`}
+        aria-label={request.label}
       >
         {content}
       </PopoverContent>

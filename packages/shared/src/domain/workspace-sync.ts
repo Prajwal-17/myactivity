@@ -32,6 +32,21 @@ function ranked<T extends { id: string; position?: number }>(
       ...row,
       position: old.get(row.id)!.position,
     }));
+  // Appending copies should leave existing ranks alone, including tied legacy ranks.
+  if (
+    after.length > before.length + 1 &&
+    before.every((row, index) => row.id === after[index].id) &&
+    after.slice(before.length).every((row) => !old.has(row.id))
+  ) {
+    const last = before.at(-1)?.position ?? -1024;
+    return after.map((row, index) => ({
+      ...row,
+      position:
+        index < before.length
+          ? before[index].position
+          : last + (index - before.length + 1) * 1024,
+    }));
+  }
   // A drag removes/inserts one row. Keep every other rank, including hidden
   // tasks and legacy duplicate ranks, instead of shifting the entire interval.
   const firstMismatch = after.findIndex((row, i) => row.id !== before[i]?.id);
@@ -133,11 +148,24 @@ export function normalizeOrder(
   before: Workspace,
   next: Workspace,
   movedId?: string,
+  restoreIds?: ReadonlySet<string>,
 ): Workspace {
   const old = new Map(before.tasks.map((task) => [task.id, task]));
+  let tasks = next.tasks;
+  // The server restores a trashed task at its saved position.
+  if (restoreIds) {
+    const retained = new Map(
+      ranked(
+        before.tasks,
+        tasks.filter((task) => !restoreIds.has(task.id) || old.has(task.id)),
+        movedId,
+      ).map((task) => [task.id, task]),
+    );
+    tasks = tasks.map((task) => retained.get(task.id) ?? task);
+  } else tasks = ranked(before.tasks, tasks, movedId);
   return {
     projects: ranked(before.projects, next.projects),
-    tasks: ranked(before.tasks, next.tasks, movedId).map((task) => ({
+    tasks: tasks.map((task) => ({
       ...task,
       completedAt: task.done ? (task.completedAt ?? Date.now()) : null,
       subtasks: ranked(

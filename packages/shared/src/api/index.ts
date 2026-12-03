@@ -99,9 +99,10 @@ export function createApiClient(config: {
       ]);
       return {
         projects: projects.projects.map(
-          ({ id, name, color, archived, position }) => ({
+          ({ id, name, description, color, archived, position }) => ({
             id,
             name,
+            description: description ?? '',
             color,
             archived,
             position,

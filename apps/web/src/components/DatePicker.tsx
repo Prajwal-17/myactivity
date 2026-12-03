@@ -4,9 +4,7 @@ import {
   calendarDate,
   calendarDayKey,
   dayKey,
-  taskDateLabel,
 } from '@myactivity/shared/domain/dates';
-import { cn } from '@/src/lib/utils';
 import { Button } from './ui/button';
 import { Calendar } from './ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
@@ -14,17 +12,18 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 export function DatePicker({
   value,
+  label,
   onChange,
   className,
 }: {
   value: string;
+  label: string;
   onChange: (date: string) => void;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const today = dayKey();
   const isToday = value === today;
-  const label = isToday ? 'Today' : value ? taskDateLabel(value, today) : '';
 
   function select(date: string) {
     onChange(date);
@@ -39,16 +38,14 @@ export function DatePicker({
             <Button
               type="button"
               variant="plain"
+              size="icon-sm"
               aria-label="Task date"
               aria-description={label || undefined}
-              className={cn('h-9 justify-start gap-1.5 text-sm', className)}
+              className={className}
             >
-              {isToday ? (
-                <Star className="size-4 fill-current text-(--ui-today-icon)" />
-              ) : (
-                <CalendarDays className="size-4 text-(--ui-week-icon)" />
-              )}
-              {label && <span className="truncate">{label}</span>}
+              <CalendarDays
+                className={value ? 'size-4 text-(--ui-week-icon)' : 'size-4'}
+              />
             </Button>
           </TooltipTrigger>
         </PopoverTrigger>
@@ -56,7 +53,7 @@ export function DatePicker({
       </Tooltip>
       <PopoverContent
         side="bottom"
-        align="start"
+        align="end"
         sideOffset={7}
         collisionPadding={12}
         sticky="always"
@@ -83,6 +80,7 @@ export function DatePicker({
             required
             selected={value ? calendarDate(value) : undefined}
             defaultMonth={calendarDate(value || today)}
+            today={calendarDate(today)}
             onSelect={(date) => {
               if (date) select(calendarDayKey(date));
             }}

@@ -1,5 +1,8 @@
 import type { View } from '@myactivity/shared/domain';
 
+export const newProjectPath = '/new-project';
+export const archivedProjectsPath = '/archived-projects';
+
 export const taskListPaths = {
   capture: '/inbox',
   today: '/today',
@@ -12,7 +15,11 @@ export const taskListPaths = {
 } as const;
 
 export type TaskListView = keyof typeof taskListPaths;
-export type WorkspaceView = View | TaskListView;
+export type WorkspaceView =
+  | View
+  | TaskListView
+  | 'archived-projects'
+  | 'new-project';
 
 export function isTaskListView(view: WorkspaceView): view is TaskListView {
   return Object.hasOwn(taskListPaths, view);
@@ -32,7 +39,9 @@ export function signInDestination(next: string | null): string {
     if (url.origin !== 'https://myactivity.invalid') return '/week';
     if (
       taskListView(url.pathname) ||
-      ['/projects', '/account'].includes(url.pathname) ||
+      ['/projects', '/account', newProjectPath, archivedProjectsPath].includes(
+        url.pathname,
+      ) ||
       /^\/projects\/[^/]+$/.test(url.pathname)
     )
       return url.pathname + url.search;
@@ -67,6 +76,8 @@ export function workspaceUrl(view: WorkspaceView, date: string): string {
 
 export function workspaceHref(view: WorkspaceView): string {
   if (isTaskListView(view)) return taskListPaths[view];
+  if (view === 'archived-projects') return archivedProjectsPath;
+  if (view === 'new-project') return newProjectPath;
   return '/projects/' + encodeURIComponent(view.slice('project:'.length));
 }
 
@@ -75,6 +86,8 @@ export function workspaceTaskHref(id: string) {
 }
 
 export function workspaceView(pathname: string): WorkspaceView {
+  if (pathname === archivedProjectsPath) return 'archived-projects';
+  if (pathname === newProjectPath) return 'new-project';
   if (pathname.startsWith('/projects/'))
     return `project:${decodeURIComponent(pathname.slice('/projects/'.length))}`;
   return taskListView(pathname) ?? 'upcoming';

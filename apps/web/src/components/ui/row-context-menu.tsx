@@ -21,18 +21,22 @@ type RowAction = {
   opensPanel?: boolean;
 };
 
+export type RowMenuActions = RowAction[][];
+
 export function RowContextMenu({
   label,
   children,
   actions,
   disabled,
   nested,
+  className,
 }: {
   label: string;
   children: ReactElement;
-  actions: RowAction[][];
+  actions: RowMenuActions;
   disabled?: boolean;
   nested?: boolean;
+  className?: string;
 }) {
   const trigger = useRef<HTMLElement | null>(null);
   const keyboardInvoker = useRef<HTMLElement | null>(null);
@@ -171,18 +175,15 @@ export function RowContextMenu({
           }}
           className={cn(
             menuSurface,
-            'max-h-(--radix-context-menu-content-available-height) w-52 max-w-[calc(100vw-1rem)] origin-(--radix-context-menu-content-transform-origin) rounded-lg',
+            'max-h-(--radix-context-menu-content-available-height) w-52 max-w-[calc(100vw-1rem)] origin-(--radix-context-menu-content-transform-origin)',
+            className,
           )}
         >
           {actions
             .filter((group) => group.length > 0)
             .map((group, index) => (
               <ContextMenu.Group key={group[0].label}>
-                {index > 0 && (
-                  <ContextMenu.Separator
-                    className={cn(menuDivider, 'my-0.5')}
-                  />
-                )}
+                {index > 0 && <ContextMenu.Separator className={menuDivider} />}
                 {group.map((action) => (
                   <ContextMenu.Item
                     key={action.label}
@@ -193,14 +194,9 @@ export function RowContextMenu({
                     disabled={action.disabled}
                     aria-keyshortcuts={action.shortcut}
                     onSelect={() => selectAction(action)}
-                    className={cn(
-                      menuRow,
-                      menuItemState,
-                      menuDangerState,
-                      'min-h-7',
-                    )}
+                    className={cn(menuRow, menuItemState, menuDangerState)}
                   >
-                    <action.icon aria-hidden="true" className="size-4" />
+                    <action.icon aria-hidden="true" />
                     <span className="min-w-0 flex-1 wrap-anywhere">
                       {action.label}
                     </span>

@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useRef,
@@ -8,43 +9,51 @@ import {
 } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-  DialogDescription,
-} from '@/src/components/ui/dialog';
-import {
   Command,
-  CommandInput,
-  CommandList,
-  CommandGroup,
-  CommandItem,
   CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
 } from '@/src/components/ui/command';
 import {
-  CalendarDays,
-  Hash,
-  Inbox,
-  Keyboard,
-  PanelLeftOpen,
-  Plus,
-  SquareCheck,
-} from '@/src/components/ui/icons';
-import { Kbd } from '@/src/components/ui/kbd';
-import { iconTone } from '@/src/components/ui/styles';
-import { cn } from '@/src/lib/utils';
-import { projectText } from '@/src/lib/project-colors';
-import { dayKey, weekNumber } from '@myactivity/shared/domain/dates';
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@/src/components/ui/dialog';
 import { useStore } from '@/src/store';
-import { ShortcutsDialog } from './ShortcutsDialog';
-import {
-  taskListView,
-  workspaceHref,
-  workspaceUrl,
-  workspaceView,
-} from './routes';
-import { useWorkspaceSession } from './WorkspaceSession';
-import { commandWeeks } from './command-weeks';
+import { commandDialog, commandOverlay } from '@/src/components/ui/styles';
+import { taskListView, workspaceHref } from './routes';
+import { taskLists } from './task-lists';
+
+const desktopQuery = '(min-width:761px)';
+const quickFindViews = [
+  'capture',
+  'today',
+  'upcoming',
+  'anytime',
+  'inbox',
+  'all',
+  'logbook',
+] as const;
+type QuickFindView = (typeof quickFindViews)[number];
+const recentLimit = 3;
+
+function isQuickFindView(view: unknown): view is QuickFindView {
+  return quickFindViews.some((candidate) => candidate === view);
+}
+
+function readRecentViews(key: string): QuickFindView[] {
+  try {
+    const value: unknown = JSON.parse(sessionStorage.getItem(key) ?? '[]');
+    return Array.isArray(value)
+      ? [...new Set(value.filter(isQuickFindView))]
+      : [];
+  } catch {
+    return [];
+  }
+}
 
 const CommandContext = createContext<(() => void) | null>(null);
 export function useWorkspaceCommands() {
@@ -54,42 +63,69 @@ export function useWorkspaceCommands() {
 }
 
 export function WorkspaceCommands({ children }: { children: ReactNode }) {
+  const accountId = useStore((state) => state.user?.id);
   const mode = useStore((state) => state.mode);
-  const projects = useStore((state) => state.projects);
   const navigateTo = useNavigate();
-  const { pathname } = useLocation();
-  const {
-    setComposerView,
-    setSidebarCollapsed,
-    hideCompleted,
-    setHideCompleted,
-  } = useWorkspaceSession();
+  const { pathname, search, hash } = useLocation();
+  const view = taskListView(pathname);
+  const current = isQuickFindView(view) ? view : undefined;
   const [desktop, setDesktop] = useState(
-    () => window.matchMedia('(min-width:761px)').matches,
+    () => window.matchMedia(desktopQuery).matches,
   );
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
-  const [shortcuts, setShortcuts] = useState(false);
+  const [recent, setRecent] = useState<QuickFindView[]>([]);
+  const history = useRef<{ accountId: string; views: QuickFindView[] } | null>(
+    null,
+  );
   const returnFocus = useRef<HTMLElement | null>(null);
-  const pendingAction = useRef<(() => void) | null>(null);
+  const pendingView = useRef<QuickFindView | null>(null);
   const available = desktop && mode === 'account';
 
-  function openCommands() {
-    if (!available) return;
+  useEffect(() => {
+    if (!accountId || !current || mode !== 'account') return;
+    const key = `myactivity:quick-find:${accountId}`;
+    const previous =
+      history.current?.accountId === accountId
+        ? history.current.views
+        : readRecentViews(key);
+    const views = [
+      current,
+      ...previous.filter((destination) => destination !== current),
+    ].slice(0, recentLimit + 1);
+    history.current = { accountId, views };
+    try {
+      sessionStorage.setItem(key, JSON.stringify(views));
+    } catch {
+      // Keep history in memory when browser storage is unavailable.
+    }
+  }, [accountId, current, mode]);
+
+  const openCommands = useCallback(() => {
+    if (!available || !accountId) return;
     returnFocus.current =
       document.activeElement instanceof HTMLElement
         ? document.activeElement
         : null;
     setQuery('');
+    const previous =
+      history.current?.accountId === accountId
+        ? history.current.views
+        : readRecentViews(`myactivity:quick-find:${accountId}`);
+    setRecent(
+      previous
+        .filter((destination) => destination !== current)
+        .slice(0, recentLimit),
+    );
     setOpen(true);
-  }
+  }, [accountId, available, current]);
 
   useEffect(() => {
-    const media = window.matchMedia('(min-width:761px)');
+    const media = window.matchMedia(desktopQuery);
     const change = () => {
       setDesktop(media.matches);
       if (!media.matches) {
-        pendingAction.current = null;
+        pendingView.current = null;
         setOpen(false);
       }
     };
@@ -119,87 +155,16 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
         return;
       event.preventDefault();
       if (open) setOpen(false);
-      else {
-        returnFocus.current =
-          document.activeElement instanceof HTMLElement
-            ? document.activeElement
-            : null;
-        setQuery('');
-        setOpen(true);
-      }
+      else openCommands();
     }
     window.addEventListener('keydown', key);
     return () => window.removeEventListener('keydown', key);
-  }, [available, open]);
+  }, [available, open, openCommands]);
 
-  function run(action: () => void) {
-    pendingAction.current = action;
+  function select(destination: QuickFindView) {
+    pendingView.current = destination;
     setOpen(false);
   }
-  function goWeek(date: string) {
-    void navigateTo(workspaceUrl('upcoming', date));
-  }
-  const today = dayKey();
-  const weeks = commandWeeks(query, today);
-  const commands = [
-    {
-      label: 'Add task',
-      icon: Plus,
-      iconClass: iconTone.action,
-      keys: ['Alt', 'N'],
-      keywords: ['new', 'create', 'task', 'shortcut', 'alt n'],
-      action: () => {
-        const list = taskListView(pathname);
-        if (list === 'logbook' || list === 'trash') {
-          setComposerView('capture');
-          void navigateTo(workspaceHref('capture'));
-        } else if (list || pathname.startsWith('/projects/')) {
-          setComposerView(workspaceView(pathname));
-        } else {
-          setComposerView('today');
-          void navigateTo(workspaceHref('today'));
-        }
-      },
-    },
-    {
-      label: 'Someday',
-      icon: Inbox,
-      iconClass: iconTone.info,
-      keys: [],
-      keywords: ['inbox', 'unscheduled', 'go'],
-      action: () => navigateTo(workspaceHref('inbox')),
-    },
-    {
-      label: 'This week',
-      icon: CalendarDays,
-      iconClass: iconTone.action,
-      keys: [],
-      keywords: ['today', 'current', `week ${weekNumber(today)}`],
-      action: () => goWeek(today),
-    },
-    {
-      label: 'Keyboard shortcuts',
-      icon: Keyboard,
-      keys: ['Alt', '/'],
-      keywords: ['help', 'keys', 'shortcut', 'alt /'],
-      action: () => setShortcuts(true),
-    },
-    {
-      label: 'Toggle sidebar',
-      icon: PanelLeftOpen,
-      keys: ['Ctrl', 'B'],
-      keywords: ['sidebar', 'shortcut', 'ctrl b'],
-      action: () => setSidebarCollapsed((collapsed) => !collapsed),
-    },
-    {
-      label: hideCompleted ? 'Show completed tasks' : 'Hide completed tasks',
-      icon: SquareCheck,
-      iconClass: iconTone.success,
-      keys: ['H'],
-      keywords: ['completed', 'shortcut', 'h'],
-      action: () => setHideCompleted(!hideCompleted),
-    },
-  ];
 
   return (
     <CommandContext.Provider value={openCommands}>
@@ -207,149 +172,101 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
       <Dialog open={open && available} onOpenChange={setOpen}>
         <DialogContent
           showCloseButton={false}
-          className="gap-0 overflow-hidden rounded-xl p-0 sm:max-w-[500px] motion-reduce:animate-none"
+          overlayClassName={commandOverlay}
+          className={commandDialog}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
-            const action = pendingAction.current;
-            pendingAction.current = null;
-            if (action) action();
-            else if (returnFocus.current?.isConnected)
-              returnFocus.current.focus();
+            const destination = pendingView.current;
+            pendingView.current = null;
+            if (returnFocus.current?.isConnected) returnFocus.current.focus();
+            if (destination && available) {
+              const href = workspaceHref(destination);
+              if (href !== pathname + search + hash) void navigateTo(href);
+            }
           }}
         >
-          <DialogTitle className="sr-only">Search and commands</DialogTitle>
+          <DialogTitle className="sr-only">Quick Find</DialogTitle>
           <DialogDescription className="sr-only">
-            Search projects, week numbers, and actions. Use Up and Down to
-            choose a result and Enter to open it.
+            Use the arrow keys to choose a view, Enter to open it, or Escape to
+            close.
           </DialogDescription>
-          <Command loop label="Search projects, weeks, and commands">
-            <div className="relative [&>div]:pr-16">
-              <CommandInput
-                aria-label="Search projects, weeks, and commands"
-                placeholder="Search projects, weeks, commands…"
-                value={query}
-                onValueChange={setQuery}
-                className="h-14 text-[14px]"
-              />
-              <button
-                type="button"
-                aria-label="Close search"
-                className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded p-1 focus-visible:outline-2 focus-visible:outline-ring"
-                onClick={() => setOpen(false)}
-              >
-                <Kbd>Esc</Kbd>
-              </button>
-            </div>
-            <CommandList className="max-h-[min(340px,55dvh)] p-2">
-              <CommandEmpty>
-                No results. Try a project name or “week 42”.
+          <Command loop vimBindings={false} label="Find a workspace view">
+            <CommandInput
+              aria-label="Find a workspace view"
+              placeholder="Quick find…"
+              value={query}
+              onValueChange={setQuery}
+              className="h-10.5 text-base"
+            />
+            <CommandList className="max-h-none p-1.5 scroll-p-1.5">
+              <CommandEmpty className="px-2 py-4 text-start text-sm">
+                No matching views
               </CommandEmpty>
-              <CommandGroup heading="Quick actions">
-                {commands
-                  .filter((_, index) => query.trim() || index < 4)
-                  .map(
-                    ({
-                      label,
-                      icon: Icon,
-                      iconClass,
-                      keys,
-                      keywords,
-                      action,
-                    }) => (
-                      <CommandItem
-                        key={label}
-                        value={label}
-                        keywords={[label, ...keywords]}
-                        onSelect={() => run(action)}
-                        className="min-h-11"
-                      >
-                        <span className="grid size-7 shrink-0 place-items-center">
-                          <Icon
-                            className={cn('text-(--ui-muted)', iconClass)}
-                            aria-hidden="true"
-                          />
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">{label}</span>
-                        <span className="flex shrink-0 gap-1">
-                          {keys.map((key) => (
-                            <Kbd key={key}>{key}</Kbd>
-                          ))}
-                        </span>
-                      </CommandItem>
-                    ),
+              {query.trim() ? (
+                <DestinationGroup
+                  views={quickFindViews}
+                  current={current}
+                  onSelect={select}
+                />
+              ) : (
+                <>
+                  {recent.length > 0 && (
+                    <DestinationGroup
+                      heading="Recent"
+                      views={recent}
+                      current={current}
+                      onSelect={select}
+                    />
                   )}
-              </CommandGroup>
-              {projects.some((project) => !project.archived) && (
-                <CommandGroup heading="Projects">
-                  {projects
-                    .filter((project) => !project.archived)
-                    .map((project) => (
-                      <CommandItem
-                        key={project.id}
-                        value={`project:${project.id}`}
-                        keywords={[project.name, 'project']}
-                        onSelect={() =>
-                          run(() =>
-                            navigateTo(workspaceHref(`project:${project.id}`)),
-                          )
-                        }
-                        className="min-h-11"
-                      >
-                        <span className="grid size-7 shrink-0 place-items-center">
-                          <Hash
-                            className={projectText[project.color]}
-                            aria-hidden="true"
-                          />
-                        </span>
-                        <span className="min-w-0 flex-1 truncate">
-                          {project.name}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">
-                          Project
-                        </span>
-                      </CommandItem>
-                    ))}
-                </CommandGroup>
-              )}
-              {weeks.length > 0 && (
-                <CommandGroup heading="Weeks">
-                  {weeks.map((week) => (
-                    <CommandItem
-                      key={week.date}
-                      value={`week:${week.date}`}
-                      keywords={[week.label, query]}
-                      onSelect={() => run(() => goWeek(week.date))}
-                      className="min-h-11"
-                    >
-                      <span className="grid size-7 shrink-0 place-items-center">
-                        <CalendarDays
-                          className={iconTone.action}
-                          aria-hidden="true"
-                        />
-                      </span>
-                      <span className="flex-1">{week.label}</span>
-                      <span className="text-[11px] tabular-nums text-muted-foreground">
-                        {week.detail}
-                      </span>
-                    </CommandItem>
-                  ))}
-                </CommandGroup>
+                  <DestinationGroup
+                    heading="Quick access"
+                    views={quickFindViews.filter(
+                      (destination) => !recent.includes(destination),
+                    )}
+                    current={current}
+                    onSelect={select}
+                  />
+                </>
               )}
             </CommandList>
-            <div className="flex items-center justify-between border-t border-border bg-secondary/30 px-3.5 py-2.5 text-[10px] text-muted-foreground">
-              <span className="flex items-center gap-1.5">
-                <Kbd>↑</Kbd>
-                <Kbd>↓</Kbd>
-                <span className="ml-0.5">Navigate</span>
-                <Kbd className="ml-2">↵</Kbd>
-                <span>Open</span>
-              </span>
-              <span>Type a week number to jump</span>
-            </div>
           </Command>
         </DialogContent>
       </Dialog>
-      {shortcuts && <ShortcutsDialog open onOpenChange={setShortcuts} />}
     </CommandContext.Provider>
+  );
+}
+
+function DestinationGroup({
+  heading,
+  views,
+  current,
+  onSelect,
+}: {
+  heading?: string;
+  views: readonly QuickFindView[];
+  current?: QuickFindView;
+  onSelect: (destination: QuickFindView) => void;
+}) {
+  return (
+    <CommandGroup
+      heading={heading}
+      className="[[cmdk-group]+&]:mt-1.5 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[13px] [&_[cmdk-group-heading]]:leading-5"
+    >
+      {views.map((destination) => {
+        const { label, icon: Icon, tone, fill } = taskLists[destination];
+        return (
+          <CommandItem
+            key={destination}
+            value={label}
+            aria-current={current === destination ? 'page' : undefined}
+            onSelect={() => onSelect(destination)}
+            className="min-h-9 gap-3 px-2 py-1 text-base leading-5 select-none [--task-list-icon-cutout:var(--ui-dialog)] data-[selected=true]:[--task-list-icon-cutout:var(--ui-menu-hover)] data-[selected=true]:active:bg-(--ui-pressed) forced-colors:data-[selected=true]:outline forced-colors:data-[selected=true]:-outline-offset-1"
+          >
+            <Icon className={`${tone} ${fill}`} aria-hidden="true" />
+            <span className="min-w-0 flex-1 truncate">{label}</span>
+          </CommandItem>
+        );
+      })}
+    </CommandGroup>
   );
 }

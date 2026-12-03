@@ -5,7 +5,13 @@ export function saveProject(previous: Workspace, project: Project): Workspace {
     ...previous,
     projects: exists
       ? previous.projects.map((row) =>
-          row.id === project.id ? { ...project, position: row.position } : row,
+          row.id === project.id
+            ? {
+                ...project,
+                description: row.description,
+                position: row.position,
+              }
+            : row,
         )
       : [...previous.projects, project],
   };

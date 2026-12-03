@@ -1,4 +1,5 @@
-// Command navigation and project selection use an isolated workspace fixture.
+// Quick Find and project selection use an isolated workspace fixture.
+import { chooseAppearance } from './visual-checks.browser.ts';
 import { mockWorkspace, waitForWorkspaceResult } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
@@ -31,6 +32,7 @@ try {
       viewport: { width, height: 900 },
       isMobile: width < 761,
       hasTouch: width < 761,
+      serviceWorkers: 'block',
     });
     const page = await context.newPage();
     page.setDefaultTimeout(15000);
@@ -80,149 +82,157 @@ try {
     await page
       .getByRole('heading', { name: 'Upcoming', exact: true })
       .waitFor();
-    const search = page.getByRole('combobox', {
-      name: 'Search projects, weeks, and commands',
+    const dialog = page.getByRole('dialog', { name: 'Quick Find' });
+    const search = dialog.getByRole('combobox', {
+      name: 'Find a workspace view',
     });
-    const dialog = page.getByRole('dialog', { name: 'Search and commands' });
     const trigger = page.getByRole('button', {
-      name: 'Search and commands',
+      name: 'Quick Find',
       exact: true,
     });
-    const option = page.getByRole('option');
+    const option = dialog.getByRole('option');
+    const current = option.and(page.locator('[aria-current=page]'));
+    const selected = option.and(page.locator('[aria-selected=true]'));
+    const quickAccess = dialog.getByRole('group', { name: 'Quick access' });
+    const recent = dialog.getByRole('group', { name: 'Recent' });
 
     if (width > 760) {
       await trigger.click();
       await search.waitFor();
       assert(await search.evaluate((node) => node === document.activeElement));
-      await search.click();
-      await page.getByRole('tooltip').waitFor({ state: 'hidden' });
+      assert.equal(await recent.count(), 0);
+      assert.deepEqual(
+        await quickAccess
+          .getByRole('option')
+          .evaluateAll((rows) =>
+            rows.map((row) => row.getAttribute('data-value')),
+          ),
+        [
+          'Inbox',
+          'Today',
+          'Upcoming',
+          'Anytime',
+          'Someday',
+          'All tasks',
+          'Logbook',
+        ],
+      );
+      assert.equal(await current.innerText(), 'Upcoming');
       await page.keyboard.press('ArrowDown');
-      assert.match(
-        await page.locator('[role=option][data-selected=true]').innerText(),
-        /Someday/,
-      );
+      assert.match(await selected.innerText(), /Today/);
       await page.keyboard.press('ArrowUp');
-      assert.match(
-        await page.locator('[role=option][data-selected=true]').innerText(),
-        /Add task/,
-      );
+      assert.match(await selected.innerText(), /Inbox/);
       await page.keyboard.press('ArrowUp');
-      assert.match(
-        await page.locator('[role=option][data-selected=true]').innerText(),
-        /Project 30/,
-      );
-      await page.keyboard.press('ArrowDown');
-      assert.match(
-        await page.locator('[role=option][data-selected=true]').innerText(),
-        /Add task/,
-      );
+      assert.match(await selected.innerText(), /Logbook/);
       await page.keyboard.press('Escape');
       await dialog.waitFor({ state: 'hidden' });
       assert(await trigger.evaluate((node) => node === document.activeElement));
 
       await page.keyboard.press('Control+k');
-      await search.waitFor();
-      await search.fill('voxtype');
+      await search.fill('Logbook');
+      await option.getByText('Logbook', { exact: true }).waitFor();
       assert.equal(await option.count(), 1);
       await page.keyboard.press('Enter');
-      await page.waitForURL('**/projects/voxtype');
+      await page.waitForURL('**/logbook');
       await page
-        .getByRole('heading', { name: 'Voxtype', exact: true })
+        .getByRole('heading', { name: 'Logbook', exact: true })
         .waitFor();
 
       await page.keyboard.press('Meta+k');
-      await search.waitFor();
       assert.equal(await search.inputValue(), '');
-      await search.fill('week 1 2027');
-      await option.filter({ hasText: 'Week 1' }).waitFor();
+      await recent.getByRole('option', { name: 'Upcoming' }).waitFor();
+      assert.equal(await option.count(), 7);
+      await search.fill('Today');
+      await option.getByText('Today', { exact: true }).waitFor();
       await page.keyboard.press('Enter');
-      await page.waitForURL(
-        (url) =>
-          url.pathname === '/week' &&
-          url.searchParams.get('date') === '2027-01-04',
-      );
-      await page
-        .getByRole('heading', { name: 'Upcoming', exact: true })
-        .waitFor();
-      await page.keyboard.press('Control+k');
-      await search.fill('2026-W42');
-      await page.keyboard.press('Enter');
-      await page.waitForURL(
-        (url) => url.searchParams.get('date') === '2026-10-12',
-      );
-      await page
-        .getByRole('heading', { name: 'Upcoming', exact: true })
-        .waitFor();
+      await page.waitForURL('**/today');
 
+      await page.reload();
+      await page.getByRole('heading', { name: 'Today', exact: true }).waitFor();
       await page.keyboard.press('Control+k');
-      await search.fill('Refine the weekly workspace');
-      await page
-        .getByText('No results. Try a project name or “week 42”.', {
-          exact: true,
-        })
-        .waitFor();
-      await search.fill('archived studio');
-      assert.equal(await option.count(), 0);
-      await search.fill('shortcut');
-      await option.filter({ hasText: 'Keyboard shortcuts' }).click();
-      await page.getByRole('dialog', { name: 'Keyboard shortcuts' }).waitFor();
-      await page.getByRole('button', { name: 'Close', exact: true }).click();
-      await page.getByRole('dialog').waitFor({ state: 'hidden' });
+      assert.deepEqual(await recent.getByRole('option').allTextContents(), [
+        'Logbook',
+        'Upcoming',
+      ]);
+      assert.equal(await current.innerText(), 'Today');
 
+      for (const removed of [
+        'Refine the weekly workspace',
+        'Voxtype',
+        'week 42',
+        'Add task',
+      ]) {
+        await search.fill(removed);
+        await dialog.getByText('No matching views', { exact: true }).waitFor();
+        assert.equal(await option.count(), 0);
+      }
       await page.keyboard.press('Control+k');
-      await search.fill('someday');
-      await page.keyboard.press('Enter');
-      await page.waitForURL('**/someday');
-      await page
-        .getByRole('heading', { name: 'Someday', exact: true })
-        .waitFor();
-      await page.keyboard.press('Control+k');
-      await search.fill('add task');
-      await page.keyboard.press('Enter');
-      await page.getByPlaceholder('What needs to be done?').waitFor();
-      await page.getByLabel('Task name', { exact: true }).press('Escape');
-      await page.getByRole('dialog').waitFor({ state: 'hidden' });
+      await dialog.waitFor({ state: 'hidden' });
 
-      // The global command remains available on a project page.
+      // The global shortcut also works on project pages.
       await page.goto(base + '/projects/voxtype');
       await page
         .getByRole('heading', { name: 'Voxtype', exact: true })
         .waitFor();
       await page.keyboard.press('Control+k');
-      await search.fill('this week');
-      await page.keyboard.press('Enter');
-      await page.waitForURL((url) => url.pathname === '/week');
+      await recent.getByRole('option', { name: 'Today' }).waitFor();
+      await option.getByText('Someday', { exact: true }).click();
+      await page.waitForURL('**/someday');
       await page
-        .getByRole('heading', { name: 'Upcoming', exact: true })
+        .getByRole('heading', { name: 'Someday', exact: true })
         .waitFor();
 
       if (width === 1280) {
         await page.keyboard.press('Control+k');
+        await recent.getByRole('option', { name: 'Today' }).waitFor();
+        await page.screenshot({
+          path: `${output}/desktop-quick-find-dark.png`,
+          animations: 'disabled',
+        });
+        await search.fill('inb');
+        await option.getByText('Inbox', { exact: true }).waitFor();
+        await page.screenshot({
+          path: `${output}/desktop-quick-find-filtered.png`,
+          animations: 'disabled',
+        });
+        await search.fill('unknown view');
+        await dialog.getByText('No matching views', { exact: true }).waitFor();
+        await page.screenshot({
+          path: `${output}/desktop-quick-find-empty.png`,
+          animations: 'disabled',
+        });
+        await page.locator('[data-slot=dialog-overlay]').click({
+          position: { x: 12, y: 12 },
+        });
+        await dialog.waitFor({ state: 'hidden' });
+
+        await chooseAppearance(page, 'Light');
+        await page.keyboard.press('Control+k');
         await search.waitFor();
         await page.screenshot({
-          path: `${output}/desktop-command-palette.png`,
+          path: `${output}/desktop-quick-find-light.png`,
           animations: 'disabled',
         });
-        await search.fill('week 42');
+        await page.setViewportSize({ width: 761, height: 340 });
+        await page.keyboard.press('ArrowUp');
         await page.screenshot({
-          path: `${output}/desktop-week-search.png`,
+          path: `${output}/compact-quick-find.png`,
           animations: 'disabled',
         });
-        // Closing on resize must leave the mobile UI usable and hidden on return.
+
+        // Closing on resize leaves the mobile layout usable.
         await page.setViewportSize({ width: 390, height: 900 });
         await dialog.waitFor({ state: 'hidden' });
         await page.setViewportSize({ width, height: 900 });
         assert.equal(await dialog.count(), 0);
+        await chooseAppearance(page, 'Dark');
       }
+      await page.goto(base + '/week?date=2026-10-12');
     } else {
       assert.equal(await trigger.count(), 0);
       await page.keyboard.press('Control+k');
       await page.keyboard.press('Meta+k');
-      assert.equal(
-        await dialog.count(),
-        0,
-        'The command palette is desktop-only',
-      );
+      assert.equal(await dialog.count(), 0, 'Quick Find is desktop-only');
     }
 
     // Project filtering and keyboard selection work in the task editor at every width.
@@ -277,8 +287,9 @@ try {
     await projectSearch.fill('not-a-project');
     await page.getByText('No projects found.', { exact: true }).waitFor();
     await projectSearch.fill('Project 30');
+    await moveDialog.getByRole('option', { name: 'Project 30' }).waitFor();
     assert.equal(
-      await option.count(),
+      await moveDialog.getByRole('option').count(),
       1,
       'Find projects past the visible scroll area',
     );
@@ -433,7 +444,7 @@ try {
     }
     assert.deepEqual(errors, []);
     console.log(
-      `PASS commands ${width}px: palette gating/navigation/actions/weeks and searchable project selection`,
+      `PASS commands ${width}px: Quick Find navigation, recent views, and searchable project selection`,
     );
     await context.close();
   }

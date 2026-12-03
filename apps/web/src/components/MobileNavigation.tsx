@@ -1,15 +1,21 @@
-import { useLocation, useNavigate } from 'react-router';
-import { useState, type ReactNode } from 'react';
-import { Folder, List, Plus, UserRound } from '@/src/components/ui/icons';
+import { Link, useLocation, useNavigate } from 'react-router';
+import { useRef, type ReactNode } from 'react';
+import {
+  Archive,
+  Folder,
+  List,
+  Plus,
+  UserRound,
+} from '@/src/components/ui/icons';
 import { useStore } from '@/src/store';
 import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
-import type {
-  TaskListView,
-  WorkspaceView,
+import {
+  archivedProjectsPath,
+  type TaskListView,
+  type WorkspaceView,
 } from '@/src/features/workspace/routes';
 import { taskListGroups, taskLists } from '@/src/features/workspace/task-lists';
 import { Button } from './ui/button';
-import { ProjectEditor } from './ProjectEditor';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,24 +30,28 @@ export function MobileNavigation({
   onNavigate,
   moveAction,
   deleteAction,
+  moreAction,
 }: {
   onAdd: () => void;
   hideAdd?: boolean;
   onNavigate: (view: WorkspaceView) => void;
   moveAction?: ReactNode;
   deleteAction?: ReactNode;
+  moreAction?: ReactNode;
 }) {
   const navigateTo = useNavigate();
   const projects = useStore((state) => state.projects);
-  const [creatingProject, setCreatingProject] = useState(false);
+  const startProjectAfterClose = useRef(false);
   const { pathname } = useLocation();
-  const { view } = useWorkspaceNavigation();
+  const { view, startProject } = useWorkspaceNavigation();
   const onTaskPage = pathname !== '/account';
+  const inArchive = view === 'archived-projects';
+  const inProjects =
+    inArchive || view === 'new-project' || pathname.startsWith('/projects/');
+  const activeProjects = projects.filter((project) => !project.archived);
   const items = ['today', 'upcoming'] as const;
   const otherGroupActive =
-    onTaskPage &&
-    !pathname.startsWith('/projects/') &&
-    !items.some((id) => id === view);
+    onTaskPage && !inProjects && !items.some((id) => id === view);
   function listButton(id: TaskListView) {
     const { label, icon: Icon, fill, tone } = taskLists[id];
     return (
@@ -70,6 +80,11 @@ export function MobileNavigation({
       )}
       <nav
         className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-5 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 [--task-list-icon-cutout:var(--sidebar)] [@media(max-width:760px)]:grid [&_button]:h-12 [&_button]:flex-col [&_button]:gap-1 [&_button]:rounded-md [&_button]:px-1 [&_button]:text-[11px] [&_button]:text-muted-foreground [&_button[aria-current=page]]:bg-sidebar-accent [&_button[aria-current=page]]:text-foreground [&_button[aria-current=page]]:[--task-list-icon-cutout:var(--sidebar-accent)]"
+        style={
+          moreAction
+            ? { gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }
+            : undefined
+        }
         aria-label="Mobile navigation"
       >
         <DropdownMenu>
@@ -86,7 +101,6 @@ export function MobileNavigation({
             side="top"
             align="start"
             sideOffset={8}
-            className="w-48"
             aria-label="Task lists"
           >
             {taskListGroups.map((group, index) => (
@@ -103,7 +117,7 @@ export function MobileNavigation({
                       onSelect={() => onNavigate(id)}
                     >
                       <Icon
-                        className={`size-4 [--task-list-icon-cutout:var(--popover)] ${tone} ${fill}`}
+                        className={`[--task-list-icon-cutout:var(--popover)] ${tone} ${fill}`}
                       />
                       {label}
                     </DropdownMenuItem>
@@ -119,9 +133,7 @@ export function MobileNavigation({
           <DropdownMenuTrigger asChild>
             <Button
               variant="ghost"
-              aria-current={
-                pathname.startsWith('/projects/') ? 'page' : undefined
-              }
+              aria-current={inProjects ? 'page' : undefined}
             >
               <Folder className="size-[19px]" />
               <span>Projects</span>
@@ -131,22 +143,38 @@ export function MobileNavigation({
             side="top"
             align="center"
             sideOffset={8}
-            className="w-52"
+            className="max-w-[min(13rem,calc(100vw-2rem))]"
             aria-label="Projects"
+            onCloseAutoFocus={(event) => {
+              if (!startProjectAfterClose.current) return;
+              startProjectAfterClose.current = false;
+              event.preventDefault();
+              startProject();
+            }}
           >
-            <DropdownMenuItem onSelect={() => setCreatingProject(true)}>
-              <Plus className="size-4" /> Add project
+            <DropdownMenuItem
+              onSelect={() => {
+                startProjectAfterClose.current = true;
+              }}
+            >
+              <Plus /> Add project
             </DropdownMenuItem>
-            {projects.length > 0 && <DropdownMenuSeparator />}
-            {projects.map((project) => (
+            <DropdownMenuItem asChild>
+              <Link
+                to={archivedProjectsPath}
+                aria-current={inArchive ? 'page' : undefined}
+              >
+                <Archive aria-hidden="true" />
+                Archived projects
+              </Link>
+            </DropdownMenuItem>
+            {activeProjects.length > 0 && <DropdownMenuSeparator />}
+            {activeProjects.map((project) => (
               <DropdownMenuItem
                 key={project.id}
                 onSelect={() => onNavigate(`project:${project.id}`)}
               >
-                <span className="truncate">
-                  {project.name}
-                  {project.archived ? ' (archived)' : ''}
-                </span>
+                <span className="truncate">{project.name}</span>
               </DropdownMenuItem>
             ))}
           </DropdownMenuContent>
@@ -161,12 +189,8 @@ export function MobileNavigation({
             <span>Profile</span>
           </Button>
         )}
+        {moreAction}
       </nav>
-      <ProjectEditor
-        key={creatingProject ? 'new' : 'closed'}
-        project={creatingProject ? {} : null}
-        onClose={() => setCreatingProject(false)}
-      />
     </>
   );
 }

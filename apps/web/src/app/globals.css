@@ -216,11 +216,82 @@
     --task-row-action-width: 2.25rem;
   }
 
-  @apply grid min-h-8 grid-cols-[16px_minmax(0,1fr)] content-center items-start gap-2 px-2 py-0.75 max-[760px]:min-h-10;
+  @apply grid min-h-8 grid-cols-[16px_minmax(0,1fr)] content-center items-start gap-2 py-0.75 max-[760px]:min-h-10;
+  padding-inline: var(--task-row-inset, 0.5rem);
+}
+
+.sortable-task {
+  --task-title-inset: calc(var(--task-row-inset, 0.5rem) + 1.5rem);
+  --subtask-drop-left: -1.5rem;
+  --subtask-drop-right: -0.5rem;
+}
+
+@media (hover: hover) {
+  .sortable-task:hover {
+    background: var(--task-hover);
+  }
+}
+
+.task-row:has(.task-main:focus-visible),
+.inline-subtask:not(.composer-subtask-row):has(
+    [data-subtask-main]:focus-visible
+  ) {
+  outline: 2px solid color-mix(in oklab, var(--ui-focus) 70%, transparent);
+  outline-offset: -2px;
+}
+
+@media (forced-colors: active) {
+  .task-row:has(.task-main:focus-visible),
+  .inline-subtask:not(.composer-subtask-row):has(
+      [data-subtask-main]:focus-visible
+    ) {
+    outline-color: Highlight;
+  }
 }
 
 .task-row-box {
   @apply mt-[5px] size-3.5 justify-self-center rounded-[3px];
+}
+
+.task-row[data-selecting] {
+  grid-template-columns: 16px minmax(0, 1fr) var(--task-row-action-width);
+}
+
+.task-list:has(.task-row[data-selecting]) {
+  gap: 2px;
+}
+
+.task-row[data-selecting][data-state='open']:not([data-bulk-selected]) {
+  background: var(--ui-hover);
+}
+
+.task-row[data-bulk-selected] {
+  background: var(--ui-selected);
+
+  & :is(.project-tag, .task-row-indicators) {
+    color: var(--ui-selected-ink);
+  }
+}
+
+.task-selection-check {
+  color: var(--muted-foreground);
+
+  &:hover {
+    color: var(--ui-selected-ink);
+  }
+
+  &:has(:checked) > span {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: var(--primary-foreground);
+  }
+}
+
+@media (forced-colors: active) {
+  .task-row[data-bulk-selected] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
 }
 
 @utility composer-subtask-row {
@@ -234,11 +305,11 @@
 }
 
 .task-composer .composer-subtask-input {
-  @apply h-10 min-w-0 rounded-none border-0 bg-transparent p-0 text-base leading-6 shadow-none placeholder:text-muted-foreground focus-visible:border-0 focus-visible:ring-0 max-[760px]:h-11 dark:bg-transparent;
+  @apply h-10 min-w-0 rounded-none border-0 bg-transparent p-0 text-sm leading-6 shadow-none placeholder:text-muted-foreground focus-visible:border-0 focus-visible:ring-0 max-[760px]:h-11 dark:bg-transparent;
 }
 
 .task-composer .composer-subtask-title {
-  @apply h-10 w-full min-w-0 justify-start rounded-sm p-0 text-left text-base font-normal leading-6 max-[760px]:h-11;
+  @apply h-10 w-full min-w-0 justify-start rounded-sm p-0 text-left text-sm font-normal leading-6 max-[760px]:h-11;
 }
 
 .subtask-row-action {
@@ -400,6 +471,15 @@
 body:has([data-workspace-actions])
   [data-sonner-toaster][data-y-position='bottom'] {
   bottom: calc(var(--offset-bottom) + var(--workspace-action-height));
+}
+
+@media (max-width: 760px) {
+  body:has([data-task-selection-actions])
+    [data-sonner-toaster][data-y-position='bottom'] {
+    display: block;
+    z-index: 40;
+    bottom: var(--mobile-offset-bottom);
+  }
 }
 
 @media (min-width: 761px) {

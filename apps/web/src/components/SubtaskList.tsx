@@ -43,8 +43,10 @@ function Row({
   editable,
   parentId,
   dropHint,
+  onOpenParent,
 }: {
   item: Sub;
+  onOpenParent?: () => void;
   onToggle: () => void;
   onRemove?: () => boolean | Promise<boolean>;
   selected: boolean;
@@ -57,7 +59,6 @@ function Row({
     placement: 'before' | 'after' | 'before-parent' | 'after-parent';
   } | null;
 }) {
-  const [expanded, setExpanded] = useState(false);
   const [editingTitle, setEditingTitle] = useState(false);
   const clickedTitle = useRef(false);
   const returnTitleFocus = useRef(false);
@@ -106,7 +107,7 @@ function Row({
         if (!event.currentTarget.contains(event.relatedTarget))
           clickedTitle.current = false;
       }}
-      className={`inline-subtask group/subtask relative ${editable ? 'composer-subtask-row' : 'flex min-h-7 items-start gap-1.5 max-[760px]:min-h-8 [&_.task-check]:mt-1.5 max-[760px]:[&_.task-check]:mt-2 data-[selected]:bg-task-hover rounded-md data-[state=open]:bg-(--ui-selected)'} ${isDragging ? 'z-10 cursor-grabbing' : ''}`}
+      className={`inline-subtask group/subtask relative ${editable ? 'composer-subtask-row' : 'flex min-h-7 items-center gap-2 rounded-md max-[760px]:min-h-8'} ${isDragging ? 'z-10 cursor-grabbing' : ''}`}
       style={{
         transition,
         transform:
@@ -194,37 +195,23 @@ function Row({
             )}
           </>
         ) : (
-          <div className="min-w-0 py-0.5 max-[760px]:py-1">
-            <Button
-              type="button"
-              variant="plain"
-              data-subtask-main
-              className={`subtask-drag-title h-auto min-h-6 w-full min-w-0 max-w-full justify-start rounded-md border-0 p-0 text-left text-[14px] leading-6 tracking-normal font-[450] [touch-action:pan-y] ${expanded ? 'whitespace-normal [overflow-wrap:anywhere]' : 'gap-0 whitespace-nowrap'} ${completedClass} ${isDragging ? 'cursor-grabbing' : ''}`}
-              {...attributes}
-              {...listeners}
-              aria-label={`Subtask: ${item.title}`}
-              aria-expanded={expanded}
-              aria-keyshortcuts="Shift+F10"
-              aria-description="Click or press Enter to expand or collapse this subtask. Press Space to reorder."
-              onClick={(event) => {
-                event.stopPropagation();
-                if (!isDragging) setExpanded((value) => !value);
-              }}
-            >
-              <span className={expanded ? 'min-w-0' : 'truncate'}>
-                {title}
-                {!expanded && hasLinks && <span aria-hidden="true">…</span>}
-              </span>
-            </Button>
-            {hasLinks && (
-              <div hidden={!expanded} className="pt-1">
-                <TaskTitle title={item.title} />
-              </div>
-            )}
-          </div>
+          <Button
+            type="button"
+            variant="plain"
+            data-subtask-main
+            className={`subtask-drag-title focus-visible:ring-0 h-7 w-full min-w-0 justify-start rounded-md border-0 p-0 text-left text-[14px] leading-6 tracking-normal font-[450] max-[760px]:h-8 ${completedClass}`}
+            aria-label={`Subtask: ${item.title}`}
+            aria-description="Open the parent task to edit this subtask."
+            onClick={(event) => {
+              event.stopPropagation();
+              onOpenParent?.();
+            }}
+          >
+            <span className="truncate">{title}</span>
+          </Button>
         )}
       </div>
-      {onRemove && (
+      {editable && onRemove && (
         <Button
           type="button"
           variant="plain"
@@ -260,7 +247,7 @@ function Row({
           <X className="size-3" />
         </Button>
       )}
-      {(editable || parentId) && (
+      {editable && (
         <Button
           type="button"
           variant="plain"
@@ -330,8 +317,10 @@ export function SubtaskList({
   dropHint,
   hideCompleted = false,
   selectedId,
+  onOpenParent,
 }: {
   items: Sub[];
+  onOpenParent?: () => void;
   onChange: (items: Sub[]) => void;
   onRemove?: (id: string) => boolean | Promise<boolean>;
   editable?: boolean;
@@ -367,6 +356,7 @@ export function SubtaskList({
         <Row
           key={item.id}
           item={item}
+          onOpenParent={onOpenParent}
           disabled={disabled}
           editable={editable}
           parentId={parentId}

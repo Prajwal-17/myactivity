@@ -7,24 +7,27 @@ export function useWorkspaceShortcuts({
   dragging,
   addTask,
   onDelete,
-  setShortcuts,
+  onTaskSelectionKey,
+  openShortcuts,
 }: {
   mode: string;
   mobile: boolean;
   dragging: boolean;
   addTask: () => void;
   onDelete: (focused: HTMLElement) => boolean;
-  setShortcuts: (open: boolean) => void;
+  onTaskSelectionKey: (event: KeyboardEvent) => boolean;
+  openShortcuts: () => void;
 }) {
   const { setSidebarCollapsed, setHideCompleted } = useWorkspaceSession();
   const deleteSelection = useEffectEvent(onDelete);
+  const handleTaskSelectionKey = useEffectEvent(onTaskSelectionKey);
   useEffect(() => {
     function key(event: KeyboardEvent) {
       if (event.defaultPrevented || event.isComposing) return;
 
       if (
         event.target instanceof HTMLElement &&
-        (event.target.matches('input,textarea,select') ||
+        (event.target.matches('input:not([type=checkbox]),textarea,select') ||
           event.target.isContentEditable)
       )
         return;
@@ -34,6 +37,10 @@ export function useWorkspaceShortcuts({
         return;
 
       if (dragging) return;
+      if (handleTaskSelectionKey(event)) {
+        event.preventDefault();
+        return;
+      }
 
       const noModifiers =
         !event.altKey && !event.shiftKey && !event.metaKey && !event.ctrlKey;
@@ -98,7 +105,7 @@ export function useWorkspaceShortcuts({
         !event.ctrlKey
       ) {
         event.preventDefault();
-        setShortcuts(true);
+        openShortcuts();
         return;
       }
 
@@ -126,7 +133,7 @@ export function useWorkspaceShortcuts({
     mobile,
     dragging,
     addTask,
-    setShortcuts,
+    openShortcuts,
     setSidebarCollapsed,
     setHideCompleted,
   ]);

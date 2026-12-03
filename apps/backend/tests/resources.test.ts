@@ -28,6 +28,7 @@ const migrationPaths = [
   resolve(root, 'drizzle/0003_fearless_silvermane.sql'),
   resolve(root, 'drizzle/0004_huge_goblin_queen.sql'),
   resolve(root, 'drizzle/0005_amusing_galactus.sql'),
+  resolve(root, 'drizzle/0006_project_description.sql'),
 ];
 
 class TestStatement {
@@ -265,14 +266,20 @@ describe('resources', () => {
       const aliceProject = await resources.createProject(db, 'alice', {
         id: 'alice-project',
         name: 'Alice project',
+        description: 'Plan the next release',
         color: 'blue',
       });
-      await resources.createProject(db, 'bob', {
+      const bobProject = await resources.createProject(db, 'bob', {
         id: 'bob-project',
         name: 'Bob project',
         color: 'rose',
       });
       expect(aliceProject.position).toBe(0);
+      expect(bobProject.description).toBe('');
+      expect(
+        (await resources.findProject(db, 'alice', 'alice-project'))
+          ?.description,
+      ).toBe('Plan the next release');
       expect(
         (await resources.listProjects(db, 'alice')).map((item) => item.id),
       ).toEqual(['alice-project']);

@@ -175,6 +175,12 @@ try {
       exact: true,
     });
     await thumbnail.waitFor();
+    const fileTextSizes = await thumbnail
+      .locator('span.block')
+      .evaluateAll((nodes) =>
+        nodes.map((node) => getComputedStyle(node).fontSize),
+      );
+    assert.deepEqual(fileTextSizes, ['12px', '12px']);
     await skeleton.waitFor({ state: 'hidden' });
     assert.equal(calls, 3);
     assert.equal(await panel.getByRole('alert').count(), 0);

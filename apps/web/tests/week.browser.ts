@@ -35,6 +35,7 @@ try {
   for (const width of [1440, 390]) {
     const context = await browser.newContext({
       viewport: { width, height: 850 },
+      locale: 'en-US',
       serviceWorkers: 'block',
       hasTouch: width < 760,
     });
@@ -117,10 +118,12 @@ try {
     const day = (date: string) => page.locator(`[data-date="${date}"]`);
     const title = (name: string) =>
       page.getByRole('button', { name: `Task: ${name}`, exact: true });
+    const tomorrow = page.getByRole('heading', {
+      name: 'Tomorrow, October 8, 2026',
+      exact: true,
+    });
     await page.goto(base + '/week');
-    await page
-      .getByRole('heading', { name: 'Tomorrow', exact: true })
-      .waitFor();
+    await tomorrow.waitFor();
     assert.deepEqual(
       await page
         .locator('section[data-date]')
@@ -135,9 +138,39 @@ try {
     await page.goto(base + '/week?date=2026-10-07&layout=board');
     await day('2026-10-05').waitFor();
     assert.equal(await page.locator('section[data-date]').count(), 5);
+    const firstDay = day('2026-10-05');
+    const dayBounds = await firstDay.boundingBox();
+    const numeral = await firstDay
+      .getByText('5', { exact: true })
+      .boundingBox();
+    const weekday = await firstDay
+      .getByText('Monday', { exact: true })
+      .boundingBox();
+    const checkbox = await firstDay
+      .getByRole('checkbox', {
+        name: 'Complete task: Week task 1',
+        exact: true,
+      })
+      .boundingBox();
+    const subtask = await firstDay
+      .getByRole('checkbox', {
+        name: 'Complete subtask: Check the details',
+        exact: true,
+      })
+      .boundingBox();
+    assert(dayBounds && numeral && weekday && checkbox && subtask);
+    assert.ok(Math.abs(numeral.x - dayBounds.x) <= 1);
+    assert.ok(Math.abs(checkbox.x - dayBounds.x) <= 2);
+    assert.ok(
+      subtask.x > checkbox.x && checkbox.y > weekday.y + weekday.height,
+    );
     const main = page.getByRole('main');
-    await main.getByRole('button', { name: 'Add task to this list' }).click();
+    await page.getByRole('button', { name: 'Add task', exact: true }).click();
     const composer = main.getByRole('form', { name: 'New task' });
+    const composerCheckbox = await composer
+      .getByRole('checkbox', { name: 'Task completed' })
+      .boundingBox();
+    assert(composerCheckbox && Math.abs(composerCheckbox.x - checkbox.x) <= 1);
     await composer.getByLabel('Task name').fill('Capture for this day');
     const captured = waitForWorkspaceResult(
       page,
@@ -177,9 +210,9 @@ try {
       const target = await day('2026-10-06').getByRole('heading').boundingBox();
       assert(source && target);
       const beginDrag = async () => {
-        await page.mouse.move(source.x + 20, source.y + 8);
+        await page.mouse.move(source.x + 48, source.y + 8);
         await page.mouse.down();
-        await page.mouse.move(source.x + 30, source.y + 20, { steps: 4 });
+        await page.mouse.move(source.x + 58, source.y + 20, { steps: 4 });
         await page.mouse.move(target.x + 20, target.y + 8, { steps: 12 });
       };
       const before = writes.length;
@@ -212,9 +245,7 @@ try {
     await page
       .getByRole('button', { name: 'All upcoming', exact: true })
       .click();
-    await page
-      .getByRole('heading', { name: 'Tomorrow', exact: true })
-      .waitFor();
+    await tomorrow.waitFor();
     assert.equal(new URL(page.url()).searchParams.get('date'), null);
     await day('2026-10-05').waitFor({ state: 'hidden' });
     assert.equal(
