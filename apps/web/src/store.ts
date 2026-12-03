@@ -17,6 +17,7 @@ import {
   type SyncFailure,
 } from '@myactivity/shared/api/local-workspace';
 import { connectWorkspace } from '@myactivity/shared/api/realtime-workspace';
+import type { TaskPurge } from '@myactivity/shared/api/workspace-protocol';
 import {
   cachedAccount,
   rememberAccount,
@@ -56,6 +57,7 @@ type Store = Workspace & {
   addTasks: (items: NewTask[]) => Promise<boolean>;
   updateTask: (id: string, patch: Partial<Task>) => Promise<boolean>;
   removeTask: (id: string) => Promise<boolean>;
+  permanentlyDeleteTasks: (target: TaskPurge) => Promise<void>;
   reorderTasks: (
     visibleIds: string[],
     activeId: string,
@@ -390,6 +392,18 @@ export const useStore = create<Store>((set, get) => ({
           subtasks: task.subtasks.filter((subtask) => subtask.id !== id),
         })),
     }),
+  permanentlyDeleteTasks: async (target) => {
+    const { online, pendingCount } = get();
+    if (!online) throw new Error('Reconnect to delete tasks permanently.');
+    if (pendingCount)
+      throw new Error('Let pending changes sync, then try again.');
+    const workspace = local;
+    await request('/tasks/purge', {
+      method: 'POST',
+      body: JSON.stringify(target),
+    });
+    if (local === workspace) await get().refresh();
+  },
   saveProject: async (project) => {
     const existing = get().projects.some((item) => item.id === project.id);
     return get().commit({

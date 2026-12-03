@@ -226,6 +226,10 @@
   }
 }
 
+.task-row:has(.task-main:focus):not([data-selecting]) {
+  background: var(--ui-selected);
+}
+
 .task-row:has(.task-main:focus-visible),
 .inline-subtask:not(.composer-subtask-row):has(
     [data-subtask-main]:focus-visible

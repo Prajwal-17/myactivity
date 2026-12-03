@@ -17,6 +17,7 @@ const spokenKeys: Partial<Record<string, string>> = {
   Ctrl: 'Control',
   Esc: 'Escape',
   '/': 'Slash',
+  '?': 'Question mark',
   '↑': 'Up arrow',
   '↓': 'Down arrow',
 };
@@ -44,7 +45,7 @@ export function ShortcutsDialog({
               { action: 'Toggle sidebar', keys: ['Ctrl', 'B'] },
             ]),
         { action: 'Show or hide completed tasks', keys: ['H'] },
-        { action: 'Open shortcut guide', keys: [alt, '/'] },
+        { action: 'Open shortcut guide', keys: ['?'] },
       ],
     },
     {
@@ -55,6 +56,7 @@ export function ShortcutsDialog({
         { action: 'Open focused task', keys: ['Enter'] },
         { action: 'Open task menu', keys: ['Shift', 'F10'] },
         { action: 'Delete selected task or subtask', keys: ['Delete'] },
+        { action: 'Delete permanently', keys: ['Shift', 'Delete'] },
       ],
     },
     {
@@ -112,7 +114,7 @@ export function ShortcutsDialog({
           <div className="grid gap-x-8 gap-y-5 desktop:grid-cols-2">
             {sections.map(({ title, shortcuts }) => (
               <section key={title} className="min-w-0">
-                <h3 className="border-b border-(--ui-edge) pb-2 text-sm font-semibold">
+                <h3 className="border-b border-(--ui-edge) pb-2 text-sm font-semibold text-muted-foreground">
                   {title}
                 </h3>
                 <dl className="pt-1">
@@ -139,7 +141,7 @@ export function ShortcutsDialog({
                                   or
                                 </span>
                               )}
-                              <Kbd className="h-6 min-w-6 rounded-[5px] border border-(--ui-edge) text-xs text-foreground contrast-more:border-(--ui-muted)">
+                              <Kbd className="h-6 min-w-6 rounded-[5px] border border-b-2 border-(--ui-control-edge) bg-(--ui-outline) text-xs text-foreground contrast-more:border-(--ui-muted)">
                                 {key}
                               </Kbd>
                             </span>

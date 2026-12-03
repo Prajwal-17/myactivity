@@ -1,13 +1,11 @@
 import {
   Archive,
   ChevronDown,
-  CircleIcon,
   LogOut,
   Plus,
   Settings,
 } from '@/src/components/ui/icons';
 import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
-import { keyboardModifiers } from '@/src/lib/keyboard-modifiers';
 import {
   archivedProjectsPath,
   type TaskListView,
@@ -23,6 +21,7 @@ import { useShallow } from 'zustand/react/shallow';
 import type { Project } from '@myactivity/shared/domain';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router';
+import { ProjectProgressRing } from './ProjectProgressRing';
 import { TaskDestination } from './TaskDestination';
 import { ThemeControl } from './ThemeControl';
 import { Button } from './ui/button';
@@ -39,7 +38,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from './ui/dropdown-menu';
-import { Kbd } from './ui/kbd';
 
 const navItemClass =
   'nav-item h-8 w-full min-w-0 justify-start gap-2.5 rounded-md px-2.5 text-left text-sm font-medium text-sidebar-foreground focus-visible:ring-inset [--task-list-icon-cutout:var(--sidebar)] hover:bg-sidebar-accent/65 hover:text-foreground hover:[--task-list-icon-cutout:var(--sidebar-accent)] aria-[current=page]:bg-sidebar-accent aria-[current=page]:text-sidebar-accent-foreground aria-[current=page]:hover:bg-sidebar-accent aria-[current=page]:[--task-list-icon-cutout:var(--sidebar-accent)]';
@@ -61,7 +59,6 @@ export function Navigation({
   );
   const { view, navigate, startProject } = useWorkspaceNavigation();
   const navigateTo = useNavigate();
-  const { alt } = keyboardModifiers();
   const [projectsOpen, setProjectsOpen] = useState(true);
   const [scrolled, setScrolled] = useState(false);
   const [canScrollDown, setCanScrollDown] = useState(false);
@@ -245,10 +242,22 @@ export function Navigation({
               <CollapsibleContent className="project-collapse overflow-hidden">
                 <nav className="project-nav" aria-label="Projects">
                   {projects.map((project: Project) => {
-                    const count = totals.get(project.id);
-                    const progress = count
-                      ? (count.total - count.open) / count.total
-                      : 0;
+                    const { total, open } = totals.get(project.id) ?? {
+                      total: 0,
+                      open: 0,
+                    };
+                    const completed = total - open;
+                    const progress = total ? completed / total : null;
+                    const rounded = Math.round((progress ?? 0) * 100);
+                    const percentage =
+                      progress && !rounded
+                        ? '<1%'
+                        : open && rounded === 100
+                          ? '>99%'
+                          : `${rounded}%`;
+                    const progressLabel = total
+                      ? `${completed} of ${total} ${total === 1 ? 'task' : 'tasks'} completed`
+                      : 'No tasks yet';
                     const destination = `project:${project.id}` as const;
                     return (
                       <TaskDestination
@@ -259,29 +268,26 @@ export function Navigation({
                       >
                         <Button
                           variant="ghost"
-                          className={navItemClass}
+                          className={`group/project ${navItemClass}`}
                           onClick={() => navigate(destination)}
                           aria-current={
                             view === destination ? 'page' : undefined
                           }
-                          title={project.name}
+                          aria-description={progressLabel}
+                          title={`${project.name} · ${progressLabel}`}
                         >
-                          <span
-                            aria-hidden="true"
-                            className="relative size-4 shrink-0 text-project-blue"
-                          >
-                            <CircleIcon className="size-full" />
-                            {progress > 0 && (
-                              <span
-                                className="absolute inset-[3px] rounded-full"
-                                style={{
-                                  background: `conic-gradient(currentColor ${progress}turn, transparent 0)`,
-                                }}
-                              />
-                            )}
-                          </span>
+                          <ProjectProgressRing
+                            progress={progress}
+                            className="-mx-px"
+                          />
                           <span className="min-w-0 flex-1 truncate">
                             {project.name}
+                          </span>
+                          <span
+                            aria-hidden="true"
+                            className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground group-aria-[current=page]/project:text-project-blue"
+                          >
+                            {total ? percentage : '—'}
                           </span>
                         </Button>
                       </TaskDestination>
@@ -294,11 +300,11 @@ export function Navigation({
         </div>
       </div>
 
-      <div className="mt-2 shrink-0">
+      <div className="mt-2 flex shrink-0 items-center gap-1">
         <Button
           asChild
           variant="ghost"
-          className={`${navItemClass} text-muted-foreground`}
+          className={`${navItemClass} w-auto grow shrink text-muted-foreground`}
         >
           <Link
             to={archivedProjectsPath}
@@ -316,20 +322,18 @@ export function Navigation({
             )}
           </Link>
         </Button>
-      </div>
-
-      <div className="mt-2 shrink-0">
         <Button
           variant="ghost"
-          className={`${navItemClass} justify-between text-muted-foreground`}
+          size="icon-sm"
+          className="border-sidebar-border text-muted-foreground hover:border-(--ui-control-edge-hover) hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-inset"
           onClick={(event) => onShortcuts(event.currentTarget)}
+          aria-label="Keyboard shortcuts"
           aria-haspopup="dialog"
-          aria-keyshortcuts="Alt+/"
+          aria-keyshortcuts="Shift+/ Alt+/"
+          title="Keyboard shortcuts (?)"
         >
-          <span className="min-w-0 truncate">Keyboard shortcuts</span>
-          <span aria-hidden="true" className="flex shrink-0 items-center gap-1">
-            <Kbd>{alt === 'Option' ? '⌥' : alt}</Kbd>
-            <Kbd>/</Kbd>
+          <span aria-hidden="true" className="text-sm font-semibold">
+            ?
           </span>
         </Button>
       </div>

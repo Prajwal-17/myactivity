@@ -14,7 +14,7 @@ export function useWorkspaceShortcuts({
   mobile: boolean;
   dragging: boolean;
   addTask: () => void;
-  onDelete: (focused: HTMLElement) => boolean;
+  onDelete: (focused: HTMLElement, permanent: boolean) => boolean;
   onTaskSelectionKey: (event: KeyboardEvent) => boolean;
   openShortcuts: () => void;
 }) {
@@ -50,14 +50,16 @@ export function useWorkspaceShortcuts({
           : null;
 
       if (
-        noModifiers &&
+        !event.altKey &&
+        !event.metaKey &&
+        !event.ctrlKey &&
         !event.repeat &&
         event.key === 'Delete' &&
         event.target instanceof HTMLElement &&
         event.target.closest(
-          '[data-task-id], [data-subtask-id], [data-task-editor], [data-task-delete-trigger]',
+          '[data-task-id], [data-subtask-id], [data-task-editor], [data-task-delete-trigger], [data-trash-task]',
         ) &&
-        deleteSelection(event.target)
+        deleteSelection(event.target, event.shiftKey)
       ) {
         event.preventDefault();
         return;
@@ -98,11 +100,10 @@ export function useWorkspaceShortcuts({
 
       if (
         !event.repeat &&
-        event.code === 'Slash' &&
-        event.altKey &&
-        !event.shiftKey &&
         !event.metaKey &&
-        !event.ctrlKey
+        !event.ctrlKey &&
+        ((event.key === '?' && !event.altKey) ||
+          (event.code === 'Slash' && event.altKey && !event.shiftKey))
       ) {
         event.preventDefault();
         openShortcuts();

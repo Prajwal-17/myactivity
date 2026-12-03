@@ -155,7 +155,7 @@ try {
           '.workspace-content h1, [data-task-main], [data-slot="context-menu-trigger"]',
         ),
       );
-      await task.click();
+      await task.press('Enter');
       const composer = page.locator('[data-composer-surface]');
       await composer.waitFor();
       await page.waitForTimeout(300);

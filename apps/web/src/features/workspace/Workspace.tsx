@@ -25,6 +25,7 @@ import {
   upcomingRange,
 } from '@myactivity/shared/domain/task-lists';
 import { useStore } from '@/src/store';
+import type { TaskPurge } from '@myactivity/shared/api/workspace-protocol';
 import { type Project, type Task } from '@myactivity/shared/domain';
 import { DndContext } from '@dnd-kit/core';
 import { TaskDragOverlay } from '@/src/components/TaskDragOverlay';
@@ -107,6 +108,13 @@ export default function App() {
   const [selectedTrashId, setSelectedTrashId] = useState<string>();
   const [moveFromTrash, setMoveFromTrash] = useState<TrashItem | null>(null);
   const [emptyTrash, setEmptyTrash] = useState(false);
+  const [purgeRequest, setPurgeRequest] = useState<{
+    target: TaskPurge;
+    label: string;
+    routeKey: string;
+  } | null>(null);
+  const purgeTrigger = useRef<HTMLElement | null>(null);
+  if (purgeRequest && purgeRequest.routeKey !== routeKey) setPurgeRequest(null);
   const trashMoveTrigger = useRef<HTMLElement | null>(null);
   const selectedTrash = inTrash
     ? trash.items.find(({ task }) => task.id === selectedTrashId)
@@ -423,7 +431,9 @@ export default function App() {
   const composerKey = creating
     ? `${listKey}:new`
     : editedTask && `${listKey}:${editedTask.id}`;
-  const selectedTask = filtered.find((task) => task.id === selection?.taskId);
+  const selectedTask = visibleTasks.find(
+    (task) => task.id === selection?.taskId,
+  );
   const selectedSubtaskVisible =
     !selection?.subtaskId ||
     selectedTask?.subtasks.some(
@@ -468,6 +478,50 @@ export default function App() {
         ? current
         : next,
     );
+  }
+
+  function requestPermanentDelete(
+    target: TaskPurge,
+    label: string,
+    trigger: HTMLElement,
+  ) {
+    if (trash.busy || purgeRequest) return;
+    purgeTrigger.current = trigger;
+    setPurgeRequest({ target, label, routeKey });
+  }
+
+  function requestTrashDelete(item: TrashItem, trigger: HTMLElement) {
+    requestPermanentDelete(
+      { source: 'trash', id: item.task.id, deletedAt: item.deletedAt },
+      `“${item.task.title}”`,
+      trigger,
+    );
+  }
+
+  function requestFocusedDelete(focused: HTMLElement) {
+    const trashId =
+      focused.closest<HTMLElement>('[data-trash-task]')?.dataset.trashTask;
+    if (inTrash) {
+      const item = trash.items.find(({ task }) => task.id === trashId);
+      if (!item) return false;
+      requestTrashDelete(item, focused);
+      return true;
+    }
+    const target = focused.closest('[data-task-delete-trigger]')
+      ? deleteTarget
+      : selectionFrom(focused);
+    if (!target?.taskId || target.inComposer) return false;
+    const parent = tasks.find(({ id }) => id === target.taskId);
+    const task = target.subtaskId
+      ? parent?.subtasks.find(({ id }) => id === target.subtaskId)
+      : parent;
+    if (!task) return false;
+    requestPermanentDelete(
+      { source: 'workspace', ids: [task.id] },
+      `“${task.title}”`,
+      focused,
+    );
+    return true;
   }
 
   function deleteSelection(target: TaskSelection | null) {
@@ -680,23 +734,41 @@ export default function App() {
         bulk.selectAll();
         return true;
       }
-      if (event.ctrlKey || event.metaKey || event.shiftKey) return false;
+      if (event.ctrlKey || event.metaKey) return false;
+      if (event.key === 'Delete') {
+        if (
+          !event.repeat &&
+          event.shiftKey &&
+          bulk.ids.size &&
+          event.target instanceof HTMLElement
+        ) {
+          requestPermanentDelete(
+            { source: 'workspace', ids: [...bulk.ids] },
+            bulk.ids.size === 1
+              ? 'the selected task'
+              : `the ${bulk.ids.size} selected tasks`,
+            event.target,
+          );
+        } else if (!event.repeat && !event.shiftKey) {
+          selectedActions.remove();
+        }
+        return true;
+      }
+      if (event.shiftKey) return false;
       if (event.key === 'Escape') {
         finishTaskSelection();
         return true;
       }
-      if (event.key === 'Delete') {
-        if (!event.repeat) selectedActions.remove();
-        return true;
-      }
       return false;
     },
-    onDelete: (focused) =>
-      deleteSelection(
-        focused.closest('[data-task-delete-trigger]')
-          ? deleteTarget
-          : selectionFrom(focused),
-      ),
+    onDelete: (focused, permanent) =>
+      permanent
+        ? requestFocusedDelete(focused)
+        : deleteSelection(
+            focused.closest('[data-task-delete-trigger]')
+              ? deleteTarget
+              : selectionFrom(focused),
+          ),
     openShortcuts,
   });
   const pageOptionsProps = {
@@ -945,6 +1017,7 @@ export default function App() {
                     selectedId={selectedTrashId}
                     onSelect={setSelectedTrashId}
                     onMove={openTrashMove}
+                    onDelete={requestTrashDelete}
                     canMove={trash.canChange}
                   />
                   {trash.refreshFailed && (
@@ -1111,6 +1184,35 @@ export default function App() {
             ) {
               setMoveFromTrash(null);
               setSelectedTrashId(undefined);
+            }
+          }}
+        />
+        <ConfirmDialog
+          open={Boolean(purgeRequest)}
+          onOpenChange={(open) => !open && !trash.busy && setPurgeRequest(null)}
+          title="Delete permanently?"
+          description={`Permanently delete ${purgeRequest?.label ?? 'the selected tasks'}, including any subtasks and attachments. This cannot be undone.`}
+          cancelLabel="Keep"
+          confirmLabel="Delete permanently"
+          busy={trash.busy}
+          onRestoreFocus={() => {
+            const trigger = purgeTrigger.current;
+            purgeTrigger.current = null;
+            (trigger?.isConnected
+              ? trigger
+              : scrollRef.current?.querySelector('h1')
+            )?.focus({
+              preventScroll: true,
+            });
+          }}
+          onConfirm={async () => {
+            if (!purgeRequest || trash.busy) return;
+            const { target } = purgeRequest;
+            if (await trash.change({ kind: 'purge', target })) {
+              setPurgeRequest(null);
+              setSelection(null);
+              if (target.source === 'trash') setSelectedTrashId(undefined);
+              else clearBulk();
             }
           }}
         />

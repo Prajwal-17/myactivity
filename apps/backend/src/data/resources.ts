@@ -11,6 +11,8 @@ import {
   max,
   notExists,
   or,
+  sql,
+  type SQL,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { attachments, projects, tasks, trashFiles } from '@/db/schema';
@@ -19,6 +21,7 @@ import type {
   TaskResource,
   TrashDestination,
 } from '@myactivity/shared/domain';
+import type { TaskPurge } from '@myactivity/shared/api/workspace-protocol';
 import { dayKey, shiftDay } from '@myactivity/shared/domain/dates';
 import { moveToUndatedList } from '@myactivity/shared/domain/task-lists';
 import { ApiError } from '@/src/http';
@@ -398,7 +401,13 @@ export async function restoreTask(
   } else await update;
 }
 
-export async function emptyTaskTrash(db: Database, userId: string) {
+async function purgeTasks(
+  db: Database,
+  userId: string,
+  predicate: SQL | undefined,
+) {
+  const root = and(eq(tasks.userId, userId), predicate);
+  const deletedRoots = db.select({ id: tasks.id }).from(tasks).where(root);
   const files = db
     .select({ userId: attachments.userId, objectKey: attachments.objectKey })
     .from(attachments)
@@ -407,15 +416,39 @@ export async function emptyTaskTrash(db: Database, userId: string) {
       and(
         eq(tasks.userId, userId),
         eq(attachments.userId, userId),
-        or(isNotNull(tasks.deletedAt), exists(trashedParent(db))),
+        or(
+          inArray(tasks.id, deletedRoots),
+          inArray(tasks.parentId, deletedRoots),
+        ),
       ),
     );
-  await db.batch([
+  const [, deleted] = await db.batch([
     db.insert(trashFiles).select(files).onConflictDoNothing(),
-    db
-      .delete(tasks)
-      .where(and(eq(tasks.userId, userId), isNotNull(tasks.deletedAt))),
+    db.delete(tasks).where(root),
   ]);
+  return deleted.meta.changes;
+}
+
+export async function emptyTaskTrash(db: Database, userId: string) {
+  await purgeTasks(db, userId, isNotNull(tasks.deletedAt));
+}
+
+export async function permanentlyDeleteTasks(
+  db: Database,
+  userId: string,
+  target: TaskPurge,
+) {
+  const predicate =
+    target.source === 'trash'
+      ? and(eq(tasks.id, target.id), eq(tasks.deletedAt, target.deletedAt))
+      : inArray(
+          tasks.id,
+          // Bind the selection as one value so large selections fit D1's parameter limit.
+          sql`(select value from json_each(${JSON.stringify(target.ids)}))`,
+        );
+  const deleted = await purgeTasks(db, userId, predicate);
+  if (target.source === 'trash' && !deleted)
+    throw new ApiError(409, 'This task changed. Refresh Trash and try again.');
 }
 
 export async function cleanTrashFiles(

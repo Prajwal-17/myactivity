@@ -22,6 +22,7 @@ import {
   ArrowCounterClockwise,
   Check,
   Menu,
+  Pencil,
   Trash2,
   X,
 } from '@/src/components/ui/icons';
@@ -204,9 +205,14 @@ function Row({
             data-subtask-main
             className={`subtask-title focus-visible:ring-0 h-7 w-full min-w-0 justify-start rounded-md border-0 p-0 text-left text-[14px] leading-6 tracking-normal font-[450] max-mobile:h-8 ${completedClass}`}
             aria-label={`Subtask: ${item.title}`}
-            aria-description="Open the parent task to edit this subtask."
+            aria-description="Press Enter to open the parent task."
+            aria-keyshortcuts="Enter Delete Shift+Delete"
             onClick={(event) => {
               event.stopPropagation();
+              event.currentTarget.focus({ preventScroll: true });
+              if (!isDragging && event.detail === 0) onOpenParent?.();
+            }}
+            onDoubleClick={() => {
               if (!isDragging) onOpenParent?.();
             }}
           >
@@ -275,6 +281,16 @@ function Row({
       disabled={disabled || isDragging}
       actions={[
         [
+          ...(onOpenParent
+            ? [
+                {
+                  label: 'Edit subtask',
+                  icon: Pencil,
+                  run: onOpenParent,
+                  opensPanel: true,
+                },
+              ]
+            : []),
           {
             label: item.done ? 'Mark as open' : 'Mark as complete',
             icon: item.done ? ArrowCounterClockwise : Check,

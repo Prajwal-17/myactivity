@@ -653,5 +653,47 @@ test('Trash retains task trees and files, restores by destination, and purges on
   expect(
     await client.call({ operation: 'taskGet', params: { id: 'trash-keep' } }),
   ).toMatchObject({ status: 200 });
+  expect(await put('purge-root', null)).toMatchObject({ status: 201 });
+  expect(await put('purge-child', 'purge-root')).toMatchObject({ status: 201 });
+  const rootTarget = { source: 'workspace', ids: ['purge-root'] };
+  expect(
+    (
+      await fetch(origin + '/api/tasks/purge', {
+        method: 'POST',
+        headers: { ...otherHeaders, 'Content-Type': 'application/json' },
+        body: JSON.stringify(rootTarget),
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    await client.call({ operation: 'taskGet', params: { id: 'purge-child' } }),
+  ).toMatchObject({ status: 200 });
+  const purgeUpload = await fetch(
+    origin + '/api/tasks/purge-child/attachments?filename=purge.txt',
+    {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'text/plain' },
+      body: 'file on a subtask',
+    },
+  );
+  expect(purgeUpload.status).toBe(201);
+  const purgeFile = (await purgeUpload.json()) as {
+    attachment: { id: string };
+  };
+  expect(
+    await client.call({ operation: 'taskPurge', params: {}, body: rootTarget }),
+  ).toMatchObject({ status: 200 });
+  expect(await trash()).toMatchObject({ data: { tasks: [] } });
+  expect(
+    await client.call({ operation: 'taskGet', params: { id: 'purge-child' } }),
+  ).toMatchObject({ status: 404 });
+  expect(
+    (
+      await fetch(
+        origin + '/api/attachments/' + purgeFile.attachment.id + '/download',
+        { headers },
+      )
+    ).status,
+  ).toBe(404);
   socket.close();
 }, 20_000);

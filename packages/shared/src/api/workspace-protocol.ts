@@ -15,6 +15,7 @@ export const workspaceOperations = {
   taskGet: { method: 'GET', path: '/tasks/:id' },
   taskUpdate: { method: 'PATCH', path: '/tasks/:id' },
   taskDelete: { method: 'DELETE', path: '/tasks/:id' },
+  taskPurge: { method: 'POST', path: '/tasks/purge' },
   taskRestore: { method: 'POST', path: '/tasks/:id/restore' },
   taskTrashEmpty: { method: 'DELETE', path: '/tasks/trash/items' },
   projectList: { method: 'GET', path: '/projects' },
@@ -35,6 +36,19 @@ export const needsBody = (method: Route['method']) =>
   method === 'POST' || method === 'PATCH';
 
 const resourceId = z.string().min(1).max(100);
+export const taskPurgeSchema = z.discriminatedUnion('source', [
+  z.strictObject({
+    source: z.literal('workspace'),
+    ids: z.array(resourceId).min(1),
+  }),
+  z.strictObject({
+    source: z.literal('trash'),
+    id: resourceId,
+    deletedAt: z.iso.datetime(),
+  }),
+]);
+export type TaskPurge = z.infer<typeof taskPurgeSchema>;
+
 export const taskListQuerySchema = z.object({
   projectId: resourceId.optional(),
   view: z.enum(taskListViews).optional(),

@@ -5,6 +5,7 @@ import {
   listProjects,
   listTasks,
   listTrashedTasks,
+  permanentlyDeleteTasks,
   restoreTask,
   trashTask,
   updateTask,
@@ -15,6 +16,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db';
 import { taskPatchSchema, taskWriteSchema } from '@myactivity/shared/domain';
+import { taskPurgeSchema } from '@myactivity/shared/api/workspace-protocol';
 import { trashListDestinations } from '@myactivity/shared/domain/constants';
 import { dayKey } from '@myactivity/shared/domain/dates';
 import {
@@ -176,5 +178,13 @@ export const taskRestore: FeatureHandler = async ({
 
 export const taskTrashEmpty: FeatureHandler = async ({ env, user }) => {
   await emptyTaskTrash(getDb(env.MYACTIVITY_DB), user.id);
+  return Response.json({ ok: true });
+};
+
+export const taskPurge: FeatureHandler = async ({ env, user, body }) => {
+  const parsed = taskPurgeSchema.safeParse(body);
+  if (!parsed.success)
+    throw new ApiError(400, 'Choose tasks to delete permanently.');
+  await permanentlyDeleteTasks(getDb(env.MYACTIVITY_DB), user.id, parsed.data);
   return Response.json({ ok: true });
 };

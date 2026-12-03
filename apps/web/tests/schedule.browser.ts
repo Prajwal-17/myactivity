@@ -167,7 +167,7 @@ export async function checkSchedule({
     await popup.waitFor({ state: 'hidden' });
     await page
       .getByRole('button', { name: 'Task: Review task details', exact: true })
-      .click();
+      .press('Enter');
     const editor = page.locator('.task-editor-form');
     const trigger = editor.getByRole('button', {
       name: 'Task date',

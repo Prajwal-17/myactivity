@@ -184,6 +184,7 @@ export const TaskRow = memo(function TaskRow({
           task={task}
           disabled={isDragging || completing}
           onComplete={handleComplete}
+          onEdit={() => onEdit(task)}
           onSelectTask={onSelectTask && (() => onSelectTask(task.id))}
           selecting={selecting}
           selected={selected}
@@ -219,7 +220,9 @@ export const TaskRow = memo(function TaskRow({
                       {...(canDrag ? listeners : {})}
                       data-task-main
                       aria-keyshortcuts={
-                        canDrag ? 'Space Shift+F10' : 'Shift+F10'
+                        canDrag
+                          ? 'Enter Space Shift+F10 Delete Shift+Delete'
+                          : 'Enter Shift+F10 Delete Shift+Delete'
                       }
                       aria-label={`Task: ${task.title}`}
                       aria-description={
@@ -229,6 +232,7 @@ export const TaskRow = memo(function TaskRow({
                           hasNotes && 'Has a description',
                           hasChecklist && 'Has subtasks',
                           hasAttachments && 'Has attachments',
+                          !selecting && 'Press Enter to edit',
                         ]
                           .filter(Boolean)
                           .join('. ') || undefined
@@ -237,6 +241,7 @@ export const TaskRow = memo(function TaskRow({
                       className="task-main absolute inset-0 z-0 h-full w-full rounded-md p-0 focus-visible:ring-0 [touch-action:pan-y]"
                       onClick={(event) => {
                         if (isDragging) return;
+                        event.currentTarget.focus({ preventScroll: true });
                         if (
                           onSelectTask &&
                           (selecting ||
@@ -245,7 +250,18 @@ export const TaskRow = memo(function TaskRow({
                             event.ctrlKey)
                         )
                           onSelectTask(task.id, event.shiftKey);
-                        else onEdit(task);
+                        else if (event.detail === 0) onEdit(task);
+                      }}
+                      onDoubleClick={(event) => {
+                        if (
+                          !isDragging &&
+                          !selecting &&
+                          !event.shiftKey &&
+                          !event.metaKey &&
+                          !event.ctrlKey &&
+                          !event.altKey
+                        )
+                          onEdit(task);
                       }}
                     />
                     {titleContent}

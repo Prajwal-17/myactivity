@@ -115,6 +115,9 @@ for list identity.
   attachments, and dates as compact indicators. Use indentation and disclosure
   to show hierarchy. Keep secondary actions in the row menu and give bulk
   selection its own visible state and action bar.
+- Focus a task on click and open its editor with Enter, double-click, or the
+  row menu. Delete moves focused or selected tasks to Trash. Shift+Delete
+  opens a confirmation for permanent deletion.
 - Let the bottom bar follow the current view and selection. Show capture where
   the view accepts tasks. Show Move and Delete when an open task or applicable
   selection gives them a target. Use the destination picker for Move and Quick
@@ -125,13 +128,13 @@ for list identity.
 - Open the composer in place, aligned to the task row. Keep the checkbox and
   title together on the first line, then notes. Reveal checklist and attachment
   content under the notes and above the compact toolbar.
-- Keep date at the left and the checklist and paperclip icons at the right of
-  the toolbar. Keep the existing project name and destination menu on its own
-  line at the lower right. Leave the toolbar on the composer surface, with no
-  rule above it. The checklist and paperclip use 16px icons in 28px square
-  controls on desktop and 36px square controls on narrow layouts.
-- Use the calendar icon alone for a project task with no date. Show the date
-  when one is set. Keep existing list labels and semantic colors where the
+- Keep a selected date on the left and the checklist and paperclip icons on
+  the right of the toolbar. Keep the existing project name and destination menu
+  on its own line at the lower right. Leave the toolbar on the composer surface,
+  with no rule above it. The checklist and paperclip use 16px icons in 28px
+  square controls on desktop and 36px square controls on narrow layouts.
+- Put the calendar icon beside the right-hand tools for a project task with no
+  date. Show the date when one is set. Keep existing list labels and semantic colors where the
   task belongs to Inbox, Anytime, or Someday.
 - Use the checklist icon to open the inline checklist and the paperclip to
   open the file picker. Accept supported images and documents from the

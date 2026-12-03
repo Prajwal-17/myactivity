@@ -46,6 +46,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { TaskDescription } from './TaskDescription';
 import { DatePicker } from './DatePicker';
 import { ProjectMoveDialog } from './ProjectMoveDialog';
+import { ProjectProgressRing } from './ProjectProgressRing';
 import { SubtaskList } from './SubtaskList';
 import { TaskAttachments } from './TaskAttachments';
 import {
@@ -138,7 +139,7 @@ export function TaskComposer({
     const tasks = state.tasks.filter((item) => item.projectId === project);
     return tasks.length
       ? tasks.filter((item) => item.done).length / tasks.length
-      : 0;
+      : null;
   });
   const [done, setDone] = useState(task?.done ?? false);
   const [subtasks, setSubtasks] = useState(task?.subtasks ?? []);
@@ -523,6 +524,7 @@ export function TaskComposer({
 
   const toolbarButton =
     'task-composer-tool size-7 text-muted-foreground hover:text-foreground aria-expanded:text-foreground aria-pressed:text-foreground max-mobile:size-9';
+  const showCalendarTool = !date && project !== null;
 
   return (
     <form
@@ -698,15 +700,21 @@ export function TaskComposer({
           <div
             data-composer-toolbar
             data-composer-reveal
-            className="mt-2 flex items-center gap-2 ps-(--composer-content-offset) sm:mt-2.5"
+            className={`mt-2 flex items-center ps-(--composer-content-offset) sm:mt-2.5 ${showCalendarTool ? 'gap-0.5' : 'gap-2'}`}
           >
             <DatePicker
               value={date}
               noDateList={project ? null : (undatedList ?? 'inbox')}
               onChange={setDate}
-              className="task-composer-tool h-8 min-w-0 justify-start gap-1.5 px-0 text-sm font-normal text-muted-foreground max-mobile:h-10"
+              className={
+                showCalendarTool
+                  ? 'task-composer-tool ms-auto h-8 w-7 px-0 text-muted-foreground hover:text-foreground aria-expanded:text-foreground max-mobile:h-10 max-mobile:w-9'
+                  : 'task-composer-tool h-8 min-w-0 justify-start gap-1.5 px-0 text-sm font-normal text-muted-foreground max-mobile:h-10'
+              }
             />
-            <div className="ms-auto flex shrink-0 items-center gap-0.5">
+            <div
+              className={`flex shrink-0 items-center gap-0.5 ${showCalendarTool ? '' : 'ms-auto'}`}
+            >
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -769,20 +777,10 @@ export function TaskComposer({
                   aria-description={currentProject.name}
                   className="task-composer-tool h-7 min-w-0 max-w-60 gap-1.5 px-1.5 text-sm font-normal text-muted-foreground max-[761px]:h-10"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="relative size-3 shrink-0 text-project-blue"
-                  >
-                    <CircleIcon className="size-full" />
-                    {projectProgress > 0 && (
-                      <span
-                        className="absolute inset-[2px] rounded-full"
-                        style={{
-                          background: `conic-gradient(currentColor ${projectProgress}turn, transparent 0)`,
-                        }}
-                      />
-                    )}
-                  </span>
+                  <ProjectProgressRing
+                    progress={projectProgress}
+                    className="size-3"
+                  />
                   <span className="truncate">{currentProject.name}</span>
                   <ChevronDown className="size-3" />
                 </Button>

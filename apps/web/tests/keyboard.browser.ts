@@ -53,7 +53,13 @@ try {
       name: 'Task: Keyboard task 1',
       exact: true,
     });
-    await first.focus();
+    if (width < 760) await first.tap();
+    else await first.click();
+    await first.and(page.locator(':focus')).waitFor();
+    assert.equal(
+      await page.getByRole('form', { name: 'Task details' }).count(),
+      0,
+    );
     await page.keyboard.press('ArrowDown');
     assert(await second.evaluate((node) => node === document.activeElement));
     await page.keyboard.press('ArrowUp');
@@ -68,6 +74,8 @@ try {
     // otherwise consume Escape before the dialog does.
     await page.getByPlaceholder('What needs to be done?').click();
     await page.getByRole('tooltip').waitFor({ state: 'hidden' });
+    await page.keyboard.press('Shift+Delete');
+    assert.equal(await page.getByRole('alertdialog').count(), 0);
     await page.keyboard.press('Escape');
     await page
       .getByPlaceholder('What needs to be done?')
@@ -100,6 +108,11 @@ try {
     await shortcutTrigger.and(page.locator(':focus')).waitFor();
 
     await first.focus();
+    await page.keyboard.press('?');
+    await closeGuide.and(page.locator(':focus')).waitFor();
+    await page.keyboard.press('Escape');
+    await first.and(page.locator(':focus')).waitFor();
+
     await page.keyboard.press('Alt+/');
     await closeGuide.and(page.locator(':focus')).waitFor();
     await closeGuide.click();

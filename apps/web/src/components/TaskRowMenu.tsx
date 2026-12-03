@@ -13,6 +13,7 @@ import {
   Check,
   CircleCheckIcon,
   Copy,
+  Pencil,
   Trash2,
   ArrowCounterClockwise,
 } from './ui/icons';
@@ -23,6 +24,7 @@ export function TaskRowMenu({
   children,
   disabled,
   onComplete,
+  onEdit,
   onSelectTask,
   selecting,
   selected,
@@ -32,6 +34,7 @@ export function TaskRowMenu({
   children: ReactElement;
   disabled: boolean;
   onComplete: () => Promise<void>;
+  onEdit: () => void;
   onSelectTask?: () => void;
   selecting?: boolean;
   selected?: boolean;
@@ -71,6 +74,14 @@ export function TaskRowMenu({
               ? (selectionActions ?? [])
               : [selectAction]
             : [
+                [
+                  {
+                    label: 'Edit task',
+                    icon: Pencil,
+                    opensPanel: true,
+                    run: onEdit,
+                  },
+                ],
                 [
                   {
                     label: 'When…',

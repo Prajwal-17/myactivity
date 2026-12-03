@@ -177,7 +177,7 @@ export async function checkResponsiveWorkflows(
     async function openDelete(title: string) {
       await page
         .getByRole('button', { name: 'Task: ' + title, exact: true })
-        .click();
+        .press('Enter');
     }
     async function openSomeday() {
       if (width <= 760) {
@@ -221,7 +221,7 @@ export async function checkResponsiveWorkflows(
       } else {
         await page
           .getByRole('button', { name: 'Task: ' + tasks[0].title, exact: true })
-          .click();
+          .press('Enter');
         await screenshot('mobile-task-actions');
         await page.getByLabel('Task name', { exact: true }).press('Escape');
       }
@@ -256,7 +256,7 @@ export async function checkResponsiveWorkflows(
         .click();
       await page
         .getByRole('button', { name: 'Task: ' + tasks[3].title, exact: true })
-        .click();
+        .press('Enter');
       assert(
         await page.getByLabel('Task name', { exact: true }).isEnabled(),
         'Unrelated saves blocked the task editor',
@@ -310,7 +310,7 @@ export async function checkResponsiveWorkflows(
           name: 'Task: Review the release plan',
           exact: true,
         })
-        .click();
+        .press('Enter');
       assert(await page.getByLabel('Task name', { exact: true }).isEnabled());
       assert(
         await page.locator('.task-editor-form').isVisible(),
@@ -349,7 +349,7 @@ export async function checkResponsiveWorkflows(
             name: 'Task: Polish the onboarding flow',
             exact: true,
           })
-          .click();
+          .press('Enter');
         assert(
           await page.getByLabel('Task name', { exact: true }).isEnabled(),
           'Dragging another task blocked the editor',

@@ -158,7 +158,7 @@ try {
       await openActions
         .getByRole('menuitem', { name: 'Edit task', exact: true })
         .count(),
-      0,
+      1,
     );
     const firstAction = openActions.getByRole('menuitem').first();
     const rowHeight = await firstAction.evaluate((item) =>
@@ -169,13 +169,21 @@ try {
       parseFloat(getComputedStyle(menu).width),
     );
     assert.equal(menuWidth, 208);
-    assert.equal(await openActions.getByRole('separator').count(), 3);
+    assert.equal(await openActions.getByRole('separator').count(), 4);
     assert.equal(await openActions.locator('kbd').isVisible(), !phone);
     await page.screenshot({
       path: `${output}/${width}-${theme}.png`,
       animations: 'disabled',
     });
-    await page.keyboard.press('Escape');
+    if (phone) {
+      await openActions
+        .getByRole('menuitem', { name: 'Edit task', exact: true })
+        .tap();
+      const editor = page.getByRole('form', { name: 'Task details' });
+      await editor.waitFor();
+      await editor.getByRole('textbox', { name: 'Task name' }).press('Escape');
+      await editor.waitFor({ state: 'hidden' });
+    } else await page.keyboard.press('Escape');
 
     if (!phone && theme === 'light') {
       await row.focus();

@@ -261,7 +261,7 @@ try {
         name: 'Task: Refine the weekly workspace',
         exact: true,
       })
-      .click();
+      .press('Enter');
     const title = page.getByPlaceholder('What needs to be done?');
     await title.waitFor();
     if (width > 760) {
@@ -362,7 +362,7 @@ try {
         name: 'Task: Refine the weekly workspace',
         exact: true,
       })
-      .click();
+      .press('Enter');
     await projectActions.click();
     await projectMenu
       .getByRole('menuitem', { name: 'Go to project', exact: true })
@@ -376,7 +376,7 @@ try {
       name: 'Task: Refine the weekly workspace',
       exact: true,
     });
-    await task.click();
+    await task.press('Enter');
     await projectActions.click();
     await projectMenu
       .getByRole('menuitem', { name: 'Move', exact: true })
@@ -407,7 +407,7 @@ try {
     await task.waitFor();
     await page.reload();
     await task.waitFor();
-    await task.click();
+    await task.press('Enter');
     await page.getByRole('button', { name: 'Task date', exact: true }).click();
     await page
       .getByRole('dialog', { name: 'Choose date' })

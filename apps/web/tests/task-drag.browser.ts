@@ -325,7 +325,7 @@ try {
       await page.keyboard.press('Escape');
       await surface.waitFor({ state: 'hidden' });
 
-      await first.click();
+      await first.press('Enter');
       const editor = page.locator('[data-task-editor]');
       const grip = editor.getByRole('button', {
         name: 'Reorder subtask: Check sources',
