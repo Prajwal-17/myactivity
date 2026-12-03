@@ -24,7 +24,7 @@ export const attachmentList: FeatureHandler = async ({
   user,
   params: { id: taskId },
 }) => {
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   if (!(await findTask(db, user.id, taskId)))
     throw new ApiError(404, 'Task not found.');
   return Response.json({
@@ -38,7 +38,7 @@ export const attachmentUpload: FileHandler = async ({
   params: { id: taskId },
   request,
 }) => {
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   if (!(await findTask(db, user.id, taskId)))
     throw new ApiError(404, 'Task not found.');
   const contentLength = assertUploadLength(
@@ -59,7 +59,7 @@ export const attachmentUpload: FileHandler = async ({
       ? await new Response(limited.stream).arrayBuffer()
       : fixedLengthUploadStream(limited.stream, contentLength);
 
-  const stored = await env.FILES.put(objectKey, body, {
+  const stored = await env.TASK_ATTACHMENTS.put(objectKey, body, {
     httpMetadata: {
       contentType,
       contentDisposition: 'attachment',
@@ -68,11 +68,11 @@ export const attachmentUpload: FileHandler = async ({
   });
   if (!stored) throw new ApiError(500, 'The file could not be stored.');
   if (stored.size === 0) {
-    await env.FILES.delete(objectKey);
+    await env.TASK_ATTACHMENTS.delete(objectKey);
     throw new ApiError(400, 'Empty files are not supported.');
   }
   if (limited.size() !== stored.size) {
-    await env.FILES.delete(objectKey);
+    await env.TASK_ATTACHMENTS.delete(objectKey);
     throw new ApiError(400, 'The uploaded file could not be verified.');
   }
 
@@ -88,7 +88,7 @@ export const attachmentUpload: FileHandler = async ({
   try {
     await createAttachment(db, user.id, taskId, attachment);
   } catch (error) {
-    await env.FILES.delete(objectKey);
+    await env.TASK_ATTACHMENTS.delete(objectKey);
     throw error;
   }
   return Response.json(
@@ -110,11 +110,11 @@ export const attachmentDelete: FeatureHandler = async ({
   user,
   params: { id },
 }) => {
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   const attachment = await findAttachment(db, user.id, id);
   if (!attachment || !(await findTask(db, user.id, attachment.taskId)))
     throw new ApiError(404, 'Attachment not found.');
-  await env.FILES.delete(attachment.objectKey);
+  await env.TASK_ATTACHMENTS.delete(attachment.objectKey);
   if (!(await deleteAttachment(db, user.id, id)))
     throw new ApiError(404, 'Attachment not found.');
   return Response.json({ ok: true });
@@ -126,10 +126,10 @@ export const attachmentDownload: FileHandler = async ({
   params: { id },
   request,
 }) => {
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   const attachment = await findAttachment(db, user.id, id);
   if (!attachment) throw new ApiError(404, 'Attachment not found.');
-  const object = await env.FILES.get(attachment.objectKey);
+  const object = await env.TASK_ATTACHMENTS.get(attachment.objectKey);
   if (!object?.body) throw new ApiError(404, 'Attachment file not found.');
   const inline =
     new URL(request.url).searchParams.get('inline') === '1' &&

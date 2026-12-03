@@ -25,7 +25,7 @@ workspace.get(workspaceSocketPath, (c) =>
     const { session } = await authenticate(request, c.env);
     if (c.req.query('account') !== session.account)
       throw new ApiError(401, 'The account changed. Please sign in again.');
-    return c.env.WORKSPACES.getByName(session.account).fetch(
+    return c.env.WORKSPACE_SESSIONS.getByName(session.account).fetch(
       new Request(request.url, {
         headers: {
           Upgrade: 'websocket',
@@ -50,14 +50,17 @@ for (const operation of workspaceOperationNames) {
           : undefined;
       if (filters && !filters.success)
         throw new ApiError(400, 'Invalid task list filters.');
-      return c.env.WORKSPACES.getByName(session.account).execute(session, {
-        operation,
-        params: {
-          id: c.req.param('id'),
-          ...filters?.data,
+      return c.env.WORKSPACE_SESSIONS.getByName(session.account).execute(
+        session,
+        {
+          operation,
+          params: {
+            id: c.req.param('id'),
+            ...filters?.data,
+          },
+          body: needsBody(method) ? await readJson(c.req.raw) : undefined,
         },
-        body: needsBody(method) ? await readJson(c.req.raw) : undefined,
-      });
+      );
     }),
   );
 }

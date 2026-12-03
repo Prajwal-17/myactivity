@@ -27,7 +27,7 @@ const migrationPaths = [
   resolve(root, 'drizzle/0002_minor_mastermind.sql'),
   resolve(root, 'drizzle/0003_fearless_silvermane.sql'),
   resolve(root, 'drizzle/0004_huge_goblin_queen.sql'),
-  resolve(root, 'drizzle/0005_amusing_galactus.sql'),
+  resolve(root, 'drizzle/0005_workspace_storage.sql'),
 ];
 
 class TestStatement {
@@ -125,7 +125,7 @@ function addUser(database: DatabaseSync, id: string, email: string) {
   const now = Date.now();
   database
     .prepare(
-      'INSERT INTO user (id, name, email, email_verified, image, created_at, updated_at) VALUES (?, ?, ?, 1, NULL, ?, ?)',
+      'INSERT INTO auth_users (id, name, email, email_verified, image, created_at, updated_at) VALUES (?, ?, ?, 1, NULL, ?, ?)',
     )
     .run(id, id, email, now, now);
 }
@@ -157,15 +157,15 @@ describe('resources', () => {
         .map(({ name }) => name)
         .sort();
       expect(tables).toEqual([
-        'account',
-        'attachments',
+        'attachment_cleanup_queue',
+        'auth_accounts',
+        'auth_rate_limits',
+        'auth_sessions',
+        'auth_users',
+        'auth_verifications',
         'projects',
-        'rate_limit',
-        'session',
+        'task_attachments',
         'tasks',
-        'trash_files',
-        'user',
-        'verification',
         'weekly_notes',
       ]);
 
@@ -190,7 +190,7 @@ describe('resources', () => {
         'user_id',
       ]);
       const attachmentColumns = (
-        database.prepare('PRAGMA table_info(attachments)').all() as any[]
+        database.prepare('PRAGMA table_info(task_attachments)').all() as any[]
       ).map(({ name }) => name);
       expect(attachmentColumns.includes('object_key')).toBe(true);
       expect(attachmentColumns.includes('content')).toBe(false);

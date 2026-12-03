@@ -26,7 +26,7 @@ export function getAuth(env: Bindings, request: Request) {
   const origin = new URL(request.url).origin;
   const trustedOrigins = resolveTrustedOrigins(origins, origin);
   const baseURL = trustedOrigins.includes(origin) ? origin : origins[0];
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   return betterAuth({
     appName: 'MyActivity',
     secret: env.BETTER_AUTH_SECRET,

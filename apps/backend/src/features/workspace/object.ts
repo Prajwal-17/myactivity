@@ -104,7 +104,13 @@ export class WorkspaceObject extends DurableObject<Cloudflare.Env> {
     const account = this.ctx.id.name;
     if (!account) return;
     await this.#serialize(async () => {
-      if (await cleanTrashFiles(getDb(this.env.DB), this.env.FILES, account))
+      if (
+        await cleanTrashFiles(
+          getDb(this.env.MYACTIVITY_DB),
+          this.env.TASK_ATTACHMENTS,
+          account,
+        )
+      )
         await this.ctx.storage.setAlarm(Date.now() + 1000);
     });
   }
@@ -158,7 +164,7 @@ export class WorkspaceObject extends DurableObject<Cloudflare.Env> {
   async #activeAccount(credential: WorkspaceSession) {
     if (!credential || this.ctx.id.name !== credential.account)
       throw new ApiError(401, 'Please sign in to continue.');
-    const account = await getDb(this.env.DB)
+    const account = await getDb(this.env.MYACTIVITY_DB)
       .select({
         id: user.id,
         email: user.email,
