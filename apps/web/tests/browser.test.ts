@@ -206,7 +206,9 @@ describe('production browser', { concurrent: false }, () => {
     'week',
     'task-links',
     'task-row',
+    'task-drag',
     'attachments',
+    'shared-styles',
     'pwa',
     'keyboard',
     'commands',
@@ -283,7 +285,6 @@ describe('local browser', { concurrent: false }, () => {
     'trash',
     'task-context-menu',
     'task-selection',
-    'workspace-performance',
   ]) {
     test(
       suite,

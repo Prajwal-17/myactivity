@@ -68,7 +68,7 @@ export function ShortcutsDialog({
       title: 'Reordering tasks',
       shortcuts: [
         { action: 'Pick up focused task', keys: ['Space'] },
-        { action: 'Move task', keys: ['Arrow keys'] },
+        { action: 'Move task', keys: ['↑', '↓'], alternatives: true },
         { action: 'Drop task', keys: ['Space', 'Enter'], alternatives: true },
         { action: 'Cancel reorder', keys: ['Esc'] },
       ],
@@ -81,13 +81,13 @@ export function ShortcutsDialog({
         showCloseButton={false}
         aria-describedby={undefined}
         overlayClassName="motion-reduce:animate-none"
-        className="flex w-[min(27rem,calc(100%-2rem))] max-w-none flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-none min-[761px]:w-[min(40rem,calc(100%-2rem))] motion-reduce:animate-none"
+        className="flex w-[min(27rem,calc(100%-2rem))] max-w-none flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-none desktop:w-[min(40rem,calc(100%-2rem))] motion-reduce:animate-none"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onRestoreFocus();
         }}
       >
-        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-(--ui-edge) py-2 pe-2 ps-4 min-[761px]:py-3 min-[761px]:pe-4 min-[761px]:ps-6">
+        <header className="flex shrink-0 items-center justify-between gap-2 border-b border-(--ui-edge) py-2 pe-2 ps-4 desktop:py-3 desktop:pe-4 desktop:ps-6">
           <DialogTitle className="pr-0 text-xl leading-7 tracking-[-0.02em]">
             Keyboard shortcuts
           </DialogTitle>
@@ -97,7 +97,7 @@ export function ShortcutsDialog({
               variant="ghost"
               size="icon-sm"
               aria-label="Close"
-              className="text-muted-foreground max-[760px]:size-11"
+              className="text-muted-foreground max-mobile:size-11"
             >
               <X aria-hidden="true" />
             </Button>
@@ -107,9 +107,9 @@ export function ShortcutsDialog({
           aria-label="Available shortcuts"
           // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The reference can overflow and must be keyboard-scrollable.
           tabIndex={0}
-          className={`${controlFocus} min-h-0 overflow-y-auto overscroll-contain px-4 pt-4 pb-5 focus-visible:ring-inset min-[761px]:px-6 min-[761px]:pt-5 min-[761px]:pb-6`}
+          className={`${controlFocus} min-h-0 overflow-y-auto overscroll-contain px-4 pt-4 pb-5 focus-visible:ring-inset desktop:px-6 desktop:pt-5 desktop:pb-6`}
         >
-          <div className="grid gap-x-8 gap-y-5 min-[761px]:grid-cols-2">
+          <div className="grid gap-x-8 gap-y-5 desktop:grid-cols-2">
             {sections.map(({ title, shortcuts }) => (
               <section key={title} className="min-w-0">
                 <h3 className="border-b border-(--ui-edge) pb-2 text-sm font-semibold">

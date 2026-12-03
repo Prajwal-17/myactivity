@@ -1,6 +1,9 @@
 # MyActivity
 
-MyActivity is a personal planner for tasks and projects. The React web app and Expo mobile app share a Cloudflare Worker backend.
+MyActivity is a personal task and project planner. The React web app runs on a
+Cloudflare Worker backend.
+
+## Run locally
 
 Use Node 24 and pnpm 12.4.1.
 
@@ -9,16 +12,37 @@ pnpm install --frozen-lockfile
 pnpm dev:local
 ```
 
-Open `http://localhost:5173` and enter a development email. The Hono Worker listens on `http://localhost:8787`, and its isolated D1 and R2 state is stored in `apps/backend/.wrangler/local-dev/`.
+Open `http://localhost:5173` and sign in with a development email. The Worker
+runs on `http://localhost:8787` and stores isolated state under
+`apps/backend/.wrangler/local-dev/`.
 
-- [React web app](apps/web/README.md)
-- [Cloudflare Worker setup](apps/backend/README.md)
-- [Expo mobile app](apps/mobile/README.md)
+With isolated development running, add sample projects and tasks:
 
 ```sh
+pnpm dev:seed
+pnpm dev:seed --email you@example.test
+```
+
+Sign in with the same email (default `demo@example.test`). Repeating the command
+adds only missing sample records and preserves edits and tasks moved to Trash.
+Use `--url http://localhost:8788` for another local backend port. Seeding refuses
+production mode and non-loopback backends.
+
+- [Web checks and preview](apps/web/README.md)
+- [Backend setup and Google sign-in](apps/backend/README.md)
+- [Web design guide](DESIGN.md)
+
+## Verify
+
+Run from the repository root. Install Chromium once for browser tests.
+
+```sh
+pnpm exec oxfmt --check .
+pnpm --filter @myactivity/web exec playwright install chromium
 pnpm check
 pnpm lint
-pnpm --filter @myactivity/web exec playwright install chromium
 pnpm test
 pnpm build
 ```
+
+Use `pnpm --filter @myactivity/<app> <command>` to target a single app.

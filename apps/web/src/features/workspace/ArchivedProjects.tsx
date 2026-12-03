@@ -1,6 +1,5 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
-import { toast } from 'sonner';
 import type { Project, Task } from '@myactivity/shared/domain';
 import { Button } from '@/src/components/ui/button';
 import {
@@ -8,7 +7,6 @@ import {
   ArrowCounterClockwise,
   CircleIcon,
 } from '@/src/components/ui/icons';
-import { projectText } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { workspaceHref } from './routes';
 
@@ -22,17 +20,9 @@ export function ArchivedProjects({
   const archived = projects.filter((project) => project.archived);
   if (!archived.length) {
     return (
-      <div className="mx-1.5 flex items-start gap-3 border-t border-border pt-5">
-        <Archive
-          aria-hidden="true"
-          className="mt-0.5 size-4 shrink-0 text-muted-foreground"
-        />
-        <div className="space-y-1">
-          <p className="text-sm font-medium">No archived projects</p>
-          <p className="text-sm leading-5 text-muted-foreground">
-            Projects you archive from their page options will appear here.
-          </p>
-        </div>
+      <div className="flex justify-center pt-12 text-foreground sm:pt-14">
+        <Archive aria-hidden="true" className="size-20 opacity-10" />
+        <output className="sr-only">No archived projects</output>
       </div>
     );
   }
@@ -89,7 +79,7 @@ function ArchivedProjectRow({
       setRestoring(false);
       return;
     }
-    toast.success('Project restored');
+
     requestAnimationFrame(() => {
       if (
         document.activeElement === trigger ||
@@ -112,7 +102,7 @@ function ArchivedProjectRow({
       >
         <CircleIcon
           aria-hidden="true"
-          className={`size-4 shrink-0 ${projectText[project.color]}`}
+          className="size-4 shrink-0 text-project-blue"
         />
         <span className="min-w-0">
           <span className="block text-base leading-5 font-medium wrap-anywhere">
@@ -130,7 +120,7 @@ function ArchivedProjectRow({
         type="button"
         variant="outline"
         size="sm"
-        className="gap-1.5 max-[760px]:h-11"
+        className="gap-1.5 max-mobile:h-11"
         aria-label={`Restore ${project.name}`}
         aria-disabled={restoring}
         onClick={(event) => void restore(event.currentTarget)}

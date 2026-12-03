@@ -1,3 +1,7 @@
+import {
+  MAX_SUBTASKS,
+  MAX_TASK_TITLE_LENGTH,
+} from '@myactivity/shared/domain/constants';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Plus, X } from 'lucide-react-native';
@@ -21,7 +25,7 @@ export function DraftSubtasks({
   const { colors } = useTheme();
   const [focusId, setFocusId] = useState<string | null>(null);
   function add() {
-    if (disabled || value.length >= 100) return;
+    if (disabled || value.length >= MAX_SUBTASKS) return;
     const empty = value.find((child) => !child.title.trim());
     if (empty) return;
     const id = Crypto.randomUUID();
@@ -62,7 +66,7 @@ export function DraftSubtasks({
             }
             accessibilityLabel={'Subtask ' + (index + 1)}
             placeholder="What’s the next step?"
-            maxLength={300}
+            maxLength={MAX_TASK_TITLE_LENGTH}
             editable={!disabled}
             className="flex-1 border-0 bg-transparent px-0 text-sm focus-visible:ring-0"
             returnKeyType="next"
@@ -84,7 +88,7 @@ export function DraftSubtasks({
         variant="ghost"
         size="sm"
         className="self-start px-0"
-        disabled={disabled || value.length >= 100}
+        disabled={disabled || value.length >= MAX_SUBTASKS}
         onPress={add}
       >
         <Plus size={16} color={colors['muted-foreground']} />

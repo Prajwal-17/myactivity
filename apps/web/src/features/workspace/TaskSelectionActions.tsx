@@ -80,7 +80,7 @@ export function useSelectedTaskActions(
 
   const reopen = tasks.every((task) => task.done);
   async function complete() {
-    const { user, tasks: current } = useStore.getState();
+    const { tasks: current } = useStore.getState();
     const done = !reopen;
     const changed = new Map(
       current
@@ -94,27 +94,6 @@ export function useSelectedTaskActions(
       !(await updateTasks(affected, (task) => ({ ...task, done, completedAt })))
     )
       return;
-    const label = changed.size === 1 ? 'Task' : `${changed.size} tasks`;
-    toast(reopen ? `${label} reopened` : `${label} completed`, {
-      action: {
-        label: 'Undo',
-        onClick: () => {
-          if (useStore.getState().user?.id !== user?.id) return;
-          void updateTasks(affected, (task) => {
-            const previous = changed.get(task.id);
-            return previous &&
-              task.done === done &&
-              task.completedAt === completedAt
-              ? {
-                  ...task,
-                  done: previous.done,
-                  completedAt: previous.completedAt,
-                }
-              : task;
-          });
-        },
-      },
-    });
   }
 
   const actions: RowMenuActions = [
@@ -235,17 +214,11 @@ export function SelectedTaskMoveDialog({
           return;
         }
         const ids = new Set(tasks.map((task) => task.id));
-        if (
-          await updateTasks(ids, (task) => ({
-            ...task,
-            projectId,
-            ...(!projectId && { date: null, time: null }),
-          }))
-        ) {
-          toast.success(
-            tasks.length === 1 ? 'Task moved' : `${tasks.length} tasks moved`,
-          );
-        }
+        await updateTasks(ids, (task) => ({
+          ...task,
+          projectId,
+          ...(!projectId && { date: null, time: null }),
+        }));
       }}
     />
   );
@@ -259,7 +232,7 @@ export function SelectedTaskActionBar({
   const more = useRef<HTMLButtonElement>(null);
   const nextAction = useRef<((anchor: HTMLElement) => void) | null>(null);
   const buttonClass =
-    'h-full w-full text-foreground hover:bg-sidebar-accent max-[760px]:h-11';
+    'h-full w-full text-foreground hover:bg-sidebar-accent max-mobile:h-11';
   return (
     <WorkspaceActionBar
       selectionMode

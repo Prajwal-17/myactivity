@@ -1,3 +1,4 @@
+import { MAX_TASK_TITLE_LENGTH } from '@myactivity/shared/domain/constants';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Controller } from 'react-hook-form';
@@ -86,7 +87,7 @@ export function TaskEditor(props: TaskEditorProps) {
                   editable={!busy}
                   accessibilityLabel="Task title"
                   placeholder="What needs to be done?"
-                  maxLength={300}
+                  maxLength={MAX_TASK_TITLE_LENGTH}
                   autoFocus={!existing}
                   scrollEnabled={false}
                   className="min-h-12 border-0 bg-transparent px-0 py-1 font-semibold text-xl leading-7"

@@ -1,8 +1,8 @@
+import { mobileQuery } from '@/src/lib/responsive';
 import { useWorkspaceShortcuts } from './useWorkspaceShortcuts';
 import { ConfirmDialog } from '@/src/components/ConfirmDialog';
 import { MobileNavigation } from '@/src/components/MobileNavigation';
 import { Navigation } from '@/src/components/Navigation';
-import { ProjectEditor } from '@/src/components/ProjectEditor';
 import { ProjectTaskList } from '@/src/components/ProjectTaskList';
 import { SyncStatus } from '@/src/components/SyncStatus';
 import {
@@ -11,12 +11,7 @@ import {
   type TaskComposerHandle,
 } from '@/src/components/TaskComposer';
 import { Button } from '@/src/components/ui/button';
-import {
-  ArrowRight,
-  CircleIcon,
-  Layers,
-  Trash2,
-} from '@/src/components/ui/icons';
+import { ArrowRight, CircleIcon, Trash2 } from '@/src/components/ui/icons';
 import { ShortcutsDialog } from '@/src/features/workspace/ShortcutsDialog';
 import { useTaskDrag } from '@/src/features/workspace/useTaskDrag';
 import {
@@ -31,7 +26,8 @@ import {
 } from '@myactivity/shared/domain/task-lists';
 import { useStore } from '@/src/store';
 import { type Project, type Task } from '@myactivity/shared/domain';
-import { DndContext, DragOverlay } from '@dnd-kit/core';
+import { DndContext } from '@dnd-kit/core';
+import { TaskDragOverlay } from '@/src/components/TaskDragOverlay';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
   useCallback,
@@ -40,7 +36,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';
 import { isTaskListView, workspaceHref } from './routes';
 import { ProjectHeading } from './ProjectHeading';
@@ -93,7 +88,11 @@ export default function App() {
   const updateTask = useStore((state) => state.updateTask);
   const removeProject = useStore((state) => state.removeProject);
   const { view, navigate } = useWorkspaceNavigation();
-  const { state } = useLocation();
+  const { key: routeKey } = useLocation();
+  const [createdProject, setCreatedProject] = useState<{
+    id: string;
+    key: string;
+  } | null>(null);
   const navigateTo = useNavigate();
   const creatingProject = view === 'new-project';
   const [searchParams] = useSearchParams();
@@ -133,7 +132,7 @@ export default function App() {
     window.requestAnimationFrame(() => sidebarToggleRef.current?.focus());
   }
   const [mobile, setMobile] = useState(
-    () => window.matchMedia('(max-width:760px)').matches,
+    () => window.matchMedia(mobileQuery).matches,
   );
   const [editor, setEditor] = useState<{
     task: Task;
@@ -158,6 +157,7 @@ export default function App() {
   const composerRef = useRef<TaskComposerHandle>(null);
   const createTrigger = useRef<HTMLElement | null>(null);
   const moveTrigger = useRef<HTMLElement | null>(null);
+  const moveButtonRef = useRef<HTMLButtonElement>(null);
   const [movingComposer, setMovingComposer] = useState<string | null>(null);
   if (editor && (creating || editor.key !== listKey)) setEditor(null);
   const [shortcuts, setShortcuts] = useState(false);
@@ -170,7 +170,7 @@ export default function App() {
   const [deletingProject, setDeletingProject] = useState(false);
   const projectDeleteTrigger = useRef<HTMLButtonElement | null>(null);
   useEffect(() => {
-    const media = window.matchMedia('(max-width:760px)');
+    const media = window.matchMedia(mobileQuery);
     const change = () => setMobile(media.matches);
     media.addEventListener('change', change);
     return () => media.removeEventListener('change', change);
@@ -270,19 +270,7 @@ export default function App() {
         done: !task.done,
         completedAt: task.done ? null : Date.now(),
       };
-      if (await updateTask(task.id, patch)) {
-        toast(task.done ? 'Task reopened' : 'Task completed', {
-          action: {
-            label: 'Undo',
-            onClick: () => {
-              void useStore.getState().updateTask(task.id, {
-                done: task.done,
-                completedAt: task.completedAt,
-              });
-            },
-          },
-        });
-      }
+      await updateTask(task.id, patch);
     },
     [updateTask],
   );
@@ -565,7 +553,10 @@ export default function App() {
       setMovingComposer(null);
     },
     onRestoreFocus() {
-      moveTrigger.current?.focus({ preventScroll: true });
+      const trigger = moveTrigger.current?.isConnected
+        ? moveTrigger.current
+        : moveButtonRef.current;
+      trigger?.focus({ preventScroll: true });
     },
   };
   function openTrashMove(item: TrashItem, anchor: HTMLElement) {
@@ -575,6 +566,7 @@ export default function App() {
   }
   const moveButton = (inTrash ? selectedTrash : composerKey) ? (
     <Button
+      ref={moveButtonRef}
       type="button"
       variant="ghost"
       className="h-7.5 w-full text-foreground hover:bg-sidebar-accent"
@@ -624,20 +616,15 @@ export default function App() {
     : undefined;
   const {
     draggingId,
-    draggingTitle,
-    draggingWidth,
     dropHint,
     dropFeedback,
     sensors,
     collisionDetection,
     updateDropFeedback,
-    handleDragEnd,
+    cancelDrop,
     handleDragStart,
-    handleDragCancel,
-  } = useTaskDrag({
-    view,
-    filtered,
-  });
+    clearDrag,
+  } = useTaskDrag(view);
   useWorkspaceShortcuts({
     mode,
     mobile,
@@ -675,7 +662,6 @@ export default function App() {
   const pageOptionsProps = {
     copyTasks: filtered,
     mobile,
-    currentProject,
     onSelectTasks:
       selectable && filtered.length ? startTaskSelection : undefined,
   };
@@ -698,16 +684,26 @@ export default function App() {
       onDragStart={handleDragStart}
       onDragMove={updateDropFeedback}
       onDragOver={updateDropFeedback}
-      onDragCancel={handleDragCancel}
-      onDragEnd={(event) => void handleDragEnd(event)}
+      cancelDrop={cancelDrop}
+      onDragCancel={clearDrag}
+      onDragEnd={clearDrag}
       accessibility={{
         screenReaderInstructions: {
           draggable:
-            'Press Space to pick up a task, use the arrow keys to move it, then press Space to drop. Press Escape to cancel.',
+            'Press Space to pick up a task. Use Up or Down to reorder, then press Space or Enter to drop. Press Escape to cancel.',
+        },
+        announcements: {
+          onDragStart: ({ active }) =>
+            `Picked up ${active.data.current?.title ?? 'task'}.`,
+          onDragOver: () => undefined,
+          onDragEnd: ({ active }) =>
+            `Dropped ${active.data.current?.title ?? 'task'}.`,
+          onDragCancel: () => 'Drag cancelled.',
         },
       }}
     >
       <div
+        data-task-dragging={Boolean(draggingId) || undefined}
         className={`app-shell workspace-frame flex h-dvh overflow-hidden ${sidebarCollapsed || mobile ? '' : '[--workspace-rail-offset:var(--workspace-rail-width)]'}`}
       >
         <SyncStatus />
@@ -767,107 +763,101 @@ export default function App() {
                 )
                 ?.focus({ preventScroll: true });
             }}
-            className="workspace-content mb-(--workspace-action-height) min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-inherit scroll-pt-(--workspace-compact-height) max-[760px]:mb-(--workspace-mobile-navigation-height)"
+            className="workspace-content mb-(--workspace-action-height) min-h-0 flex-1 overflow-y-auto overscroll-y-contain bg-inherit scroll-pt-(--workspace-compact-height) max-mobile:mb-(--workspace-mobile-navigation-height)"
           >
-            {creatingProject ? (
-              <div className="workspace-column pb-8 pt-16 max-[760px]:pt-8">
-                <div className="px-1.5">
-                  <ProjectEditor
-                    onCancel={() =>
-                      state?.fromWorkspace === true
-                        ? void navigateTo(-1)
-                        : void navigateTo(workspaceHref('upcoming'), {
-                            replace: true,
-                          })
+            <WorkspaceHeader
+              scrollRef={scrollRef}
+              pageOptions={pageOptions}
+              sidebarToggleRef={sidebarToggleRef}
+              mobile={mobile}
+              sidebarCollapsed={sidebarCollapsed}
+              toggleSidebar={toggleSidebar}
+              currentProject={currentProject}
+              projectHeading={
+                (creatingProject || currentProject) && (
+                  <ProjectHeading
+                    key={
+                      creatingProject
+                        ? routeKey
+                        : createdProject?.id === currentProject?.id
+                          ? createdProject?.key
+                          : currentProject?.id
                     }
-                    onSave={(id) =>
+                    project={currentProject}
+                    onCreated={(id) => {
+                      setCreatedProject({ id, key: routeKey });
                       void navigateTo(workspaceHref(`project:${id}`), {
                         replace: true,
-                      })
-                    }
+                      });
+                    }}
+                    onDelete={(trigger) => {
+                      projectDeleteTrigger.current = trigger;
+                      if (currentProject) setDeleteProject(currentProject);
+                    }}
                   />
-                </div>
-              </div>
-            ) : (
-              <WorkspaceHeader
-                scrollRef={scrollRef}
-                pageOptions={pageOptions}
-                sidebarToggleRef={sidebarToggleRef}
-                mobile={mobile}
-                sidebarCollapsed={sidebarCollapsed}
-                toggleSidebar={toggleSidebar}
-                currentProject={currentProject}
-                projectHeading={
-                  currentProject && (
-                    <ProjectHeading
-                      key={currentProject.id}
-                      project={currentProject}
-                      onDelete={(trigger) => {
-                        projectDeleteTrigger.current = trigger;
-                        setDeleteProject(currentProject);
-                      }}
-                    />
-                  )
-                }
-                title={title}
-                selectionAction={
-                  selecting && (
-                    <div className="flex items-center gap-1.5 sm:gap-2.5">
-                      <output className="whitespace-nowrap text-xs font-medium tabular-nums text-muted-foreground sm:text-sm">
-                        {bulk.ids.size} selected
-                      </output>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="max-[760px]:h-10"
-                        onClick={finishTaskSelection}
-                      >
-                        Done
-                      </Button>
-                    </div>
-                  )
-                }
-                headerAction={
-                  inTrash &&
-                  trash.items.length > 0 && (
-                    <EmptyTrashButton
-                      disabled={!trash.canChange}
-                      onClick={() => setEmptyTrash(true)}
-                    />
-                  )
-                }
-                summary={
-                  inArchive ? (
+                )
+              }
+              title={creatingProject ? 'New project' : title}
+              selectionAction={
+                selecting && (
+                  <div className="flex items-center gap-1.5 sm:gap-2.5">
+                    <output className="whitespace-nowrap text-xs font-medium tabular-nums text-muted-foreground sm:text-sm">
+                      {bulk.ids.size} selected
+                    </output>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="max-mobile:h-10"
+                      onClick={finishTaskSelection}
+                    >
+                      Done
+                    </Button>
+                  </div>
+                )
+              }
+              headerAction={
+                inTrash &&
+                trash.items.length > 0 && (
+                  <EmptyTrashButton
+                    disabled={!trash.canChange}
+                    onClick={() => setEmptyTrash(true)}
+                  />
+                )
+              }
+              summary={
+                inArchive ? (
+                  projects.some((project) => project.archived) ? (
                     'Archived projects stay out of active task lists.'
-                  ) : completedToday > 0 ? (
-                    `${completedToday} done today`
-                  ) : weekAnchor ? (
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span>
-                        {listDateFormatter.format(dateObject(firstDate))} –{' '}
-                        {listDateFormatter.format(dateObject(lastDate!))}
-                      </span>
-                      <Button
-                        type="button"
-                        size="xs"
-                        variant="ghost"
-                        onClick={() => navigate('upcoming')}
-                      >
-                        All upcoming
-                      </Button>
-                    </div>
-                  ) : undefined
-                }
-                showSubtaskToggle={showSubtaskToggle}
-                subtasksExpanded={subtasksExpanded}
-                onToggleSubtasks={() =>
-                  setSubtasksExpanded((expanded) => !expanded)
-                }
-              />
-            )}
+                  ) : null
+                ) : completedToday > 0 ? (
+                  `${completedToday} done today`
+                ) : weekAnchor ? (
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span>
+                      {listDateFormatter.format(dateObject(firstDate))} –{' '}
+                      {listDateFormatter.format(dateObject(lastDate!))}
+                    </span>
+                    <Button
+                      type="button"
+                      size="xs"
+                      variant="ghost"
+                      onClick={() => navigate('upcoming')}
+                    >
+                      All upcoming
+                    </Button>
+                  </div>
+                ) : undefined
+              }
+              showSubtaskToggle={showSubtaskToggle}
+              subtasksExpanded={subtasksExpanded}
+              onToggleSubtasks={() =>
+                setSubtasksExpanded((expanded) => !expanded)
+              }
+            />
+
             <div
               hidden={creatingProject}
-              className={`workspace-column min-w-0 pb-8 max-[760px]:pb-20 ${view === 'upcoming' ? 'space-y-7 sm:space-y-8' : 'space-y-5'}`}
+              className={`workspace-column min-w-0 pb-8 max-mobile:pb-20 ${view === 'upcoming' ? 'space-y-7 sm:space-y-8' : 'space-y-5'}`}
               aria-label={inArchive ? undefined : `${title} tasks`}
             >
               {inArchive && (
@@ -947,6 +937,7 @@ export default function App() {
                     subtasksExpanded={subtasksExpanded}
                     hideCompletedSubtasks={hideCompleted}
                     hideDate={view === 'today' || view === 'upcoming'}
+                    hideTodayIndicator={view === 'today'}
                     showCompletionDate={view === 'logbook'}
                     hideProject={Boolean(currentProject)}
                   />
@@ -971,7 +962,7 @@ export default function App() {
                   <div className="flex justify-center pt-12 text-foreground sm:pt-14">
                     <EmptyIcon
                       aria-hidden="true"
-                      className="size-20 opacity-10"
+                      className={`size-20 opacity-10 ${view === 'today' ? 'text-(--task-list-today-icon)' : ''}`}
                     />
                     <output className="sr-only">
                       {inTrash && trash.unavailable
@@ -1011,7 +1002,7 @@ export default function App() {
           open={deleteProject !== null}
           onOpenChange={(v) => !v && !deletingProject && setDeleteProject(null)}
           title="Delete this project?"
-          description={`Tasks in ${deleteProject?.name || 'this project'} will be kept without a project.`}
+          description={`Tasks in ${deleteProject?.name || 'this project'} will still be available in All tasks.`}
           cancelLabel="Keep project"
           confirmLabel="Delete project"
           busy={deletingProject}
@@ -1031,7 +1022,6 @@ export default function App() {
               if (await removeProject(deleteProject.id)) {
                 setDeleteProject(null);
                 navigate('all');
-                toast.success('Project deleted. Tasks kept without a project.');
               }
             } finally {
               setDeletingProject(false);
@@ -1102,39 +1092,10 @@ export default function App() {
           }}
         />
       </div>
-      <DragOverlay dropAnimation={null}>
-        {draggingId && (
-          <div
-            className="task-drag-preview flex min-w-0 flex-col gap-2 rounded-[9px] bg-popover p-3 text-[14px] text-foreground shadow-floating [&_svg]:text-primary-text"
-            style={{
-              width: draggingWidth ? `${draggingWidth}px` : undefined,
-              maxWidth: 'calc(100vw - 24px)',
-            }}
-          >
-            <div className="flex min-w-0 items-center gap-3">
-              <Layers className="size-4" />
-              <span className="min-w-0 flex-1 truncate">{draggingTitle}</span>
-            </div>
-            {dropFeedback &&
-              (dropHint ? (
-                <output
-                  className="sr-only"
-                  aria-live="polite"
-                  aria-atomic="true"
-                >
-                  {dropFeedback}
-                </output>
-              ) : (
-                <div className="flex min-w-0 items-center gap-2 text-[11px] leading-4 text-muted-foreground">
-                  <span className="size-2 shrink-0 rounded-full bg-primary-text" />
-                  <span className="min-w-0 flex-1 truncate" aria-live="polite">
-                    {dropFeedback}
-                  </span>
-                </div>
-              ))}
-          </div>
-        )}
-      </DragOverlay>
+      <TaskDragOverlay />
+      <output className="sr-only" aria-live="polite" aria-atomic="true">
+        {dropFeedback}
+      </output>
     </DndContext>
   );
 }

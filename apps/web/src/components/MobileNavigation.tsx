@@ -70,7 +70,7 @@ export function MobileNavigation({
     <>
       {!hideAdd && (
         <Button
-          className="mobile-fab hidden [@media(max-width:760px)]:fixed [@media(max-width:760px)]:bottom-[calc(72px_+_env(safe-area-inset-bottom))] [@media(max-width:760px)]:right-4 [@media(max-width:760px)]:z-[34] [@media(max-width:760px)]:size-12 [@media(max-width:760px)]:rounded-full [@media(max-width:760px)]:shadow-capture [@media(max-width:760px)]:flex"
+          className="mobile-fab hidden mobile-layout:fixed mobile-layout:bottom-[calc(72px_+_env(safe-area-inset-bottom))] mobile-layout:right-4 mobile-layout:z-[34] mobile-layout:size-12 mobile-layout:rounded-full mobile-layout:shadow-capture mobile-layout:flex"
           size="icon"
           aria-label="Add task"
           onClick={onAdd}
@@ -79,7 +79,7 @@ export function MobileNavigation({
         </Button>
       )}
       <nav
-        className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-5 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 [--task-list-icon-cutout:var(--sidebar)] [@media(max-width:760px)]:grid [&_button]:h-12 [&_button]:flex-col [&_button]:gap-1 [&_button]:rounded-md [&_button]:px-1 [&_button]:text-[11px] [&_button]:text-muted-foreground [&_button[aria-current=page]]:bg-sidebar-accent [&_button[aria-current=page]]:text-foreground [&_button[aria-current=page]]:[--task-list-icon-cutout:var(--sidebar-accent)]"
+        className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-5 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 [--task-list-icon-cutout:var(--sidebar)] mobile-layout:grid [&_button]:h-12 [&_button]:flex-col [&_button]:gap-1 [&_button]:rounded-md [&_button]:px-1 [&_button]:text-[11px] [&_button]:text-muted-foreground [&_button[aria-current=page]]:bg-sidebar-accent [&_button[aria-current=page]]:text-foreground [&_button[aria-current=page]]:[--task-list-icon-cutout:var(--sidebar-accent)]"
         style={
           moreAction
             ? { gridTemplateColumns: 'repeat(6, minmax(0, 1fr))' }

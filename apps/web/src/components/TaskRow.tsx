@@ -2,13 +2,17 @@ import { memo, useState } from 'react';
 import { useSortable } from '@dnd-kit/sortable';
 import type { Task } from '@myactivity/shared/domain';
 import type { HierarchyTarget } from '@myactivity/shared/domain/task-hierarchy';
-import { taskTitleParts } from '@myactivity/shared/domain/task-links';
-import { dayKey, taskDateLabel } from '@myactivity/shared/domain/dates';
+import { TaskTitle } from './TaskTitle';
+import {
+  dayKey,
+  overdueLabel,
+  taskDateLabel,
+} from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
 import {
   Check,
   ChevronDown,
-  FileText,
+  File,
   FlagBanner,
   ListChecks,
   Paperclip,
@@ -37,6 +41,7 @@ export const TaskRow = memo(function TaskRow({
   subtasksExpanded,
   hideProject,
   hideDate,
+  hideTodayIndicator,
   showCompletionDate,
   hideCompletedSubtasks,
   selectedSubtaskId,
@@ -53,6 +58,7 @@ export const TaskRow = memo(function TaskRow({
   subtasksExpanded: boolean;
   hideProject?: boolean;
   hideDate?: boolean;
+  hideTodayIndicator?: boolean;
   showCompletionDate?: boolean;
   hideCompletedSubtasks: boolean;
   selectedSubtaskId?: string;
@@ -79,11 +85,52 @@ export const TaskRow = memo(function TaskRow({
   const today = dayKey();
   const overdue = task.date && !task.done && task.date < today;
   const showToday =
-    task.projectId && task.date === today && !showCompletionDate;
+    task.projectId &&
+    task.date === today &&
+    !showCompletionDate &&
+    !hideTodayIndicator;
   const scheduleLabel =
     task.date && !showToday && !showCompletionDate && (!hideDate || overdue)
-      ? taskDateLabel(task.date, today)
+      ? overdue
+        ? overdueLabel(task.date, today)
+        : taskDateLabel(task.date, today)
       : '';
+  const titleContent = (
+    <>
+      <span className="pointer-events-none flex min-w-0 items-start gap-1.5">
+        {showToday && (
+          <Star
+            aria-hidden="true"
+            data-task-indicator="today"
+            className="mt-[5px] size-3.5 shrink-0 fill-current text-(--task-list-today-icon)"
+          />
+        )}
+        <span className="task-name min-w-0 text-[16px] leading-6 text-foreground [overflow-wrap:anywhere]">
+          <TaskTitle title={task.title} />
+        </span>
+      </span>
+      {(hasNotes || hasAttachments || hasChecklist) && (
+        <span
+          aria-hidden="true"
+          className="task-row-indicators pointer-events-none inline-flex h-6 shrink-0 items-center gap-1 text-muted-foreground/80 [&_svg]:size-3"
+        >
+          {hasNotes && <File data-task-indicator="description" />}
+          {hasChecklist && <ListChecks data-task-indicator="subtasks" />}
+          {hasAttachments && <Paperclip data-task-indicator="attachments" />}
+        </span>
+      )}
+      {scheduleLabel && (
+        <span
+          className={`pointer-events-none inline-flex h-6 shrink-0 items-center gap-1 text-xs tabular-nums ${overdue ? 'text-destructive-foreground' : 'text-muted-foreground'}`}
+        >
+          {overdue && (
+            <FlagBanner className="size-3.5 fill-current" aria-hidden="true" />
+          )}
+          {scheduleLabel}
+        </span>
+      )}
+    </>
+  );
   const taskHint =
     dropHint?.kind === 'task' && dropHint.taskId === task.id
       ? dropHint.placement
@@ -104,8 +151,14 @@ export const TaskRow = memo(function TaskRow({
   const { attributes, listeners, setNodeRef, setActivatorNodeRef, isDragging } =
     useSortable({
       id: task.id,
-      disabled: !canDrag || completing,
-      data: { kind: 'task', title: task.title },
+      disabled: {
+        draggable: !canDrag || completing,
+        droppable: !canDrag || completing,
+      },
+      data: {
+        kind: 'task',
+        title: task.title,
+      },
     });
 
   async function handleComplete() {
@@ -123,7 +176,8 @@ export const TaskRow = memo(function TaskRow({
       <div
         ref={setNodeRef}
         data-task-id={task.id}
-        className={`sortable-task relative rounded-md ${canDrag ? 'task-draggable' : ''} ${isDragging ? 'opacity-30' : ''}`}
+        data-drag-source={isDragging || undefined}
+        className={`sortable-task relative rounded-md ${canDrag ? 'task-draggable' : ''}`}
       >
         {line && <DropIndicator edge={line} />}
         <TaskRowMenu
@@ -139,11 +193,12 @@ export const TaskRow = memo(function TaskRow({
           <div
             data-bulk-selected={selected || undefined}
             data-selecting={selecting || undefined}
-            className={`task-row task-row-layout relative rounded-md data-[state=open]:bg-(--ui-selected) ${taskHint === 'inside' ? 'bg-primary-soft/60' : ''}`}
+            data-drop-nest={taskHint === 'inside' || undefined}
+            className="task-row task-row-layout relative rounded-md data-[state=open]:bg-(--ui-selected)"
           >
             <Checkbox
               data-no-drag
-              className={`task-check task-row-box relative z-10 shadow-none before:absolute before:-inset-2 before:content-[''] enabled:data-[state=unchecked]:hover:border-(--ui-muted) [&_svg]:size-2.5 ${showCompletionDate ? 'data-[state=checked]:border-project-blue data-[state=checked]:bg-project-blue data-[state=checked]:text-background data-[state=checked]:hover:enabled:bg-project-blue/90 data-[state=checked]:active:enabled:bg-project-blue/80' : ''}`}
+              className={`task-check task-row-box relative z-10 shadow-none before:absolute before:-inset-2 before:content-[''] enabled:data-[state=unchecked]:hover:border-(--ui-muted) [&_svg]:size-2.5 ${showCompletionDate ? 'data-[state=checked]:border-logbook-completion data-[state=checked]:bg-logbook-completion data-[state=checked]:text-background data-[state=checked]:hover:enabled:bg-logbook-completion/90 data-[state=checked]:active:enabled:bg-logbook-completion/80' : ''}`}
               checked={task.done}
               aria-label={`${task.done ? 'Reopen' : 'Complete'} task: ${task.title}`}
               onCheckedChange={() => void handleComplete()}
@@ -164,11 +219,14 @@ export const TaskRow = memo(function TaskRow({
                       {...(canDrag ? attributes : {})}
                       {...(canDrag ? listeners : {})}
                       data-task-main
-                      aria-keyshortcuts="Shift+F10"
+                      aria-keyshortcuts={
+                        canDrag ? 'Space Shift+F10' : 'Shift+F10'
+                      }
                       aria-label={`Task: ${task.title}`}
                       aria-description={
                         [
                           showToday && 'Scheduled for today',
+                          overdue && scheduleLabel,
                           hasNotes && 'Has a description',
                           hasChecklist && 'Has subtasks',
                           hasAttachments && 'Has attachments',
@@ -191,51 +249,7 @@ export const TaskRow = memo(function TaskRow({
                         else onEdit(task);
                       }}
                     />
-                    <span className="pointer-events-none flex min-w-0 items-start gap-1.5">
-                      {showToday && (
-                        <Star
-                          aria-hidden="true"
-                          data-task-indicator="today"
-                          className="mt-[5px] size-3.5 shrink-0 fill-current text-(--ui-today-icon)"
-                        />
-                      )}
-                      <span className="task-name min-w-0 text-[16px] leading-6 text-foreground [overflow-wrap:anywhere]">
-                        {taskTitleParts(task.title)
-                          .filter((part) => !part.url)
-                          .map((part) => part.text)
-                          .join('')
-                          .trim() || 'Linked task'}
-                      </span>
-                    </span>
-                    {(hasNotes || hasAttachments || hasChecklist) && (
-                      <span
-                        aria-hidden="true"
-                        className="task-row-indicators pointer-events-none inline-flex h-6 shrink-0 items-center gap-1 text-muted-foreground/80 [&_svg]:size-3"
-                      >
-                        {hasNotes && (
-                          <FileText data-task-indicator="description" />
-                        )}
-                        {hasChecklist && (
-                          <ListChecks data-task-indicator="subtasks" />
-                        )}
-                        {hasAttachments && (
-                          <Paperclip data-task-indicator="attachments" />
-                        )}
-                      </span>
-                    )}
-                    {scheduleLabel && (
-                      <span
-                        className={`pointer-events-none inline-flex h-6 shrink-0 items-center gap-1 text-xs tabular-nums ${overdue ? 'text-destructive-foreground' : 'text-muted-foreground'}`}
-                      >
-                        {overdue && (
-                          <FlagBanner
-                            className="size-3.5 fill-current"
-                            aria-hidden="true"
-                          />
-                        )}
-                        {scheduleLabel}
-                      </span>
-                    )}
+                    {titleContent}
                   </div>
                   {hasSubtasks && !selecting && (
                     <CollapsibleTrigger asChild>
@@ -244,7 +258,7 @@ export const TaskRow = memo(function TaskRow({
                         type="button"
                         variant="plain"
                         size="icon-xs"
-                        className="parent-collapse relative z-10 h-6 min-h-0 w-full p-0 max-[760px]:after:absolute max-[760px]:after:inset-x-0 max-[760px]:after:-inset-y-1 [&>svg:last-child]:size-4"
+                        className="parent-collapse relative z-10 h-6 min-h-0 w-full p-0 max-mobile:after:absolute max-mobile:after:inset-x-0 max-mobile:after:-inset-y-1 [&>svg:last-child]:size-4"
                         aria-label={`${expanded ? 'Collapse' : 'Expand'} task: ${task.title}`}
                       >
                         <ChevronDown aria-hidden="true" className="size-4" />
@@ -262,7 +276,7 @@ export const TaskRow = memo(function TaskRow({
             {selecting && (
               <label
                 data-no-drag
-                className="task-selection-check relative z-10 grid h-6 w-full place-items-center self-center max-[760px]:h-8"
+                className="task-selection-check relative z-10 grid h-6 w-full place-items-center self-center max-mobile:h-8"
               >
                 <input
                   type="checkbox"
@@ -279,15 +293,13 @@ export const TaskRow = memo(function TaskRow({
                 />
                 <span
                   aria-hidden="true"
-                  className="grid size-4.5 place-items-center rounded-full border border-current peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--ui-focus) max-[760px]:size-5"
+                  className="grid size-4.5 place-items-center rounded-full border border-current peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-(--ui-focus) max-mobile:size-5"
                 >
                   {selected && <Check className="size-3" strokeWidth={2.5} />}
                 </span>
               </label>
             )}
-            {taskHint === 'inside' && (
-              <DropIndicator edge="after" indent="inside" />
-            )}
+            {taskHint === 'inside' && <DropIndicator edge="after" nested />}
           </div>
         </TaskRowMenu>
         {hasSubtasks && !selecting && (
@@ -300,7 +312,7 @@ export const TaskRow = memo(function TaskRow({
                 items={task.subtasks}
                 onOpenParent={() => onEdit(task)}
                 selectedId={selectedSubtaskId}
-                parentId={draggable ? task.id : undefined}
+                parentId={task.id}
                 dropHint={childHint && !parentLine ? childHint : null}
                 hideCompleted={hideCompletedSubtasks}
                 onRemove={(id) => removeSubtaskWithUndo(task.id, id)}

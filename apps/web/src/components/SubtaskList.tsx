@@ -1,3 +1,4 @@
+import { MAX_TASK_TITLE_LENGTH } from '@myactivity/shared/domain/constants';
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { Task } from '@myactivity/shared/domain';
 import { subtaskDragId } from '@myactivity/shared/domain/task-hierarchy';
@@ -25,12 +26,11 @@ import {
   X,
 } from '@/src/components/ui/icons';
 import { DropIndicator } from './DropIndicator';
+import { TaskDragOverlay } from './TaskDragOverlay';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import { Input } from './ui/input';
 import { RowContextMenu } from './ui/row-context-menu';
-import { TaskTitle } from '@/src/features/tasks/TaskTitle';
-import { TaskLinkFields } from '@/src/features/tasks/TaskLinkFields';
 import { taskTitleParts } from '@myactivity/shared/domain/task-links';
 type Sub = Task['subtasks'][number];
 function Row({
@@ -41,6 +41,7 @@ function Row({
   onTitleChange,
   disabled,
   editable,
+  reorderable,
   parentId,
   dropHint,
   onOpenParent,
@@ -53,6 +54,7 @@ function Row({
   onTitleChange?: (title: string) => void;
   disabled: boolean;
   editable: boolean;
+  reorderable: boolean;
   parentId?: string;
   dropHint?: {
     subtaskId: string;
@@ -68,8 +70,19 @@ function Row({
     returnTitleFocus.current = false;
     titleButton.current?.focus({ preventScroll: true });
   }, [editingTitle]);
+  const placement = dropHint?.subtaskId === item.id ? dropHint.placement : null;
+  const titleParts = taskTitleParts(item.title);
+  const hasLinks = titleParts.some((part) => part.url);
+  const title =
+    titleParts
+      .map((part) => part.label ?? part.text)
+      .join('')
+      .trim() || (hasLinks ? 'Linked subtask' : 'Untitled subtask');
+  const completedClass = item.done ? 'text-muted-foreground' : '';
+  const canDrag = editable && reorderable && !disabled;
   const {
     setNodeRef,
+    setActivatorNodeRef,
     attributes,
     listeners,
     transform,
@@ -77,51 +90,39 @@ function Row({
     isDragging,
   } = useSortable({
     id: parentId ? subtaskDragId(parentId, item.id) : item.id,
-    disabled,
-    data: parentId
-      ? {
-          kind: 'subtask',
-          taskId: parentId,
-          subtaskId: item.id,
-          title: item.title,
-        }
-      : undefined,
+    disabled: { draggable: !canDrag, droppable: !canDrag },
+    data: {
+      kind: 'subtask',
+      taskId: parentId,
+      subtaskId: item.id,
+      title: item.title,
+    },
   });
-  const placement = dropHint?.subtaskId === item.id ? dropHint.placement : null;
-  const titleParts = taskTitleParts(item.title);
-  const hasLinks = titleParts.some((part) => part.url);
-  const title =
-    titleParts
-      .filter((part) => !part.url)
-      .map((part) => part.text)
-      .join('')
-      .trim() || (hasLinks ? 'Linked subtask' : 'Untitled subtask');
-  const completedClass = item.done ? 'text-muted-foreground' : '';
   const row = (
     <div
       ref={setNodeRef}
       data-subtask-id={item.id}
       data-selected={selected || undefined}
       data-dragging={isDragging || undefined}
+      data-drag-source={isDragging || undefined}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget))
           clickedTitle.current = false;
       }}
-      className={`inline-subtask group/subtask relative ${editable ? 'composer-subtask-row' : 'flex min-h-7 items-center gap-2 rounded-md max-[760px]:min-h-8'} ${isDragging ? 'z-10 cursor-grabbing' : ''}`}
-      style={{
-        transition,
-        transform:
-          transform && (editable || !parentId)
-            ? `translate3d(${transform.x}px, ${transform.y}px, 0)`
-            : undefined,
-        opacity: isDragging ? 0.4 : 1,
-      }}
+      className={`inline-subtask group/subtask relative ${editable ? 'composer-subtask-row' : 'flex min-h-7 items-center gap-2 rounded-md max-mobile:min-h-8'}`}
+      style={
+        editable
+          ? {
+              transition,
+              transform: transform
+                ? `translate3d(${transform.x}px, ${transform.y}px, 0)`
+                : undefined,
+            }
+          : undefined
+      }
     >
       {placement && (
-        <DropIndicator
-          edge={placement.startsWith('before') ? 'before' : 'after'}
-          indent={placement.includes('parent') ? 'parent' : 'subtask'}
-        />
+        <DropIndicator edge={placement === 'before' ? 'before' : 'after'} />
       )}
       <Checkbox
         className="task-check relative size-4 rounded-full shadow-none before:absolute before:-inset-1.5 before:content-[''] data-[state=unchecked]:border-project-blue [&_svg]:size-2.5"
@@ -147,7 +148,7 @@ function Row({
                 data-1p-ignore
                 data-lpignore="true"
                 value={item.title}
-                maxLength={300}
+                maxLength={MAX_TASK_TITLE_LENGTH}
                 aria-label="Subtask name"
                 className={`composer-subtask-input ${completedClass}`}
                 onChange={(event) => onTitleChange?.(event.target.value)}
@@ -190,7 +191,9 @@ function Row({
                   }
                 }}
               >
-                <span className="truncate">{title}</span>
+                <span className="truncate">
+                  {editable ? item.title : title}
+                </span>
               </Button>
             )}
           </>
@@ -199,12 +202,12 @@ function Row({
             type="button"
             variant="plain"
             data-subtask-main
-            className={`subtask-drag-title focus-visible:ring-0 h-7 w-full min-w-0 justify-start rounded-md border-0 p-0 text-left text-[14px] leading-6 tracking-normal font-[450] max-[760px]:h-8 ${completedClass}`}
+            className={`subtask-title focus-visible:ring-0 h-7 w-full min-w-0 justify-start rounded-md border-0 p-0 text-left text-[14px] leading-6 tracking-normal font-[450] max-mobile:h-8 ${completedClass}`}
             aria-label={`Subtask: ${item.title}`}
             aria-description="Open the parent task to edit this subtask."
             onClick={(event) => {
               event.stopPropagation();
-              onOpenParent?.();
+              if (!isDragging) onOpenParent?.();
             }}
           >
             <span className="truncate">{title}</span>
@@ -216,7 +219,7 @@ function Row({
           type="button"
           variant="plain"
           size="icon-sm"
-          className={`subtask-row-action size-7 shrink-0 text-muted-foreground hover:text-destructive-foreground ${editable ? 'col-start-3 max-[760px]:size-9' : 'max-[760px]:h-8 max-[760px]:w-9'}`}
+          className={`subtask-row-action size-7 shrink-0 text-muted-foreground hover:text-destructive-foreground ${editable ? 'col-start-3 max-mobile:size-9' : 'max-mobile:h-8 max-mobile:w-9'}`}
           aria-label={`Delete subtask: ${item.title}`}
           disabled={disabled}
           onClick={async (event) => {
@@ -249,10 +252,11 @@ function Row({
       )}
       {editable && (
         <Button
+          ref={setActivatorNodeRef}
           type="button"
           variant="plain"
           size="icon"
-          className={`subtask-row-action -ms-1 size-8 touch-none shrink-0 cursor-grab p-0 text-muted-foreground/70 hover:text-foreground active:cursor-grabbing ${editable ? 'col-start-4 max-[760px]:size-11' : 'h-7 w-(--task-row-action-width) max-[760px]:h-8'}`}
+          className={`subtask-row-action -ms-1 size-8 touch-none shrink-0 cursor-grab p-0 text-muted-foreground/70 hover:text-foreground active:cursor-grabbing ${editable ? 'col-start-4 max-mobile:size-11' : 'h-7 w-(--task-row-action-width) max-mobile:h-8'}`}
           {...attributes}
           {...listeners}
           aria-label={`Reorder subtask: ${item.title}`}
@@ -260,17 +264,6 @@ function Row({
         >
           <Menu aria-hidden="true" className="size-3.5" strokeWidth={1.75} />
         </Button>
-      )}
-      {editable && hasLinks && (
-        <div className="col-start-2 col-span-3 min-w-0 pb-2">
-          <TaskTitle title={item.title} />
-          <TaskLinkFields
-            title={item.title}
-            onChange={(title) => onTitleChange?.(title)}
-            ariaLabel={`Links for subtask: ${item.title}`}
-            labelPrefix="Subtask link"
-          />
-        </div>
       )}
     </div>
   );
@@ -313,6 +306,7 @@ export function SubtaskList({
   onRemove,
   editable = false,
   disabled = false,
+  reorderable = editable,
   parentId,
   dropHint,
   hideCompleted = false,
@@ -325,6 +319,7 @@ export function SubtaskList({
   onRemove?: (id: string) => boolean | Promise<boolean>;
   editable?: boolean;
   disabled?: boolean;
+  reorderable?: boolean;
   parentId?: string;
   hideCompleted?: boolean;
   selectedId?: string;
@@ -359,6 +354,7 @@ export function SubtaskList({
           onOpenParent={onOpenParent}
           disabled={disabled}
           editable={editable}
+          reorderable={reorderable}
           parentId={parentId}
           dropHint={dropHint}
           onRemove={onRemove && (() => onRemove(item.id))}
@@ -389,6 +385,24 @@ export function SubtaskList({
     <DndContext
       sensors={sensors}
       collisionDetection={closestCenter}
+      accessibility={{
+        announcements: {
+          onDragStart: ({ active }) =>
+            `Picked up ${active.data.current?.title ?? 'subtask'}.`,
+          onDragOver: ({ active, over }) => {
+            if (!over || active.id === over.id) return;
+            const direction =
+              active.data.current?.sortable.index <
+              over.data.current?.sortable.index
+                ? 'After'
+                : 'Before';
+            return `${direction} ${over.data.current?.title ?? 'subtask'}`;
+          },
+          onDragEnd: ({ active }) =>
+            `Dropped ${active.data.current?.title ?? 'subtask'}.`,
+          onDragCancel: () => 'Drag cancelled.',
+        },
+      }}
       onDragEnd={({ active, over }) => {
         if (over && active.id !== over.id)
           onChange(
@@ -401,6 +415,7 @@ export function SubtaskList({
       }}
     >
       {rows}
+      <TaskDragOverlay />
     </DndContext>
   );
 }

@@ -6,6 +6,11 @@ import {
 import { cn } from '@/src/lib/utils';
 import { taskListGroups, taskLists } from '@/src/features/workspace/task-lists';
 import type { TaskListView } from '@/src/features/workspace/routes';
+import {
+  workspaceHeading,
+  workspaceHeadingColumn,
+  workspacePageTitle,
+} from '@/src/features/workspace/workspace-styles';
 
 const rowWidths = [
   'w-[46%]',
@@ -58,17 +63,27 @@ export function AppLoading({ view }: { view: TaskListView }) {
             ))}
           </div>
         </div>
-        <main className="workspace-content mx-auto flex min-h-dvh w-full max-w-[944px] flex-col px-8 pt-14 max-[1050px]:px-6 max-[760px]:px-3 max-[760px]:pt-6">
+        <main
+          className={cn('workspace-content min-h-dvh', workspaceHeadingColumn)}
+        >
           <div
             data-loading-header
-            className="mb-6 flex items-center gap-2.5 px-2.5 pt-1 sm:mb-8"
+            className={cn(
+              workspacePageTitle,
+              'flex items-start justify-between gap-3',
+              view !== 'upcoming' && 'px-1.5',
+            )}
           >
-            <Icon
-              className={`size-6 [--task-list-icon-cutout:var(--background)] ${tone} ${fill}`}
-            />
-            <span className="text-[26px] font-semibold leading-8 tracking-[-0.025em]">
-              {label}
-            </span>
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="-ml-1 hidden size-8 shrink-0 desktop:max-[1101px]:block" />
+              <Icon
+                className={`size-6 [--task-list-icon-cutout:var(--background)] ${tone} ${fill}`}
+              />
+              <span data-loading-title className={workspaceHeading}>
+                {label}
+              </span>
+            </div>
+            <span className="size-8 shrink-0 mobile-layout:min-h-9 max-mobile:size-10" />
           </div>
           <div data-loading-tasks className="min-w-0 motion-safe:animate-pulse">
             {rowWidths.map((width) => (
@@ -88,7 +103,7 @@ export function AppLoading({ view }: { view: TaskListView }) {
             ))}
           </div>
         </main>
-        <div className="fixed inset-e-0 start-(--workspace-rail-offset) bottom-0 hidden h-(--workspace-action-height) items-center border-t border-sidebar-border bg-(--workspace-action-background) px-3 text-muted-foreground min-[761px]:flex">
+        <div className="fixed inset-e-0 start-(--workspace-rail-offset) bottom-0 hidden h-(--workspace-action-height) items-center border-t border-sidebar-border bg-(--workspace-action-background) px-3 text-muted-foreground desktop:flex">
           <div className="mx-auto grid w-full max-w-(--workspace-action-content-width) grid-cols-3 gap-1">
             {[Plus, MagnifyingGlass, MoreHorizontal].map(
               (ToolbarIcon, index) => (

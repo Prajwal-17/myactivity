@@ -8,9 +8,7 @@ import {
 } from '@myactivity/shared/domain/task-hierarchy';
 import { useStore } from '@/src/store';
 import { useShallow } from 'zustand/react/shallow';
-import { type Task } from '@myactivity/shared/domain';
 import {
-  closestCenter,
   KeyboardCode,
   KeyboardSensor,
   MouseSensor,
@@ -18,11 +16,14 @@ import {
   TouchSensor,
   useSensor,
   useSensors,
+  type Active,
   type CollisionDetection,
+  type DroppableContainer,
   type DragEndEvent,
   type DragMoveEvent,
+  type KeyboardCoordinateGetter,
+  type UniqueIdentifier,
 } from '@dnd-kit/core';
-import { sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -31,8 +32,43 @@ const mouseSensorOptions = { activationConstraint: { distance: 6 } };
 const touchSensorOptions = {
   activationConstraint: { delay: 250, tolerance: 8 },
 };
+
+function keyboardPeer(container: DroppableContainer, active: Active) {
+  const row = container.data.current;
+  const source = active.data.current;
+  return (
+    row?.kind === source?.kind &&
+    (row?.kind === 'task' ||
+      (row?.kind === 'subtask' && row.taskId === source?.taskId))
+  );
+}
+
+const keyboardCoordinates: KeyboardCoordinateGetter = (event, { context }) => {
+  const direction =
+    event.code === KeyboardCode.Down
+      ? 1
+      : event.code === KeyboardCode.Up
+        ? -1
+        : 0;
+  const { active, over, droppableContainers, droppableRects } = context;
+  if (!direction || !active) return;
+  event.preventDefault();
+  const rows = droppableContainers
+    .getEnabled()
+    .flatMap((row) => {
+      const rect = droppableRects.get(row.id);
+      return rect && keyboardPeer(row, active) ? [{ id: row.id, rect }] : [];
+    })
+    .sort((a, b) => a.rect.top - b.rect.top);
+  const index = rows.findIndex((row) => row.id === (over?.id ?? active.id));
+  if (index === -1) return;
+  const rect = rows[index + direction]?.rect;
+  if (rect) return { x: rect.left, y: rect.top };
+};
+
 const keyboardSensorOptions = {
-  coordinateGetter: sortableKeyboardCoordinates,
+  coordinateGetter: keyboardCoordinates,
+  scrollBehavior: 'auto' as const,
   keyboardCodes: {
     start: [KeyboardCode.Space],
     cancel: [KeyboardCode.Esc],
@@ -40,25 +76,16 @@ const keyboardSensorOptions = {
   },
 };
 
-export function useTaskDrag({
-  view,
-  filtered,
-}: {
-  view: WorkspaceView;
-  filtered: Task[];
-}) {
-  const { tasks, projects, commit, updateTask, reorderTasks } = useStore(
+export function useTaskDrag(view: WorkspaceView) {
+  const { tasks, projects, commit, updateTask } = useStore(
     useShallow((state) => ({
       tasks: state.tasks,
       projects: state.projects,
       commit: state.commit,
       updateTask: state.updateTask,
-      reorderTasks: state.reorderTasks,
     })),
   );
   const [draggingId, setDraggingId] = useState<string | null>(null);
-  const [draggingTitle, setDraggingTitle] = useState<string | null>(null);
-  const [draggingWidth, setDraggingWidth] = useState<number | null>(null);
   const [dropHint, setDropHint] = useState<HierarchyTarget | null>(null);
   const [dropFeedback, setDropFeedback] = useState<string | null>(null);
   const dragPointer = useRef<{ x: number; y: number } | null>(null);
@@ -84,40 +111,57 @@ export function useTaskDrag({
     useSensor(KeyboardSensor, keyboardSensorOptions),
   );
   const collisionDetection: CollisionDetection = (args) => {
-    const droppableContainers = args.droppableContainers.filter(
-      (container) => container.id !== args.active.id,
-    );
-    if (args.pointerCoordinates) {
-      const hits = pointerWithin({
-        ...args,
-        droppableContainers,
-      });
-      for (const kind of ['subtask', 'task', 'project', 'date']) {
-        const preferred = hits.find(
-          (hit) =>
-            droppableContainers.find((container) => container.id === hit.id)
-              ?.data.current?.kind === kind,
-        );
-        if (preferred) return [preferred];
+    if (!args.pointerCoordinates) {
+      // Align to the candidate's top edge even when an expanded row is taller than its preview.
+      let nearest: UniqueIdentifier | undefined;
+      let distance = Infinity;
+      for (const container of args.droppableContainers) {
+        const rect = args.droppableRects.get(container.id);
+        if (!rect || !keyboardPeer(container, args.active)) continue;
+        const offset = Math.abs(rect.top - args.collisionRect.top);
+        if (offset < distance) {
+          nearest = container.id;
+          distance = offset;
+        }
       }
-      // A pointer released outside a target is a cancelled placement.
-      return [];
+      return nearest === undefined ? [] : [{ id: nearest }];
     }
-    return closestCenter({
-      ...args,
-      droppableContainers: droppableContainers.filter(
-        (c) =>
-          c.data.current?.kind === 'task' ||
-          c.data.current?.kind === 'subtask' ||
-          c.data.current?.kind === 'date',
-      ),
-    });
+    const source = args.active.data.current;
+    const containers = new Map(
+      args.droppableContainers.map((container) => [
+        container.id,
+        container.data.current,
+      ]),
+    );
+    const hits = pointerWithin(args);
+    for (const kind of ['subtask', 'task', 'project', 'date']) {
+      const preferred = hits.find(
+        ({ id }) => containers.get(id)?.kind === kind,
+      );
+      if (!preferred) continue;
+      if (source?.kind === 'task' && kind === 'subtask') continue;
+      const target = containers.get(preferred.id);
+      if (
+        preferred.id === args.active.id ||
+        (source?.kind === 'task' && target?.taskId === args.active.id) ||
+        (source?.kind === 'subtask' && (kind === 'project' || kind === 'date'))
+      )
+        return [];
+      if (kind === 'project' || kind === 'date') {
+        const task = tasks.find((item) => item.id === args.active.id);
+        if (!task || (kind === 'date' && task.date === target?.date)) return [];
+        if (
+          kind === 'project' &&
+          task.projectId === target?.projectId &&
+          (task.projectId !== null || (!task.date && !task.time))
+        )
+          return [];
+      }
+      return [preferred];
+    }
+    return [];
   };
   function dragPoint(event: DragMoveEvent | DragEndEvent) {
-    if (event.activatorEvent instanceof KeyboardEvent) {
-      const rect = event.active.rect.current.translated;
-      return rect ? { x: rect.left, y: rect.top + rect.height / 2 } : null;
-    }
     if (dragPointer.current) return dragPointer.current;
     const start = event.activatorEvent;
     if (start instanceof MouseEvent || start instanceof PointerEvent)
@@ -140,38 +184,52 @@ export function useTaskDrag({
   ): HierarchyTarget | null {
     const over = event.over;
     const kind = over?.data.current?.kind;
-    if (kind !== 'task' && kind !== 'subtask') return null;
-    const point = dragPoint(event);
+    if (
+      !over ||
+      over.id === event.active.id ||
+      (kind !== 'task' && kind !== 'subtask')
+    )
+      return null;
+    const keyboard = event.activatorEvent instanceof KeyboardEvent;
+    const point = keyboard ? null : dragPoint(event);
+    const edge = event.delta.y < 0 ? 'before' : 'after';
     const taskId =
-      kind === 'task' ? String(over!.id) : String(over!.data.current!.taskId);
+      kind === 'task' ? String(over.id) : String(over.data.current?.taskId);
+    const orderedByDifferentDates =
+      view === 'today' &&
+      event.active.data.current?.kind === 'task' &&
+      tasks.find((task) => task.id === String(event.active.id))?.date !==
+        tasks.find((task) => task.id === taskId)?.date;
     if (kind === 'subtask') {
-      const rect = over!.rect;
-      const outer = point && point.x < rect.left + 30;
+      const rect = over.rect;
+      const side = point
+        ? point.y < rect.top + rect.height / 2
+          ? 'before'
+          : 'after'
+        : edge;
       return {
         kind: 'subtask',
         taskId,
-        subtaskId: String(over!.data.current!.subtaskId),
-        placement: outer
-          ? point && point.y < rect.top + rect.height / 2
-            ? 'before-parent'
-            : 'after-parent'
-          : point && point.y < rect.top + rect.height / 2
-            ? 'before'
-            : 'after',
+        subtaskId: String(over.data.current?.subtaskId),
+        placement: point && point.x < rect.left + 30 ? `${side}-parent` : side,
       };
     }
+    if (keyboard)
+      return orderedByDifferentDates
+        ? null
+        : { kind: 'task', taskId, placement: edge };
     const row = document.querySelector<HTMLElement>(
       `[data-task-id="${CSS.escape(taskId)}"] > .task-row`,
     );
-    const rowRect = row?.getBoundingClientRect() ?? over!.rect;
+    const rowRect = row?.getBoundingClientRect() ?? over.rect;
     const heading = row
       ?.querySelector<HTMLElement>('.task-heading')
       ?.getBoundingClientRect();
     // Expanded children are not part of the parent title's drop zone.
     const rect = {
-      left: over!.rect.left,
-      top: over!.rect.top,
-      width: over!.rect.width,
+      left: over.rect.left,
+      top: over.rect.top,
+      width: over.rect.width,
       height: heading
         ? Math.min(
             rowRect.height,
@@ -179,7 +237,12 @@ export function useTaskDrag({
           )
         : rowRect.height,
     };
-    const placement = taskDropPlacement(point, rect);
+    const placement = taskDropPlacement(
+      point,
+      rect,
+      event.active.data.current?.kind === 'subtask',
+    );
+    if (orderedByDifferentDates && placement !== 'inside') return null;
     return { kind: 'task', taskId, placement };
   }
   function feedbackFor(
@@ -192,6 +255,15 @@ export function useTaskDrag({
     const sourceTask = tasks.find(
       (task) => task.id === String(event.active.id),
     );
+    if (
+      !placement &&
+      view === 'today' &&
+      event.active.data.current?.kind === 'task' &&
+      kind === 'task' &&
+      sourceTask?.date !==
+        tasks.find((task) => task.id === String(over.id))?.date
+    )
+      return 'Tasks are ordered by date';
     if (placement?.kind === 'task') {
       const target = tasks.find((task) => task.id === placement.taskId);
       if (!target) return null;
@@ -226,17 +298,22 @@ export function useTaskDrag({
   }
   function updateDropFeedback(event: DragMoveEvent | DragEndEvent) {
     const placement = placementFor(event);
-    setDropHint(placement);
+    setDropHint((current) =>
+      current?.kind === placement?.kind &&
+      current?.taskId === placement?.taskId &&
+      current?.placement === placement?.placement &&
+      (current?.kind !== 'subtask' ||
+        (placement?.kind === 'subtask' &&
+          current.subtaskId === placement.subtaskId))
+        ? current
+        : placement,
+    );
     setDropFeedback(feedbackFor(event, placement));
   }
-  async function handleDragEnd(event: DragEndEvent) {
-    setDraggingId(null);
-    setDraggingTitle(null);
-    setDraggingWidth(null);
-    setDropHint(null);
-    setDropFeedback(null);
+  // Wait for the local write so the overlay settles on the row's committed position.
+  async function cancelDrop(event: DragEndEvent): Promise<boolean> {
     const { active, over } = event;
-    if (!over) return;
+    if (!over || active.id === over.id) return true;
     const source: HierarchySource | null =
       active.data.current?.kind === 'subtask'
         ? {
@@ -255,34 +332,19 @@ export function useTaskDrag({
         placement.kind === 'subtask' ||
         placement.placement === 'inside')
     ) {
-      if (
-        source.kind === 'subtask' &&
-        placement.kind === 'subtask' &&
-        source.taskId === placement.taskId &&
-        source.subtaskId === placement.subtaskId
-      )
-        return;
       const next = moveTaskHierarchy(tasks, source, placement);
-      if (next) {
-        if (
-          await commit(
-            { projects, tasks: next },
-            source.kind === 'subtask' ? source.subtaskId : source.taskId,
-          )
-        )
-          toast.success(
-            source.kind === 'subtask' && placement.placement.includes('parent')
-              ? 'Moved to tasks'
-              : 'Task moved',
-          );
-      } else if (
-        !(source.kind === 'task' && source.taskId === placement.taskId)
-      ) {
+      if (!next) {
         toast.error(
           'This task cannot be placed here. Check that the target has room for its subtasks.',
         );
+        return true;
       }
-      return;
+      const moved = await commit(
+        { projects, tasks: next },
+        source.kind === 'subtask' ? source.subtaskId : source.taskId,
+      );
+
+      return !moved;
     }
     const dragged = tasks.find((t) => t.id === String(active.id));
     const target = tasks.find((t) => t.id === String(over.id));
@@ -300,67 +362,52 @@ export function useTaskDrag({
         { kind: 'task', taskId: dragged.id },
         placement,
       );
-      if (next) await commit({ projects, tasks: next }, dragged.id);
-      return;
+      return !next || !(await commit({ projects, tasks: next }, dragged.id));
     }
     if (view === 'upcoming' && dragged && over.data.current?.kind === 'date') {
       const date = over.data.current.date as string | undefined;
-      if (date && date !== dragged.date) {
-        await updateTask(dragged.id, { date });
-      }
-      return;
+      return (
+        !date ||
+        date === dragged.date ||
+        !(await updateTask(dragged.id, { date }))
+      );
     }
     if (over.data.current?.kind === 'project') {
-      const task = tasks.find((t) => t.id === String(active.id));
       const projectId = over.data.current.projectId as string | null;
       if (
-        task &&
-        (task.projectId !== projectId ||
-          (projectId === null && (task.date !== null || task.time !== null))) &&
-        (await updateTask(task.id, {
-          projectId,
-          ...(projectId === null ? { date: null, time: null } : {}),
-        }))
+        !dragged ||
+        (dragged.projectId === projectId &&
+          (projectId !== null || (!dragged.date && !dragged.time)))
       )
-        toast.success(
-          `Moved to ${projects.find((p) => p.id === projectId)?.name || 'Someday'}`,
-        );
-    } else if (dragged && active.id !== over.id) {
-      if (
-        await reorderTasks(
-          filtered.map((task) => task.id),
-          String(active.id),
-          String(over.id),
-        )
-      )
-        toast.success('Task order saved');
+        return true;
+      const moved = await updateTask(dragged.id, {
+        projectId,
+        ...(projectId === null ? { date: null, time: null } : {}),
+      });
+
+      return !moved;
     }
+    return true;
   }
 
   function handleDragStart({ active }: DragStartEvent) {
     if (active.data.current?.kind) dragPointer.current = null;
     setDraggingId(String(active.id));
-    setDraggingTitle(String(active.data.current?.title || 'Task'));
-    setDraggingWidth(active.rect.current.initial?.width ?? null);
   }
-  function handleDragCancel() {
+  function clearDrag() {
     setDraggingId(null);
-    setDraggingTitle(null);
-    setDraggingWidth(null);
     setDropHint(null);
     setDropFeedback(null);
   }
   return {
     draggingId,
-    draggingTitle,
-    draggingWidth,
     dropHint,
     dropFeedback,
     sensors,
     collisionDetection,
     updateDropFeedback,
-    handleDragEnd,
+    cancelDrop,
     handleDragStart,
-    handleDragCancel,
+    clearDrag,
   };
 }

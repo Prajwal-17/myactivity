@@ -21,12 +21,7 @@ export async function duplicateTasks(tasks: Task[]) {
     })),
   }));
   const saved = await useStore.getState().addTasks(copies);
-  if (saved)
-    toast.success(
-      tasks.length === 1
-        ? 'Task duplicated'
-        : `${tasks.length} tasks duplicated`,
-    );
+
   return saved;
 }
 
@@ -46,15 +41,6 @@ export async function copyTasks(tasks: Task[], format: 'text' | 'link') {
       : taskClipboardText(tasks);
   try {
     await navigator.clipboard.writeText(text);
-    toast.success(
-      format === 'link'
-        ? tasks.length === 1
-          ? 'Task link copied'
-          : 'Task links copied'
-        : tasks.length === 1
-          ? 'Task copied'
-          : 'Tasks copied',
-    );
   } catch {
     toast.error('Could not copy. Allow clipboard access and try again.');
   }

@@ -1,29 +1,30 @@
 import { useState } from 'react';
-import { CalendarDays, Star, X } from '@/src/components/ui/icons';
-import {
-  calendarDate,
-  calendarDayKey,
-  dayKey,
-} from '@myactivity/shared/domain/dates';
+import { Inbox, Layers, Star } from '@/src/components/ui/icons';
+import { dateLabel, dayKey } from '@myactivity/shared/domain/dates';
 import { Button } from './ui/button';
-import { Calendar } from './ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Popover, PopoverTrigger } from './ui/popover';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+import {
+  DatePickerContent,
+  DatePickerPopoverContent,
+} from './DatePickerContent';
 
 export function DatePicker({
   value,
-  label,
   onChange,
   className,
+  noDateLabel = 'Inbox',
 }: {
   value: string;
-  label: string;
   onChange: (date: string) => void;
   className?: string;
+  noDateLabel?: 'Inbox' | 'Anytime';
 }) {
   const [open, setOpen] = useState(false);
   const today = dayKey();
   const isToday = value === today;
+  const label = isToday ? 'Today' : value ? dateLabel(value) : noDateLabel;
+  const NoDateIcon = noDateLabel === 'Inbox' ? Inbox : Layers;
 
   function select(date: string) {
     onChange(date);
@@ -38,81 +39,46 @@ export function DatePicker({
             <Button
               type="button"
               variant="plain"
-              size="icon-sm"
+              size="sm"
               aria-label="Task date"
               aria-description={label || undefined}
               className={className}
             >
-              <CalendarDays
-                className={value ? 'size-4 text-(--ui-week-icon)' : 'size-4'}
-              />
+              {value ? (
+                <time
+                  dateTime={value}
+                  className="inline-flex min-w-0 items-center gap-1.5"
+                >
+                  {isToday && (
+                    <Star
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0 fill-current text-(--task-list-today-icon)"
+                    />
+                  )}
+                  <span>{label}</span>
+                </time>
+              ) : (
+                <>
+                  <NoDateIcon aria-hidden="true" className="size-3.5" />
+                  <span>{label}</span>
+                </>
+              )}
             </Button>
           </TooltipTrigger>
         </PopoverTrigger>
         <TooltipContent>{value ? 'Change date' : 'Set date'}</TooltipContent>
       </Tooltip>
-      <PopoverContent
-        side="bottom"
-        align="end"
-        sideOffset={7}
-        collisionPadding={12}
-        sticky="always"
-        className="max-h-[var(--radix-popover-content-available-height)] w-[min(310px,calc(100vw-24px))] overflow-y-auto overscroll-contain p-0"
+      <DatePickerPopoverContent
+        align={value ? 'start' : 'end'}
         aria-label="Choose date"
       >
-        <div className="p-2">
-          <h2 className="px-2 pb-1 pt-0.5 text-sm font-semibold">Schedule</h2>
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            className="h-8 w-full justify-start gap-2 px-2 text-sm font-normal"
-            aria-pressed={isToday}
-            onClick={() => select(today)}
-          >
-            <Star className="size-4 fill-current text-(--ui-today-icon)" />{' '}
-            Today
-          </Button>
-        </div>
-        <div className="border-t border-border">
-          <Calendar
-            mode="single"
-            required
-            selected={value ? calendarDate(value) : undefined}
-            defaultMonth={calendarDate(value || today)}
-            today={calendarDate(today)}
-            onSelect={(date) => {
-              if (date) select(calendarDayKey(date));
-            }}
-            className="mx-auto max-[340px]:[--cell-size:--spacing(7)]"
-            startMonth={new Date(1970, 0, 1, 12)}
-            endMonth={
-              new Date(
-                Math.max(
-                  Number(today.slice(0, 4)) + 50,
-                  Number(value.slice(0, 4)),
-                ),
-                11,
-                1,
-                12,
-              )
-            }
-          />
-        </div>
-        {value && (
-          <div className="border-t border-border p-2">
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="h-8 w-full justify-start gap-2 px-2 text-sm font-normal text-muted-foreground"
-              onClick={() => select('')}
-            >
-              <X className="size-4" /> Clear date
-            </Button>
-          </div>
-        )}
-      </PopoverContent>
+        <DatePickerContent
+          value={value}
+          onChange={select}
+          onClose={() => setOpen(false)}
+          noDateLabel={noDateLabel}
+        />
+      </DatePickerPopoverContent>
     </Popover>
   );
 }

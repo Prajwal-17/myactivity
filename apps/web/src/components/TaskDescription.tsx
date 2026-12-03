@@ -1,3 +1,4 @@
+import { MAX_TASK_NOTES_LENGTH } from '@myactivity/shared/domain/constants';
 import { useEffect } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
@@ -25,7 +26,7 @@ const DescriptionLimit = Extension.create({
           const markdown = editor.markdown;
           if (!markdown) return true;
           const next = markdown.serialize(transaction.doc.toJSON());
-          if (next.length <= 10000) return true;
+          if (next.length <= MAX_TASK_NOTES_LENGTH) return true;
           return next.length < markdown.serialize(state.doc.toJSON()).length;
         },
       }),

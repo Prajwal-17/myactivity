@@ -22,7 +22,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/src/components/ui/tooltip';
-import { projectText } from '@/src/lib/project-colors';
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
@@ -33,6 +32,11 @@ import { useWorkspaceNavigation } from './navigation';
 import { useWorkspaceSession } from './WorkspaceSession';
 import { isTaskListView } from './routes';
 import { taskLists } from './task-lists';
+import {
+  workspaceHeading,
+  workspaceHeadingColumn,
+  workspacePageTitle,
+} from './workspace-styles';
 
 export function WorkspaceHeader({
   scrollRef,
@@ -103,9 +107,8 @@ export function WorkspaceHeader({
   const list = isTaskListView(view) ? taskLists[view] : null;
   const inArchive = view === 'archived-projects';
   const ViewIcon = inArchive ? Archive : (list?.icon ?? CircleIcon);
-  const iconColor = currentProject
-    ? projectText[currentProject.color]
-    : (list?.tone ?? 'text-muted-foreground');
+  const iconColor =
+    list?.tone ?? (currentProject ? 'text-project-blue' : 'text-foreground');
   const toggleLabel = subtasksExpanded
     ? 'Collapse subtasks'
     : 'Expand subtasks';
@@ -163,12 +166,12 @@ export function WorkspaceHeader({
           )}
         </div>
       </div>
-      <div className="workspace-column pt-14 max-[760px]:pt-6">
+      <div className={workspaceHeadingColumn}>
         <header
-          className={`page-title mb-6 pt-2 sm:mb-8 ${view === 'upcoming' ? '' : 'px-1.5'}`}
+          className={`${workspacePageTitle} ${view === 'upcoming' ? '' : 'px-1.5'}`}
         >
           <div
-            className={`flex min-w-0 items-start justify-between gap-3 ${projectHeading ? 'max-[760px]:flex-col max-[760px]:items-stretch max-[760px]:gap-1' : ''}`}
+            className={`flex min-w-0 items-start justify-between gap-3 ${projectHeading ? 'max-mobile:flex-col max-mobile:items-stretch max-mobile:gap-1' : ''}`}
           >
             <div
               ref={headingRef}
@@ -204,7 +207,7 @@ export function WorkspaceHeader({
                   </span>
                   <h1
                     tabIndex={-1}
-                    className={`min-w-0 break-words text-2xl font-semibold leading-8 tracking-[-0.025em] ${inArchive ? 'focus:outline-none' : ''}`}
+                    className={`${workspaceHeading} ${inArchive ? 'focus:outline-none' : ''}`}
                   >
                     {title}
                   </h1>
@@ -220,36 +223,39 @@ export function WorkspaceHeader({
               </div>
             ) : (
               <div className="flex shrink-0 items-center justify-end gap-1">
-                {view !== 'logbook' && view !== 'trash' && !inArchive && (
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        className="rounded-full bg-sidebar-accent text-foreground hover:bg-accent max-[760px]:size-10"
-                        aria-label="Filter tasks"
-                        title="Filter tasks"
-                      >
-                        <Filter className="size-4" />
-                      </Button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                      <DropdownMenuCheckboxItem
-                        checked={hideCompleted}
-                        onCheckedChange={setHideCompleted}
-                      >
-                        Hide completed
-                      </DropdownMenuCheckboxItem>
-                    </DropdownMenuContent>
-                  </DropdownMenu>
-                )}
-                {showSubtaskToggle && (
+                {view !== 'new-project' &&
+                  view !== 'logbook' &&
+                  view !== 'trash' &&
+                  !inArchive && (
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="ghost"
+                          size="icon-sm"
+                          className="rounded-full bg-sidebar-accent text-foreground hover:bg-accent max-mobile:size-10"
+                          aria-label="Filter tasks"
+                          title="Filter tasks"
+                        >
+                          <Filter className="size-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuCheckboxItem
+                          checked={hideCompleted}
+                          onCheckedChange={setHideCompleted}
+                        >
+                          Hide completed
+                        </DropdownMenuCheckboxItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  )}
+                {view !== 'new-project' && showSubtaskToggle && (
                   <Tooltip>
                     <TooltipTrigger asChild>
                       <Button
                         variant="ghost"
                         size="icon-sm"
-                        className="rounded-full bg-sidebar-accent text-foreground hover:bg-accent max-[760px]:size-10"
+                        className="rounded-full bg-sidebar-accent text-foreground hover:bg-accent max-mobile:size-10"
                         aria-label={toggleLabel}
                         aria-pressed={subtasksExpanded}
                         onClick={onToggleSubtasks}
@@ -265,7 +271,11 @@ export function WorkspaceHeader({
                   </Tooltip>
                 )}
                 {headerAction}
-                {mobile && view !== 'trash' && !inArchive && pageOptions}
+                {mobile &&
+                  view !== 'new-project' &&
+                  view !== 'trash' &&
+                  !inArchive &&
+                  pageOptions}
               </div>
             )}
           </div>

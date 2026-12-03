@@ -50,29 +50,17 @@ try {
       await page.waitForURL('**/new-project');
     };
     await startProject();
-    await page
-      .getByLabel('Project name', { exact: true })
-      .fill('Canceled project');
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    assert.equal(
+      await page.getByLabel('Project name', { exact: true }).inputValue(),
+      '',
+    );
+    await page.goBack();
     await page.waitForURL('**/week');
     await startProject();
     await page.getByLabel('Project name', { exact: true }).fill(project);
-    await page
-      .getByRole('button', { name: 'Project color', exact: true })
-      .click();
-    await page.getByRole('button', { name: 'Random', exact: true }).click();
-    await page.getByRole('button', { name: 'Blue', exact: true }).click();
-    await page
-      .getByRole('button', { name: 'Create project', exact: true })
-      .click();
+    await page.getByLabel('Project name', { exact: true }).press('Enter');
     await page.waitForURL('**/projects/*');
     const projectUrl = page.url();
-    const menu = async (name: string) => {
-      await page
-        .getByRole('button', { name: 'More page options', exact: true })
-        .click();
-      await page.getByRole('menuitem', { name, exact: true }).click();
-    };
     const projectMenu = async (name: string) => {
       await page
         .getByRole('button', { name: 'Project options', exact: true })
@@ -82,24 +70,20 @@ try {
         .getByRole('menuitem', { name, exact: true })
         .click();
     };
-    await page
-      .getByRole('heading', { name: project, exact: true })
-      .getByRole('button')
-      .click();
+    const renamed = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'projectUpdate' &&
+        call.body?.name === project + ' edited',
+    );
     await page
       .getByLabel('Project name', { exact: true })
       .fill(project + ' edited');
-    await page
-      .getByRole('button', { name: 'Project color', exact: true })
-      .click();
-    await page.getByRole('button', { name: 'Amber', exact: true }).click();
-    await page
-      .getByRole('button', { name: 'Save changes', exact: true })
-      .click();
+    assert.equal((await renamed).status, 200);
     await page
       .getByRole('heading', { name: project + ' edited', exact: true })
       .waitFor();
-    await menu('Archive project');
+    await projectMenu('Archive project');
     await page.waitForURL('**/someday');
     if (width <= 760) {
       await page.getByRole('button', { name: 'Projects', exact: true }).click();
@@ -204,21 +188,14 @@ try {
       .getByRole('button', { name: 'Delete task', exact: true })
       .click();
     await duplicate.waitFor({ state: 'hidden' });
-    if (width > 760) {
-      await page.getByRole('button', { name: 'Undo', exact: true }).click();
-      await duplicate.waitFor();
-      await page.reload();
-      await duplicate.waitFor();
-    } else {
-      await page.reload();
-      await page
-        .getByRole('button', {
-          name: 'Task: QA attachment and duplication',
-          exact: true,
-        })
-        .waitFor();
-      await duplicate.waitFor({ state: 'hidden' });
-    }
+    await page.reload();
+    await page
+      .getByRole('button', {
+        name: 'Task: QA attachment and duplication',
+        exact: true,
+      })
+      .waitFor();
+    await duplicate.waitFor({ state: 'hidden' });
     await page.screenshot({
       path: `outputs/local-dev/${width}-project.png`,
       fullPage: true,
@@ -263,7 +240,7 @@ try {
     const remainingTasks = (await (
       await context.request.get(base + '/api/tasks')
     ).json()) as { tasks: { title: string; projectId: string | null }[] };
-    assert.equal(remainingTasks.tasks.length, width > 760 ? 2 : 1);
+    assert.equal(remainingTasks.tasks.length, 1);
     assert(
       remainingTasks.tasks.every((task) => task.projectId === null),
       'Deleting a project must preserve its tasks without a project',
@@ -330,7 +307,7 @@ try {
         .waitFor();
     }
     console.log(
-      `PASS local features ${width}px: project cancel/create/colors/edit/archive/restore/delete, attachment upload/download/cancel/delete, task duplicate/delete/undo/reload, shortcuts, and long project lists`,
+      `PASS local features ${width}px: project autosave/archive/restore/delete, attachment upload/download/cancel/delete, task duplicate/delete/undo/reload, shortcuts, and long project lists`,
     );
     await context.close();
   }

@@ -1,7 +1,6 @@
 import { useRef, useState, type ReactElement } from 'react';
 import type { Task } from '@myactivity/shared/domain';
 import { useStore } from '@/src/store';
-import { toast } from 'sonner';
 import { ProjectMoveDialog } from './ProjectMoveDialog';
 import { useOpenTaskSchedule } from './TaskSchedule';
 import { copyTask, duplicateTask } from './task-actions';
@@ -155,13 +154,10 @@ export function TaskRowMenu({
           onRestoreFocus={restoreMoveFocus}
           onSelect={async (id) => {
             if (id === task.projectId && (id || !task.date)) return;
-            if (
-              await useStore.getState().updateTask(task.id, {
-                projectId: id,
-                ...(!id && { date: null, time: null }),
-              })
-            )
-              toast.success('Task moved');
+            await useStore.getState().updateTask(task.id, {
+              projectId: id,
+              ...(!id && { date: null, time: null }),
+            });
           }}
         />
       )}

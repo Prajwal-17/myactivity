@@ -260,22 +260,9 @@ try {
       name: 'Move task',
       exact: true,
     });
-    assert.match(await projectActions.innerText(), /No project/);
-    await projectActions.click();
+    assert.equal(await projectActions.count(), 0);
     const projectMenu = page.getByRole('menu', { name: 'Project actions' });
-    assert.deepEqual(
-      await projectMenu.getByRole('menuitem').allTextContents(),
-      ['Move', 'Go to project'],
-    );
-    assert(
-      await projectMenu
-        .getByRole('menuitem', { name: 'Go to project', exact: true })
-        .isDisabled(),
-      'A task without a project cannot navigate to one',
-    );
-    await projectMenu
-      .getByRole('menuitem', { name: 'Move', exact: true })
-      .click();
+    await picker.click();
     const projectSearch = moveDialog.getByRole('combobox', {
       name: 'Search projects',
       exact: true,
@@ -377,12 +364,13 @@ try {
     await moveDialog
       .getByRole('option', { name: 'Someday', exact: true })
       .click();
-    assert.match(await projectActions.innerText(), /Someday/);
+    await projectActions.waitFor({ state: 'hidden' });
+    await picker.and(page.locator(':focus')).waitFor();
     assert.equal(
       await page
         .getByRole('button', { name: 'Task date' })
         .getAttribute('aria-description'),
-      null,
+      'Inbox',
     );
     const movedToSomeday = waitForWorkspaceResult(
       page,
@@ -404,7 +392,7 @@ try {
       .getByRole('dialog', { name: 'Choose date' })
       .getByRole('button', { name: 'Today', exact: true })
       .click();
-    assert.match(await projectActions.innerText(), /No project/);
+    assert.equal(await projectActions.count(), 0);
     const scheduled = waitForWorkspaceResult(
       page,
       (call) =>

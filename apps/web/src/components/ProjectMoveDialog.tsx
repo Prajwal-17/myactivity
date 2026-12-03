@@ -1,4 +1,3 @@
-import { projectText } from '@/src/lib/project-colors';
 import { useStore } from '@/src/store';
 import { Check, CircleIcon, Inbox } from './ui/icons';
 import {
@@ -95,7 +94,7 @@ export function ProjectMoveDialog({
                 aria-label={project.name}
                 onSelect={() => select(project.id)}
               >
-                <CircleIcon className={projectText[project.color]} />
+                <CircleIcon className="text-project-blue" />
                 <span className="min-w-0 flex-1 wrap-anywhere">
                   {project.name}
                 </span>

@@ -135,7 +135,7 @@ export async function checkTaskWorkflows({
         call.body?.completedAt === null,
     );
     await page
-      .getByRole('button', { name: 'Couldn’t sync · Retry', exact: true })
+      .getByRole('button', { name: 'Retry', exact: true })
       .first()
       .click();
     await reopened;
@@ -216,11 +216,12 @@ export async function checkTaskWorkflows({
     await page.goto(new URL('/all-tasks', page.url()).href);
     const row = page.locator('[data-task-id="review"]');
     await row.hover();
+    await row
+      .getByRole('button', { name: 'Task: Review task details', exact: true })
+      .click({ button: 'right' });
     await page
-      .getByRole('button', {
-        name: 'Change scheduled date for Review task details',
-        exact: true,
-      })
+      .getByRole('menu', { name: 'Actions for Review task details' })
+      .getByRole('menuitem', { name: 'When…', exact: true })
       .click();
     const popup = page.getByRole('dialog', {
       name: 'Schedule Review task details',
@@ -230,22 +231,17 @@ export async function checkTaskWorkflows({
     await page.waitForTimeout(250);
     const bounds = await popup.boundingBox();
     assert(bounds, 'Schedule dialog must be measurable');
-    const save = popup.getByRole('button', { name: 'Save', exact: true });
-    const saveBounds = await save.boundingBox();
-    assert(saveBounds, 'Save button must be measurable');
     assert(
       bounds.y >= 0 && bounds.y + bounds.height <= height + 1,
       'Schedule exceeds viewport',
     );
-    assert(
-      saveBounds.y >= 0 && saveBounds.y + saveBounds.height <= height,
-      'Save is offscreen',
+    assert.equal(
+      await popup.getByRole('button', { name: /^(Save|Cancel)$/ }).count(),
+      0,
     );
-    await popup.getByRole('button', { name: /Saturday, September 26/ }).click();
-    await page.waitForTimeout(200);
     await page.screenshot({ path: `${output}/${width}-schedule.png` });
     state.failNext = true;
-    await save.click();
+    await popup.getByRole('button', { name: /Saturday, September 26/ }).click();
     await page
       .getByText('Test save failed. Try again.', { exact: true })
       .waitFor({ state: width > 760 ? 'visible' : 'attached' });
@@ -259,7 +255,7 @@ export async function checkTaskWorkflows({
       (call) => call.operation === 'taskUpdate' && call.params.id === 'review',
     );
     await page
-      .getByRole('button', { name: 'Couldn’t sync · Retry', exact: true })
+      .getByRole('button', { name: 'Retry', exact: true })
       .first()
       .click();
     await retried;
@@ -289,9 +285,6 @@ export async function checkTaskWorkflows({
         exact: true,
       })
       .click();
-    await popup
-      .getByRole('button', { name: 'Remove date', exact: true })
-      .click();
     const removed = waitForWorkspaceResult(
       page,
       (call) =>
@@ -299,7 +292,7 @@ export async function checkTaskWorkflows({
         call.params.id === 'review' &&
         call.body?.date === null,
     );
-    await save.click();
+    await popup.getByRole('button', { name: 'Inbox', exact: true }).click();
     await popup.waitFor({ state: 'hidden' });
     await removed;
     assert.equal(state.tasks.find((t) => t.id === 'review')?.date, null);
@@ -309,7 +302,7 @@ export async function checkTaskWorkflows({
       [],
     );
     console.log(
-      `PASS scheduling ${width} × ${height}: visible Save, calendar scroll, failure/retry, reload, remove date`,
+      `PASS scheduling ${width} × ${height}: instant selection, calendar scroll, failure/retry, reload, Inbox`,
     );
     await context.close();
   }
@@ -381,7 +374,7 @@ export async function checkTaskWorkflows({
         call.body?.date === '2026-09-26',
     );
     await page
-      .getByRole('button', { name: 'Couldn’t sync · Retry', exact: true })
+      .getByRole('button', { name: 'Retry', exact: true })
       .first()
       .click();
     await dateSaved;

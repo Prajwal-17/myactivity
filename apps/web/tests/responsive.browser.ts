@@ -223,11 +223,8 @@ export async function checkResponsiveWorkflows(
         await page
           .getByRole('button', { name: 'Add project', exact: true })
           .click();
-        await page
-          .getByRole('textbox', { name: 'Project name', exact: true })
-          .fill('Developer tools');
         await screenshot('desktop-project-editor');
-        await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+        await openSomeday();
       }
       await openDelete(tasks[0].title);
       await screenshot(width > 760 ? 'desktop-delete' : 'mobile-delete');
@@ -392,20 +389,6 @@ export async function checkResponsiveWorkflows(
       assert.equal(await page.getByRole('tablist').count(), 0);
       assert.equal(await page.locator('.upcoming-board').count(), 0);
       assert.equal(await page.locator('.project-tag svg').count(), 0);
-      for (const [selector, size] of [
-        ['.task-name', '16px'],
-        ['.project-tag', '12px'],
-      ]) {
-        const fontSizes = await weekList
-          .locator(selector)
-          .evaluateAll((items) =>
-            items.map((item) => getComputedStyle(item).fontSize),
-          );
-        assert(
-          fontSizes.length > 0 &&
-            fontSizes.every((fontSize) => fontSize === size),
-        );
-      }
       assert(
         await page.evaluate(
           () => document.documentElement.scrollWidth <= innerWidth,

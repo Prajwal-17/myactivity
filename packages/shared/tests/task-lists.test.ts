@@ -3,11 +3,13 @@ import { matchesTaskList, orderTaskList } from '../src/domain/task-lists';
 import type { Task } from '../src/domain/types';
 
 describe('task list ordering', () => {
-  it('keeps Today in its existing order regardless of legacy task times', () => {
+  it('orders Today by most recent date while preserving order within a date', () => {
     const tasks = [
-      { id: 'evening', time: '18:00' },
-      { id: 'morning', time: '09:00' },
-      { id: 'untimed', time: null },
+      { id: 'older', date: '2026-12-01' },
+      { id: 'evening', date: '2026-12-03', time: '18:00' },
+      { id: 'yesterday', date: '2026-12-02' },
+      { id: 'morning', date: '2026-12-03', time: '09:00' },
+      { id: 'untimed', date: '2026-12-03', time: null },
     ] as Task[];
 
     orderTaskList(tasks, 'today');
@@ -16,6 +18,8 @@ describe('task list ordering', () => {
       'evening',
       'morning',
       'untimed',
+      'yesterday',
+      'older',
     ]);
   });
 });

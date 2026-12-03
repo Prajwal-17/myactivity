@@ -15,7 +15,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
   return (
     <Sonner
       theme={preference}
-      className="toaster group font-sans max-[760px]:hidden"
+      className="toaster group font-sans"
       icons={{
         success: <CircleCheckIcon className={cn('size-4', iconTone.success)} />,
         info: <InfoIcon className={cn('size-4', iconTone.info)} />,
@@ -33,7 +33,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           '--border-radius': 'var(--radius)',
           '--toast-close-button-start': 'unset',
           '--toast-close-button-end': '0',
-          '--toast-close-button-transform': 'translate(35%, -35%)',
+          '--toast-close-button-transform': 'none',
         } as React.CSSProperties
       }
       {...props}

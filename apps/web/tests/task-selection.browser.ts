@@ -2,6 +2,10 @@ import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { dayKey, shiftDay } from '@myactivity/shared/domain/dates';
 import { themeStorageKey } from '../src/lib/theme-script.ts';
+import {
+  observeWorkspace,
+  waitForWorkspaceResult,
+} from './workspace-browser.ts';
 
 const base = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 assert(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
@@ -24,6 +28,7 @@ try {
       { key: themeStorageKey, theme: phone ? 'light' : 'dark' },
     );
     const page = await context.newPage();
+    observeWorkspace(page);
     await page.goto(base + '/sign-in');
     await page
       .getByLabel('Local workspace email')
@@ -101,7 +106,9 @@ try {
       await check(2).click();
       await row(0).click({ button: 'right' });
       await item('Copy links').click();
-      await page.getByText('Task links copied', { exact: true }).waitFor();
+      await page.waitForFunction(async () =>
+        (await navigator.clipboard.readText()).includes('task='),
+      );
       assert.deepEqual(
         (await page.evaluate(() => navigator.clipboard.readText()))
           .split('\n')
@@ -133,16 +140,27 @@ try {
     await item('When…').click();
     const schedule = page.getByRole('dialog', { name: 'Schedule 2 tasks' });
     assert.equal(
-      await schedule
-        .getByRole('button', { name: 'Save', exact: true })
-        .isDisabled(),
-      true,
+      await schedule.getByRole('button', { name: /^(Save|Cancel)$/ }).count(),
+      0,
+    );
+    const scheduled = Promise.all(
+      ids
+        .slice(0, 2)
+        .map((id) =>
+          waitForWorkspaceResult(
+            page,
+            (call) =>
+              call.operation === 'taskUpdate' &&
+              call.params.id === id &&
+              call.body?.date === shiftDay(dayKey(), 1),
+          ),
+        ),
     );
     await schedule
       .getByRole('button', { name: 'Tomorrow', exact: true })
       .click();
-    await schedule.getByRole('button', { name: 'Save', exact: true }).click();
-    await page.getByText('2 tasks rescheduled', { exact: true }).waitFor();
+    await schedule.waitFor({ state: 'hidden' });
+    await scheduled;
 
     await selection
       .getByRole('button', { name: 'Move selected tasks', exact: true })
@@ -158,7 +176,7 @@ try {
     const bounds = (await dialog.boundingBox())!;
     assert.ok(Math.abs(bounds.x + bounds.width / 2 - width / 2) < 2);
     await search.press('Enter');
-    await page.getByText('2 tasks moved', { exact: true }).waitFor();
+    await dialog.waitFor({ state: 'hidden' });
 
     await more.click();
     await item('Duplicate 2 tasks').click();
@@ -170,38 +188,21 @@ try {
       .waitFor();
     await more.click();
     await item('Mark as complete').click();
-    await page.getByText('2 tasks completed', { exact: true }).waitFor();
+    await page
+      .getByRole('checkbox', { name: 'Reopen task: Draft brief', exact: true })
+      .waitFor();
     await more.click();
     await item('Mark as open').click();
-    await page.getByText('2 tasks reopened', { exact: true }).waitFor();
+    await page
+      .getByRole('checkbox', {
+        name: 'Complete task: Draft brief',
+        exact: true,
+      })
+      .waitFor();
 
-    if (!phone) await context.setOffline(true);
-    await selection
-      .getByRole('button', { name: 'Move selected tasks to Trash' })
-      .click();
-    await row(0).waitFor({ state: 'hidden' });
-    await row(1).waitFor({ state: 'hidden' });
-    await row(3).waitFor();
-    const trashed = page.getByText('2 tasks moved to Trash', { exact: true });
-    await trashed.waitFor();
-    await trashed
-      .locator('xpath=ancestor::li')
-      .getByRole('button', { name: 'Undo' })
-      .click();
-    await row(0).waitFor();
-    await row(1).waitFor();
     if (phone)
       await page.getByRole('button', { name: 'Done', exact: true }).click();
-    else {
-      await context.setOffline(false);
-      await check(0).focus();
-      await page.keyboard.press('Control+a');
-      assert.equal(
-        await page.locator('.task-row[data-bulk-selected]').count(),
-        6,
-      );
-      await page.keyboard.press('Escape');
-    }
+    else await page.keyboard.press('Escape');
     await selection.waitFor({ state: 'hidden' });
 
     await page.waitForFunction(

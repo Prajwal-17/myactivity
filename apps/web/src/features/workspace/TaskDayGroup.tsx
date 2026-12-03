@@ -35,8 +35,9 @@ export function TaskDayGroup({
     <section
       ref={setNodeRef}
       data-date={date}
+      data-drop-over={isOver || undefined}
       aria-labelledby={id}
-      className={`min-w-0 rounded-lg transition-colors duration-feedback data-[date]:[--task-row-inset:0px] ${isOver ? 'bg-primary-soft/55' : ''}`}
+      className="task-drop-destination min-w-0 rounded-lg"
     >
       {calendarDay ? (
         <>

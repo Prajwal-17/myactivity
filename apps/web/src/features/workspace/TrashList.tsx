@@ -1,7 +1,10 @@
 import type { TrashDestination } from '@myactivity/shared/domain';
-import { dayKey, taskDateLabel } from '@myactivity/shared/domain/dates';
+import {
+  dayKey,
+  overdueLabel,
+  taskDateLabel,
+} from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
-import { projectText } from '@/src/lib/project-colors';
 import { Button } from '@/src/components/ui/button';
 import { RowContextMenu } from '@/src/components/ui/row-context-menu';
 import { copyTask } from '@/src/components/task-actions';
@@ -85,7 +88,7 @@ export function TrashList({
                 data-task-main
                 aria-keyshortcuts="Shift+F10"
                 aria-pressed={selected}
-                aria-label={`Select deleted task: ${task.title}`}
+                aria-label={`Select deleted task: ${task.title}${overdue && task.date ? `, ${overdueLabel(task.date, today)}` : ''}`}
                 className={`task-row-layout w-full rounded-md text-start transition-colors duration-feedback focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring data-[state=open]:bg-(--ui-selected) ${selected ? 'bg-sidebar-accent' : 'hover:bg-task-hover'}`}
                 onClick={() => onSelect(task.id)}
                 onFocus={() => onSelect(task.id)}
@@ -109,7 +112,9 @@ export function TrashList({
                             className="size-3 fill-current"
                           />
                         )}
-                        {taskDateLabel(task.date, today)}
+                        {overdue
+                          ? overdueLabel(task.date, today)
+                          : taskDateLabel(task.date, today)}
                       </span>
                     )}
                     {task.notes.trim() && (
@@ -192,7 +197,7 @@ export function TrashMoveDialog({
             <CommandEmpty>No destinations found.</CommandEmpty>
             <CommandGroup heading="Lists">
               {lists.map(
-                ({ list: { label, icon: Icon, tone, fill }, destination }) => (
+                ({ list: { label, icon: Icon, fill, tone }, destination }) => (
                   <CommandItem
                     key={destination}
                     value={label}
@@ -201,7 +206,7 @@ export function TrashMoveDialog({
                   >
                     <Icon
                       aria-hidden="true"
-                      className={`[--task-list-icon-cutout:var(--popover)] ${tone} ${fill}`}
+                      className={`[--task-list-icon-cutout:var(--popover)] ${destination === 'today' ? tone : ''} ${fill}`}
                     />
                     {label}
                     {destination === 'upcoming' && (
@@ -232,7 +237,7 @@ export function TrashMoveDialog({
                     >
                       <CircleIcon
                         aria-hidden="true"
-                        className={projectText[project.color]}
+                        className="text-project-blue"
                       />
                       <span className="min-w-0 wrap-anywhere">
                         {project.name}

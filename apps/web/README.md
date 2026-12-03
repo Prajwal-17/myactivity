@@ -1,23 +1,24 @@
 # MyActivity web
 
-React 19 and React Router run as a Vite 8 single-page application. The browser opens its IndexedDB workspace immediately, queues explicit saves locally, and exchanges workspace data through an authenticated WebSocket while visible and connected.
+Run `pnpm dev:local` from the repository root and open `http://localhost:5173`.
+The Vite dev server proxies API requests and WebSockets to the local Worker.
+The component gallery is available at `/dev/components` in development.
+
+## Checks
 
 ```sh
-pnpm dev:local
+pnpm --filter @myactivity/web check
+pnpm --filter @myactivity/web lint
 pnpm --filter @myactivity/web test:unit
 pnpm --filter @myactivity/web exec playwright install chromium
 pnpm --filter @myactivity/web test
-pnpm build
-pnpm --filter @myactivity/backend start
 ```
 
-Open `http://localhost:5173` for local development. The built SPA is served by the Worker. See the [backend setup](../backend/README.md) for Google sign-in, Cloudflare bindings, and the development tunnel.
+## Production preview
 
-To preview the built apps as separate local processes, run `pnpm build` and then
-`pnpm start` from the repository root. Open `http://localhost:4173`; the web
-preview forwards API and WebSocket requests to the Worker on port 8787. Set
-`MYACTIVITY_WORKER_PORT` or `MYACTIVITY_WORKER_ORIGIN` to select a different
-Worker endpoint, and `MYACTIVITY_WEB_PORT` to change the web port. The preview
-also accepts `MYACTIVITY_PREVIEW_WORKER_ORIGIN` as a proxy override.
-Google sign-in requires credentials and an authorized callback for the origin.
-Deployed builds use same-origin API URLs and do not use the preview proxy.
+Run `pnpm build` and then `pnpm start` from the root. Open
+`http://localhost:4173` for the Vite preview, which proxies to the local Worker.
+Set `MYACTIVITY_WEB_PORT` to change the web port or
+`MYACTIVITY_PREVIEW_WORKER_ORIGIN` to use a different backend. For Google
+sign-in, configure the preview origin as described in the
+[backend README](../backend/README.md).

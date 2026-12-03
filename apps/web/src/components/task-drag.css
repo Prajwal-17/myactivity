@@ -1,0 +1,110 @@
+.task-drag-overlay {
+  pointer-events: none;
+}
+
+.task-drag-surface {
+  width: 100%;
+  height: 100%;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--background);
+  box-shadow: var(--elevation-capture);
+  animation: task-lift var(--motion-duration-feedback) var(--motion-ease-out);
+}
+
+.task-drag-surface.task-composer {
+  background: var(--workspace-composer-background);
+}
+
+.task-drag-surface[data-keyboard] {
+  outline: 2px solid var(--ui-focus);
+  outline-offset: -2px;
+}
+
+.task-drag-settling .task-drag-surface {
+  box-shadow: none;
+  transition: box-shadow var(--motion-duration-feedback) var(--motion-ease-out);
+}
+
+@keyframes task-lift {
+  from {
+    box-shadow: none;
+  }
+}
+
+[data-drag-source] {
+  background: color-mix(in oklab, var(--ui-hover) 70%, transparent);
+}
+
+[data-drag-source] > * {
+  opacity: 0;
+}
+
+.workspace-frame[data-task-dragging]
+  .sortable-task:not([data-drag-source]):hover {
+  background: transparent;
+}
+
+.task-draggable .task-main {
+  -webkit-touch-callout: none;
+  touch-action: pan-y;
+}
+
+.task-row[data-drop-nest],
+.task-drop-destination[data-drop-over] {
+  background: var(--primary-soft);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in oklab, var(--ui-focus) 65%, transparent);
+}
+
+.task-row,
+.task-drop-destination {
+  transition: background-color var(--motion-duration-feedback)
+    var(--motion-ease-out);
+}
+
+.task-drop-destination[data-drop-over] .nav-item {
+  background: transparent;
+  color: var(--foreground);
+}
+
+.task-insertion-marker {
+  position: absolute;
+  z-index: 20;
+  inset-inline: 0;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--ui-focus);
+  pointer-events: none;
+  animation: task-marker-enter var(--motion-duration-feedback)
+    var(--motion-ease-out) both;
+}
+
+.task-insertion-marker[data-edge='before'] {
+  top: -1px;
+}
+.task-insertion-marker[data-edge='after'] {
+  bottom: -1px;
+}
+.task-insertion-marker[data-nested] {
+  inset-inline: var(--task-title-inset) 8px;
+  bottom: 0;
+}
+
+@keyframes task-marker-enter {
+  from {
+    opacity: 0.35;
+  }
+}
+
+@media (forced-colors: active) {
+  .task-drag-surface,
+  .task-row[data-drop-nest],
+  .task-drop-destination[data-drop-over] {
+    outline: 1px solid Highlight;
+    outline-offset: -1px;
+  }
+
+  .task-insertion-marker {
+    border-top: 2px solid Highlight;
+  }
+}

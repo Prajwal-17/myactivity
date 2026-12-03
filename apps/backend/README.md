@@ -1,10 +1,20 @@
 # MyActivity backend
 
-Hono serves Better Auth, private file transfers, and the workspace WebSocket. Each account connects to its own Cloudflare Durable Object, which coordinates workspace commands and tells connected clients when data changes. D1 holds the existing workspace and authentication records. R2 holds attachments.
+The Hono Worker serves Better Auth, the workspace WebSocket, private file
+transfers, and the built web app. Account Durable Objects coordinate workspace
+commands. D1 stores records and R2 stores attachments.
 
 ## Local development
 
-Run `pnpm dev:local` from the repository root for isolated email sign-in with disposable local resources. To test Google sign-in, copy `.env.example` in this directory to `.dev.vars` and fill in the Google credentials, Better Auth secret, configured origins, and verified-owner allowlist. Register the origin's `/api/auth/callback/google` URL with Google.
+Run `pnpm dev:local` from the root for isolated email sign-in. It applies
+migrations automatically and keeps its state separate from regular development.
+
+For Google sign-in, copy `.env.example` to `.dev.vars` in this directory. Set
+the Better Auth secret, Google client credentials, `OWNER_EMAILS`, and
+`BETTER_AUTH_URL`. Use the origin you open in the browser and register its
+`/api/auth/callback/google` URL with Google. The default web origins are
+`http://localhost:5173` for `pnpm dev` and `http://localhost:4173` for
+`pnpm start`.
 
 ```sh
 pnpm --filter @myactivity/backend db:local
@@ -12,18 +22,18 @@ pnpm dev
 pnpm --filter @myactivity/backend test
 ```
 
-For the configured development tunnel, forward `myactivity-dev-tunnel.prajwal.sh` to Vite on port 5173 and start with `MYACTIVITY_DEV_HOST=myactivity-dev-tunnel.prajwal.sh pnpm dev`. Vite proxies API requests and WebSocket upgrades to the loopback Worker.
+For the configured development tunnel, forward
+`myactivity-dev-tunnel.prajwal.sh` to Vite on port 5173. Set
+`MYACTIVITY_DEV_HOST=myactivity-dev-tunnel.prajwal.sh` when running `pnpm dev`
+and use the HTTPS tunnel origin for OAuth.
 
-Regular `pnpm dev` uses `http://localhost:5173` for authentication; `pnpm start`
-uses `http://localhost:4173`. Register the corresponding
-`/api/auth/callback/google` URLs with Google. `MYACTIVITY_WEB_PORT` changes the
-local web port for either command. The deployed Worker uses its configured
-HTTPS origin independently of these local settings.
+## Cloudflare
 
-## Cloudflare setup
+Run `pnpm build` from the root to build the SPA and dry-run the Worker bundle.
+The production `wrangler.jsonc` serves `../web/dist` alongside the API on the
+same origin. For a new Cloudflare account, configure the domain, bindings,
+auth origins, owner allowlist, and secrets for that account. Apply the D1
+migrations in `drizzle/` before serving traffic.
 
-From the repository root, run `pnpm build` to build the SPA and check Worker packaging with Wrangler's dry run. The Worker config in this directory serves `../web/dist` as static assets, so the SPA, cookies, and WebSocket share an origin.
-
-The production configuration keeps the existing Worker name, D1 database, R2 bucket, and custom domain. For a new account, configure the Worker name, domain, database ID and name, and bucket name in `wrangler.jsonc`. Configure the auth origins and owner emails there, add the required Better Auth and Google secrets in Cloudflare, and register the matching OAuth redirect URL. The Worker config includes the SQLite Durable Object migration.
-
-For Workers Builds, select the repository root and use `pnpm build` as the build command. When you're ready to publish, use `pnpm --filter @myactivity/backend exec wrangler deploy` as the deploy command. Apply the migrations in `drizzle/` before serving traffic from a fresh D1 database.
+For Workers Builds, use the repository root, `pnpm build` as the build command,
+and `pnpm --filter @myactivity/backend exec wrangler deploy` as the deploy command.

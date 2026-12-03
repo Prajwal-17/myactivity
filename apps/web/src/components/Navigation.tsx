@@ -158,7 +158,7 @@ export function Navigation({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <div className="ml-auto flex shrink-0 items-center gap-0.5 [&_.theme-control]:size-8 [&_.theme-control[aria-pressed=true]]:bg-transparent [&_.theme-control[aria-pressed=true]:hover]:bg-sidebar-accent">
+        <div className="ml-auto flex shrink-0 items-center gap-0.5 [&_.theme-control]:size-8">
           <ThemeControl />
         </div>
       </div>

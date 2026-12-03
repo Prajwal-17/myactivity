@@ -31,6 +31,7 @@ export async function checkSchedule({
   for (const [width, height] of [
     [1280, 800],
     [800, 450],
+    [600, 320],
     [390, 844],
     [320, 568],
   ].filter(
@@ -41,7 +42,7 @@ export async function checkSchedule({
     const { page, state, errors, context } = await fixture(width, height);
     await page.goto(new URL('/all-tasks', page.url()).href);
     const popup = page.getByRole('dialog', {
-      name: width <= 760 ? 'Schedule task' : 'Schedule Review task details',
+      name: 'Schedule Review task details',
       exact: true,
     });
     const open = async (): Promise<void> => {
@@ -58,6 +59,26 @@ export async function checkSchedule({
       await popup.waitFor();
     };
     await open();
+    assert.equal(
+      await popup.getByRole('heading', { name: 'When', exact: true }).count(),
+      1,
+    );
+    assert.equal(
+      await popup.locator('.rdp-caption_label').innerText(),
+      'September',
+    );
+    const today = popup.getByRole('button', { name: /Friday, September 25/ });
+    assert.equal(
+      await today.locator('svg').count(),
+      1,
+      'Today must use a star',
+    );
+    assert.equal(await today.getAttribute('data-today'), 'true');
+    assert.equal(
+      await today.innerText(),
+      '',
+      'The star replaces the day numeral',
+    );
     assert.equal(
       await popup
         .getByRole('button', { name: /^(All day|Morning|Evening)$/ })
@@ -78,25 +99,28 @@ export async function checkSchedule({
         await popup.evaluate((el) => el.scrollWidth > el.clientWidth),
         false,
       );
-      const save = await popup
-        .getByRole('button', { name: 'Save', exact: true })
-        .boundingBox();
-      assert(save, 'Save button must be measurable');
-      assert(save.y >= 0 && save.y + save.height <= height);
       await page.screenshot({
         path: `${output}/${width}-schedule-${theme}.png`,
         animations: 'disabled',
       });
     }
-    await popup.getByRole('button', { name: 'Tomorrow', exact: true }).click();
-    assert.equal(state.writes.length, 0, 'Shortcut must only change the draft');
-    await popup.getByRole('button', { name: 'Cancel', exact: true }).click();
+    assert.equal(
+      await popup.getByRole('button', { name: /^(Save|Cancel)$/ }).count(),
+      0,
+    );
+    await popup
+      .getByRole('button', { name: 'Close date picker', exact: true })
+      .click();
     await popup.waitFor({ state: 'hidden' });
+    assert.equal(
+      state.writes.length,
+      0,
+      'Dismissing the picker must not write',
+    );
     assert.equal(state.tasks[0].date, '2026-09-25');
     await open();
-    await popup.getByRole('button', { name: 'Tomorrow', exact: true }).click();
     state.failNext = true;
-    await popup.getByRole('button', { name: 'Save', exact: true }).click();
+    await popup.getByRole('button', { name: 'Tomorrow', exact: true }).click();
     await popup.waitFor({ state: 'hidden' });
     await page
       .getByText('Test save failed. Try again.', { exact: true })
@@ -106,22 +130,20 @@ export async function checkSchedule({
       (call) => call.operation === 'taskUpdate' && call.params.id === 'review',
     );
     await page
-      .getByRole('button', { name: 'Couldn’t sync · Retry', exact: true })
+      .getByRole('button', { name: 'Retry', exact: true })
       .first()
       .click();
     await saved;
     assert.equal(state.tasks[0].date, '2026-09-26');
     assert.equal(state.tasks[0].time, '17:30');
     // The saved day is another section in the same date range.
-    for (const close of await page
-      .locator('[data-sonner-toast]:visible [data-close-button]')
-      .all())
-      await close.click();
+    await page
+      .locator('[data-sonner-toast] [data-close-button]')
+      .evaluateAll((buttons) => {
+        for (const button of buttons) (button as HTMLButtonElement).click();
+      });
     await page.locator('[data-task-id="review"]').waitFor();
     await open();
-    await popup
-      .getByRole('button', { name: 'Remove date', exact: true })
-      .click();
     const removed = waitForWorkspaceResult(
       page,
       (call) =>
@@ -129,9 +151,121 @@ export async function checkSchedule({
         call.params.id === 'review' &&
         call.body?.date === null,
     );
-    await popup.getByRole('button', { name: 'Save', exact: true }).click();
+    await popup.getByRole('button', { name: 'Inbox', exact: true }).click();
     await popup.waitFor({ state: 'hidden' });
     await removed;
+    await open();
+    assert.equal(
+      await popup
+        .getByRole('button', { name: 'Inbox', exact: true })
+        .getAttribute('aria-pressed'),
+      'true',
+    );
+    await popup
+      .getByRole('button', { name: 'Close date picker', exact: true })
+      .click();
+    await popup.waitFor({ state: 'hidden' });
+    await page
+      .getByRole('button', { name: 'Task: Review task details', exact: true })
+      .click();
+    const editor = page.locator('.task-editor-form');
+    const trigger = editor.getByRole('button', {
+      name: 'Task date',
+      exact: true,
+    });
+    const picker = page.getByRole('dialog', {
+      name: 'Choose date',
+      exact: true,
+    });
+    await trigger.waitFor();
+    assert.equal(await trigger.innerText(), 'Inbox');
+    const writes = state.writes.length;
+    // Exercise the real editor trigger at every viewport edge, including when
+    // neither side has enough room for a full-height calendar.
+    for (const [left, top] of [
+      [12, 12],
+      [width - 100, 12],
+      [12, height - 55],
+      [width - 100, height - 55],
+      [width / 2 - 40, height / 2 - 20],
+    ]) {
+      await trigger.evaluate(
+        (button, position) => {
+          button.style.cssText = `position:fixed;left:${position.left}px;top:${position.top}px;width:80px;height:32px;z-index:45`;
+        },
+        { left, top },
+      );
+      await trigger.click();
+      await picker.waitFor();
+      await page.waitForTimeout(200);
+      const bounds = await picker.boundingBox();
+      assert(bounds);
+      assert(
+        bounds.x >= 11 && bounds.x + bounds.width <= width - 11,
+        'Picker must respect horizontal viewport padding',
+      );
+      assert(
+        bounds.y >= 11 && bounds.y + bounds.height <= height - 11,
+        'Picker must respect vertical viewport padding',
+      );
+      assert.equal(
+        await picker.evaluate((el) => el.scrollWidth > el.clientWidth),
+        false,
+      );
+      await page.keyboard.press('Escape');
+      await picker.waitFor({ state: 'hidden' });
+      assert.equal(
+        await editor.isVisible(),
+        true,
+        'Escape must only close the picker',
+      );
+      assert.equal(
+        await trigger.evaluate((button) => button === document.activeElement),
+        true,
+        'Focus must return to the trigger',
+      );
+    }
+    await trigger.evaluate((button) => button.removeAttribute('style'));
+    await trigger.click();
+    await page.screenshot({
+      path: `${output}/${width}-editor-date-dark.png`,
+      animations: 'disabled',
+    });
+    await picker.getByRole('button', { name: 'Today', exact: true }).click();
+    await picker.waitFor({ state: 'hidden' });
+    assert.equal(await trigger.innerText(), 'Today');
+    assert.equal(await trigger.locator('svg').count(), 1);
+    await trigger.click();
+    const todayButton = picker.getByRole('button', {
+      name: /Friday, September 25/,
+    });
+    await todayButton.focus();
+    await todayButton.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await picker.waitFor({ state: 'hidden' });
+    assert.match(await trigger.innerText(), /Sep 26|26 Sep/);
+    await trigger.click();
+    for (let index = 0; index < 4; index++)
+      await picker.locator('.rdp-button_next').click();
+    assert.equal(
+      await picker.locator('.rdp-caption_label').innerText(),
+      'January',
+    );
+    await picker
+      .getByRole('button', { name: /Friday, January 1st, 2027/ })
+      .click();
+    await picker.waitFor({ state: 'hidden' });
+    assert.match(await trigger.innerText(), /Jan 1|1 Jan/);
+    assert.doesNotMatch(await trigger.innerText(), /2027/);
+    await trigger.click();
+    await picker.getByRole('button', { name: 'Inbox', exact: true }).click();
+    await picker.waitFor({ state: 'hidden' });
+    assert.equal(await trigger.innerText(), 'Inbox');
+    assert.equal(
+      state.writes.length,
+      writes,
+      'Choosing an editor date must only change the draft',
+    );
     assert.equal(state.tasks[0].date, null);
     assert.equal(state.tasks[0].time, null);
     assert.deepEqual(
@@ -139,7 +273,7 @@ export async function checkSchedule({
       [],
     );
     console.log(
-      `PASS schedule ${width} × ${height}: themes, viewport, cancel, failure recovery, remove date`,
+      `PASS schedule ${width} × ${height}: themes, viewport edges, keyboard, year boundary, instant selection, failure recovery, Inbox`,
     );
     await context.close();
   }

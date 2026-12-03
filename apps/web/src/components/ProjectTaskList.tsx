@@ -23,6 +23,7 @@ export type TaskListProps = {
   dropHint?: HierarchyTarget | null;
   subtasksExpanded: boolean;
   hideDate?: boolean;
+  hideTodayIndicator?: boolean;
   showCompletionDate?: boolean;
   hideCompletedSubtasks: boolean;
   hideProject?: boolean;

@@ -105,39 +105,43 @@ try {
     });
     await page.goto(`${baseURL}/someday`, { waitUntil: 'domcontentloaded' });
     const parent = page.locator('[data-task-id="release"]');
-    const child = parent.locator('[data-subtask-id="review-docs"]');
-    await child.waitFor();
-    assert.equal(await parent.locator('.task-links a').count(), 0);
-    await child.locator('[data-subtask-main]').click();
-    const form = page.locator('.task-editor-form');
-    await form.waitFor();
-    const editingChild = form.locator('[data-subtask-id="review-docs"]');
-    assert.equal(await editingChild.locator('.task-links a').count(), 3);
+    const mention = parent.getByRole('link', { name: 'Link: Pull request' });
+    await mention.waitFor();
+    if (width > 760) await mention.hover();
+    else await mention.click();
+    const url = 'https://github.com/Prajwal-17/myactivity/pull/7';
+    const link = page.getByRole('link', { name: url, exact: true });
+    await link.waitFor();
+    await page.screenshot({ path: `${output}/link-hover-${width}.png` });
+    assert.equal(await link.getAttribute('href'), url);
+    await page.getByRole('button', { name: 'Copy link', exact: true }).click();
     assert.equal(
-      await editingChild
-        .getByRole('textbox', { name: /^Subtask link \d label$/ })
-        .count(),
-      3,
+      await page.evaluate(() => navigator.clipboard.readText()),
+      url,
     );
-    await editingChild
-      .getByRole('textbox', { name: 'Subtask link 1 label', exact: true })
-      .fill('React API');
-    const childSaved = waitForWorkspaceResult(
+    await page.keyboard.press('Escape');
+    await parent
+      .locator('[data-task-main]')
+      .click({ position: { x: 40, y: 12 } });
+    const form = page.locator('.task-editor-form');
+    const input = form.getByLabel('Task name', { exact: true });
+    await input.waitFor();
+    assert.equal(await input.inputValue(), parentTitle);
+    const updatedTitle = parentTitle + ' https://example.com/new?ref=1';
+    await input.fill(updatedTitle);
+    const saved = waitForWorkspaceResult(
       page,
-      (call) =>
-        call.operation === 'taskUpdate' && call.params.id === 'review-docs',
+      (call) => call.operation === 'taskUpdate' && call.params.id === 'release',
     );
-    await form.getByLabel('Task name', { exact: true }).press('Control+Enter');
+    await input.press('Control+Enter');
+    await saved;
     await form.waitFor({ state: 'hidden' });
-    await childSaved;
-    assert(
-      tasks
-        .find((item) => item.id === 'review-docs')!
-        .title.includes('[React API](https://react.dev/reference/react)'),
-    );
+    assert.equal(tasks[0].title, updatedTitle);
+    assert.equal(tasks[0].notes, '');
+    await parent.getByRole('link', { name: 'Link: example.com' }).waitFor();
     assert.deepEqual(errors, []);
     console.log(
-      `PASS task links ${width}px: links remain editable and save from the task editor`,
+      `PASS task links ${width}px: links remain in titles and can be copied`,
     );
     await context.close();
   }

@@ -33,16 +33,39 @@ async function settle(page: Page) {
   await page.waitForTimeout(180);
 }
 
+async function paintedColor(
+  locator: Locator,
+  property: 'color' | 'backgroundColor',
+) {
+  return locator.evaluate((element, property) => {
+    // Normalize equivalent RGB and color-mix/OKLab computed serializations.
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 1;
+    const context = canvas.getContext('2d')!;
+    context.fillStyle = getComputedStyle(element)[property];
+    context.fillRect(0, 0, 1, 1);
+    return Array.from(context.getImageData(0, 0, 1, 1).data);
+  }, property);
+}
+
 await mkdir('outputs/attachments', { recursive: true });
 try {
-  for (const width of [1280, 390, 320]) {
+  for (const [width, theme] of [1280, 390, 320].flatMap((width) =>
+    ['dark', 'light'].map((theme) => [width, theme] as const),
+  )) {
+    const capture = theme === 'dark' ? String(width) : `${width}-light`;
     const context = await browser.newContext({
       viewport: { width, height: 900 },
       hasTouch: width <= 760,
       isMobile: width <= 760,
       serviceWorkers: 'block',
+      reducedMotion: theme === 'light' ? 'reduce' : 'no-preference',
     });
     const page = await context.newPage();
+    await page.addInitScript(
+      (value) => localStorage.setItem('myactivity-theme', value),
+      theme,
+    );
     const activate = (button: Locator) =>
       width <= 760 ? button.tap() : button.click();
     page.setDefaultTimeout(15000);
@@ -136,7 +159,9 @@ try {
     await panel.scrollIntoViewIfNeeded();
     await panel.getByRole('alert').waitFor();
     assert.match(await panel.innerText(), /Couldn’t load attachments/);
-    await panel.screenshot({ path: `outputs/attachments/error-${width}.png` });
+    await panel.screenshot({
+      path: `outputs/attachments/error-${capture}.png`,
+    });
     assert.equal(
       await panel.getByText('No files attached yet.', { exact: true }).count(),
       0,
@@ -149,7 +174,7 @@ try {
     await skeleton.waitFor();
     assert.equal(await skeleton.innerText(), '');
     await skeleton.screenshot({
-      path: `outputs/attachments/loading-${width}.png`,
+      path: `outputs/attachments/loading-${capture}.png`,
     });
     assert.equal(
       await panel
@@ -205,6 +230,25 @@ try {
             'img[alt="Release diagram.png"][draggable="false"]',
           ) as HTMLImageElement | null
         )?.naturalWidth === 1200,
+    );
+    assert.deepEqual(
+      await paintedColor(viewer, 'backgroundColor'),
+      [0, 0, 0, 255],
+      'The image backdrop stays black in both themes',
+    );
+    assert.deepEqual(
+      await paintedColor(
+        viewer.locator('[data-image-toolbar]'),
+        'backgroundColor',
+      ),
+      [0, 0, 0, 179],
+    );
+    assert.deepEqual(
+      await paintedColor(
+        viewer.getByRole('button', { name: 'Close image', exact: true }),
+        'color',
+      ),
+      [255, 255, 255, 191],
     );
     const zoomIn = viewer.getByRole('button', { name: 'Zoom in', exact: true });
     const zoomOut = viewer.getByRole('button', {
@@ -328,7 +372,9 @@ try {
       await session.detach();
     }
     await mkdir('outputs/attachments', { recursive: true });
-    await page.screenshot({ path: `outputs/attachments/viewer-${width}.png` });
+    await page.screenshot({
+      path: `outputs/attachments/viewer-${capture}.png`,
+    });
     for (const button of await viewer
       .getByRole('group', { name: 'Image controls', exact: true })
       .getByRole('button')
@@ -343,6 +389,27 @@ try {
       await thumbnail.evaluate((node) => node === document.activeElement),
       'Closing restores focus to the image thumbnail',
     );
+    const deleteFile = panel.getByRole('button', {
+      name: 'Delete Release diagram.png',
+      exact: true,
+    });
+    await deleteFile.click();
+    const confirmation = page.getByRole('alertdialog', {
+      name: 'Delete this attachment?',
+      exact: true,
+    });
+    await confirmation.waitFor();
+    const keepFile = confirmation.getByRole('button', { name: 'Keep file' });
+    await keepFile.and(page.locator(':focus')).waitFor();
+    await page.keyboard.press('Shift+Tab');
+    assert(
+      await confirmation.evaluate((element) =>
+        element.contains(document.activeElement),
+      ),
+    );
+    await keepFile.click();
+    await confirmation.waitFor({ state: 'hidden' });
+    await form.getByLabel('Task name', { exact: true }).focus();
     await form.getByLabel('Task name', { exact: true }).press('Escape');
     await form.waitFor({ state: 'hidden' });
     outcome = 'empty';
@@ -352,7 +419,7 @@ try {
     assert.equal(await panel.getByRole('list').count(), 0);
     assert.deepEqual(errors, []);
     console.log(
-      `PASS attachments ${width}px: failed/loading/empty/retry, buttons, keyboard, bounds, wheel/drag or touch pinch, focus`,
+      `PASS attachments ${width}px ${theme}: failed/loading/empty/retry, buttons, keyboard, bounds, wheel/drag or touch pinch, focus`,
     );
     await context.close();
   }

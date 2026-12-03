@@ -1,3 +1,4 @@
+import { viewerToolbarAction } from '@/src/features/attachments/viewer-styles';
 import { Button } from '@/src/components/ui/button';
 import {
   Dialog,
@@ -7,7 +8,7 @@ import {
 } from '@/src/components/ui/dialog';
 import {
   Download,
-  FileText,
+  File,
   Trash2,
   TriangleAlertIcon,
   X,
@@ -19,7 +20,7 @@ import {
 import { onWorkspaceReady, request } from '@/src/lib/query';
 import { getLocalWorkspace, useStore } from '@/src/store';
 import type { Attachment } from '@myactivity/shared/domain';
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
@@ -64,18 +65,24 @@ function TaskAttachmentPanel({
   const online = useStore((state) => state.online);
   const viewerTrigger = useRef<HTMLButtonElement>(null);
   const [attachments, setAttachments] = useState<Attachment[]>([]);
-  const [loading, setLoading] = useState(true);
   const [loaded, setLoaded] = useState(false);
-  const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
+  const loadRequest = useMemo(
+    () => ({ taskId, loadAttempt, synced, online }),
+    [taskId, loadAttempt, synced, online],
+  );
+  const [loadResult, setLoadResult] = useState<{
+    request: typeof loadRequest;
+    error: string | null;
+  } | null>(null);
+  const loading = loadResult?.request !== loadRequest;
+  const loadError = loading ? null : loadResult?.error;
   const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState<Set<string>>(() => new Set());
   const [viewer, setViewer] = useState<Attachment | null>(null);
   const [pendingDelete, setPendingDelete] = useState<Attachment | null>(null);
   useEffect(() => {
     if (!synced || !online) return;
-    setLoading(true);
-    setLoadError(null);
     let active = true;
     const controller = new AbortController();
     void request<{ attachments: Attachment[] }>(
@@ -91,25 +98,24 @@ function TaskAttachmentPanel({
             ),
           ]);
           setLoaded(true);
-          setLoadError(null);
+          setLoadResult({ request: loadRequest, error: null });
         }
       })
       .catch((error: unknown) => {
         if (active)
-          setLoadError(
-            error instanceof Error
-              ? error.message
-              : 'Check your connection and try again.',
-          );
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+          setLoadResult({
+            request: loadRequest,
+            error:
+              error instanceof Error
+                ? error.message
+                : 'Check your connection and try again.',
+          });
       });
     return () => {
       active = false;
       controller.abort();
     };
-  }, [taskId, loadAttempt, synced, online]);
+  }, [taskId, synced, online, loadRequest]);
 
   useEffect(() => {
     if (!loadError) return;
@@ -176,7 +182,6 @@ function TaskAttachmentPanel({
       await request('/attachments/' + encodeURIComponent(attachment.id), {
         method: 'DELETE',
       });
-      toast.success('Attachment deleted');
     } catch (error) {
       setAttachments((current) => {
         if (current.some((item) => item.id === attachment.id)) return current;
@@ -254,36 +259,33 @@ function TaskAttachmentPanel({
           )}
 
           {loadError && (
-            <div
-              role="alert"
-              className="flex items-start gap-3 rounded-md border border-border bg-secondary/30 p-3"
-            >
+            <div role="alert" className="flex min-w-0 items-start gap-2 py-1">
               <TriangleAlertIcon
-                className="mt-0.5 size-4 shrink-0 text-destructive-foreground"
+                className="mt-2 size-4 shrink-0 text-destructive-foreground"
                 aria-hidden="true"
               />
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-medium">
-                  Couldn’t load attachments.
-                </p>
-                <p className="mt-1 break-words text-xs text-muted-foreground">
+                <div className="flex flex-wrap items-center gap-x-3">
+                  <p className="text-xs font-medium">
+                    Couldn’t load attachments.
+                  </p>
+                  <Button
+                    type="button"
+                    variant="plain"
+                    size="sm"
+                    className="h-8 px-0 text-xs underline underline-offset-4 hover:text-muted-foreground"
+                    disabled={disabled || uploading}
+                    onClick={() => {
+                      setLoaded(false);
+                      setLoadAttempt((attempt) => attempt + 1);
+                    }}
+                  >
+                    Retry
+                  </Button>
+                </div>
+                <p className="break-words text-xs text-muted-foreground">
                   {loadError}
                 </p>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="mt-3"
-                  disabled={disabled || uploading}
-                  onClick={() => {
-                    setLoading(true);
-                    setLoaded(false);
-                    setLoadError(null);
-                    setLoadAttempt((attempt) => attempt + 1);
-                  }}
-                >
-                  Retry
-                </Button>
               </div>
             </div>
           )}
@@ -315,7 +317,7 @@ function TaskAttachmentPanel({
                           className="size-full object-cover"
                         />
                       ) : (
-                        <FileText aria-hidden="true" className="size-4" />
+                        <File aria-hidden="true" className="size-4" />
                       )}
                     </span>
                     <span className="min-w-0">
@@ -350,7 +352,7 @@ function TaskAttachmentPanel({
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <a
-                              className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-feedback hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-[760px]:size-8"
+                              className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-feedback hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-mobile:size-8"
                               href={downloadUrl(attachment.id)}
                               download={name}
                               aria-label={`Download ${name}`}
@@ -381,7 +383,7 @@ function TaskAttachmentPanel({
                           type="button"
                           variant="plain"
                           size="icon-xs"
-                          className="size-7 text-muted-foreground hover:bg-accent hover:text-destructive-foreground max-[760px]:size-8"
+                          className="size-7 text-muted-foreground hover:bg-accent hover:text-destructive-foreground max-mobile:size-8"
                           disabled={disabled || deleting.has(attachment.id)}
                           aria-label={`Delete ${name}`}
                           onClick={() => setPendingDelete(attachment)}
@@ -406,7 +408,7 @@ function TaskAttachmentPanel({
       >
         <DialogContent
           showCloseButton={false}
-          className="!fixed !inset-0 !top-0 !left-0 !z-[100] !m-0 !flex !h-dvh !w-screen !max-h-none !max-w-none !translate-x-0 !translate-y-0 !flex-col !items-center !justify-center !overflow-hidden !rounded-none !border-0 !bg-black !p-0 !shadow-none sm:!max-w-none"
+          className="!fixed !inset-0 !top-0 !left-0 !z-[100] !m-0 !flex !h-dvh !w-screen !max-h-none !max-w-none !translate-x-0 !translate-y-0 !flex-col !items-center !justify-center !overflow-hidden !rounded-none !border-0 !bg-(--image-viewer-background) !p-0 !shadow-none sm:!max-w-none"
           onClick={(event) => {
             if (event.target === event.currentTarget) setViewer(null);
           }}
@@ -427,13 +429,13 @@ function TaskAttachmentPanel({
             <>
               <div
                 data-image-toolbar
-                className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 bg-black/70 px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-sm"
+                className="absolute inset-x-0 top-0 z-10 flex items-center gap-2 bg-(--image-viewer-toolbar) px-4 pb-3 pt-[max(12px,env(safe-area-inset-top))] backdrop-blur-sm"
               >
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-sm text-white">
+                  <p className="truncate text-sm text-(--image-viewer-ink)">
                     {viewer.fileName}
                   </p>
-                  <p className="mt-0.5 flex gap-2 text-[11px] text-white/60">
+                  <p className="mt-0.5 flex gap-2 text-[11px] text-(--image-viewer-secondary)">
                     <span>{fileKind(viewer)}</span>
                     <span>{fileSize(viewer.size)}</span>
                   </p>
@@ -441,7 +443,7 @@ function TaskAttachmentPanel({
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <a
-                      className="inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-xs text-white/75 hover:bg-white/10 hover:text-white"
+                      className={`inline-flex h-9 items-center justify-center gap-2 rounded-md px-3 text-xs ${viewerToolbarAction}`}
                       href={downloadUrl(viewer.id)}
                       download={viewer.fileName}
                     >
@@ -459,7 +461,7 @@ function TaskAttachmentPanel({
                       type="button"
                       variant="ghost"
                       size="sm"
-                      className="text-white/75 hover:bg-white/10 hover:text-white"
+                      className={viewerToolbarAction}
                       onClick={() => {
                         setViewer(null);
                         setPendingDelete(viewer);
@@ -479,7 +481,7 @@ function TaskAttachmentPanel({
                       type="button"
                       variant="ghost"
                       size="icon"
-                      className="size-9 text-white/75 hover:bg-white/10 hover:text-white"
+                      className={`size-9 ${viewerToolbarAction}`}
                       aria-label="Close image"
                       onClick={() => setViewer(null)}
                     >

@@ -9,9 +9,11 @@ import { Check, Copy, ListChecks } from './ui/icons';
 export function CopyTaskMenuItems({
   tasks,
   hideCompletedSubtasks = false,
+  compact = false,
 }: {
   tasks: CopyableTask[];
   hideCompletedSubtasks?: boolean;
+  compact?: boolean;
 }) {
   const [feedback, setFeedback] = useState('');
   const [copied, setCopied] = useState<boolean | null>(null);
@@ -34,7 +36,7 @@ export function CopyTaskMenuItems({
   }
   return (
     <>
-      {[false, true].map((uncheckedOnly) => {
+      {(compact ? [false] : [false, true]).map((uncheckedOnly) => {
         const Icon =
           copied === uncheckedOnly ? Check : uncheckedOnly ? ListChecks : Copy;
         return (
@@ -50,7 +52,11 @@ export function CopyTaskMenuItems({
             }}
           >
             <Icon className="text-muted-foreground" />
-            {uncheckedOnly ? 'Copy unchecked tasks' : 'Copy full tasks'}
+            {compact
+              ? 'Copy tasks'
+              : uncheckedOnly
+                ? 'Copy unchecked tasks'
+                : 'Copy full tasks'}
           </DropdownMenuItem>
         );
       })}

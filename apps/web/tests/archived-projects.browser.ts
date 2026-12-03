@@ -37,7 +37,10 @@ try {
     await page.getByRole('button', { name: 'Open local workspace' }).click();
     await page.waitForURL('**' + path);
     await archiveHeading.waitFor();
-    await page.getByText('No archived projects', { exact: true }).waitFor();
+    await page
+      .locator('output.sr-only')
+      .filter({ hasText: 'No archived projects' })
+      .waitFor({ state: 'attached' });
 
     const archived = 'Site relaunch';
     const another = 'Spring planning';
@@ -109,6 +112,15 @@ try {
     });
     await project.waitFor();
     await otherProject.waitFor();
+    assert.equal(
+      await project
+        .locator('svg')
+        .evaluate((icon) => getComputedStyle(icon).color),
+      await otherProject
+        .locator('svg')
+        .evaluate((icon) => getComputedStyle(icon).color),
+      'Archived projects with different saved colors share an accent',
+    );
     await archive.getByText('1 task', { exact: true }).waitFor();
     assert.equal(await archive.getByText(active, { exact: true }).count(), 0);
     assert.equal(
@@ -159,7 +171,10 @@ try {
     await archive
       .getByRole('button', { name: 'Restore ' + another })
       .press('Enter');
-    await page.getByText('No archived projects', { exact: true }).waitFor();
+    await page
+      .locator('output.sr-only')
+      .filter({ hasText: 'No archived projects' })
+      .waitFor({ state: 'attached' });
     await archiveHeading.and(page.locator(':focus')).waitFor();
     await context.close();
   }

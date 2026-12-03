@@ -20,16 +20,16 @@ const task = (id: string): Task => ({
 });
 
 describe('task drop placement', () => {
-  it('nests a straight vertical drop over a childless parent title', () => {
+  it('keeps parent tasks at the top level when dropped over a title', () => {
     const placement = taskDropPlacement({ x: 120, y: 122 }, rect);
-    expect(placement).toBe('inside');
+    expect(placement).toBe('after');
     const result = moveTaskHierarchy(
       [task('source'), task('parent')],
       { kind: 'task', taskId: 'source' },
       { kind: 'task', taskId: 'parent', placement },
     );
-    expect(result?.map((item) => item.id)).toEqual(['parent']);
-    expect(result?.[0].subtasks[0].id).toBe('source');
+    expect(result?.map((item) => item.id)).toEqual(['parent', 'source']);
+    expect(result?.every((item) => item.subtasks.length === 0)).toBe(true);
   });
   it('moves an existing child into an empty parent', () => {
     const source = task('source');
@@ -40,7 +40,7 @@ describe('task drop placement', () => {
       {
         kind: 'task',
         taskId: 'parent',
-        placement: taskDropPlacement({ x: 120, y: 122 }, rect),
+        placement: taskDropPlacement({ x: 120, y: 122 }, rect, true),
       },
     );
     expect(result?.[0].subtasks).toEqual([]);

@@ -377,7 +377,7 @@ function ComponentGallery() {
                     </CommandItem>
                     <CommandItem onSelect={() => toast('Today selected')}>
                       <Star
-                        className={iconTone.today}
+                        className="fill-current text-(--task-list-today-icon)"
                         fill="currentColor"
                         aria-hidden="true"
                       />

@@ -305,8 +305,7 @@ try {
     f.resources.release();
     await page.goto(base + '/week?date=2026-10-07&layout=board');
     const tomorrow = page.getByRole('heading', {
-      name: 'Tomorrow',
-      exact: true,
+      name: /^Tomorrow,/,
     });
     await tomorrow.waitFor();
     assert.equal(await page.getByRole('tablist').count(), 0);

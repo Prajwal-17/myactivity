@@ -1,3 +1,8 @@
+import { composerMotion } from './composer-motion';
+import {
+  MAX_SUBTASKS,
+  MAX_TASK_TITLE_LENGTH,
+} from '@myactivity/shared/domain/constants';
 import {
   useEffect,
   useEffectEvent,
@@ -9,12 +14,8 @@ import {
   type Ref,
 } from 'react';
 import { animate } from 'motion/mini';
-import { toast } from 'sonner';
 import type { Task } from '@myactivity/shared/domain';
-import { dayKey, taskDateLabel } from '@myactivity/shared/domain/dates';
 import { useStore } from '@/src/store';
-import { projectText } from '@/src/lib/project-colors';
-import { TaskLinkFields } from '@/src/features/tasks/TaskLinkFields';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import { Input } from './ui/input';
@@ -24,10 +25,8 @@ import {
   ChevronDown,
   ChevronRight,
   CircleIcon,
-  Inbox,
   ListChecks,
   Paperclip,
-  Star,
 } from './ui/icons';
 import {
   DropdownMenu,
@@ -100,18 +99,23 @@ export function TaskComposer({
   const hasAttachments = useStore((state) =>
     Boolean(task && state.hasAttachments[task.id]),
   );
-  const [title, setTitle] = useState(task?.title ?? '');
-  const [notes, setNotes] = useState(task?.notes ?? '');
+  const [initialDraft] = useState(() => ({
+    title: task?.title ?? '',
+    notes: task?.notes ?? '',
+  }));
+  const [title, setTitle] = useState(initialDraft.title);
+  const [notes, setNotes] = useState(initialDraft.notes);
   const [date, setDate] = useState(task ? (task.date ?? '') : defaultDate);
-  const today = dayKey();
-  const isToday = date === today;
-  const dateLabel = isToday ? 'Today' : date ? taskDateLabel(date, today) : '';
   const [project, setProject] = useState(task ? task.projectId : projectId);
   const currentProject = useStore((state) =>
     state.projects.find((item) => item.id === project),
   );
-  const projectLabel =
-    currentProject?.name ?? (date ? 'No project' : 'Someday');
+  const projectProgress = useStore((state) => {
+    const tasks = state.tasks.filter((item) => item.projectId === project);
+    return tasks.length
+      ? tasks.filter((item) => item.done).length / tasks.length
+      : 0;
+  });
   const [done, setDone] = useState(task?.done ?? false);
   const [subtasks, setSubtasks] = useState(task?.subtasks ?? []);
   const [subtaskTitle, setSubtaskTitle] = useState('');
@@ -136,7 +140,8 @@ export function TaskComposer({
     const titleBounds = title.getBoundingClientRect();
     const x = entry.titleLeft - (titleBounds.left - bounds.left);
     const y = entry.titleTop - (titleBounds.top - bounds.top);
-    const timing = { duration: 0.24, ease: [0.16, 1, 0.3, 1] as const };
+    const motion = composerMotion(element);
+    const timing = motion.expand;
     const surface = element.querySelector<HTMLElement>(
       '[data-composer-surface]',
     );
@@ -162,11 +167,7 @@ export function TaskComposer({
       { transform: [`translate(${x}px, ${y}px)`, 'none'] },
       timing,
     );
-    const detailMotion = animate(
-      details,
-      { opacity: [0, 1] },
-      { duration: 0.16, ease: 'easeOut' },
-    );
+    const detailMotion = animate(details, { opacity: [0, 1] }, motion.reveal);
     const surfaceMotion = surface
       ? animate(
           surface,
@@ -221,7 +222,12 @@ export function TaskComposer({
   useEffect(() => {
     const element = form.current;
     function handleKey(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.isComposing) return;
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        element?.querySelector('[data-drag-source]')
+      )
+        return;
       if (
         event.key === 'Escape' &&
         !inFlight.current &&
@@ -242,7 +248,7 @@ export function TaskComposer({
   }, [onClose]);
 
   function addSubtask() {
-    if (!subtaskTitle.trim() || subtasks.length >= 100) return;
+    if (!subtaskTitle.trim() || subtasks.length >= MAX_SUBTASKS) return;
     setSubtasks((items) => [
       ...items,
       { id: crypto.randomUUID(), title: subtaskTitle.trim(), done: false },
@@ -262,13 +268,10 @@ export function TaskComposer({
     };
     setSubtasks((items) => items.filter((item) => item.id !== id));
     if (task?.subtasks.some((item) => item.id === id)) {
-      void removeSubtaskWithUndo(task.id, id, restore).then((removed) => {
+      void removeSubtaskWithUndo(task.id, id).then((removed) => {
         if (!removed) restore();
       });
     } else {
-      toast('Subtask removed', {
-        action: { label: 'Undo', onClick: restore },
-      });
     }
     return true;
   }
@@ -286,7 +289,7 @@ export function TaskComposer({
       const nextSubtasks = subtasks
         .map((item) => ({ ...item, title: item.title.trim() }))
         .filter((item) => item.title);
-      if (subtaskTitle.trim() && nextSubtasks.length < 100)
+      if (subtaskTitle.trim() && nextSubtasks.length < MAX_SUBTASKS)
         nextSubtasks.push({
           id: crypto.randomUUID(),
           title: subtaskTitle.trim(),
@@ -306,7 +309,7 @@ export function TaskComposer({
       const patch: Partial<Task> = task
         ? {
             ...(data.title !== task.title && { title: data.title }),
-            ...(notes !== task.notes && { notes: data.notes }),
+            ...(data.notes !== task.notes && { notes: data.notes }),
             ...(data.date !== task.date && { date: data.date }),
             ...(data.time !== task.time && { time: data.time }),
             ...(project !== task.projectId && { projectId: project }),
@@ -324,7 +327,6 @@ export function TaskComposer({
           onClose(restoreFocus);
           if (projectDestination) onProjectOpen?.(projectDestination);
         }
-        if (!task) toast.success('Task added');
       }
     } finally {
       inFlight.current = false;
@@ -379,7 +381,7 @@ export function TaskComposer({
   }));
 
   const toolbarButton =
-    'task-composer-tool size-7 text-muted-foreground hover:text-foreground aria-expanded:text-foreground aria-pressed:text-foreground max-[760px]:size-9';
+    'task-composer-tool size-7 text-muted-foreground hover:text-foreground aria-expanded:text-foreground aria-pressed:text-foreground max-mobile:size-9';
 
   return (
     <form
@@ -397,7 +399,7 @@ export function TaskComposer({
       <fieldset disabled={saving} className="min-w-0">
         <div
           data-composer-surface
-          className={`rounded-2xl bg-(--workspace-composer-background) pb-2 pt-3.5 shadow-[0_10px_24px_-18px_rgb(0_0_0/.28)] sm:pb-2.5 sm:pt-4 dark:shadow-[0_10px_24px_-18px_rgb(0_0_0/.65)] ${alignWithTaskRows ? '-mx-2 px-2 [--composer-content-offset:24px]' : 'px-3 [--composer-content-offset:26px] sm:px-4'}`}
+          className={`rounded-2xl bg-(--workspace-composer-background) pb-2 pt-3.5 shadow-(--workspace-composer-shadow) sm:pb-2.5 sm:pt-4 ${alignWithTaskRows ? 'px-(--task-row-inset) [--composer-content-offset:24px]' : 'px-3 [--composer-content-offset:26px] sm:px-4'}`}
         >
           <div
             className={`flex items-start ${alignWithTaskRows ? 'gap-2' : 'gap-2.5'}`}
@@ -418,7 +420,7 @@ export function TaskComposer({
               enterKeyHint="done"
               spellCheck
               rows={1}
-              maxLength={300}
+              maxLength={MAX_TASK_TITLE_LENGTH}
               required
               value={title}
               onChange={(event) => {
@@ -444,9 +446,8 @@ export function TaskComposer({
             data-composer-reveal
             className="ms-(--composer-content-offset) min-w-0"
           >
-            <TaskLinkFields title={title} onChange={setTitle} />
             <TaskDescription
-              initialValue={task?.notes ?? ''}
+              initialValue={initialDraft.notes}
               disabled={saving}
               onChange={setNotes}
             />
@@ -466,7 +467,7 @@ export function TaskComposer({
                     editable
                   />
                 )}
-                {subtasks.length < 100 && (
+                {subtasks.length < MAX_SUBTASKS && (
                   <div className="composer-subtask-row">
                     <label
                       htmlFor={`${formId}-new-subtask`}
@@ -480,7 +481,7 @@ export function TaskComposer({
                       aria-label="New subtask"
                       placeholder="Add a subtask"
                       value={subtaskTitle}
-                      maxLength={300}
+                      maxLength={MAX_TASK_TITLE_LENGTH}
                       onChange={(event) => setSubtaskTitle(event.target.value)}
                       onKeyDown={(event) => {
                         if (
@@ -515,20 +516,12 @@ export function TaskComposer({
             data-composer-reveal
             className="mt-2 flex items-center gap-2 ps-(--composer-content-offset) sm:mt-2.5"
           >
-            {date && (
-              <time
-                dateTime={date}
-                className="inline-flex min-w-0 items-center gap-1.5 text-sm text-muted-foreground"
-              >
-                {isToday && (
-                  <Star
-                    aria-hidden="true"
-                    className="size-3.5 shrink-0 fill-current text-(--ui-today-icon)"
-                  />
-                )}
-                <span>{dateLabel}</span>
-              </time>
-            )}
+            <DatePicker
+              value={date}
+              noDateLabel={project ? 'Anytime' : 'Inbox'}
+              onChange={setDate}
+              className="task-composer-tool h-8 min-w-0 justify-start gap-1.5 px-0 text-sm font-normal text-muted-foreground max-mobile:h-10"
+            />
             <div className="ms-auto flex shrink-0 items-center gap-0.5">
               <Tooltip>
                 <TooltipTrigger asChild>
@@ -581,65 +574,66 @@ export function TaskComposer({
                   </Tooltip>
                 </>
               )}
-              <DatePicker
-                value={date}
-                label={dateLabel}
-                onChange={setDate}
-                className={`${toolbarButton} text-sm`}
-              />
             </div>
           </div>
         </div>
-        <div data-composer-reveal className="flex min-w-0 justify-end px-2.5">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                ref={projectTrigger}
-                type="button"
-                variant="plain"
+        {currentProject && (
+          <div data-composer-reveal className="flex min-w-0 justify-end px-2.5">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  ref={projectTrigger}
+                  type="button"
+                  variant="plain"
+                  aria-label="Project actions"
+                  aria-description={currentProject.name}
+                  className="task-composer-tool h-7 min-w-0 max-w-60 gap-1.5 px-1.5 text-sm font-normal text-muted-foreground max-[761px]:h-10"
+                >
+                  <span
+                    aria-hidden="true"
+                    className="relative size-3 shrink-0 text-project-blue"
+                  >
+                    <CircleIcon className="size-full" />
+                    {projectProgress > 0 && (
+                      <span
+                        className="absolute inset-[2px] rounded-full"
+                        style={{
+                          background: `conic-gradient(currentColor ${projectProgress}turn, transparent 0)`,
+                        }}
+                      />
+                    )}
+                  </span>
+                  <span className="truncate">{currentProject.name}</span>
+                  <ChevronDown className="size-3" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
                 aria-label="Project actions"
-                aria-description={projectLabel}
-                className="task-composer-tool h-7 min-w-0 max-w-60 gap-1.5 px-1.5 text-sm font-normal text-muted-foreground max-[761px]:h-10"
-              >
-                {currentProject ? (
-                  <CircleIcon
-                    className={`size-3 ${projectText[currentProject.color]}`}
-                  />
-                ) : (
-                  <Inbox className="size-3.5" />
-                )}
-                <span className="truncate">{projectLabel}</span>
-                <ChevronDown className="size-3" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              aria-label="Project actions"
-              onCloseAutoFocus={(event) => {
-                if (projectMove.open) event.preventDefault();
-              }}
-            >
-              <DropdownMenuItem
-                onSelect={() => {
-                  if (projectTrigger.current)
-                    projectMove.onOpen(projectTrigger.current);
+                onCloseAutoFocus={(event) => {
+                  if (projectMove.open) event.preventDefault();
                 }}
               >
-                <ArrowRight />
-                Move
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={!currentProject || !onProjectOpen}
-                onSelect={() => {
-                  if (currentProject) void save(false, currentProject.id);
-                }}
-              >
-                <ChevronRight />
-                Go to project
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        </div>
+                <DropdownMenuItem
+                  onSelect={() => {
+                    if (projectTrigger.current)
+                      projectMove.onOpen(projectTrigger.current);
+                  }}
+                >
+                  <ArrowRight />
+                  Move
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  disabled={!onProjectOpen}
+                  onSelect={() => void save(false, currentProject.id)}
+                >
+                  <ChevronRight />
+                  Go to project
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
+        )}
       </fieldset>
       <ProjectMoveDialog
         open={projectMove.open}

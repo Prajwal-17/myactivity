@@ -9,7 +9,7 @@ export function Logo({ small = false }: { small?: boolean }) {
       )}
     >
       <img
-        src="/favicon.svg?v=3"
+        src="/favicon.svg?v=4"
         alt=""
         width={small ? 20 : 31}
         height={small ? 20 : 31}

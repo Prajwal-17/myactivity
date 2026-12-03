@@ -1,3 +1,4 @@
+import { MAX_TASK_TITLE_LENGTH } from '@myactivity/shared/domain/constants';
 import { useEffect, useRef, useState } from 'react';
 import { View, type TextInput } from 'react-native';
 import * as Crypto from 'expo-crypto';
@@ -131,7 +132,7 @@ export function SubtaskComposer({
           editable={!busy && !disabled}
           accessibilityLabel={'New subtask for ' + parentTitle}
           placeholder="Add a subtask…"
-          maxLength={300}
+          maxLength={MAX_TASK_TITLE_LENGTH}
           returnKeyType="done"
           submitBehavior="submit"
           onSubmitEditing={() => void add()}

@@ -61,9 +61,7 @@ export function useTrash(enabled: boolean) {
                   ),
           },
       );
-      toast.success(
-        change.kind === 'empty' ? 'Trash emptied' : 'Task moved from Trash',
-      );
+
       void useStore.getState().refresh();
     },
     onError: (error) => toast.error(error.message),

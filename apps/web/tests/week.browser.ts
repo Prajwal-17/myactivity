@@ -160,13 +160,18 @@ try {
       .boundingBox();
     assert(dayBounds && numeral && weekday && checkbox && subtask);
     assert.ok(Math.abs(numeral.x - dayBounds.x) <= 1);
-    assert.ok(Math.abs(checkbox.x - dayBounds.x) <= 2);
+    assert.ok(Math.abs(checkbox.x - dayBounds.x - 9) <= 1);
     assert.ok(
       subtask.x > checkbox.x && checkbox.y > weekday.y + weekday.height,
     );
     const main = page.getByRole('main');
     await page.getByRole('button', { name: 'Add task', exact: true }).click();
     const composer = main.getByRole('form', { name: 'New task' });
+    const composerSurface = await composer
+      .locator('[data-composer-surface]')
+      .boundingBox();
+    assert(composerSurface && Math.abs(composerSurface.x - dayBounds.x) <= 1);
+    assert.ok(Math.abs(composerSurface.width - dayBounds.width) <= 1);
     const composerCheckbox = await composer
       .getByRole('checkbox', { name: 'Task completed' })
       .boundingBox();
@@ -253,6 +258,22 @@ try {
       beforeNav,
       'Navigation must not write task data',
     );
+
+    const rowTitle = await day('2026-10-08')
+      .getByText('Week task 4', { exact: true })
+      .boundingBox();
+    assert(rowTitle);
+    await title('Week task 4').click();
+    await page.waitForFunction(
+      () =>
+        document.querySelector<HTMLElement>('[data-task-editor="task-3"]')
+          ?.style.height === '',
+    );
+    const editorTitle = await main
+      .getByRole('textbox', { name: 'Task name' })
+      .boundingBox();
+    assert(editorTitle && Math.abs(editorTitle.x - rowTitle.x) <= 1);
+
     assert.deepEqual(errors, []);
     console.log(
       `PASS chronological Upcoming lists, legacy date links and create at ${width}px`,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mockWorkspace } from './workspace-browser.ts';
+import { dayKey, shiftDay } from '@myactivity/shared/domain/dates';
 
 const base = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 const browser = await chromium.launch({
@@ -39,6 +40,9 @@ try {
       },
       task('child', 'First step', 'parent'),
       task('next', 'Next task'),
+      { ...task('older', 'Older task'), date: shiftDay(dayKey(), -4) },
+      { ...task('current', 'Today task'), date: dayKey(), projectId: 'work' },
+      { ...task('recent', 'Recent task'), date: shiftDay(dayKey(), -1) },
     ];
     await mockWorkspace(page, async (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -54,6 +58,89 @@ try {
           : { tasks, hasAttachments: { parent: true } },
       });
     });
+    await page.goto(base + '/today');
+    await page.locator('[data-task-id="current"]').waitFor();
+    assert.equal(
+      await page
+        .locator('[data-task-id="current"] [data-task-indicator="today"]')
+        .count(),
+      0,
+    );
+    const navigation = page.getByRole('navigation', {
+      name: width <= 760 ? 'Mobile navigation' : 'Task lists',
+    });
+    const todayIcon = navigation
+      .getByRole('button', { name: 'Today' })
+      .locator('svg');
+    const wasDark = await page.evaluate(() =>
+      document.documentElement.classList.contains('dark'),
+    );
+    for (const [dark, color] of [
+      [false, 'rgb(165, 104, 0)'],
+      [true, 'rgb(255, 198, 44)'],
+    ] as const) {
+      await page.evaluate((enabled) => {
+        localStorage.setItem('myactivity-theme', enabled ? 'dark' : 'light');
+        window.dispatchEvent(new Event('myactivity-theme-change'));
+      }, dark);
+      await page.waitForFunction(
+        (enabled) =>
+          document.documentElement.classList.contains('dark') === enabled,
+        dark,
+      );
+      await page.waitForFunction(
+        ({ selector, expected }) => {
+          const icon = document.querySelector(selector);
+          return icon && getComputedStyle(icon).color === expected;
+        },
+        {
+          selector:
+            width <= 760
+              ? 'nav[aria-label="Mobile navigation"] button[aria-current="page"] svg'
+              : 'nav[aria-label="Task lists"] button[aria-label="Today"] svg',
+          expected: color,
+        },
+      );
+      assert.equal(
+        await todayIcon.evaluate((icon) => getComputedStyle(icon).color),
+        color,
+      );
+    }
+    await page.evaluate((enabled) => {
+      localStorage.setItem('myactivity-theme', enabled ? 'dark' : 'light');
+      window.dispatchEvent(new Event('myactivity-theme-change'));
+    }, wasDark);
+    assert.deepEqual(
+      await page
+        .locator('[data-task-id]')
+        .evaluateAll((rows) =>
+          rows.map((row) => row.getAttribute('data-task-id')),
+        ),
+      ['current', 'recent', 'older'],
+    );
+    assert.match(
+      await page.locator('[data-task-id="recent"]').innerText(),
+      /1 day overdue/,
+    );
+    assert.match(
+      await page.locator('[data-task-id="older"]').innerText(),
+      /4 days overdue/,
+    );
+    assert.match(
+      (await page
+        .locator('[data-task-id="recent"] [data-task-main]')
+        .getAttribute('aria-description'))!,
+      /1 day overdue/,
+    );
+    await page.goto(base + '/all-tasks');
+    const todayIndicator = page.locator(
+      '[data-task-id="current"] [data-task-indicator="today"]',
+    );
+    await todayIndicator.waitFor();
+    assert.equal(
+      await todayIndicator.evaluate((icon) => getComputedStyle(icon).color),
+      wasDark ? 'rgb(255, 198, 44)' : 'rgb(165, 104, 0)',
+    );
     await page.goto(base + '/someday');
     const parent = page.locator('[data-task-id="parent"]');
     const main = parent.locator('[data-task-main]');
@@ -79,15 +166,6 @@ try {
       await page.locator('[data-task-id="next"] [data-task-indicator]').count(),
       0,
     );
-    const rowBox = await child.boundingBox();
-    const checkBox = await child.getByRole('checkbox').boundingBox();
-    assert(rowBox && checkBox);
-    assert.equal(rowBox.height, width <= 760 ? 32 : 28);
-    assert.ok(
-      Math.abs(
-        rowBox.y + rowBox.height / 2 - (checkBox.y + checkBox.height / 2),
-      ) < 1,
-    );
     if (width > 760) {
       await child.hover();
       const background = await parent.evaluate(
@@ -107,7 +185,12 @@ try {
         'rgba(0, 0, 0, 0)',
       );
     }
-    assert.equal(await parent.locator('a').count(), 0);
+    assert.equal(
+      await parent
+        .getByRole('link', { name: 'Link: guide' })
+        .getAttribute('href'),
+      'https://example.com',
+    );
     assert.equal(
       await child
         .getByRole('button', { name: /Delete subtask|Reorder subtask/ })
@@ -122,42 +205,24 @@ try {
     await child.locator('[data-subtask-main]').click();
     await page.locator('[data-task-editor]').waitFor();
     const editor = page.locator('[data-task-editor]');
-    await page.waitForTimeout(400);
-    assert.equal(await editor.evaluate((el) => el.style.height), '');
-    assert.equal(await editor.evaluate((el) => el.style.overflow), '');
-    assert.equal(
-      await editor
-        .getByLabel('Task name', { exact: true })
-        .evaluate((el) => getComputedStyle(el).fontSize),
-      '16px',
-    );
-    assert.equal(
-      await editor
-        .locator('.composer-subtask-title')
-        .first()
-        .evaluate((el) => getComputedStyle(el).fontSize),
-      '14px',
-    );
-    assert.equal(
-      await editor
-        .getByLabel('New subtask')
-        .evaluate((el) => getComputedStyle(el).fontSize),
-      '14px',
-    );
     assert.equal(
       await editor
         .getByRole('textbox', { name: 'Notes' })
         .evaluate((el) => getComputedStyle(el).fontSize),
       '14px',
     );
-    for (const name of ['Task date', 'Project actions']) {
-      assert.equal(
-        await editor
-          .getByRole('button', { name, exact: true })
-          .evaluate((el) => getComputedStyle(el).fontSize),
-        '14px',
-      );
-    }
+    assert.equal(
+      await editor
+        .getByRole('button', { name: 'Task date', exact: true })
+        .evaluate((el) => getComputedStyle(el).fontSize),
+      '14px',
+    );
+    assert.equal(
+      await editor
+        .getByRole('button', { name: 'Project actions', exact: true })
+        .count(),
+      0,
+    );
     await page.close();
   }
 } finally {

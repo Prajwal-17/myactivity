@@ -2,14 +2,12 @@ import { CopyTaskMenuItems } from '@/src/components/CopyTaskMenuItems';
 import { Button } from '@/src/components/ui/button';
 import * as Dropdown from '@/src/components/ui/dropdown-menu';
 import {
-  Archive,
   CircleCheckIcon,
   CircleHelp,
   Copy,
   MagnifyingGlass,
   MoreHorizontal,
   Plus,
-  SquareCheck,
   UserRound,
 } from '@/src/components/ui/icons';
 import {
@@ -17,17 +15,15 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/src/components/ui/tooltip';
-import { useStore } from '@/src/store';
-import type { Project, Task } from '@myactivity/shared/domain';
+import type { Task } from '@myactivity/shared/domain';
 import { useRef, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
-import { toast } from 'sonner';
 import { useWorkspaceNavigation } from './navigation';
 import { useWorkspaceCommands } from './WorkspaceCommands';
 import { useWorkspaceSession } from './WorkspaceSession';
 
 const actionClass =
-  'h-7.5 w-full rounded-md text-foreground hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent';
+  'h-8 w-full rounded-md text-foreground hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent';
 
 export function WorkspaceActionBar({
   onAdd,
@@ -49,7 +45,7 @@ export function WorkspaceActionBar({
   const openCommands = useWorkspaceCommands();
   return (
     <section
-      className={`fixed inset-e-0 start-(--workspace-rail-offset) bottom-0 z-20 flex h-(--workspace-action-height) items-center border-t border-sidebar-border px-3 transition-[inset-inline-start,background-color] duration-panel ease-out motion-reduce:transition-none ${editing ? 'bg-(--workspace-action-editing-background)' : 'bg-(--workspace-action-background)'} ${selectionMode ? 'max-[760px]:h-(--workspace-mobile-navigation-height) max-[760px]:pb-[env(safe-area-inset-bottom)]' : ''}`}
+      className={`fixed inset-e-0 start-(--workspace-rail-offset) bottom-0 z-20 flex h-(--workspace-action-height) items-center border-t border-sidebar-border px-3 transition-[inset-inline-start,background-color] duration-panel ease-out motion-reduce:transition-none ${editing ? 'bg-(--workspace-action-editing-background)' : 'bg-(--workspace-action-background)'} ${selectionMode ? 'max-mobile:h-(--workspace-mobile-navigation-height) max-mobile:pb-[env(safe-area-inset-bottom)]' : ''}`}
       aria-label={selectionMode ? 'Selection actions' : 'Workspace actions'}
       data-workspace-actions
       data-task-selection-actions={selectionMode || undefined}
@@ -97,7 +93,6 @@ export function WorkspaceActionBar({
 export function WorkspacePageOptions({
   copyTasks,
   mobile,
-  currentProject,
   onDuplicate,
   onShortcuts,
   bottom = !mobile,
@@ -105,17 +100,15 @@ export function WorkspacePageOptions({
 }: {
   copyTasks: Task[];
   mobile: boolean;
-  currentProject?: Project;
   onDuplicate?: () => void;
   onShortcuts?: (trigger: HTMLElement) => void;
   bottom?: boolean;
   onSelectTasks?: () => void;
 }) {
-  const saveProject = useStore((state) => state.saveProject);
   const navigateTo = useNavigate();
-  const { view, navigate } = useWorkspaceNavigation();
+  const { view } = useWorkspaceNavigation();
   const inArchive = view === 'archived-projects';
-  const { hideCompleted, setHideCompleted } = useWorkspaceSession();
+  const { hideCompleted } = useWorkspaceSession();
   const trigger = useRef<HTMLButtonElement>(null);
   const showShortcutsAfterClose = useRef(false);
   return (
@@ -168,49 +161,12 @@ export function WorkspacePageOptions({
             <Dropdown.DropdownMenuSeparator />
           </>
         )}
-        {view !== 'logbook' && view !== 'trash' && !inArchive && (
-          <>
-            <Dropdown.DropdownMenuCheckboxItem
-              className="ps-1.5 pe-6.5 [&>span:first-child]:start-auto [&>span:first-child]:end-1.5"
-              checked={hideCompleted}
-              onCheckedChange={(checked) => setHideCompleted(checked === true)}
-            >
-              <SquareCheck className="text-muted-foreground" />
-              <span className="flex-1">Hide completed</span>
-            </Dropdown.DropdownMenuCheckboxItem>
-            <Dropdown.DropdownMenuSeparator />
-          </>
-        )}
         {!inArchive && (
           <CopyTaskMenuItems
+            compact
             tasks={copyTasks}
             hideCompletedSubtasks={hideCompleted && view !== 'logbook'}
           />
-        )}
-        {currentProject && (
-          <>
-            <Dropdown.DropdownMenuSeparator />
-            <Dropdown.DropdownMenuItem
-              onSelect={async () => {
-                if (
-                  await saveProject({
-                    ...currentProject,
-                    archived: !currentProject.archived,
-                  })
-                ) {
-                  toast.success(
-                    currentProject.archived
-                      ? 'Project restored'
-                      : 'Project archived',
-                  );
-                  navigate('inbox');
-                }
-              }}
-            >
-              <Archive />
-              {currentProject.archived ? 'Restore project' : 'Archive project'}
-            </Dropdown.DropdownMenuItem>
-          </>
         )}
         {!inArchive && (onShortcuts || mobile) && (
           <Dropdown.DropdownMenuSeparator />

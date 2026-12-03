@@ -1,3 +1,4 @@
+import { MAX_PROJECT_NAME_LENGTH } from '@myactivity/shared/domain/constants';
 import { ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
 import { Host, Switch } from '@expo/ui';
@@ -87,7 +88,7 @@ export function ProjectEditor({ existing }: { existing?: Project }) {
                   editable={!busy}
                   placeholder="Project name"
                   accessibilityLabel="Project name"
-                  maxLength={60}
+                  maxLength={MAX_PROJECT_NAME_LENGTH}
                   autoFocus={!existing}
                 />
               )}

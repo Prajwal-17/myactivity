@@ -1,3 +1,4 @@
+import { desktopQuery } from '@/src/lib/responsive';
 import {
   createContext,
   useCallback,
@@ -27,7 +28,6 @@ import { commandDialog, commandOverlay } from '@/src/components/ui/styles';
 import { taskListView, workspaceHref } from './routes';
 import { taskLists } from './task-lists';
 
-const desktopQuery = '(min-width:761px)';
 const quickFindViews = [
   'capture',
   'today',

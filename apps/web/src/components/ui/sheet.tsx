@@ -3,7 +3,7 @@ import { cn } from '@/src/lib/utils';
 import { Dialog as SheetPrimitive } from 'radix-ui';
 import * as React from 'react';
 import { buttonVariants } from './button';
-import { overlaySurface } from './styles';
+import { overlayCloseButton, overlaySurface } from './styles';
 
 function Sheet({ ...props }: React.ComponentProps<typeof SheetPrimitive.Root>) {
   return <SheetPrimitive.Root data-slot="sheet" {...props} />;
@@ -28,11 +28,7 @@ function SheetOverlay({
   return (
     <SheetPrimitive.Overlay
       data-slot="sheet-overlay"
-      className={cn(
-        'fixed inset-0 z-50 duration-panel ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
-        overlaySurface,
-        className,
-      )}
+      className={cn(overlaySurface, className)}
       {...props}
     />
   );
@@ -73,7 +69,7 @@ function SheetContent({
             data-slot="sheet-close"
             className={cn(
               buttonVariants({ variant: 'ghost', size: 'icon-sm' }),
-              'absolute top-2 right-2 max-[760px]:size-10 text-(--ui-muted)',
+              overlayCloseButton,
             )}
           >
             <XIcon className="size-4" />

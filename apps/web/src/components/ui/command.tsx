@@ -39,7 +39,7 @@ function CommandInput({
       />
       <CommandPrimitive.Input
         className={cn(
-          'h-10 w-full min-w-0 bg-transparent text-sm caret-(--ui-selected-ink) outline-none selection:bg-(--ui-selected) selection:text-(--ui-selected-ink) placeholder:text-(--ui-muted) disabled:opacity-50 max-[760px]:text-base',
+          'h-10 w-full min-w-0 bg-transparent text-sm caret-(--ui-selected-ink) outline-none selection:bg-(--ui-selected) selection:text-(--ui-selected-ink) placeholder:text-(--ui-muted) disabled:opacity-50 max-mobile:text-base',
           className,
         )}
         autoComplete="off"
@@ -88,7 +88,7 @@ function CommandItem({
   return (
     <CommandPrimitive.Item
       className={cn(
-        'relative flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm outline-none data-[selected=true]:bg-(--ui-menu-hover) data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 max-[760px]:min-h-11',
+        'relative flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm outline-none data-[selected=true]:bg-(--ui-menu-hover) data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 max-mobile:min-h-11',
         className,
       )}
       {...props}

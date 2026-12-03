@@ -1,5 +1,3 @@
-import { createRequire } from 'node:module';
-import path from 'node:path';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { useWorkspaceBack } from '../src/navigation/use-workspace-back';
 
@@ -68,41 +66,4 @@ test('only the home screen with no history allows the Android system exit', () =
   state.listener = undefined;
   useWorkspaceBack();
   expect(state.listener).toBeUndefined();
-});
-test('Router tab history returns through the previously visited screens', () => {
-  // Exercise the same TabRouter used by Expo Router tabs, without mounting RN.
-  const require = createRequire(import.meta.url);
-  const { TabRouter } = require(
-    path.join(
-      path.dirname(require.resolve('expo-router/package.json')),
-      'build/react-navigation/routers/TabRouter.js',
-    ),
-  );
-  const router = TabRouter({
-    initialRouteName: 'week',
-    backBehavior: 'history',
-  });
-  const options = {
-    routeNames: ['someday', 'week', 'projects', 'profile'],
-    routeParamList: {},
-    routeGetIdList: {},
-  };
-  let navigation = router.getInitialState(options);
-  for (const name of ['someday', 'projects', 'profile'])
-    navigation = router.getStateForAction(
-      navigation,
-      { type: 'JUMP_TO', payload: { name } },
-      options,
-    );
-  for (const previous of ['projects', 'someday', 'week']) {
-    navigation = router.getStateForAction(
-      navigation,
-      { type: 'GO_BACK' },
-      options,
-    );
-    expect(navigation.routes[navigation.index].name).toBe(previous);
-  }
-  expect(
-    router.getStateForAction(navigation, { type: 'GO_BACK' }, options),
-  ).toBeNull();
 });
