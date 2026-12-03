@@ -22,8 +22,12 @@ HTTPS origin independently of these local settings.
 
 ## Cloudflare setup
 
-From the repository root, run `pnpm build` to build the SPA and check Worker packaging with Wrangler's dry run. The Worker config in this directory serves `../web/dist` as static assets, so the SPA, cookies, and WebSocket share an origin.
+The `myactivity` Worker serves the API through the Pages service binding.
+Production uses `myactivity-db` for workspace data and `myactivity-attachments`
+for private task files. Configure the database ID, bucket name, auth origin, and
+owner allowlist in `wrangler.jsonc`. Set Better Auth and Google secrets on the
+Worker and register the Pages custom domain's OAuth callback with Google.
 
-The `myactivity` Worker serves the web build and API on the same domain. Production uses `myactivity-db` for workspace data and `myactivity-attachments` for private task files. For a new account, configure the Worker name, domain, database ID and name, and bucket name in `wrangler.jsonc`. Configure the auth origins and owner emails there, add the required Better Auth and Google secrets in Cloudflare, and register the matching OAuth redirect URL. The Worker config includes the SQLite Durable Object migration.
-
-For Workers Builds, select the repository root and use `pnpm build` as the build command. When you're ready to publish, use `pnpm --filter @myactivity/backend exec wrangler deploy` as the deploy command. Apply the migrations in `drizzle/` before serving traffic from a fresh D1 database.
+From the repository root, run `pnpm --filter @myactivity/backend build` to check
+Worker packaging. Deploy with `pnpm --filter @myactivity/backend exec wrangler deploy`.
+Apply the migrations in `drizzle/` before serving traffic from a fresh D1 database.
