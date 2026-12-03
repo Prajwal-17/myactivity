@@ -118,6 +118,24 @@ export const persistWorkspaceChange = async (
     await saveProject(edit);
   const saveTask = async (edit: WorkspaceChange['tasks'][number]) => {
     const row = edit.after!;
+    if (edit.restore) {
+      await send('/tasks/' + encodeURIComponent(edit.id) + '/restore', {
+        method: 'POST',
+        body: JSON.stringify({ destination: 'original' }),
+      });
+      saved({ tasks: [edit], projects: [] });
+      return;
+    }
+    if (
+      !edit.before &&
+      change.tasks.some(
+        (parent) => parent.restore && parent.id === row.parentId,
+      )
+    ) {
+      // Restoring the parent brings back its retained child rows in the same write.
+      saved({ tasks: [edit], projects: [] });
+      return;
+    }
     const next = taskWrite(row, row.parentId, row.projectId, row.position);
     const previous =
       edit.before &&

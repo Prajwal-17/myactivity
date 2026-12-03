@@ -68,6 +68,12 @@ export type TaskResource = {
   updatedAt: string;
 };
 
+export type TrashedTaskResource = TaskResource & { deletedAt: string | null };
+
+export type TrashDestination =
+  | { destination: 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' }
+  | { destination: 'project'; projectId: string };
+
 type TaskViewFields = Omit<
   TaskResource,
   'createdAt' | 'updatedAt' | 'completedAt'

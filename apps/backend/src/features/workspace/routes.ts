@@ -1,6 +1,7 @@
 import { Hono } from 'hono';
 import {
   needsBody,
+  taskListQuerySchema,
   workspaceOperationNames,
   workspaceOperations,
   workspaceSocketPath,
@@ -43,12 +44,17 @@ for (const operation of workspaceOperationNames) {
   workspace.on(method, path, (c) =>
     route(c.req.raw, async () => {
       const { session } = await authenticate(c.req.raw, c.env);
+      const filters =
+        operation === 'taskList'
+          ? taskListQuerySchema.safeParse(c.req.query())
+          : undefined;
+      if (filters && !filters.success)
+        throw new ApiError(400, 'Invalid task list filters.');
       return c.env.WORKSPACES.getByName(session.account).execute(session, {
         operation,
         params: {
           id: c.req.param('id'),
-          projectId:
-            operation === 'taskList' ? c.req.query('projectId') : undefined,
+          ...filters?.data,
         },
         body: needsBody(method) ? await readJson(c.req.raw) : undefined,
       });

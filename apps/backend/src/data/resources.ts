@@ -1,7 +1,21 @@
 import type { Database } from '@/db';
-import { and, asc, eq, max, or } from 'drizzle-orm';
-import { attachments, projects, tasks } from '@/db/schema';
-import type { TaskResource } from '@myactivity/shared/domain';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  exists,
+  inArray,
+  isNotNull,
+  isNull,
+  max,
+  notExists,
+  or,
+} from 'drizzle-orm';
+import { alias } from 'drizzle-orm/sqlite-core';
+import { attachments, projects, tasks, trashFiles } from '@/db/schema';
+import type { TaskResource, TrashDestination } from '@myactivity/shared/domain';
+import { dayKey, shiftDay } from '@myactivity/shared/domain/dates';
 import { ApiError } from '@/src/http';
 
 export type ProjectResource = {
@@ -48,6 +62,20 @@ const projectSelection = {
   updatedAt: projects.updatedAt,
 };
 
+function trashedParent(db: Database) {
+  const parent = alias(tasks, 'parent');
+  return db
+    .select({ id: parent.id })
+    .from(parent)
+    .where(
+      and(
+        eq(parent.id, tasks.parentId),
+        eq(parent.userId, tasks.userId),
+        isNotNull(parent.deletedAt),
+      ),
+    );
+}
+
 export async function findTask(
   db: Database,
   userId: string,
@@ -57,7 +85,14 @@ export async function findTask(
     (await db
       .select(taskSelection)
       .from(tasks)
-      .where(and(eq(tasks.userId, userId), eq(tasks.id, taskId)))
+      .where(
+        and(
+          eq(tasks.userId, userId),
+          eq(tasks.id, taskId),
+          isNull(tasks.deletedAt),
+          notExists(trashedParent(db)),
+        ),
+      )
       .get()) ?? null
   );
 }
@@ -84,11 +119,12 @@ export async function findAttachment(
   db: Database,
   userId: string,
   id: string,
-): Promise<AttachmentRecord | null> {
+): Promise<(AttachmentRecord & { taskId: string }) | null> {
   return (
     (await db
       .select({
         id: attachments.id,
+        taskId: attachments.taskId,
         objectKey: attachments.objectKey,
         fileName: attachments.fileName,
         contentType: attachments.contentType,
@@ -147,7 +183,7 @@ export async function listTasks(
   return db
     .select(taskSelection)
     .from(tasks)
-    .where(where)
+    .where(and(where, isNull(tasks.deletedAt), notExists(trashedParent(db))))
     .orderBy(asc(tasks.parentId), asc(tasks.position), asc(tasks.createdAt));
 }
 
@@ -241,34 +277,159 @@ export async function updateTask(
   return saved;
 }
 
-export async function deleteTask(db: Database, userId: string, id: string) {
-  // D1 meta.changes also counts cascades; only the returned owner-scoped row
-  // determines whether this resource existed.
-  const result = await db
-    .delete(tasks)
-    .where(and(eq(tasks.userId, userId), eq(tasks.id, id)))
+export async function trashTask(db: Database, userId: string, id: string) {
+  return db
+    .update(tasks)
+    .set({ deletedAt: nowIso() })
+    .where(
+      and(
+        eq(tasks.userId, userId),
+        eq(tasks.id, id),
+        isNull(tasks.deletedAt),
+        notExists(trashedParent(db)),
+      ),
+    )
     .returning({ id: tasks.id })
     .get();
-  return Boolean(result);
 }
 
-export async function attachmentKeysForTaskTree(
+export async function listTrashedTasks(
   db: Database,
   userId: string,
-  taskId: string,
+  projectId?: string,
 ) {
+  if (projectId && !(await findProject(db, userId, projectId)))
+    throw new ApiError(404, 'Project not found.');
   const rows = await db
-    .select({ objectKey: attachments.objectKey })
+    .select({ ...taskSelection, deletedAt: tasks.deletedAt })
+    .from(tasks)
+    .where(
+      and(
+        eq(tasks.userId, userId),
+        projectId ? eq(tasks.projectId, projectId) : undefined,
+        or(isNotNull(tasks.deletedAt), exists(trashedParent(db))),
+      ),
+    )
+    .orderBy(desc(tasks.deletedAt), desc(tasks.updatedAt), asc(tasks.id));
+  // A separately deleted subtask gets its own Trash row even when its parent was also deleted.
+  return rows.map((row) => (row.deletedAt ? { ...row, parentId: null } : row));
+}
+
+export async function restoreTask(
+  db: Database,
+  userId: string,
+  id: string,
+  target: (TrashDestination & { deletedAt: string }) | 'original',
+) {
+  const original = target === 'original';
+  const owner = and(eq(tasks.userId, userId), eq(tasks.id, id));
+  const task = await db
+    .select({ ...taskSelection, deletedAt: tasks.deletedAt })
+    .from(tasks)
+    .where(owner)
+    .get();
+  if (!task) throw new ApiError(404, 'Task not found.');
+  if (original && !task.deletedAt && (await findTask(db, userId, id))) return;
+  if (!task.deletedAt || (!original && task.deletedAt !== target.deletedAt))
+    throw new ApiError(409, 'This task changed. Refresh Trash and try again.');
+  if (original) {
+    if (task.parentId && !(await findTask(db, userId, task.parentId)))
+      throw new ApiError(409, 'Restore the parent task first.');
+    await db.update(tasks).set({ deletedAt: null }).where(owner);
+    return;
+  }
+  const projectId =
+    target.destination === 'project'
+      ? target.projectId
+      : target.destination === 'inbox' || target.destination === 'someday'
+        ? null
+        : task.projectId;
+  const project = projectId && (await findProject(db, userId, projectId));
+  if (target.destination === 'project' && (!project || project.archived))
+    throw new ApiError(
+      409,
+      'That project is unavailable. Choose another destination.',
+    );
+  const nextProjectId = project && !project.archived ? project.id : null;
+  const schedule =
+    target.destination === 'project'
+      ? {}
+      : target.destination === 'someday'
+        ? { dueDate: null, dueTime: null }
+        : {
+            dueDate:
+              target.destination === 'today'
+                ? dayKey()
+                : target.destination === 'upcoming'
+                  ? shiftDay(dayKey(), 1)
+                  : null,
+            dueTime: null,
+            completedAt: null,
+          };
+  const update = db
+    .update(tasks)
+    .set({
+      ...schedule,
+      projectId: nextProjectId,
+      parentId: null,
+      deletedAt: null,
+      updatedAt: nowIso(),
+    })
+    .where(owner);
+  if (nextProjectId !== task.projectId) {
+    await db.batch([
+      update,
+      db
+        .update(tasks)
+        .set({ projectId: nextProjectId })
+        .where(and(eq(tasks.userId, userId), eq(tasks.parentId, id))),
+    ]);
+  } else await update;
+}
+
+export async function emptyTaskTrash(db: Database, userId: string) {
+  const files = db
+    .select({ userId: attachments.userId, objectKey: attachments.objectKey })
     .from(attachments)
     .innerJoin(tasks, eq(tasks.id, attachments.taskId))
     .where(
       and(
-        eq(attachments.userId, userId),
         eq(tasks.userId, userId),
-        or(eq(tasks.id, taskId), eq(tasks.parentId, taskId)),
+        eq(attachments.userId, userId),
+        or(isNotNull(tasks.deletedAt), exists(trashedParent(db))),
       ),
     );
-  return rows.map((row) => row.objectKey);
+  await db.batch([
+    db.insert(trashFiles).select(files).onConflictDoNothing(),
+    db
+      .delete(tasks)
+      .where(and(eq(tasks.userId, userId), isNotNull(tasks.deletedAt))),
+  ]);
+}
+
+export async function cleanTrashFiles(
+  db: Database,
+  bucket: R2Bucket,
+  userId: string,
+) {
+  // D1 commits the purge and cleanup queue together. R2 deletes are idempotent.
+  const keys = await db
+    .select({ key: trashFiles.objectKey })
+    .from(trashFiles)
+    .where(eq(trashFiles.userId, userId))
+    .limit(90);
+  if (!keys.length) return false;
+  const objects = keys.map(({ key }) => key);
+  await bucket.delete(objects);
+  await db
+    .delete(trashFiles)
+    .where(
+      and(
+        eq(trashFiles.userId, userId),
+        inArray(trashFiles.objectKey, objects),
+      ),
+    );
+  return keys.length === 90;
 }
 
 async function validateTaskRelations(
@@ -289,7 +450,13 @@ async function validateTaskRelations(
       projectId: tasks.projectId,
     })
     .from(tasks)
-    .where(and(eq(tasks.userId, userId), eq(tasks.id, task.parentId)))
+    .where(
+      and(
+        eq(tasks.userId, userId),
+        eq(tasks.id, task.parentId),
+        isNull(tasks.deletedAt),
+      ),
+    )
     .get();
   if (!parent || parent.parentId)
     throw new ApiError(400, 'Choose a top-level task as the parent.');

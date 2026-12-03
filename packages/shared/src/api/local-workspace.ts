@@ -165,7 +165,11 @@ export class LocalWorkspace {
     this.serial = result.catch(() => {});
     return result;
   }
-  async commit(transform: (current: Workspace) => Workspace, movedId?: string) {
+  async commit(
+    transform: (current: Workspace) => Workspace,
+    movedId?: string,
+    restoreId?: string,
+  ) {
     await this.transaction(async (current) => {
       this.data = current;
       const previous = this.state;
@@ -173,6 +177,10 @@ export class LocalWorkspace {
         previous,
         normalizeOrder(previous, transform(previous), movedId),
       );
+      const restored = change.tasks.find(
+        (edit) => edit.id === restoreId && !edit.before && edit.after,
+      );
+      if (restored) restored.restore = true;
       const queue =
         change.tasks.length || change.projects.length
           ? [
