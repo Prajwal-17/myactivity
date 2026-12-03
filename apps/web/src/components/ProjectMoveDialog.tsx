@@ -1,5 +1,12 @@
+import { undatedListOptions } from '@/src/features/workspace/task-lists';
+import {
+  undatedTaskList,
+  undatedTaskLists,
+  type UndatedTaskList,
+} from '@myactivity/shared/domain/task-lists';
+import type { Task } from '@myactivity/shared/domain';
 import { useStore } from '@/src/store';
-import { Check, CircleIcon, Inbox } from './ui/icons';
+import { Check, CircleIcon } from './ui/icons';
 import {
   Command,
   CommandEmpty,
@@ -17,27 +24,30 @@ import { commandDialog, commandOverlay } from './ui/styles';
 
 export function ProjectMoveDialog({
   open,
-  value,
-  date,
+  task,
   count = 1,
   onClose,
   onRestoreFocus,
   onSelect,
 }: {
   open: boolean;
-  value: string | null | undefined;
-  date: string;
+  task: Pick<Task, 'projectId' | 'date' | 'undatedList'>;
   count?: number;
   onClose: () => void;
   onRestoreFocus: () => void;
-  onSelect: (id: string | null) => void;
+  onSelect: (destination: TaskMoveDestination) => void;
 }) {
   const projects = useStore((state) => state.projects).filter(
-    (project) => !project.archived || project.id === value,
+    (project) => !project.archived || project.id === task.projectId,
   );
+  const activeProject = projects.find(
+    (project) => project.id === task.projectId && !project.archived,
+  );
+  const currentList =
+    task.projectId || task.date ? undefined : undatedTaskList(task);
 
-  function select(id: string | null) {
-    onSelect(id);
+  function select(destination: TaskMoveDestination) {
+    onSelect(destination);
     onClose();
   }
 
@@ -56,13 +66,13 @@ export function ProjectMoveDialog({
           {count === 1 ? 'Move task' : `Move ${count} tasks`}
         </DialogTitle>
         <DialogDescription className="sr-only">
-          Choose a project or Someday.
+          Choose a list or project.
         </DialogDescription>
         <Command
           loop
           vimBindings={false}
           defaultValue={
-            value ?? (value === null && !date ? 'someday' : undefined)
+            task.projectId ?? (currentList && `list:${currentList}`)
           }
           label="Search projects"
         >
@@ -75,24 +85,42 @@ export function ProjectMoveDialog({
             <CommandEmpty className="px-2 py-4 text-start text-sm">
               No projects found.
             </CommandEmpty>
-            <CommandItem
-              value="someday"
-              aria-label="Someday"
-              onSelect={() => select(null)}
-            >
-              <Inbox className="text-muted-foreground" />
-              <span className="flex-1">Someday</span>
-              {value === null && !date && (
-                <Check aria-label="Current destination" />
-              )}
-            </CommandItem>
+            {undatedTaskLists.map((list) => {
+              const {
+                label,
+                icon: Icon,
+                tone,
+                fill,
+              } = undatedListOptions[list];
+              return (
+                <CommandItem
+                  key={list}
+                  value={`list:${list}`}
+                  keywords={[label]}
+                  aria-label={label}
+                  onSelect={() =>
+                    select({
+                      list,
+                      projectId:
+                        list === 'anytime' ? (activeProject?.id ?? null) : null,
+                    })
+                  }
+                >
+                  <Icon aria-hidden="true" className={`${tone} ${fill}`} />
+                  <span className="flex-1">{label}</span>
+                  {currentList === list && (
+                    <Check aria-label="Current destination" />
+                  )}
+                </CommandItem>
+              );
+            })}
             {projects.map((project) => (
               <CommandItem
                 key={project.id}
                 value={project.id}
                 keywords={[project.name]}
                 aria-label={project.name}
-                onSelect={() => select(project.id)}
+                onSelect={() => select({ projectId: project.id })}
               >
                 <CircleIcon className="text-project-blue" />
                 <span className="min-w-0 flex-1 wrap-anywhere">
@@ -103,7 +131,7 @@ export function ProjectMoveDialog({
                     Archived
                   </span>
                 )}
-                {value === project.id && (
+                {task.projectId === project.id && (
                   <Check aria-label="Current destination" />
                 )}
               </CommandItem>
@@ -114,3 +142,7 @@ export function ProjectMoveDialog({
     </Dialog>
   );
 }
+
+export type TaskMoveDestination =
+  | { list: UndatedTaskList; projectId: string | null }
+  | { projectId: string };

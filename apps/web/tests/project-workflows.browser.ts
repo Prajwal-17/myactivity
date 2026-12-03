@@ -31,10 +31,8 @@ try {
       .getByLabel('Local workspace email')
       .fill(`project-workflow-${width}-${Date.now()}@example.test`);
     await page.getByRole('button', { name: 'Open local workspace' }).click();
-    await page.waitForURL('**/week');
-    await page
-      .getByRole('heading', { name: 'Upcoming', exact: true })
-      .waitFor();
+    await page.waitForURL('**/today');
+    await page.getByRole('heading', { name: 'Today', exact: true }).waitFor();
 
     if (mobile)
       await page.getByRole('button', { name: 'Projects', exact: true }).click();

@@ -29,6 +29,7 @@ const migrationPaths = [
   resolve(root, 'drizzle/0004_huge_goblin_queen.sql'),
   resolve(root, 'drizzle/0005_workspace_storage.sql'),
   resolve(root, 'drizzle/0006_project_description.sql'),
+  resolve(root, 'drizzle/0007_task_undated_list.sql'),
 ];
 
 class TestStatement {
@@ -187,6 +188,7 @@ describe('resources', () => {
         'position',
         'project_id',
         'title',
+        'undated_list',
         'updated_at',
         'user_id',
       ]);

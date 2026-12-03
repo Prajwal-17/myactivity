@@ -45,6 +45,7 @@ export function developmentSeed(userId: string, now = new Date()) {
     task('capture', 'Capture an idea for later'),
     task('someday', 'Plan a weekend away', {
       notes: 'A place for ideas without a date.',
+      undatedList: 'someday',
     }),
     task('today', 'Review the launch plan', {
       projectId: id('work'),

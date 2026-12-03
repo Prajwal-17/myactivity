@@ -13,26 +13,36 @@ import {
   TriangleAlertIcon,
   X,
 } from '@/src/components/ui/icons';
-import {
-  isPreviewableImageType,
-  MAX_ATTACHMENT_SIZE,
-} from '@myactivity/shared/domain/constants';
+import { isPreviewableImageType } from '@myactivity/shared/domain/constants';
 import { onWorkspaceReady, request } from '@/src/lib/query';
 import { getLocalWorkspace, useStore } from '@/src/store';
 import type { Attachment } from '@myactivity/shared/domain';
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react';
+import {
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useRef,
+  useState,
+  type RefObject,
+} from 'react';
 import { toast } from 'sonner';
 import { ConfirmDialog } from './ConfirmDialog';
 import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 
 import {
-  contentType,
   downloadUrl,
   fileKind,
   fileSize,
   previewUrl,
 } from '@/src/features/attachments/files';
 import { ZoomableAttachmentImage } from '@/src/features/attachments/ZoomableAttachmentImage';
+import {
+  taskAttachmentsPath,
+  uploadTaskAttachment,
+} from '@/src/features/attachments/attachment-transfer';
+
+type UploadFiles = (files: File[]) => Promise<void>;
+
 function setAttachmentPresence(taskId: string, present: boolean) {
   void getLocalWorkspace()
     .setAttachmentFlag(taskId, present)
@@ -44,6 +54,7 @@ export function TaskAttachments(props: {
   disabled?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
   onFilesSelected?: () => void;
+  uploadRef?: RefObject<UploadFiles | null>;
 }) {
   return <TaskAttachmentPanel key={props.taskId} {...props} />;
 }
@@ -53,11 +64,13 @@ function TaskAttachmentPanel({
   disabled = false,
   inputRef,
   onFilesSelected,
+  uploadRef,
 }: {
   taskId: string;
   disabled?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
   onFilesSelected?: () => void;
+  uploadRef?: RefObject<UploadFiles | null>;
 }) {
   const localInput = useRef<HTMLInputElement>(null);
   const input = inputRef ?? localInput;
@@ -85,10 +98,9 @@ function TaskAttachmentPanel({
     if (!synced || !online) return;
     let active = true;
     const controller = new AbortController();
-    void request<{ attachments: Attachment[] }>(
-      '/tasks/' + encodeURIComponent(taskId) + '/attachments',
-      { signal: controller.signal },
-    )
+    void request<{ attachments: Attachment[] }>(taskAttachmentsPath(taskId), {
+      signal: controller.signal,
+    })
       .then((data) => {
         if (active) {
           setAttachments((current) => [
@@ -127,32 +139,20 @@ function TaskAttachmentPanel({
     setAttachmentPresence(taskId, attachments.length > 0);
   }, [attachments.length, loaded, taskId]);
 
-  async function upload(files: FileList | null) {
-    if (!files?.length || !synced || !online) return;
+  async function upload(files: File[]) {
+    if (!files.length) return;
+    if (!synced || !online || uploading) {
+      toast.error(
+        'Wait for the task to sync or the upload to finish, then try again.',
+      );
+      return;
+    }
     setUploading(true);
     try {
-      for (const file of Array.from(files)) {
-        if (!file.size) {
-          toast.error(file.name + ' is empty.');
-          continue;
-        }
-        if (file.size > MAX_ATTACHMENT_SIZE) {
-          toast.error(file.name + ' exceeds the 30 MB limit.');
-          continue;
-        }
-        const url =
-          '/tasks/' +
-          encodeURIComponent(taskId) +
-          '/attachments?filename=' +
-          encodeURIComponent(file.name);
+      for (const file of files) {
         try {
-          const result = await request<{ attachment: Attachment }>(url, {
-            method: 'POST',
-            headers: { 'Content-Type': contentType(file) },
-            body: file,
-          });
-          setAttachments((current) => [...current, result.attachment]);
-          setAttachmentPresence(taskId, true);
+          const attachment = await uploadTaskAttachment(taskId, file);
+          setAttachments((current) => [...current, attachment]);
         } catch (error) {
           toast.error(
             file.name +
@@ -168,6 +168,8 @@ function TaskAttachmentPanel({
       if (input.current) input.current.value = '';
     }
   }
+
+  useImperativeHandle(uploadRef, () => upload);
 
   async function remove(attachment: Attachment) {
     if (deleting.has(attachment.id)) return;
@@ -228,7 +230,7 @@ function TaskAttachmentPanel({
           aria-label="Choose task attachments"
           onChange={(event) => {
             if (event.currentTarget.files?.length) onFilesSelected?.();
-            void upload(event.currentTarget.files);
+            void upload(Array.from(event.currentTarget.files ?? []));
           }}
         />
         <div className="min-w-0 space-y-2">

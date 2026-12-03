@@ -34,7 +34,7 @@ try {
       .getByLabel('Local workspace email')
       .fill(`selection-${crypto.randomUUID()}@example.test`);
     await page.getByRole('button', { name: 'Open local workspace' }).click();
-    await page.waitForURL('**/week');
+    await page.waitForURL('**/today');
 
     const projectId = crypto.randomUUID();
     const headers = { Origin: base };
@@ -61,7 +61,7 @@ try {
           projectId: null,
           parentId: index === tasks.length ? ids[0] : null,
           date: index === 1 ? dayKey() : null,
-          time: null,
+          time: index === 1 ? '14:00' : null,
           completedAt: null,
           position: index * 1024,
         },
@@ -104,17 +104,6 @@ try {
       await row(2).click({ modifiers: ['Shift'] });
       assert.equal(await check(2).isChecked(), true);
       await check(2).click();
-      await row(0).click({ button: 'right' });
-      await item('Copy links').click();
-      await page.waitForFunction(async () =>
-        (await navigator.clipboard.readText()).includes('task='),
-      );
-      assert.deepEqual(
-        (await page.evaluate(() => navigator.clipboard.readText()))
-          .split('\n')
-          .map((url) => new URL(url).searchParams.get('task')),
-        ids.slice(0, 2),
-      );
     }
     await selection.waitFor();
     assert.equal(
@@ -129,6 +118,19 @@ try {
       .filter({ hasText: '2 selected' })
       .first()
       .waitFor();
+
+    if (phone) await more.tap();
+    else await row(0).click({ button: 'right' });
+    assert.equal(await item('Copy links').count(), 0);
+    await item('Copy selected tasks').click();
+    await page.waitForFunction(async () => {
+      const text = await navigator.clipboard.readText();
+      return (
+        text.includes('Draft brief') &&
+        text.includes('Review notes') &&
+        !text.includes('Keep separate')
+      );
+    });
 
     if (phone) await more.tap();
     else await row(1).click({ button: 'right' });
@@ -162,21 +164,29 @@ try {
     await schedule.waitFor({ state: 'hidden' });
     await scheduled;
 
-    await selection
-      .getByRole('button', { name: 'Move selected tasks', exact: true })
-      .click();
-    const dialog = page.getByRole('dialog', { name: 'Move 2 tasks' });
-    const search = dialog.getByRole('combobox', { name: 'Search projects' });
-    await search.fill('destination');
+    const move = selection.getByRole('button', {
+      name: 'Move selected tasks',
+      exact: true,
+    });
+    const destinations = page.getByRole('menu', { name: 'Move tasks' });
+    const destination = (name: string) =>
+      destinations.getByRole('menuitem', { name, exact: true });
+    if (phone) await move.tap();
+    else await move.click();
+    await destinations.waitFor();
+    assert.deepEqual(
+      await destinations.getByRole('menuitem').allTextContents(),
+      ['Anytime', 'Someday', 'Inbox', 'Selection destination'],
+    );
     if (process.env.BROWSER_SELECTION_SCREENSHOTS)
       await page.screenshot({
         path: `${process.env.BROWSER_SELECTION_SCREENSHOTS}/move-${width}.png`,
         animations: 'disabled',
       });
-    const bounds = (await dialog.boundingBox())!;
-    assert.ok(Math.abs(bounds.x + bounds.width / 2 - width / 2) < 2);
-    await search.press('Enter');
-    await dialog.waitFor({ state: 'hidden' });
+    const projectDestination = destination('Selection destination');
+    if (phone) await projectDestination.tap();
+    else await projectDestination.click();
+    await destinations.waitFor({ state: 'hidden' });
 
     await more.click();
     await item('Duplicate 2 tasks').click();
@@ -199,11 +209,6 @@ try {
         exact: true,
       })
       .waitFor();
-
-    if (phone)
-      await page.getByRole('button', { name: 'Done', exact: true }).click();
-    else await page.keyboard.press('Escape');
-    await selection.waitFor({ state: 'hidden' });
 
     await page.waitForFunction(
       async ({ expected, projectId, date, childId }) => {
@@ -232,6 +237,84 @@ try {
         childId,
       },
     );
+
+    const unscheduled = Promise.all(
+      ids
+        .slice(0, 2)
+        .map((id) =>
+          waitForWorkspaceResult(
+            page,
+            (call) =>
+              call.operation === 'taskUpdate' &&
+              call.params.id === id &&
+              call.body?.date === null &&
+              (id !== ids[1] || call.body?.time === null),
+          ),
+        ),
+    );
+    if (phone) {
+      await move.tap();
+      await destination('Anytime').tap();
+    } else {
+      await move.press('ArrowDown');
+      await page.waitForFunction(
+        () => document.activeElement?.textContent === 'Anytime',
+      );
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(
+        () =>
+          document.activeElement?.getAttribute('aria-label') ===
+          'Move selected tasks',
+      );
+      await move.press('ArrowDown');
+      await destination('Anytime').press('Enter');
+    }
+    await destinations.waitFor({ state: 'hidden' });
+    await unscheduled;
+    await page.waitForFunction(
+      async ({ taskIds, expectedProjectId }) => {
+        const tasks = await Promise.all(
+          taskIds.map(async (id) => (await fetch('/api/tasks/' + id)).json()),
+        );
+        return tasks.every(
+          ({ task }) =>
+            task.projectId === expectedProjectId &&
+            task.undatedList === 'anytime' &&
+            task.date === null &&
+            task.time === null,
+        );
+      },
+      { taskIds: ids.slice(0, 2), expectedProjectId: projectId },
+    );
+
+    const movedToSomeday = Promise.all(
+      ids
+        .slice(0, 2)
+        .map((id) =>
+          waitForWorkspaceResult(
+            page,
+            (call) =>
+              call.operation === 'taskUpdate' &&
+              call.params.id === id &&
+              call.body?.projectId === null &&
+              call.body?.undatedList === 'someday',
+          ),
+        ),
+    );
+    await more.click();
+    await item('Move…').click();
+    await destination('Someday').click();
+    await destinations.waitFor({ state: 'hidden' });
+    await movedToSomeday;
+
+    if (phone)
+      await page.getByRole('button', { name: 'Done', exact: true }).click();
+    else await page.keyboard.press('Escape');
+    await selection.waitFor({ state: 'hidden' });
+
+    await page.goto(base + '/someday');
+    await row(0).waitFor();
+    await row(1).waitFor();
     await context.close();
   }
 } finally {

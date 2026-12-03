@@ -18,7 +18,7 @@ describe('workspace routes', () => {
       '/sign-in?next=' + encodeURIComponent(destination),
     );
     expect(signInDestination(destination)).toBe(destination);
-    expect(signInDestination('/writing')).toBe('/week');
+    expect(signInDestination('/writing')).toBe('/today');
     expect(signInDestination('/projects/account%3Ademo')).toBe(
       '/projects/account%3Ademo',
     );
@@ -35,7 +35,11 @@ describe('workspace routes', () => {
       '/sign-in',
       '/week/../api/me',
     ])
-      expect(signInDestination(destination)).toBe('/week');
+      expect(signInDestination(destination)).toBe('/today');
+  });
+  it('defaults to Today and preserves explicit list routes', () => {
+    expect(workspaceView('/')).toBe('today');
+    expect(workspaceView('/week')).toBe('upcoming');
   });
   it('validates calendar days from URLs', () => {
     expect(workspaceDate('2028-02-29', '2026-10-07')).toBe('2028-02-29');

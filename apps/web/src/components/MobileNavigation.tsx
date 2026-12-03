@@ -26,14 +26,12 @@ import {
 
 export function MobileNavigation({
   onAdd,
-  hideAdd = false,
   onNavigate,
   moveAction,
   deleteAction,
   moreAction,
 }: {
-  onAdd: () => void;
-  hideAdd?: boolean;
+  onAdd?: () => void;
   onNavigate: (view: WorkspaceView) => void;
   moveAction?: ReactNode;
   deleteAction?: ReactNode;
@@ -68,7 +66,7 @@ export function MobileNavigation({
   }
   return (
     <>
-      {!hideAdd && (
+      {onAdd && (
         <Button
           className="mobile-fab hidden mobile-layout:fixed mobile-layout:bottom-[calc(72px_+_env(safe-area-inset-bottom))] mobile-layout:right-4 mobile-layout:z-[34] mobile-layout:size-12 mobile-layout:rounded-full mobile-layout:shadow-capture mobile-layout:flex"
           size="icon"

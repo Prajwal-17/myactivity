@@ -30,7 +30,7 @@ try {
     await page.goto(base + '/sign-in');
     await page.getByLabel('Local workspace email').fill(account);
     await page.getByRole('button', { name: 'Open local workspace' }).click();
-    await page.waitForURL('**/week');
+    await page.waitForURL('**/today');
 
     const keep = 'Recover my task';
     const purge = 'Permanently delete my task';
@@ -55,16 +55,36 @@ try {
       assert.equal(response.status(), 201);
     }
     await page.goto(base + '/all-tasks');
+    const taskButton = (title: string) =>
+      page.getByRole('button', { name: 'Task: ' + title, exact: true });
+    const activateDelete = async (name: string) => {
+      const button = page.getByRole('button', { name, exact: true });
+      if (width === 390) await button.tap();
+      else await button.click();
+    };
+    await taskButton(keep).waitFor();
+    await page.getByRole('button', { name: 'Add task', exact: true }).click();
+    const titleField = page.getByRole('textbox', { name: 'Task name' });
+    await titleField.fill('Discarded draft');
+    await activateDelete('Delete draft');
+    await page
+      .getByRole('form', { name: 'New task' })
+      .waitFor({ state: 'hidden' });
+    assert.equal(await taskButton('Discarded draft').count(), 0);
+
     for (const title of [keep, purge]) {
+      await taskButton(title).click();
+      await titleField.fill('Unsaved edit');
+      if (title === keep) await taskButton(purge).focus();
+      await activateDelete('Delete task');
       await page
-        .getByRole('button', { name: 'Task: ' + title, exact: true })
-        .click();
+        .getByRole('form', { name: 'Task details' })
+        .waitFor({ state: 'hidden' });
+      await taskButton(title).waitFor({ state: 'hidden' });
       await page
         .getByRole('button', { name: 'Delete task', exact: true })
-        .click();
-      await page
-        .getByRole('button', { name: 'Task: ' + title, exact: true })
         .waitFor({ state: 'hidden' });
+      assert.equal(await taskButton('Unsaved edit').count(), 0);
     }
     await page.goto(base + '/trash');
     const selected = page.getByRole('button', {

@@ -72,7 +72,7 @@ self.addEventListener('fetch', (event) => {
     });
     event.waitUntil(fresh.then(() => undefined).catch(() => undefined));
     const workspaceRoute =
-      /^\/(week|someday|projects(?:\/[^/]+)?|archived-projects|account|sign-in)\/?$/.test(
+      /^\/(today|week|someday|projects(?:\/[^/]+)?|archived-projects|account|sign-in)\/?$/.test(
         url.pathname,
       );
     event.respondWith(

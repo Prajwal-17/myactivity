@@ -12,6 +12,7 @@ import type { Task } from '@myactivity/shared/domain';
 import {
   matchesTaskList as matchesSharedTaskList,
   type TaskListView as SharedTaskListView,
+  type UndatedTaskList,
 } from '@myactivity/shared/domain/task-lists';
 import type { TaskListView } from './routes';
 
@@ -72,6 +73,12 @@ export const taskLists = {
     fill: '[&_path:nth-child(3)]:fill-current/70 [&_path:nth-child(-n+2)]:stroke-(--task-list-icon-cutout)',
   },
 } as const;
+
+export const undatedListOptions = {
+  inbox: taskLists.capture,
+  anytime: taskLists.anytime,
+  someday: taskLists.inbox,
+} satisfies Record<UndatedTaskList, (typeof taskLists)[TaskListView]>;
 
 export function matchesTaskList(
   task: Task,

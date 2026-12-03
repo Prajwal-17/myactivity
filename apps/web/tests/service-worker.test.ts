@@ -84,6 +84,7 @@ test('only app routes can use the shell offline, and private APIs bypass the cac
   entries.set('/', new Response('root shell'));
   expect(request('/api/tasks').response).toBeUndefined();
   fetch.mockRejectedValue(new Error('offline'));
+  expect(await (await request('/today').response!)?.text()).toBe('root shell');
   expect(await (await request('/projects/example').response!)?.text()).toBe(
     'root shell',
   );

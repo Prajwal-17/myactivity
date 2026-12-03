@@ -27,6 +27,7 @@ const task = (
   projectId: null,
   notes: '',
   date: null,
+  undatedList: 'someday',
   time: null,
   completedAt: null as string | null,
   createdAt: stamp,

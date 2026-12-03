@@ -79,6 +79,7 @@ export function moveTaskHierarchy(
             done: sourceParent.done,
             notes: sourceParent.notes,
             date: sourceParent.date,
+            undatedList: sourceParent.undatedList,
             time: sourceParent.time,
             createdAt: sourceParent.createdAt,
             completedAt: sourceParent.completedAt,
@@ -99,6 +100,7 @@ export function moveTaskHierarchy(
           parentId: null,
           done: child!.done,
           date: child!.date ?? targetParent.date ?? null,
+          undatedList: child!.undatedList ?? targetParent.undatedList,
           time: child!.date
             ? (child!.time ?? null)
             : targetParent.date

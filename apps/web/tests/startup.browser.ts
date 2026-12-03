@@ -95,20 +95,21 @@ async function fixture(page: Page, status: number, resourceStatus = 200) {
               }
             : {
                 tasks: [
-                  {
-                    id: 'fixture-task',
-                    title: 'Prepare the weekly plan',
-                    notes: '',
-                    projectId: 'work',
-                    parentId: null,
-                    date: '2026-10-08',
-                    time: null,
-                    completedAt: null,
-                    position: 1024,
-                    createdAt: stamp,
-                    updatedAt: stamp,
-                  },
-                ],
+                  ['fixture-task', 'Prepare the weekly plan', '2026-10-08'],
+                  ['today-task', 'Review today’s plan', '2026-10-07'],
+                ].map(([id, title, date], index) => ({
+                  id,
+                  title,
+                  notes: '',
+                  projectId: 'work',
+                  parentId: null,
+                  date,
+                  time: null,
+                  completedAt: null,
+                  position: (index + 1) * 1024,
+                  createdAt: stamp,
+                  updatedAt: stamp,
+                })),
               },
       });
     }
@@ -171,7 +172,7 @@ try {
     );
     assert(
       !html.includes('data-testid="workspace-loading"'),
-      'The static shell must not show a Week skeleton',
+      'The static shell must not show a workspace skeleton',
     );
     assert(
       !html.includes('Continue with Google'),
@@ -198,7 +199,7 @@ try {
       );
     f.session.release();
     if (status === 200) {
-      const destination = path.includes('next=') ? '/projects/work' : '/week';
+      const destination = path.includes('next=') ? '/projects/work' : '/today';
       await page.waitForURL((url) => url.pathname === destination);
       const loading = page.getByTestId('workspace-loading');
       await loading.waitFor();
@@ -209,8 +210,11 @@ try {
         0,
       );
       await fits(page);
-      if (destination === '/week') {
-        await loading.locator('[data-loading-header]').waitFor();
+      if (destination === '/today') {
+        assert.equal(
+          await loading.locator('[data-loading-title]').innerText(),
+          'Today',
+        );
         assert.equal(
           await loading.locator('[data-loading-task-row]').count(),
           6,
@@ -219,7 +223,13 @@ try {
         assert.equal(await loading.locator('[data-loading-header]').count(), 0);
       f.resources.release();
       await page.getByRole('button', { name: 'More page options' }).waitFor();
-      await page.locator('[data-task-id="fixture-task"]').waitFor();
+      await page
+        .locator(
+          destination === '/today'
+            ? '[data-task-id="today-task"]'
+            : '[data-task-id="fixture-task"]',
+        )
+        .waitFor();
       assert.equal(
         await page.evaluate(() =>
           (
@@ -243,7 +253,7 @@ try {
         'Signed-out startup must never show a workspace skeleton',
       );
       await fits(page);
-      // Refresh must repeat the neutral check, never the Week shell.
+      // Refresh must recheck the session before showing a workspace.
       await page.reload({ waitUntil: 'networkidle' });
       await signIn.waitFor();
       assert.equal(await page.getByTestId('workspace-loading').count(), 0);
@@ -253,7 +263,7 @@ try {
       const expected =
         path.startsWith('/week') || path.startsWith('/projects/')
           ? path
-          : '/week';
+          : '/today';
       assert.equal(
         new URL(request.callbackURL as string, base).pathname +
           new URL(request.callbackURL as string, base).search,
@@ -262,6 +272,10 @@ try {
       const errorUrl = new URL(request.errorCallbackURL as string, base);
       assert.equal(errorUrl.pathname, '/sign-in');
       assert.equal(errorUrl.searchParams.get('error'), 'google');
+      assert.equal(
+        errorUrl.searchParams.get('next'),
+        expected === '/today' ? null : expected,
+      );
       await page.goto(errorUrl.href, { waitUntil: 'networkidle' });
       assert.match(
         await page.getByRole('alert').innerText(),
@@ -282,7 +296,7 @@ try {
       f.recover();
       f.resources.release();
       await page.getByRole('button', { name: 'Try again' }).click();
-      await page.waitForURL((url) => url.pathname === '/week');
+      await page.waitForURL((url) => url.pathname === '/today');
       await page.getByRole('button', { name: 'More page options' }).waitFor();
     }
     await page.screenshot({

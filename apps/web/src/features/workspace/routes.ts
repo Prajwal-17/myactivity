@@ -14,6 +14,9 @@ export const taskListPaths = {
   trash: '/trash',
 } as const;
 
+const defaultWorkspaceView = 'today';
+export const defaultWorkspacePath = taskListPaths[defaultWorkspaceView];
+
 export type TaskListView = keyof typeof taskListPaths;
 export type WorkspaceView =
   | View
@@ -33,10 +36,12 @@ export function taskListView(pathname: string): TaskListView | undefined {
 
 /** Only allow return destinations that are pages inside this app. */
 export function signInDestination(next: string | null): string {
-  if (!next || !next.startsWith('/') || next.startsWith('//')) return '/week';
+  if (!next || !next.startsWith('/') || next.startsWith('//'))
+    return defaultWorkspacePath;
   try {
     const url = new URL(next, 'https://myactivity.invalid');
-    if (url.origin !== 'https://myactivity.invalid') return '/week';
+    if (url.origin !== 'https://myactivity.invalid')
+      return defaultWorkspacePath;
     if (
       taskListView(url.pathname) ||
       ['/projects', '/account', newProjectPath, archivedProjectsPath].includes(
@@ -48,7 +53,7 @@ export function signInDestination(next: string | null): string {
   } catch {
     // Invalid return destinations use the default workspace page.
   }
-  return '/week';
+  return defaultWorkspacePath;
 }
 
 export function signInHref(pathname: string, search = ''): string {
@@ -81,14 +86,10 @@ export function workspaceHref(view: WorkspaceView): string {
   return '/projects/' + encodeURIComponent(view.slice('project:'.length));
 }
 
-export function workspaceTaskHref(id: string) {
-  return taskListPaths.all + '?' + new URLSearchParams({ task: id });
-}
-
 export function workspaceView(pathname: string): WorkspaceView {
   if (pathname === archivedProjectsPath) return 'archived-projects';
   if (pathname === newProjectPath) return 'new-project';
   if (pathname.startsWith('/projects/'))
     return `project:${decodeURIComponent(pathname.slice('/projects/'.length))}`;
-  return taskListView(pathname) ?? 'upcoming';
+  return taskListView(pathname) ?? defaultWorkspaceView;
 }

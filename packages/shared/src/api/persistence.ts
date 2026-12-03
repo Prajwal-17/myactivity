@@ -21,6 +21,7 @@ function taskWrite(
     projectId,
     parentId,
     date: task.date ?? null,
+    undatedList: task.undatedList ?? null,
     time: task.date ? (task.time ?? null) : null,
     completedAt,
     position,
@@ -192,8 +193,13 @@ export const persistWorkspaceChange = async (
       saved({ tasks: [edit], projects: [] });
       return;
     }
-    if (!edit.before) await create('/tasks', next);
-    else if (Object.keys(payload).length)
+    if (!edit.before) {
+      const { undatedList, ...fields } = next;
+      await create('/tasks', {
+        ...fields,
+        ...(undatedList && { undatedList }),
+      });
+    } else if (Object.keys(payload).length)
       await send(
         '/tasks' + (edit.before ? '/' + encodeURIComponent(edit.id) : ''),
         {

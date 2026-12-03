@@ -1,6 +1,10 @@
 import type { Task } from '@myactivity/shared/domain';
-import { taskClipboardText } from '@myactivity/shared/domain/task-copy';
-import { workspaceTaskHref } from '@/src/features/workspace/routes';
+import {
+  readTaskFile,
+  taskFiles,
+  uploadTaskAttachment,
+  waitForTaskSync,
+} from '@/src/features/attachments/attachment-transfer';
 import { useStore } from '@/src/store';
 import { toast } from 'sonner';
 
@@ -9,41 +13,44 @@ export async function duplicateTask(task: Task) {
 }
 
 export async function duplicateTasks(tasks: Task[]) {
+  const state = useStore.getState();
   const copies = tasks.map((task) => ({
+    id: crypto.randomUUID(),
     title: `${task.title.slice(0, 293)} (copy)`,
     notes: task.notes,
     projectId: task.projectId,
     date: task.date,
+    undatedList: task.undatedList,
     time: task.time,
     subtasks: task.subtasks.map((item) => ({
       ...item,
       id: crypto.randomUUID(),
     })),
   }));
-  const saved = await useStore.getState().addTasks(copies);
-
-  return saved;
-}
-
-export function copyTask(task: Task, format: 'text' | 'link') {
-  return copyTasks([task], format);
-}
-
-export async function copyTasks(tasks: Task[], format: 'text' | 'link') {
-  const text =
-    format === 'link'
-      ? tasks
-          .map(
-            ({ id }) =>
-              new URL(workspaceTaskHref(id), window.location.origin).href,
-          )
-          .join('\n')
-      : taskClipboardText(tasks);
-  try {
-    await navigator.clipboard.writeText(text);
-  } catch {
-    toast.error('Could not copy. Allow clipboard access and try again.');
+  const saved = await state.addTasks(copies);
+  if (!saved || !state.user) return saved;
+  const account = state.user.id;
+  for (const [index, task] of tasks.entries()) {
+    if (!state.hasAttachments[task.id]) continue;
+    try {
+      const copyId = copies[index].id;
+      await waitForTaskSync(copyId, account);
+      for (const attachment of await taskFiles(task.id)) {
+        const blob = await readTaskFile(attachment, account);
+        if (useStore.getState().user?.id !== account)
+          throw new Error('The account changed. This operation was stopped.');
+        await uploadTaskAttachment(
+          copyId,
+          new File([blob], attachment.fileName, {
+            type: attachment.contentType,
+          }),
+        );
+      }
+    } catch {
+      toast.error('Task duplicated. Some attachments could not be copied.');
+    }
   }
+  return saved;
 }
 
 export function updateTasks(

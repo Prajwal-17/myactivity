@@ -266,6 +266,9 @@ test('task list filters agree across HTTP and WebSocket and preserve the selecte
     'lists-unassigned': { projectId: null },
     'lists-archived-task': { projectId: 'lists-archived' },
     'lists-unassigned-today': { projectId: null, date: today },
+    'lists-project-anytime': {},
+    'lists-anytime': { projectId: null, undatedList: 'anytime' },
+    'lists-someday': { projectId: null, undatedList: 'someday' },
   };
   for (const [position, [id, fields]] of Object.entries(fixtures).entries()) {
     expect(
@@ -301,8 +304,8 @@ test('task list filters agree across HTTP and WebSocket and preserve the selecte
     },
     { view: 'upcoming', ids: ['lists-next', 'lists-later'] },
     { view: 'upcoming', date: later, ids: ['lists-later'] },
-    { view: 'anytime', ids: ['lists-unassigned'] },
-    { view: 'someday', ids: ['lists-unassigned'] },
+    { view: 'anytime', ids: ['lists-project-anytime', 'lists-anytime'] },
+    { view: 'someday', ids: ['lists-someday'] },
     {
       view: 'all',
       ids: [
@@ -313,6 +316,9 @@ test('task list filters agree across HTTP and WebSocket and preserve the selecte
         'lists-later',
         'lists-unassigned',
         'lists-unassigned-today',
+        'lists-project-anytime',
+        'lists-anytime',
+        'lists-someday',
       ],
     },
     {

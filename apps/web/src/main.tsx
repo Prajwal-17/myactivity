@@ -10,6 +10,7 @@ import { AccountPage } from './features/account/AccountPage';
 import Workspace from './features/workspace/Workspace';
 import {
   archivedProjectsPath,
+  defaultWorkspacePath,
   newProjectPath,
   taskListPaths,
 } from './features/workspace/routes';
@@ -43,12 +44,18 @@ createRoot(document.getElementById('root')!).render(
         {Object.values(taskListPaths).map((path) => (
           <Route key={path} path={path} element={<Workspace />} />
         ))}
-        <Route path="/projects" element={<Navigate to="/week" replace />} />
+        <Route
+          path="/projects"
+          element={<Navigate to={defaultWorkspacePath} replace />}
+        />
         <Route path={archivedProjectsPath} element={<Workspace />} />
         <Route path={newProjectPath} element={<Workspace />} />
         <Route path="/projects/:projectId" element={<Workspace />} />
         <Route path="/account" element={<AccountPage />} />
-        <Route path="*" element={<Navigate to="/week" replace />} />
+        <Route
+          path="*"
+          element={<Navigate to={defaultWorkspacePath} replace />}
+        />
       </Route>
     </Routes>
   </BrowserRouter>,

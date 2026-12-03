@@ -1,5 +1,7 @@
 import { MobileNavigation } from '@/src/components/MobileNavigation';
 import { useWorkspaceNavigation } from '../workspace/navigation';
+import { defaultWorkspacePath } from '../workspace/routes';
+import { WorkspaceActionBar } from '../workspace/WorkspaceActions';
 import { Link } from 'react-router';
 import { useStore } from '@/src/store';
 import { ArrowLeft, LogOut, UserRound } from '@/src/components/ui/icons';
@@ -10,16 +12,16 @@ export function AccountPage() {
   const { navigate } = useWorkspaceNavigation();
   const { user, logout, pendingCount } = useStore();
   return (
-    <>
+    <div className="workspace-frame">
       <main className="mx-auto min-h-dvh max-w-[560px] px-5 pb-28 pt-6 sm:px-10">
         <header className="mb-10 flex items-center gap-3">
           <Button
             asChild
             variant="ghost"
             size="icon"
-            aria-label="Back to projects"
+            aria-label="Back to Today"
           >
-            <Link to="/projects">
+            <Link to={defaultWorkspacePath}>
               <ArrowLeft className="size-5" />
             </Link>
           </Button>
@@ -51,7 +53,8 @@ export function AccountPage() {
           </output>
         )}
       </main>
-      <MobileNavigation hideAdd onAdd={() => {}} onNavigate={navigate} />
-    </>
+      <WorkspaceActionBar />
+      <MobileNavigation onNavigate={navigate} />
+    </div>
   );
 }

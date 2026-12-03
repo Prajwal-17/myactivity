@@ -296,6 +296,7 @@ describe('local browser', { concurrent: false }, () => {
     'trash',
     'task-context-menu',
     'task-selection',
+    'bottom-bar',
   ]) {
     test(
       suite,

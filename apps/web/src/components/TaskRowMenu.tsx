@@ -2,8 +2,10 @@ import { useRef, useState, type ReactElement } from 'react';
 import type { Task } from '@myactivity/shared/domain';
 import { useStore } from '@/src/store';
 import { ProjectMoveDialog } from './ProjectMoveDialog';
+import { moveToUndatedList } from '@myactivity/shared/domain/task-lists';
 import { useOpenTaskSchedule } from './TaskSchedule';
-import { copyTask, duplicateTask } from './task-actions';
+import { copyTasks } from '@/src/features/attachments/task-clipboard';
+import { duplicateTask } from './task-actions';
 import { removeTaskWithUndo } from './task-removal';
 import {
   ArrowRight,
@@ -11,7 +13,6 @@ import {
   Check,
   CircleCheckIcon,
   Copy,
-  Link,
   Pencil,
   Trash2,
   ArrowCounterClockwise,
@@ -111,14 +112,9 @@ export function TaskRowMenu({
                 ],
                 [
                   {
-                    label: 'Copy task as Markdown',
+                    label: 'Copy task',
                     icon: Copy,
-                    run: () => void copyTask(task, 'text'),
-                  },
-                  {
-                    label: 'Copy link',
-                    icon: Link,
-                    run: () => void copyTask(task, 'link'),
+                    run: () => void copyTasks([task]),
                   },
                 ],
                 [
@@ -148,17 +144,19 @@ export function TaskRowMenu({
       {moving && (
         <ProjectMoveDialog
           open
-          value={task.projectId}
-          date={task.date ?? ''}
+          task={task}
           onClose={() => setMoving(false)}
           onRestoreFocus={restoreMoveFocus}
-          onSelect={async (id) => {
-            if (id === task.projectId && (id || !task.date)) return;
-            await useStore.getState().updateTask(task.id, {
-              projectId: id,
-              ...(!id && { date: null, time: null }),
-            });
-          }}
+          onSelect={(destination) =>
+            void useStore
+              .getState()
+              .updateTask(
+                task.id,
+                'list' in destination
+                  ? moveToUndatedList(destination.list, destination.projectId)
+                  : { projectId: destination.projectId, undatedList: null },
+              )
+          }
         />
       )}
     </>

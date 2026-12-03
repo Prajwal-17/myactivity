@@ -137,6 +137,7 @@ export const tasks = sqliteTable(
     title: text('title').notNull(),
     notes: text('notes').notNull().default(''),
     dueDate: text('due_date'),
+    undatedList: text('undated_list', { enum: ['anytime', 'someday'] }),
     dueTime: text('due_time'),
     completedAt: text('completed_at'),
     deletedAt: text('deleted_at'),

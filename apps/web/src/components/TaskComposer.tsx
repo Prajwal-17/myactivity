@@ -1,5 +1,6 @@
 import { composerMotion } from './composer-motion';
 import {
+  MAX_ATTACHMENT_SIZE,
   MAX_SUBTASKS,
   MAX_TASK_TITLE_LENGTH,
 } from '@myactivity/shared/domain/constants';
@@ -16,6 +17,12 @@ import {
 import { animate } from 'motion/mini';
 import type { Task } from '@myactivity/shared/domain';
 import { useStore } from '@/src/store';
+import { toast } from 'sonner';
+import { pastedTaskImages } from '@/src/features/attachments/task-clipboard';
+import {
+  uploadTaskAttachment,
+  waitForTaskSync,
+} from '@/src/features/attachments/attachment-transfer';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import { Input } from './ui/input';
@@ -27,6 +34,7 @@ import {
   CircleIcon,
   ListChecks,
   Paperclip,
+  X,
 } from './ui/icons';
 import {
   DropdownMenu,
@@ -40,7 +48,11 @@ import { DatePicker } from './DatePicker';
 import { ProjectMoveDialog } from './ProjectMoveDialog';
 import { SubtaskList } from './SubtaskList';
 import { TaskAttachments } from './TaskAttachments';
-import { removeSubtaskWithUndo, restoreSubtask } from './task-removal';
+import {
+  removeSubtaskWithUndo,
+  removeTaskWithUndo,
+  restoreSubtask,
+} from './task-removal';
 import { duplicateTask } from './task-actions';
 
 export type TaskComposerEntry = {
@@ -51,7 +63,7 @@ export type TaskComposerEntry = {
 
 export type TaskComposerHandle = {
   removeSubtask: (id: string) => boolean;
-  canDelete: () => boolean;
+  deleteTask: () => Promise<boolean>;
   duplicate: () => Promise<void>;
 };
 
@@ -62,6 +74,7 @@ type Props = {
   entry?: TaskComposerEntry;
   projectId?: string | null;
   defaultDate?: string;
+  defaultUndatedList?: Task['undatedList'];
   alignWithTaskRows?: boolean;
   onClose: (restoreFocus?: boolean) => void;
   onProjectOpen?: (id: string) => void;
@@ -80,6 +93,7 @@ export function TaskComposer({
   entry,
   projectId = null,
   defaultDate = '',
+  defaultUndatedList,
   alignWithTaskRows = false,
   onClose,
   onProjectOpen,
@@ -92,6 +106,11 @@ export function TaskComposer({
   const subtaskInput = useRef<HTMLInputElement>(null);
   const projectTrigger = useRef<HTMLButtonElement>(null);
   const attachmentInput = useRef<HTMLInputElement>(null);
+  const uploadFiles = useRef<((files: File[]) => Promise<void>) | null>(null);
+  const draftId = useRef<string | null>(null);
+  const [draftFiles, setDraftFiles] = useState<{ id: string; file: File }[]>(
+    [],
+  );
   const mounted = useRef(true);
   const inFlight = useRef(false);
   const addTask = useStore((state) => state.addTask);
@@ -107,6 +126,9 @@ export function TaskComposer({
   const [notes, setNotes] = useState(initialDraft.notes);
   const [date, setDate] = useState(task ? (task.date ?? '') : defaultDate);
   const [project, setProject] = useState(task ? task.projectId : projectId);
+  const [undatedList, setUndatedList] = useState(
+    task ? task.undatedList : defaultUndatedList,
+  );
   const currentProject = useStore((state) =>
     state.projects.find((item) => item.id === project),
   );
@@ -276,6 +298,24 @@ export function TaskComposer({
     return true;
   }
 
+  function addFiles(files: File[]) {
+    if (task) {
+      setFilesOpen(true);
+      void uploadFiles.current?.(files);
+      return;
+    }
+    const accepted = files.flatMap((file) => {
+      if (!file.size || file.size > MAX_ATTACHMENT_SIZE) {
+        toast.error(
+          file.name + (file.size ? ' exceeds the 30 MB limit.' : ' is empty.'),
+        );
+        return [];
+      }
+      return [{ id: crypto.randomUUID(), file }];
+    });
+    setDraftFiles((current) => [...current, ...accepted]);
+  }
+
   const save = async (restoreFocus = true, projectDestination?: string) => {
     if (inFlight.current) return;
     if (!title.trim()) {
@@ -299,6 +339,7 @@ export function TaskComposer({
         title: title.trim(),
         notes: notes.trim(),
         date: date || null,
+        undatedList,
         time: date ? (task?.time ?? null) : null,
         projectId: project,
         subtasks: nextSubtasks,
@@ -313,15 +354,57 @@ export function TaskComposer({
             ...(data.date !== task.date && { date: data.date }),
             ...(data.time !== task.time && { time: data.time }),
             ...(project !== task.projectId && { projectId: project }),
+            ...(undatedList !== task.undatedList && { undatedList }),
             ...(done !== task.done && { done, completedAt: data.completedAt }),
             ...((subtasks !== task.subtasks || subtaskTitle.trim()) && {
               subtasks: nextSubtasks,
             }),
           }
         : {};
+      const account = useStore.getState().user?.id;
       const saved = task
         ? !Object.keys(patch).length || (await updateTask(task.id, patch))
-        : await addTask(data);
+        : draftId.current &&
+            useStore.getState().tasks.some(({ id }) => id === draftId.current)
+          ? await updateTask(draftId.current, data)
+          : await addTask({
+              ...data,
+              id: (draftId.current ??= crypto.randomUUID()),
+            });
+      if (saved && draftFiles.length && draftId.current) {
+        const taskId = draftId.current;
+        let failed = false;
+        try {
+          await waitForTaskSync(taskId, account);
+          for (const { id, file } of draftFiles) {
+            if (useStore.getState().user?.id !== account)
+              throw new Error(
+                'The account changed. This operation was stopped.',
+              );
+            try {
+              await uploadTaskAttachment(taskId, file);
+              setDraftFiles((current) =>
+                current.filter((item) => item.id !== id),
+              );
+            } catch (error) {
+              failed = true;
+              toast.error(
+                file.name +
+                  ': ' +
+                  (error instanceof Error ? error.message : 'Upload failed.'),
+              );
+            }
+          }
+        } catch (error) {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : 'Could not upload attachments.',
+          );
+          return;
+        }
+        if (failed) return;
+      }
       if (saved) {
         if (mounted.current) {
           onClose(restoreFocus);
@@ -350,7 +433,13 @@ export function TaskComposer({
       return;
 
     if (title.trim()) void save(false);
-    else if (!task && !notes.trim() && !subtasks.length && !subtaskTitle.trim())
+    else if (
+      !task &&
+      !notes.trim() &&
+      !subtasks.length &&
+      !subtaskTitle.trim() &&
+      !draftFiles.length
+    )
       onClose(false);
   });
 
@@ -374,8 +463,24 @@ export function TaskComposer({
     }
   }
 
+  async function deleteTask() {
+    if (inFlight.current) return false;
+    const target =
+      task ??
+      useStore.getState().tasks.find(({ id }) => id === draftId.current);
+    if (!target) return true;
+    inFlight.current = true;
+    setSaving(true);
+    try {
+      return await removeTaskWithUndo(target);
+    } finally {
+      inFlight.current = false;
+      if (mounted.current) setSaving(false);
+    }
+  }
+
   useImperativeHandle(ref, () => ({
-    canDelete: () => !inFlight.current,
+    deleteTask,
     duplicate,
     removeSubtask,
   }));
@@ -390,6 +495,23 @@ export function TaskComposer({
       aria-label={task ? 'Task details' : 'New task'}
       aria-busy={saving}
       autoComplete="off"
+      onPasteCapture={(event) => {
+        const files = Array.from(event.clipboardData.files);
+        const images = pastedTaskImages(
+          event.clipboardData.getData('text/html'),
+        );
+        if (images.length) {
+          if (!inFlight.current)
+            addFiles([
+              ...images,
+              ...files.filter((file) => !file.type.startsWith('image/')),
+            ]);
+          return;
+        }
+        if (!files.length) return;
+        event.preventDefault();
+        if (!inFlight.current) addFiles(files);
+      }}
       onSubmit={(event) => {
         event.preventDefault();
         void save();
@@ -506,9 +628,52 @@ export function TaskComposer({
                   taskId={task.id}
                   disabled={saving}
                   inputRef={attachmentInput}
+                  uploadRef={uploadFiles}
                   onFilesSelected={() => setFilesOpen(true)}
                 />
               </div>
+            )}
+            {!task && (
+              <>
+                <input
+                  ref={attachmentInput}
+                  type="file"
+                  multiple
+                  className="sr-only"
+                  tabIndex={-1}
+                  aria-label="Choose task attachments"
+                  onChange={(event) => {
+                    addFiles(Array.from(event.currentTarget.files ?? []));
+                    event.currentTarget.value = '';
+                  }}
+                />
+                {draftFiles.length > 0 && (
+                  <ul
+                    aria-label="Pending attachments"
+                    className="mt-3 space-y-1"
+                  >
+                    {draftFiles.map(({ id, file }) => (
+                      <li key={id} className="flex items-center gap-2 text-sm">
+                        <Paperclip className="size-4 shrink-0 text-muted-foreground" />
+                        <span className="min-w-0 truncate">{file.name}</span>
+                        <Button
+                          type="button"
+                          variant="plain"
+                          size="icon-sm"
+                          aria-label={`Remove ${file.name}`}
+                          onClick={() =>
+                            setDraftFiles((current) =>
+                              current.filter((item) => item.id !== id),
+                            )
+                          }
+                        >
+                          <X className="size-4" />
+                        </Button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
             )}
           </div>
           <div
@@ -518,7 +683,7 @@ export function TaskComposer({
           >
             <DatePicker
               value={date}
-              noDateLabel={project ? 'Anytime' : 'Inbox'}
+              noDateList={project ? 'anytime' : (undatedList ?? 'inbox')}
               onChange={setDate}
               className="task-composer-tool h-8 min-w-0 justify-start gap-1.5 px-0 text-sm font-normal text-muted-foreground max-mobile:h-10"
             />
@@ -548,32 +713,28 @@ export function TaskComposer({
                 </TooltipTrigger>
                 <TooltipContent>Checklist</TooltipContent>
               </Tooltip>
-              {task && (
-                <>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        type="button"
-                        variant="plain"
-                        size="icon-sm"
-                        className={toolbarButton}
-                        aria-label="Attachments"
-                        onClick={() => {
-                          if (
-                            attachmentInput.current &&
-                            !attachmentInput.current.disabled
-                          )
-                            attachmentInput.current.click();
-                          else setFilesOpen(true);
-                        }}
-                      >
-                        <Paperclip className="size-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Attachments</TooltipContent>
-                  </Tooltip>
-                </>
-              )}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    type="button"
+                    variant="plain"
+                    size="icon-sm"
+                    className={toolbarButton}
+                    aria-label="Attachments"
+                    onClick={() => {
+                      if (
+                        attachmentInput.current &&
+                        !attachmentInput.current.disabled
+                      )
+                        attachmentInput.current.click();
+                      else setFilesOpen(true);
+                    }}
+                  >
+                    <Paperclip className="size-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Attachments</TooltipContent>
+              </Tooltip>
             </div>
           </div>
         </div>
@@ -637,13 +798,20 @@ export function TaskComposer({
       </fieldset>
       <ProjectMoveDialog
         open={projectMove.open}
-        value={project}
-        date={date}
+        task={{ projectId: project, date: date || null, undatedList }}
         onClose={projectMove.onClose}
         onRestoreFocus={projectMove.onRestoreFocus}
-        onSelect={(id) => {
-          setProject(id);
-          if (!id) setDate('');
+        onSelect={(destination) => {
+          setProject(destination.projectId);
+          setUndatedList(
+            'list' in destination && destination.list !== 'inbox'
+              ? destination.list
+              : null,
+          );
+          if ('list' in destination) {
+            setDate('');
+            setDone(false);
+          }
         }}
       />
     </form>

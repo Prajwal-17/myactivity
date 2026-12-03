@@ -2,6 +2,10 @@ import { mobileQuery } from '@/src/lib/responsive';
 import { useStore } from '@/src/store';
 import type { Task } from '@myactivity/shared/domain';
 import {
+  undatedTaskList,
+  type UndatedTaskList,
+} from '@myactivity/shared/domain/task-lists';
+import {
   createContext,
   useCallback,
   useContext,
@@ -30,7 +34,7 @@ const serverMobile = () => false;
 type ScheduleRequest = {
   date: string | undefined;
   label: string;
-  noDateLabel: 'Inbox' | 'Anytime';
+  noDateList: UndatedTaskList | null;
   saveDate: (date: string) => Promise<boolean>;
   anchor: HTMLElement;
   rect: DOMRect;
@@ -65,14 +69,15 @@ export function useOpenTaskSchedule() {
       if (!task) return;
       const count = tasks.length;
       const title = count === 1 ? 'Schedule task' : `Schedule ${count} tasks`;
+      const undatedList = undatedTaskList(task);
       openSchedule?.({
         date: tasks.every((item) => item.date === task.date)
           ? (task.date ?? '')
           : undefined,
         label: count === 1 ? `Schedule ${task.title}` : title,
-        noDateLabel: tasks.every((item) => !item.projectId)
-          ? 'Inbox'
-          : 'Anytime',
+        noDateList: tasks.every((item) => undatedTaskList(item) === undatedList)
+          ? undatedList
+          : null,
         saveDate(date) {
           const patch = { date: date || null, ...(date ? {} : { time: null }) };
           return count === 1
@@ -174,7 +179,7 @@ function SchedulePanel({
       onChange={(date) => void chooseDate(date)}
       onClose={() => changeOpen(false)}
       disabled={saving}
-      noDateLabel={request.noDateLabel}
+      noDateList={request.noDateList}
       title={
         mobile ? (
           <SheetTitle className="text-sm font-semibold">When</SheetTitle>

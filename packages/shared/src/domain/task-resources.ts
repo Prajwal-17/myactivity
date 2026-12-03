@@ -27,6 +27,7 @@ function asSubtask(task: Task): TaskSubtask {
     projectId: task.projectId,
     parentId: task.parentId,
     date: task.date,
+    undatedList: task.undatedList,
     time: task.time,
     completedAt: task.completedAt,
     createdAt: task.createdAt,

@@ -37,9 +37,10 @@ for list identity.
   Desktop uses a collapsible side rail and bottom action bar. At 760px and
   below, use bottom navigation and quick capture, with space for the safe area
   and last row. Keep the compact heading and actions reachable as content scrolls.
-- Inbox is for quick capture. Today includes unfinished overdue work.
-  Upcoming is a vertical list grouped by day. Anytime shows open undated
-  tasks across projects. Someday collects undated tasks without a project.
+- Inbox holds new, undated tasks without a project. Today includes unfinished
+  overdue work. Upcoming is a vertical list grouped by day. Anytime shows open
+  undated tasks in projects and tasks explicitly moved to Anytime. Someday
+  holds open tasks set aside without a project or date.
   Logbook records completion and Trash is for recovery. Use the shared list
   and date rules when changing what appears in a view.
 - Keep the row checkbox separate from the title action. Show notes, subtasks,

@@ -1,0 +1,1 @@
+ALTER TABLE `tasks` ADD `undated_list` text;

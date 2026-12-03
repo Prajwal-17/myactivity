@@ -15,7 +15,7 @@ async function signIn(page: Page, email: string) {
   await page
     .getByRole('button', { name: 'Open local workspace', exact: true })
     .click();
-  await page.waitForURL('**/week');
+  await page.waitForURL('**/today');
   await page
     .getByRole('button', { name: 'More page options', exact: true })
     .waitFor();

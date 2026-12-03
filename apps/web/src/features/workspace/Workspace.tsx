@@ -47,7 +47,6 @@ import { useWorkspaceSession } from './WorkspaceSession';
 import { TaskDayGroup } from './TaskDayGroup';
 import {
   SelectedTaskActionBar,
-  SelectedTaskMoveDialog,
   useSelectedTaskActions,
 } from './TaskSelectionActions';
 import { useTaskSelection } from './use-task-selection';
@@ -103,6 +102,7 @@ export default function App() {
   const openedLink = useRef<string | null>(null);
   const inTrash = view === 'trash';
   const inArchive = view === 'archived-projects';
+  const canAddTask = !inTrash && !inArchive && !creatingProject;
   const trash = useTrash(inTrash);
   const [selectedTrashId, setSelectedTrashId] = useState<string>();
   const [moveFromTrash, setMoveFromTrash] = useState<TrashItem | null>(null);
@@ -213,8 +213,7 @@ export default function App() {
   });
   if (view === 'today' || view === 'logbook' || view === 'upcoming')
     orderTaskList(filtered, view);
-  const selectable =
-    !creatingProject && !inTrash && !inArchive && !creating && !activeEditor;
+  const selectable = canAddTask && !creating && !activeEditor;
   const bulk = useTaskSelection(
     listKey,
     selectable ? filtered.map((task) => task.id) : [],
@@ -413,8 +412,10 @@ export default function App() {
       : selectedTask && selectedSubtaskVisible)
       ? selection
       : null;
-  const deleteTaskId = activeSelection?.taskId ?? editedTask?.id;
-  const deleteSubtaskId = activeSelection?.subtaskId;
+  const deleteTarget =
+    composerKey && !activeSelection?.inComposer ? null : activeSelection;
+  const deleteTaskId = deleteTarget?.taskId ?? editedTask?.id;
+  const deleteSubtaskId = deleteTarget?.subtaskId;
 
   function selectionFrom(target: Element): TaskSelection | null {
     const composer = target.closest<HTMLElement>('[data-task-editor]');
@@ -493,16 +494,8 @@ export default function App() {
       return true;
     }
 
-    if (!taskId) return false;
-    const task = useStore.getState().tasks.find((item) => item.id === taskId);
-    if (!task) return false;
-    if (editedTask?.id === task.id) {
-      if (!composerRef.current?.canDelete()) return false;
-      closeComposer(task.id, false);
-    }
-    setSelection(null);
     const activeElement = document.activeElement;
-    void removeTaskWithUndo(task).then(() =>
+    const restoreFocus = () =>
       requestAnimationFrame(() => {
         if (
           document.activeElement !== activeElement &&
@@ -512,21 +505,43 @@ export default function App() {
         document
           .querySelector<HTMLElement>('.workspace-content h1')
           ?.focus({ preventScroll: true });
-      }),
-    );
+      });
+    const deletingComposer = taskId
+      ? editedTask?.id === taskId
+      : creating && (!target || target.inComposer);
+    if (deletingComposer) {
+      const composer = composerRef.current;
+      if (!composer) return false;
+      setSelection(null);
+      void composer.deleteTask().then((removed) => {
+        if (!removed) return;
+        closeComposer(taskId, !taskId);
+        if (taskId) restoreFocus();
+      });
+      return true;
+    }
+
+    const task = useStore.getState().tasks.find((item) => item.id === taskId);
+    if (!task) return false;
+    setSelection(null);
+    void removeTaskWithUndo(task).then(restoreFocus);
     return true;
   }
 
-  const deleteLabel = deleteSubtaskId ? 'Delete subtask' : 'Delete task';
+  const deleteLabel = deleteSubtaskId
+    ? 'Delete subtask'
+    : creating
+      ? 'Delete draft'
+      : 'Delete task';
   const deleteButton =
-    deleteTaskId || deleteSubtaskId ? (
+    creating || deleteTaskId || deleteSubtaskId ? (
       <Button
         type="button"
         variant="ghost"
         className="h-7.5 w-full text-foreground hover:bg-sidebar-accent hover:text-destructive-foreground"
         aria-label={deleteLabel}
         data-task-delete-trigger
-        onClick={() => deleteSelection(activeSelection)}
+        onClick={() => deleteSelection(deleteTarget)}
       >
         <Trash2 className="size-4.5" />
         {mobile && <span>Delete</span>}
@@ -654,13 +669,13 @@ export default function App() {
     onDelete: (focused) =>
       deleteSelection(
         focused.closest('[data-task-delete-trigger]')
-          ? activeSelection
+          ? deleteTarget
           : selectionFrom(focused),
       ),
     openShortcuts,
   });
   const pageOptionsProps = {
-    copyTasks: filtered,
+    copyTasks: canAddTask ? filtered : undefined,
     mobile,
     onSelectTasks:
       selectable && filtered.length ? startTaskSelection : undefined,
@@ -668,13 +683,12 @@ export default function App() {
   const onDuplicate = editedTask
     ? () => void composerRef.current?.duplicate()
     : undefined;
-  const pageOptions = (
+  const showPageShortcuts = mobile || sidebarCollapsed || inArchive;
+  const pageOptions = (canAddTask || showPageShortcuts) && (
     <WorkspacePageOptions
       {...pageOptionsProps}
       onDuplicate={mobile ? undefined : onDuplicate}
-      onShortcuts={
-        mobile || sidebarCollapsed || inArchive ? openShortcuts : undefined
-      }
+      onShortcuts={showPageShortcuts ? openShortcuts : undefined}
     />
   );
   return (
@@ -719,8 +733,7 @@ export default function App() {
         )}
         {mobile && !selecting && (
           <MobileNavigation
-            onAdd={addTask}
-            hideAdd={inTrash || inArchive || creatingProject}
+            onAdd={canAddTask ? addTask : undefined}
             moveAction={moveAction}
             deleteAction={deleteAction}
             moreAction={
@@ -897,6 +910,13 @@ export default function App() {
                     }
                     projectId={currentProject?.id}
                     defaultDate={taskDefaultDate}
+                    defaultUndatedList={
+                      view === 'inbox'
+                        ? 'someday'
+                        : view === 'anytime'
+                          ? 'anytime'
+                          : null
+                    }
                     alignWithTaskRows={view === 'upcoming'}
                     projectMove={projectMove}
                     onProjectOpen={(id) => navigate(`project:${id}`)}
@@ -978,12 +998,10 @@ export default function App() {
           {selecting ? (
             <SelectedTaskActionBar selection={selectedActions} />
           ) : (
-            !mobile &&
-            !creatingProject && (
+            !mobile && (
               <WorkspaceActionBar
-                onAdd={addTask}
+                onAdd={canAddTask ? addTask : undefined}
                 editing={Boolean(composerKey)}
-                disableAdd={inTrash}
                 moveAction={moveAction}
                 deleteAction={deleteAction}
               >
@@ -992,12 +1010,6 @@ export default function App() {
             )
           )}
         </div>
-        {selecting && selectedActions.moveRequest && (
-          <SelectedTaskMoveDialog
-            request={selectedActions.moveRequest}
-            onClose={selectedActions.closeMove}
-          />
-        )}
         <ConfirmDialog
           open={deleteProject !== null}
           onOpenChange={(v) => !v && !deletingProject && setDeleteProject(null)}

@@ -95,6 +95,7 @@ try {
                 parentId: null,
                 projectId: null,
                 date: null,
+                undatedList: 'someday',
                 time: null,
                 completedAt: null,
                 position: 0,

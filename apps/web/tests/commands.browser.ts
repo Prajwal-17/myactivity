@@ -48,6 +48,7 @@ try {
         projectId: null as string | null,
         parentId: null,
         date: '2026-10-12',
+        undatedList: null as 'anytime' | 'someday' | null,
         time: null,
         completedAt: null,
         position: 0,
@@ -370,7 +371,7 @@ try {
       await page
         .getByRole('button', { name: 'Task date' })
         .getAttribute('aria-description'),
-      'Inbox',
+      'Someday',
     );
     const movedToSomeday = waitForWorkspaceResult(
       page,
@@ -382,6 +383,7 @@ try {
     assert.equal(tasks[0].projectId, null);
     assert.equal(tasks[0].date, null);
     assert.equal(tasks[0].time, null);
+    assert.equal(tasks[0].undatedList, 'someday');
     await page.goto(base + '/someday');
     await task.waitFor();
     await page.reload();

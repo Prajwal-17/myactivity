@@ -5,7 +5,9 @@ import {
   dayKey,
   shiftDay,
 } from '@myactivity/shared/domain/dates';
-import { CalendarDays, Check, Inbox, Layers, Star, X } from './ui/icons';
+import { undatedListOptions } from '@/src/features/workspace/task-lists';
+import type { UndatedTaskList } from '@myactivity/shared/domain/task-lists';
+import { CalendarDays, Check, Star, X } from './ui/icons';
 import { Button } from './ui/button';
 import { Calendar } from './ui/calendar';
 import { PopoverContent } from './ui/popover';
@@ -38,7 +40,7 @@ export function DatePickerContent({
   onClose,
   title = <h2 className="text-sm font-semibold">When</h2>,
   disabled = false,
-  noDateLabel = 'Inbox',
+  noDateList = 'inbox',
   children,
 }: {
   value: string | undefined;
@@ -46,11 +48,17 @@ export function DatePickerContent({
   onClose: () => void;
   title?: ReactNode;
   disabled?: boolean;
-  noDateLabel?: 'Inbox' | 'Anytime';
+  noDateList?: UndatedTaskList | null;
   children?: ReactNode;
 }) {
   const today = dayKey();
-  const NoDateIcon = noDateLabel === 'Inbox' ? Inbox : Layers;
+  const {
+    icon: NoDateIcon,
+    tone,
+    label: noDateLabel,
+  } = noDateList
+    ? undatedListOptions[noDateList]
+    : { icon: X, tone: 'text-muted-foreground', label: 'Clear date' };
   const [month, setMonth] = useState(() => calendarDate(value || today));
   const shortcuts = [
     { label: 'Today', date: today, icon: Star },
@@ -125,10 +133,7 @@ export function DatePickerContent({
               aria-label={noDateLabel}
               onClick={() => chooseDate('')}
             >
-              <NoDateIcon
-                aria-hidden="true"
-                className="size-4 text-muted-foreground"
-              />
+              <NoDateIcon aria-hidden="true" className={`size-4 ${tone}`} />
               <span className="flex-1 text-left">{noDateLabel}</span>
               <Check
                 aria-hidden="true"

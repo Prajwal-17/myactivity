@@ -20,6 +20,7 @@ import type {
   TrashDestination,
 } from '@myactivity/shared/domain';
 import { dayKey, shiftDay } from '@myactivity/shared/domain/dates';
+import { moveToUndatedList } from '@myactivity/shared/domain/task-lists';
 import { ApiError } from '@/src/http';
 
 export type ProjectResource = {
@@ -50,6 +51,7 @@ const taskSelection = {
   projectId: tasks.projectId,
   parentId: tasks.parentId,
   date: tasks.dueDate,
+  undatedList: tasks.undatedList,
   time: tasks.dueTime,
   completedAt: tasks.completedAt,
   position: tasks.position,
@@ -210,6 +212,7 @@ export async function createTask(
       title: task.title,
       notes: task.notes,
       dueDate: task.date,
+      undatedList: task.undatedList,
       dueTime: task.time,
       completedAt: task.completedAt,
       position: task.position,
@@ -246,6 +249,7 @@ export async function updateTask(
   if (shouldUpdate('title')) fields.title = task.title;
   if (shouldUpdate('notes')) fields.notes = task.notes;
   if (shouldUpdate('date')) fields.dueDate = task.date;
+  if (shouldUpdate('undatedList')) fields.undatedList = task.undatedList;
   if (shouldUpdate('time')) fields.dueTime = task.time;
   if (shouldUpdate('completedAt')) fields.completedAt = task.completedAt;
   if (shouldUpdate('position')) fields.position = task.position;
@@ -359,16 +363,18 @@ export async function restoreTask(
   const nextProjectId = project && !project.archived ? project.id : null;
   const schedule =
     target.destination === 'project'
-      ? {}
-      : target.destination === 'someday'
-        ? { dueDate: null, dueTime: null }
-        : {
+      ? { undatedList: null }
+      : target.destination === 'today' || target.destination === 'upcoming'
+        ? {
             dueDate:
-              target.destination === 'today'
-                ? dayKey()
-                : target.destination === 'upcoming'
-                  ? shiftDay(dayKey(), 1)
-                  : null,
+              target.destination === 'today' ? dayKey() : shiftDay(dayKey(), 1),
+            dueTime: null,
+            completedAt: null,
+          }
+        : {
+            undatedList: moveToUndatedList(target.destination, nextProjectId)
+              .undatedList,
+            dueDate: null,
             dueTime: null,
             completedAt: null,
           };

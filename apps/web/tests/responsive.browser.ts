@@ -69,10 +69,16 @@ export async function checkResponsiveWorkflows(
     page.setDefaultTimeout(10000);
     await page.clock.setFixedTime(new Date(stamp));
     const tasks: ResponsiveTask[] = [
-      task('first', 'Review the release plan', 0),
-      task('second', 'Clean up the API responses', 1024),
-      task('third', 'Write the migration notes', 2048),
-      task('fourth', 'Polish the onboarding flow', 3072),
+      task('first', 'Review the release plan', 0, { undatedList: 'someday' }),
+      task('second', 'Clean up the API responses', 1024, {
+        undatedList: 'someday',
+      }),
+      task('third', 'Write the migration notes', 2048, {
+        undatedList: 'someday',
+      }),
+      task('fourth', 'Polish the onboarding flow', 3072, {
+        undatedList: 'someday',
+      }),
       task('project-task', 'Ship the profile screen', 4096, {
         projectId: 'project',
         date: '2026-10-06',
@@ -334,7 +340,10 @@ export async function checkResponsiveWorkflows(
         await waitForGate('PATCH:first');
         // dnd-kit suppresses clicks for 50ms after a pointer drag ends.
         await page.waitForTimeout(60);
-        assert.deepEqual(writes.at(-1)?.body, { projectId: 'project' });
+        assert.deepEqual(writes.at(-1)?.body, {
+          projectId: 'project',
+          undatedList: null,
+        });
         await page
           .getByRole('button', {
             name: 'Task: Polish the onboarding flow',

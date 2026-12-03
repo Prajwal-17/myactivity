@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { matchesTaskList, orderTaskList } from '../src/domain/task-lists';
+import {
+  matchesTaskList,
+  moveToUndatedList,
+  orderTaskList,
+  undatedTaskLists,
+} from '../src/domain/task-lists';
 import type { Task } from '../src/domain/types';
 
 describe('task list ordering', () => {
@@ -24,21 +29,31 @@ describe('task list ordering', () => {
   });
 });
 
-describe('Someday', () => {
-  it('contains only unscheduled tasks without a project', () => {
-    const inSomeday = (projectId: string | null, date: string | null) =>
+it('keeps open tasks in exactly one undated list, including legacy tasks', () => {
+  const today = '2026-12-03';
+  const tomorrow = '2026-12-04';
+  const task = { projectId: null, date: null, done: false } as Task;
+  const lists = (task: Task) =>
+    undatedTaskLists.filter((view) =>
+      matchesTaskList(task, view, today, tomorrow),
+    );
+  expect(lists(task)).toEqual(['inbox']);
+  expect(lists({ ...task, projectId: 'project' })).toEqual(['anytime']);
+  for (const list of undatedTaskLists) {
+    const moved = { ...task, ...moveToUndatedList(list, 'project') };
+    expect(lists(moved)).toEqual([list]);
+    expect(lists({ ...moved, date: today })).toEqual([]);
+    expect(lists({ ...moved, done: true })).toEqual([]);
+    expect(
+      matchesTaskList({ ...moved, date: today }, 'today', today, tomorrow),
+    ).toBe(true);
+    expect(
       matchesTaskList(
-        { projectId, date } as Task,
-        'someday',
-        '2026-12-03',
-        '2026-12-04',
-      );
-
-    expect(inSomeday(null, null)).toBe(true);
-    expect(inSomeday(null, '2026-12-02')).toBe(false);
-    expect(inSomeday(null, '2026-12-03')).toBe(false);
-    expect(inSomeday(null, '2026-12-04')).toBe(false);
-    expect(inSomeday('project', null)).toBe(false);
-    expect(inSomeday('project', '2026-12-03')).toBe(false);
-  });
+        { ...moved, date: tomorrow },
+        'upcoming',
+        today,
+        tomorrow,
+      ),
+    ).toBe(true);
+  }
 });

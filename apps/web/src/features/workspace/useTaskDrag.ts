@@ -1,6 +1,11 @@
 import { taskDropPlacement } from './drop-placement';
 import type { DragStartEvent } from '@dnd-kit/core';
 import { dateLabel } from '@myactivity/shared/domain/dates';
+import type { Task } from '@myactivity/shared/domain';
+import {
+  moveToUndatedList,
+  undatedTaskList,
+} from '@myactivity/shared/domain/task-lists';
 import {
   moveTaskHierarchy,
   type HierarchySource,
@@ -32,6 +37,13 @@ const mouseSensorOptions = { activationConstraint: { distance: 6 } };
 const touchSensorOptions = {
   activationConstraint: { delay: 250, tolerance: 8 },
 };
+
+function isCurrentDestination(task: Task, projectId: string | null) {
+  return (
+    task.projectId === projectId &&
+    (projectId !== null || (!task.date && undatedTaskList(task) === 'someday'))
+  );
+}
 
 function keyboardPeer(container: DroppableContainer, active: Active) {
   const row = container.data.current;
@@ -150,11 +162,7 @@ export function useTaskDrag(view: WorkspaceView) {
       if (kind === 'project' || kind === 'date') {
         const task = tasks.find((item) => item.id === args.active.id);
         if (!task || (kind === 'date' && task.date === target?.date)) return [];
-        if (
-          kind === 'project' &&
-          task.projectId === target?.projectId &&
-          (task.projectId !== null || (!task.date && !task.time))
-        )
+        if (kind === 'project' && isCurrentDestination(task, target?.projectId))
           return [];
       }
       return [preferred];
@@ -374,16 +382,13 @@ export function useTaskDrag(view: WorkspaceView) {
     }
     if (over.data.current?.kind === 'project') {
       const projectId = over.data.current.projectId as string | null;
-      if (
-        !dragged ||
-        (dragged.projectId === projectId &&
-          (projectId !== null || (!dragged.date && !dragged.time)))
-      )
-        return true;
-      const moved = await updateTask(dragged.id, {
-        projectId,
-        ...(projectId === null ? { date: null, time: null } : {}),
-      });
+      if (!dragged || isCurrentDestination(dragged, projectId)) return true;
+      const moved = await updateTask(
+        dragged.id,
+        projectId === null
+          ? moveToUndatedList('someday', null)
+          : { projectId, undatedList: null },
+      );
 
       return !moved;
     }

@@ -34,7 +34,7 @@ try {
     await page
       .getByRole('button', { name: 'Open local workspace', exact: true })
       .click();
-    await page.waitForURL('**/week');
+    await page.waitForURL('**/today');
     await page.goto(base + '/projects');
     const startProject = async () => {
       if (width <= 760)
@@ -55,7 +55,7 @@ try {
       '',
     );
     await page.goBack();
-    await page.waitForURL('**/week');
+    await page.waitForURL('**/today');
     await startProject();
     await page.getByLabel('Project name', { exact: true }).fill(project);
     await page.getByLabel('Project name', { exact: true }).press('Enter');
@@ -111,6 +111,55 @@ try {
     await page
       .getByPlaceholder('What needs to be done?')
       .fill('QA attachment and duplication');
+    const pasteFile = (name: string, type: string, bytes: string) =>
+      page.getByLabel('Task name', { exact: true }).evaluate(
+        (field, file) => {
+          const clipboardData = new DataTransfer();
+          clipboardData.items.add(
+            new File(
+              [Uint8Array.from(atob(file.bytes), (byte) => byte.charCodeAt(0))],
+              file.name,
+              { type: file.type },
+            ),
+          );
+          field.dispatchEvent(
+            new ClipboardEvent('paste', {
+              clipboardData,
+              bubbles: true,
+              cancelable: true,
+            }),
+          );
+        },
+        { name, type, bytes },
+      );
+    const png = await page.evaluate(() => {
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = 4;
+      canvas.getContext('2d')!.fillRect(0, 0, 4, 4);
+      return canvas.toDataURL('image/png').split(',')[1];
+    });
+    await pasteFile('pasted.png', 'image/png', png);
+    await page
+      .getByRole('list', { name: 'Pending attachments' })
+      .getByText('pasted.png')
+      .waitFor();
+    await page.getByLabel('Task name', { exact: true }).evaluate((field) => {
+      const clipboardData = new DataTransfer();
+      clipboardData.setData(
+        'text/html',
+        '<img alt="rich.png" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jT1kAAAAASUVORK5CYII=">',
+      );
+      field.dispatchEvent(
+        new ClipboardEvent('paste', {
+          clipboardData,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+    });
+    await page
+      .getByRole('button', { name: 'Remove rich.png', exact: true })
+      .click();
     await page.getByLabel('Notes', { exact: true }).fill('Local fixture notes');
     const created = waitForWorkspaceResult(
       page,
@@ -120,14 +169,28 @@ try {
     assert.equal(
       (await created).status,
       201,
-      'The task must be saved before adding files',
+      'The draft must sync before its files are uploaded',
     );
+    await page
+      .getByRole('form', { name: 'New task' })
+      .waitFor({ state: 'hidden' });
     await page
       .getByRole('button', {
         name: 'Task: QA attachment and duplication',
         exact: true,
       })
       .click();
+    await page
+      .getByRole('button', { name: 'View pasted.png', exact: true })
+      .waitFor();
+    await pasteFile(
+      'pasted.txt',
+      'text/plain',
+      Buffer.from('Clipboard document').toString('base64'),
+    );
+    await page
+      .getByRole('link', { name: 'Download pasted.txt', exact: true })
+      .waitFor();
     await page
       .getByRole('button', { name: 'Attachments', exact: true })
       .click();
@@ -170,12 +233,109 @@ try {
       .waitFor({ state: 'hidden' });
     await page.getByRole('alertdialog').waitFor({ state: 'hidden' });
     await page.reload();
+    const original = page.getByRole('button', {
+      name: 'Task: QA attachment and duplication',
+      exact: true,
+    });
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const imageDownload = '**/api/attachments/*/download?inline=1';
+    const imageGate = Promise.withResolvers<void>();
+    await page.route(imageDownload, async (route) => {
+      await imageGate.promise;
+      await route.continue();
+    });
+    await original.click({ button: 'right' });
     await page
-      .getByRole('button', {
-        name: 'Task: QA attachment and duplication',
+      .getByRole('menuitem', { name: 'Copy task', exact: true })
+      .click();
+    await page
+      .getByText('Preparing task attachments…', { exact: true })
+      .waitFor();
+    imageGate.resolve();
+    await page.getByText('Copied to clipboard', { exact: true }).waitFor();
+    await page.unroute(imageDownload);
+    const copied = await page.evaluate(async () => {
+      const [item] = await navigator.clipboard.read();
+      return {
+        html: await (await item.getType('text/html')).text(),
+        text: await (await item.getType('text/plain')).text(),
+        pngSize: (await item.getType('image/png')).size,
+      };
+    });
+    assert.match(copied.html, /data:image\/png;base64,/);
+    assert.match(copied.html, /pasted\.txt/);
+    assert.match(copied.text, /- \[ \] QA attachment and duplication/);
+    assert.ok(copied.pngSize > 0);
+
+    if (width === 1280) {
+      await page.route(
+        imageDownload,
+        (route) => route.fulfill({ status: 503 }),
+        { times: 1 },
+      );
+      await original.click({ button: 'right' });
+      await page
+        .getByRole('menuitem', { name: 'Copy task', exact: true })
+        .click();
+      await page
+        .getByText(
+          'Copied available content. Some attachments could not be loaded.',
+          { exact: true },
+        )
+        .waitFor();
+      const [text, html] = await page.evaluate(async () => {
+        const [item] = await navigator.clipboard.read();
+        return Promise.all(
+          ['text/plain', 'text/html'].map(async (type) =>
+            (await item.getType(type)).text(),
+          ),
+        );
+      });
+      assert.match(text, /QA attachment and duplication/);
+      assert.match(html, /pasted\.txt/);
+      assert.doesNotMatch(html, /data:image/);
+
+      await page.evaluate(() => {
+        const clipboard = navigator.clipboard;
+        Object.defineProperty(clipboard, 'write', {
+          configurable: true,
+          value: async () => {
+            Reflect.deleteProperty(clipboard, 'write');
+            throw new DOMException(
+              'User activation expired',
+              'NotAllowedError',
+            );
+          },
+        });
+      });
+      await original.click({ button: 'right' });
+      await page
+        .getByRole('menuitem', { name: 'Copy task', exact: true })
+        .click();
+      const retryCopy = page.getByRole('button', {
+        name: 'Copy now',
         exact: true,
-      })
-      .click({ button: 'right' });
+      });
+      await retryCopy.click();
+      await page.waitForFunction(async () => {
+        const [item] = await navigator.clipboard.read();
+        return item.types.includes('image/png');
+      });
+      await retryCopy.waitFor({ state: 'hidden' });
+    }
+    await original.click({ button: 'right' });
+    const copiedImage = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().includes('/attachments?filename=pasted.png') &&
+        response.status() === 201,
+    );
+    const copiedDocument = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().includes('/attachments?filename=pasted.txt') &&
+        response.status() === 201,
+    );
     await page
       .getByRole('menuitem', { name: 'Duplicate task', exact: true })
       .click();
@@ -183,6 +343,7 @@ try {
       name: 'Task: QA attachment and duplication (copy)',
       exact: true,
     });
+    await Promise.all([copiedImage, copiedDocument]);
     await duplicate.click();
     await page
       .getByRole('button', { name: 'Delete task', exact: true })

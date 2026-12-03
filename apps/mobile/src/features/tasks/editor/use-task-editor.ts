@@ -41,6 +41,7 @@ export function useTaskEditor({
           projectId: existing.projectId,
           parentId: existing.parentId,
           date: existing.date,
+          undatedList: existing.undatedList,
           time: existing.time,
           completedAt: existing.completedAt
             ? new Date(existing.completedAt).toISOString()
@@ -54,6 +55,7 @@ export function useTaskEditor({
           projectId: parent?.projectId ?? projectId ?? null,
           parentId: parentId ?? null,
           date: date ?? null,
+          undatedList: !date && !projectId && !parentId ? 'someday' : null,
           time: null,
           completedAt: null,
           position: 0,

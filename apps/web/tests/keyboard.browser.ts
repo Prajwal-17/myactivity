@@ -21,6 +21,7 @@ try {
       projectId: null,
       parentId: null,
       date: null,
+      undatedList: 'someday',
       time: null,
       completedAt: null,
       position: index,

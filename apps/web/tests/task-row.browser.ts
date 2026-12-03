@@ -16,6 +16,7 @@ const task = (id: string, title: string, parentId: string | null = null) => ({
   projectId: null,
   notes: '',
   date: null,
+  undatedList: 'someday',
   time: null,
   completedAt: null,
   createdAt: stamp,

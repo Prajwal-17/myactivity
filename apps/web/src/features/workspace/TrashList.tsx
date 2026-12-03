@@ -7,7 +7,7 @@ import {
 import { useStore } from '@/src/store';
 import { Button } from '@/src/components/ui/button';
 import { RowContextMenu } from '@/src/components/ui/row-context-menu';
-import { copyTask } from '@/src/components/task-actions';
+import { copyTasks } from '@/src/features/attachments/task-clipboard';
 import {
   ArrowCounterClockwise,
   Check,
@@ -76,9 +76,9 @@ export function TrashList({
                 ],
                 [
                   {
-                    label: 'Copy task as Markdown',
+                    label: 'Copy task',
                     icon: Copy,
-                    run: () => void copyTask(task, 'text'),
+                    run: () => void copyTasks([task]),
                   },
                 ],
               ]}

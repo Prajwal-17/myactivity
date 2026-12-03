@@ -32,6 +32,7 @@ const taskFieldsSchema = z
     projectId: idSchema.nullable(),
     parentId: idSchema.nullable(),
     date: z.iso.date().nullable(),
+    undatedList: z.enum(['anytime', 'someday']).nullish(),
     time: z
       .string()
       .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
@@ -72,6 +73,7 @@ export type TaskResource = {
   projectId: string | null;
   parentId: string | null;
   date: string | null;
+  undatedList?: 'anytime' | 'someday' | null;
   time: string | null;
   completedAt: string | null;
   position: number;

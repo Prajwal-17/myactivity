@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { Inbox, Layers, Star } from '@/src/components/ui/icons';
+import { Star } from '@/src/components/ui/icons';
+import { undatedListOptions } from '@/src/features/workspace/task-lists';
+import type { UndatedTaskList } from '@myactivity/shared/domain/task-lists';
 import { dateLabel, dayKey } from '@myactivity/shared/domain/dates';
 import { Button } from './ui/button';
 import { Popover, PopoverTrigger } from './ui/popover';
@@ -13,18 +15,22 @@ export function DatePicker({
   value,
   onChange,
   className,
-  noDateLabel = 'Inbox',
+  noDateList = 'inbox',
 }: {
   value: string;
   onChange: (date: string) => void;
   className?: string;
-  noDateLabel?: 'Inbox' | 'Anytime';
+  noDateList?: UndatedTaskList;
 }) {
   const [open, setOpen] = useState(false);
   const today = dayKey();
   const isToday = value === today;
+  const {
+    icon: NoDateIcon,
+    tone,
+    label: noDateLabel,
+  } = undatedListOptions[noDateList];
   const label = isToday ? 'Today' : value ? dateLabel(value) : noDateLabel;
-  const NoDateIcon = noDateLabel === 'Inbox' ? Inbox : Layers;
 
   function select(date: string) {
     onChange(date);
@@ -59,7 +65,10 @@ export function DatePicker({
                 </time>
               ) : (
                 <>
-                  <NoDateIcon aria-hidden="true" className="size-3.5" />
+                  <NoDateIcon
+                    aria-hidden="true"
+                    className={`size-3.5 ${tone}`}
+                  />
                   <span>{label}</span>
                 </>
               )}
@@ -76,7 +85,7 @@ export function DatePicker({
           value={value}
           onChange={select}
           onClose={() => setOpen(false)}
-          noDateLabel={noDateLabel}
+          noDateList={noDateList}
         />
       </DatePickerPopoverContent>
     </Popover>

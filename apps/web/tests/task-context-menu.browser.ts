@@ -58,12 +58,17 @@ try {
     await page.goto(base + '/sign-in');
     await page.getByLabel('Local workspace email').fill(account);
     await page.getByRole('button', { name: 'Open local workspace' }).click();
-    await page.waitForURL('**/week');
+    await page.waitForURL('**/today');
 
     const prefix = crypto.randomUUID();
     const projectId = prefix + ':project';
     const seeds = [
       { name: 'Unscheduled task', id: prefix + ':inbox' },
+      {
+        name: 'Deferred task',
+        id: prefix + ':someday',
+        undatedList: 'someday',
+      },
       { name: 'Review launch notes', id: prefix + ':today', date: dayKey() },
       {
         name: 'Tomorrow task',
@@ -87,7 +92,15 @@ try {
       data: { id: projectId, name: 'Launch project', color: 'blue' },
     });
     assert.equal(project.status(), 201);
-    for (const { name, id, date, completedAt, projectId, parentId } of seeds) {
+    for (const {
+      name,
+      id,
+      date,
+      completedAt,
+      projectId,
+      parentId,
+      undatedList,
+    } of seeds) {
       const response = await page.request.post(base + '/api/tasks', {
         headers: { Origin: base },
         data: {
@@ -97,6 +110,7 @@ try {
           projectId: projectId ?? null,
           parentId: parentId ?? null,
           date: date ?? null,
+          undatedList,
           time: null,
           completedAt: completedAt ?? null,
           position: 0,
@@ -115,7 +129,11 @@ try {
     const row = taskButton(page, title);
     let openActions;
     if (phone) {
-      const box = (await page.locator('.task-row').boundingBox())!;
+      await row.click({ trial: true });
+      const box = (await page
+        .locator('.task-row')
+        .filter({ has: row })
+        .boundingBox())!;
       const session = await context.newCDPSession(page);
       await session.send('Input.dispatchTouchEvent', {
         type: 'touchStart',
@@ -182,22 +200,30 @@ try {
       await page.getByRole('button', { name: 'Close date picker' }).click();
 
       menu = await openMenu(page, title);
-      await menu
-        .getByRole('menuitem', { name: 'Copy link', exact: true })
-        .click();
-      await page.waitForFunction(async () =>
-        (await navigator.clipboard.readText()).includes('task='),
+      assert.equal(
+        await menu
+          .getByRole('menuitem', { name: 'Copy link', exact: true })
+          .count(),
+        0,
       );
-      const link = await page.evaluate(() => navigator.clipboard.readText());
-      assert.equal(new URL(link).searchParams.get('task'), prefix + ':today');
-      await page.goto(link);
+      await menu
+        .getByRole('menuitem', { name: 'Copy task', exact: true })
+        .click();
+      await page.waitForFunction(
+        async (title) =>
+          (await navigator.clipboard.readText()).startsWith('- [ ] ' + title),
+        title,
+      );
+      await page.goto(
+        base + '/all-tasks?' + new URLSearchParams({ task: prefix + ':today' }),
+      );
       await page.getByRole('form', { name: 'Task details' }).waitFor();
 
       for (const [path, name] of [
         ['/inbox', 'Unscheduled task'],
         ['/week', 'Tomorrow task'],
-        ['/anytime', 'Unscheduled task'],
-        ['/someday', 'Unscheduled task'],
+        ['/anytime', 'Project task'],
+        ['/someday', 'Deferred task'],
         ['/all-tasks', title],
         ['/logbook', 'Finished task'],
         ['/projects/' + encodeURIComponent(projectId), 'Project task'],

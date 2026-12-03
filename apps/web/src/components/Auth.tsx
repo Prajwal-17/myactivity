@@ -3,7 +3,10 @@ import { SpinnerGap } from '@/src/components/ui/icons';
 import { useState } from 'react';
 import { Button } from './ui/button';
 import { useSearchParams } from 'react-router';
-import { signInDestination } from '@/src/features/workspace/routes';
+import {
+  defaultWorkspacePath,
+  signInDestination,
+} from '@/src/features/workspace/routes';
 import { AccessLayout } from './AccessLayout';
 import { Input } from './ui/input';
 import googleMark from './google-g.png?inline';
@@ -19,7 +22,7 @@ export function Auth() {
     '/sign-in?' +
     new URLSearchParams({
       error: 'google',
-      ...(destination !== '/week' ? { next: destination } : {}),
+      ...(destination !== defaultWorkspacePath ? { next: destination } : {}),
     }).toString();
 
   async function signInLocal() {

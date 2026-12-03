@@ -2,6 +2,7 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { ApiError, type ApiClient } from '../src/api/index';
 import { LocalWorkspace, type LocalStorage } from '../src/api/local-workspace';
 import type { Project, Task } from '../src/domain/index';
+import { moveToUndatedList } from '../src/domain/task-lists';
 const owner = { id: 'owner', email: 'owner@example.test' };
 const project: Project = {
   id: 'project',
@@ -91,6 +92,50 @@ test('partial success is checkpointed and only unfinished writes retry after res
   const paths = api.request.mock.calls.map(([path]) => path);
   expect(paths).toEqual(['/tasks', '/tasks']);
   expect(restored.state.pending).toBe(0);
+});
+
+test('an offline move between undated lists survives restart and syncs as a patch', async () => {
+  const { api, create } = setup();
+  const original = { ...task, projectId: null, subtasks: [] };
+  api.resources.mockResolvedValue({
+    projects: [],
+    hasAttachments: {},
+    tasks: [
+      {
+        id: original.id,
+        title: original.title,
+        notes: original.notes,
+        projectId: original.projectId,
+        parentId: original.parentId,
+        date: original.date,
+        time: original.time,
+        completedAt: null,
+        position: original.position,
+        createdAt: new Date(1).toISOString(),
+        updatedAt: new Date(1).toISOString(),
+      },
+    ],
+  });
+  const local = create();
+  await local.sync();
+
+  await local.commit(() => ({
+    projects: [],
+    tasks: [{ ...original, ...moveToUndatedList('someday', null) }],
+  }));
+  local.dispose();
+  const restored = create();
+  await restored.restore();
+  expect(restored.state.tasks[0].undatedList).toBe('someday');
+  expect(restored.state.pending).toBe(1);
+  await restored.sync();
+  expect(api.request).toHaveBeenCalledWith(
+    '/tasks/parent',
+    expect.objectContaining({
+      method: 'PATCH',
+      body: JSON.stringify({ undatedList: 'someday' }),
+    }),
+  );
 });
 
 test('authentication expiry preserves queued edits and unauthorized writes cannot become success', async () => {

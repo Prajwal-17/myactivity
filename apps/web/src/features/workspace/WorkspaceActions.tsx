@@ -28,7 +28,6 @@ const actionClass =
 export function WorkspaceActionBar({
   onAdd,
   editing,
-  disableAdd,
   moveAction,
   deleteAction,
   selectionMode,
@@ -37,36 +36,37 @@ export function WorkspaceActionBar({
   onAdd?: () => void;
   editing?: boolean;
   selectionMode?: boolean;
-  disableAdd?: boolean;
   moveAction?: ReactNode;
   deleteAction?: ReactNode;
-  children: ReactNode;
+  children?: ReactNode;
 }) {
   const openCommands = useWorkspaceCommands();
   return (
     <section
-      className={`fixed inset-e-0 start-(--workspace-rail-offset) bottom-0 z-20 flex h-(--workspace-action-height) items-center border-t border-sidebar-border px-3 transition-[inset-inline-start,background-color] duration-panel ease-out motion-reduce:transition-none ${editing ? 'bg-(--workspace-action-editing-background)' : 'bg-(--workspace-action-background)'} ${selectionMode ? 'max-mobile:h-(--workspace-mobile-navigation-height) max-mobile:pb-[env(safe-area-inset-bottom)]' : ''}`}
+      className={`fixed inset-e-0 start-(--workspace-rail-offset) bottom-0 z-20 flex h-(--workspace-action-height) items-center border-t border-sidebar-border px-3 transition-[inset-inline-start,background-color] duration-panel ease-out motion-reduce:transition-none ${editing ? 'bg-(--workspace-action-editing-background)' : 'bg-(--workspace-action-background)'} ${selectionMode ? 'mobile-layout:h-(--workspace-mobile-navigation-height) mobile-layout:pb-[env(safe-area-inset-bottom)]' : 'mobile-layout:hidden'}`}
       aria-label={selectionMode ? 'Selection actions' : 'Workspace actions'}
       data-workspace-actions
       data-task-selection-actions={selectionMode || undefined}
     >
       <div className="mx-auto grid h-full w-full max-w-(--workspace-action-content-width) grid-cols-3 items-center gap-1">
-        {deleteAction ?? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                className={actionClass}
-                aria-label="Add task"
-                disabled={disableAdd}
-                onClick={onAdd}
-              >
-                <Plus className="size-4.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top">Add task</TooltipContent>
-          </Tooltip>
-        )}
+        {deleteAction ??
+          (onAdd ? (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  className={actionClass}
+                  aria-label="Add task"
+                  onClick={onAdd}
+                >
+                  <Plus className="size-4.5" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="top">Add task</TooltipContent>
+            </Tooltip>
+          ) : (
+            <span aria-hidden="true" />
+          ))}
         {moveAction ?? (
           <Tooltip>
             <TooltipTrigger asChild>
@@ -98,7 +98,7 @@ export function WorkspacePageOptions({
   bottom = !mobile,
   onSelectTasks,
 }: {
-  copyTasks: Task[];
+  copyTasks?: Task[];
   mobile: boolean;
   onDuplicate?: () => void;
   onShortcuts?: (trigger: HTMLElement) => void;
@@ -107,7 +107,6 @@ export function WorkspacePageOptions({
 }) {
   const navigateTo = useNavigate();
   const { view } = useWorkspaceNavigation();
-  const inArchive = view === 'archived-projects';
   const { hideCompleted } = useWorkspaceSession();
   const trigger = useRef<HTMLButtonElement>(null);
   const showShortcutsAfterClose = useRef(false);
@@ -161,14 +160,14 @@ export function WorkspacePageOptions({
             <Dropdown.DropdownMenuSeparator />
           </>
         )}
-        {!inArchive && (
+        {copyTasks && (
           <CopyTaskMenuItems
             compact
             tasks={copyTasks}
             hideCompletedSubtasks={hideCompleted && view !== 'logbook'}
           />
         )}
-        {!inArchive && (onShortcuts || mobile) && (
+        {copyTasks && (onShortcuts || mobile) && (
           <Dropdown.DropdownMenuSeparator />
         )}
         {onShortcuts && (

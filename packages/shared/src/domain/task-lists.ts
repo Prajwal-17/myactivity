@@ -14,8 +14,33 @@ export const taskListViews = [
 
 export type TaskListView = (typeof taskListViews)[number];
 
-export function isSomedayTask(task: Pick<Task, 'projectId' | 'date'>) {
+export function isUnassignedUndatedTask(
+  task: Pick<Task, 'projectId' | 'date'>,
+) {
   return !task.projectId && !task.date;
+}
+
+export const undatedTaskLists = ['anytime', 'someday', 'inbox'] as const;
+export type UndatedTaskList = (typeof undatedTaskLists)[number];
+
+export function undatedTaskList(
+  task: Pick<Task, 'projectId' | 'undatedList'>,
+): UndatedTaskList {
+  return task.projectId ? 'anytime' : (task.undatedList ?? 'inbox');
+}
+
+export function moveToUndatedList(
+  list: UndatedTaskList,
+  projectId: string | null,
+) {
+  return {
+    projectId: list === 'anytime' ? projectId : null,
+    undatedList: list === 'inbox' ? null : list,
+    date: null,
+    time: null,
+    completedAt: null,
+    done: false,
+  };
 }
 
 export function upcomingRange(today: string, anchor?: string | null) {
@@ -32,7 +57,9 @@ export function matchesTaskList(
 ): boolean {
   switch (view) {
     case 'inbox':
-      return !task.projectId && !task.date && !task.done;
+    case 'anytime':
+    case 'someday':
+      return !task.date && !task.done && undatedTaskList(task) === view;
     case 'today':
       return (
         task.date === today ||
@@ -46,10 +73,6 @@ export function matchesTaskList(
       return (
         task.date !== null && task.date >= start && (!end || task.date <= end)
       );
-    case 'anytime':
-      return !task.date && !task.done;
-    case 'someday':
-      return isSomedayTask(task);
     case 'all':
       return true;
     case 'logbook':

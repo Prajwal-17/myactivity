@@ -337,13 +337,14 @@ export const useStore = create<Store>((set, get) => ({
     );
     const now = Date.now();
     const added: Task[] = items.map((data, index) => ({
-      id: crypto.randomUUID(),
+      id: data.id ?? crypto.randomUUID(),
       title: data.title.trim(),
       notes: data.notes ?? '',
       projectId: data.projectId ?? null,
       parentId: null,
       done: data.done ?? false,
       date: data.date ?? null,
+      undatedList: data.undatedList,
       time: data.date ? (data.time ?? null) : null,
       createdAt: data.createdAt ?? now,
       completedAt: data.done ? (data.completedAt ?? now) : null,

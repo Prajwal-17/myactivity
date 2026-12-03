@@ -116,6 +116,7 @@ export const taskUpdate: FeatureHandler = async ({
     projectId: current.projectId,
     parentId: current.parentId,
     date: current.date,
+    undatedList: current.undatedList,
     time: current.time,
     completedAt: current.completedAt,
     position: current.position,

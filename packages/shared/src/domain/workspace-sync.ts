@@ -192,6 +192,9 @@ function rows(tasks: Task[]): Row[] {
         projectId: task.projectId,
         parentId: task.id,
         date: child.date ?? null,
+        ...(child.undatedList !== undefined && {
+          undatedList: child.undatedList,
+        }),
         time: child.date ? (child.time ?? null) : null,
         completedAt: child.done ? (child.completedAt ?? task.createdAt) : null,
         createdAt: child.createdAt ?? task.createdAt,
