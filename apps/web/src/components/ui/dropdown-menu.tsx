@@ -2,7 +2,13 @@ import { CheckIcon, CircleIcon } from '@/src/components/ui/icons';
 import { cn } from '@/src/lib/utils';
 import { DropdownMenu as DropdownMenuPrimitive } from 'radix-ui';
 import * as React from 'react';
-import { floatingSurface, menuItemState } from './styles';
+import {
+  menuDangerState,
+  menuDivider,
+  menuItemState,
+  menuRow,
+  menuSurface,
+} from './styles';
 
 function DropdownMenu({
   ...props
@@ -32,8 +38,8 @@ function DropdownMenuContent({
         data-slot="dropdown-menu-content"
         sideOffset={sideOffset}
         className={cn(
-          'z-50 max-h-(--radix-dropdown-menu-content-available-height) w-max min-w-40 max-w-[min(18rem,calc(100vw-2rem))] origin-[var(--radix-dropdown-menu-content-transform-origin)] overflow-x-hidden overflow-y-auto p-1 duration-150 ease-out data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:animate-in data-[state=open]:fade-in-0',
-          floatingSurface,
+          menuSurface,
+          'max-h-(--radix-dropdown-menu-content-available-height) w-max min-w-40 max-w-[min(18rem,calc(100vw-2rem))] origin-(--radix-dropdown-menu-content-transform-origin)',
           className,
         )}
         {...props}
@@ -57,8 +63,10 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "relative flex min-h-7 cursor-pointer items-center gap-1.5 px-1.5 py-1 data-[inset]:pl-7 data-[variant=destructive]:text-(--ui-danger-ink) data-[variant=destructive]:data-[highlighted]:bg-(--ui-danger) data-[variant=destructive]:data-[highlighted]:text-(--ui-danger-ink) max-[760px]:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 [&_svg:not([class*='text-'])]:text-(--ui-muted) data-[variant=destructive]:*:[svg]:text-(--ui-danger-ink)!",
+        menuRow,
         menuItemState,
+        menuDangerState,
+        'data-[inset]:pl-7',
         className,
       )}
       {...props}
@@ -75,11 +83,7 @@ function DropdownMenuCheckboxItem({
   return (
     <DropdownMenuPrimitive.CheckboxItem
       data-slot="dropdown-menu-checkbox-item"
-      className={cn(
-        "relative flex min-h-7 cursor-pointer items-center gap-1.5 py-1 pr-2 pl-7 max-[760px]:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        menuItemState,
-        className,
-      )}
+      className={cn(menuRow, menuItemState, 'pl-7', className)}
       checked={checked}
       {...props}
     >
@@ -112,11 +116,7 @@ function DropdownMenuRadioItem({
   return (
     <DropdownMenuPrimitive.RadioItem
       data-slot="dropdown-menu-radio-item"
-      className={cn(
-        "relative flex min-h-7 cursor-pointer items-center gap-1.5 py-1 pr-2 pl-7 max-[760px]:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
-        menuItemState,
-        className,
-      )}
+      className={cn(menuRow, menuItemState, 'pl-7', className)}
       {...props}
     >
       <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
@@ -156,7 +156,7 @@ function DropdownMenuSeparator({
   return (
     <DropdownMenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn('-mx-1 my-1 h-px bg-(--ui-edge)', className)}
+      className={cn(menuDivider, className)}
       {...props}
     />
   );

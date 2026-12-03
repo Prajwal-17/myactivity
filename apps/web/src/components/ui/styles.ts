@@ -30,3 +30,14 @@ export const overlaySurface = 'bg-(--ui-scrim)';
 
 export const menuItemState =
   'rounded-md text-sm outline-hidden select-none data-[highlighted]:bg-(--ui-menu-hover) data-[highlighted]:text-(--ui-ink) data-[disabled]:pointer-events-none data-[disabled]:opacity-50';
+
+export const menuSurface =
+  'z-50 overflow-x-hidden overflow-y-auto overscroll-contain rounded-xl bg-(--ui-surface) p-1 text-(--ui-ink) shadow-(--ui-popover-shadow) outline-hidden forced-colors:outline motion-safe:duration-feedback motion-safe:ease-out motion-safe:data-[state=open]:animate-in motion-safe:data-[state=open]:fade-in-0 motion-safe:data-[state=open]:zoom-in-[0.985]';
+
+export const menuRow =
+  'relative flex min-h-8 cursor-default items-center gap-2 px-2 py-1 leading-5 data-[highlighted]:active:bg-(--ui-pressed) max-[760px]:min-h-11 [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*="size-"])]:size-4';
+
+export const menuDangerState =
+  'data-[variant=destructive]:text-(--ui-danger-ink) data-[variant=destructive]:data-[highlighted]:bg-(--ui-danger) data-[variant=destructive]:data-[highlighted]:text-(--ui-danger-ink) data-[variant=destructive]:data-[highlighted]:active:bg-(--ui-danger-pressed)';
+
+export const menuDivider = '-mx-1 my-1 h-px bg-(--ui-edge)';
