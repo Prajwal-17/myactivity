@@ -1,4 +1,5 @@
 // Isolated browser fixtures: no real sign-in or account data is used.
+import { mockWorkspace } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { chromium, type Page } from 'playwright';
 import { mkdir } from 'node:fs/promises';
@@ -6,7 +7,7 @@ import { mkdir } from 'node:fs/promises';
 const browser = await chromium.launch({
   executablePath: process.env.BROWSER_EXECUTABLE_PATH,
 });
-const base = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:3000';
+const base = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 await mkdir('outputs/startup-browser', { recursive: true });
 const stamp = '2026-10-07T09:00:00Z';
 
@@ -44,7 +45,7 @@ async function fixture(page: Page, status: number, resourceStatus = 200) {
         screens.push('auth');
     }).observe(document, { childList: true, subtree: true });
   });
-  await page.route('**/api/**', async (route) => {
+  await mockWorkspace(page, async (route) => {
     const path = new URL(route.request().url()).pathname;
     requests.push(path);
     if (path === '/api/me') {
@@ -100,7 +101,7 @@ async function fixture(page: Page, status: number, resourceStatus = 200) {
                     notes: '',
                     projectId: 'work',
                     parentId: null,
-                    date: '2026-10-07',
+                    date: '2026-10-08',
                     time: null,
                     completedAt: null,
                     position: 1024,
@@ -111,17 +112,6 @@ async function fixture(page: Page, status: number, resourceStatus = 200) {
               },
       });
     }
-    if (path.startsWith('/api/weeks/'))
-      return route.fulfill({
-        json: {
-          weeklyNote: {
-            weekStart: path.split('/').at(-1),
-            plan: '',
-            review: '',
-            updatedAt: null,
-          },
-        },
-      });
     throw new Error(`Unexpected API request ${path}`);
   });
   return {
@@ -145,11 +135,6 @@ async function fits(page: Page) {
     false,
     'The screen must fit its viewport',
   );
-}
-
-async function selectLayout(page: Page, label: string) {
-  await page.getByRole('button', { name: 'More page options' }).click();
-  await page.getByRole('menuitemradio', { name: label, exact: true }).click();
 }
 
 try {
@@ -181,16 +166,16 @@ try {
     });
     const html = (await response?.text()) ?? '';
     assert(
-      html.includes('Checking your session'),
-      'SSR must use the neutral session loader',
+      html.includes('id="root"'),
+      'Production must serve the static React app shell',
     );
     assert(
       !html.includes('data-testid="workspace-loading"'),
-      'SSR must not show a Week skeleton',
+      'The static shell must not show a Week skeleton',
     );
     assert(
       !html.includes('Continue with Google'),
-      'SSR must not assume sign-out',
+      'The static shell must not assume sign-out',
     );
     const sessionLoader = page.getByTestId('session-loading');
     await sessionLoader.waitFor();
@@ -225,18 +210,13 @@ try {
       );
       await fits(page);
       if (destination === '/week') {
-        await loading.locator('[data-loading-week="41"]').waitFor();
-        assert.equal(await loading.locator('[data-loading-date]').count(), 7);
+        await loading.locator('[data-loading-header]').waitFor();
         assert.equal(
-          await loading.locator('[data-loading-mobile-nav]').isVisible(),
-          width < 761,
+          await loading.locator('[data-loading-task-row]').count(),
+          6,
         );
       } else
-        assert.equal(
-          await loading.locator('[data-loading-week]').count(),
-          0,
-          'Project startup must not show a Week shell',
-        );
+        assert.equal(await loading.locator('[data-loading-header]').count(), 0);
       f.resources.release();
       await page.getByRole('button', { name: 'More page options' }).waitFor();
       await page.locator('[data-task-id="fixture-task"]').waitFor();
@@ -309,11 +289,7 @@ try {
       path: `outputs/startup-browser/${width}-${theme}-${status}.png`,
       animations: 'disabled',
     });
-    assert.deepEqual(
-      f.errors,
-      [],
-      'Startup must not produce hydration or runtime errors',
-    );
+    assert.deepEqual(f.errors, [], 'Startup must not produce runtime errors');
     console.log(`PASS startup ${width}px ${theme}, ${path}, session ${status}`);
     await context.close();
   }
@@ -328,26 +304,32 @@ try {
     f.session.release();
     f.resources.release();
     await page.goto(base + '/week?date=2026-10-07&layout=board');
-    await page.locator('.upcoming-board').waitFor();
-    await selectLayout(page, 'Day');
-    await page.locator('[data-week-date="2026-10-08"]').click();
-    assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-08');
+    const tomorrow = page.getByRole('heading', {
+      name: 'Tomorrow',
+      exact: true,
+    });
+    await tomorrow.waitFor();
+    assert.equal(await page.getByRole('tablist').count(), 0);
+    await page
+      .getByRole('button', { name: 'All upcoming', exact: true })
+      .click();
+    await page.waitForURL((url) => url.pathname === '/week' && !url.search);
     await page.goBack();
     await page
-      .locator('[data-week-date="2026-10-07"][aria-selected="true"]')
+      .getByRole('button', { name: 'All upcoming', exact: true })
       .waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-07');
     await page.goForward();
-    await page
-      .locator('[data-week-date="2026-10-08"][aria-selected="true"]')
-      .waitFor();
-    await selectLayout(page, 'Board');
-    assert.equal(new URL(page.url()).searchParams.get('layout'), 'board');
-    await page.reload({ waitUntil: 'networkidle' });
-    await page.locator('.upcoming-board').waitFor();
-    assert.equal(new URL(page.url()).searchParams.get('date'), '2026-10-08');
+    await tomorrow.waitFor();
+    await page.reload();
+    await tomorrow.waitFor();
+    assert.equal(new URL(page.url()).searchParams.get('date'), null);
     if (width < 761) {
       const nav = page.getByRole('navigation', { name: 'Mobile navigation' });
-      await nav.getByRole('button', { name: 'Someday', exact: true }).click();
+      await nav.getByRole('button', { name: 'Lists', exact: true }).click();
+      await page
+        .getByRole('menuitem', { name: 'Someday', exact: true })
+        .click();
       await page.waitForURL((url) => url.pathname === '/someday');
       await nav.getByRole('button', { name: 'Projects', exact: true }).click();
       await page.waitForURL((url) => url.pathname === '/projects');

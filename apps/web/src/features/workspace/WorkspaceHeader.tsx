@@ -1,391 +1,250 @@
-'use client';
-import { CopyTaskMenuItems } from '@/src/components/CopyTaskMenuItems';
-import { useRouter } from 'next/navigation';
-import { Button } from '@/src/components/ui/button';
-import * as Dropdown from '@/src/components/ui/dropdown-menu';
 import {
-  Archive,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+} from 'react';
+import type { Project } from '@myactivity/shared/domain';
+import { Button } from '@/src/components/ui/button';
+import {
   ArrowsInLineVertical,
   ArrowsOutLineVertical,
-  CalendarDays,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  Columns3,
-  Hash,
-  Inbox,
-  List,
-  MagnifyingGlass,
-  MoreHorizontal,
+  ChevronUpIcon,
+  CircleIcon,
+  Filter,
   PanelLeftOpen,
-  Pencil,
-  SquareCheck,
-  Trash2,
-  UserRound,
 } from '@/src/components/ui/icons';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/src/components/ui/tooltip';
-import { WeeklyNotes } from '@/src/components/WeeklyNotes';
-import { dayKey, shiftDay, weekNumber } from '@myactivity/shared/domain/dates';
 import { projectText } from '@/src/lib/project-colors';
-import { useStore } from '@/src/store';
-import { type Project, type Task } from '@myactivity/shared/domain';
-import { type ReactNode } from 'react';
-import { toast } from 'sonner';
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from '@/src/components/ui/dropdown-menu';
 import { useWorkspaceNavigation } from './navigation';
-import { useWorkspaceCommands } from './WorkspaceCommands';
-import { Kbd } from '@/src/components/ui/kbd';
-import { SyncStatus } from './SyncStatus';
-function MenuItem({
-  children,
-  onSelect,
-  danger = false,
-}: {
-  children: ReactNode;
-  onSelect: () => void;
-  danger?: boolean;
-}) {
-  return (
-    <Dropdown.DropdownMenuItem
-      className="menu-item gap-2.5 px-2.5"
-      variant={danger ? 'destructive' : 'default'}
-      onSelect={onSelect}
-    >
-      {children}
-    </Dropdown.DropdownMenuItem>
-  );
-}
+import { useWorkspaceSession } from './WorkspaceSession';
+import { isTaskListView } from './routes';
+import { taskLists } from './task-lists';
 
-type HeaderProps = {
-  copyTasks: Task[];
-  hideCompletedSubtasks: boolean;
-  mobile: boolean;
-  sidebarCollapsed: boolean;
-  toggleSidebar: () => void;
-  currentProject: Project | undefined;
-  title: string;
-  selectedDate: string;
-  setSelectedDate: (date: string) => void;
-  selectedWeekStart: string;
-  selectedWeekRange: string;
-  selectedWeekCompactRange: string;
-  currentWeek: boolean;
-  pageLayout: 'list' | 'board';
-  setUpcomingLayout: (layout: 'list' | 'board') => void;
-  setLayout: (layout: 'list' | 'board') => void;
-  showSubtaskToggle: boolean;
-  subtasksExpanded: boolean;
-  setSubtasksExpanded: React.Dispatch<React.SetStateAction<boolean>>;
-  hideCompleted: boolean;
-  setHideCompleted: (hidden: boolean) => void;
-  openProject: (project?: Project) => void;
-  setDeleteProject: (project: Project) => void;
-};
 export function WorkspaceHeader({
-  copyTasks,
-  hideCompletedSubtasks,
+  scrollRef,
   mobile,
   sidebarCollapsed,
   toggleSidebar,
+  sidebarToggleRef,
+  pageOptions,
+  headerAction,
   currentProject,
   title,
-  selectedDate,
-  setSelectedDate,
-  selectedWeekStart,
-  selectedWeekRange,
-  selectedWeekCompactRange,
-  currentWeek,
-  pageLayout,
-  setUpcomingLayout,
-  setLayout,
+  summary,
   showSubtaskToggle,
   subtasksExpanded,
-  setSubtasksExpanded,
-  hideCompleted,
-  setHideCompleted,
-  openProject,
-  setDeleteProject,
-}: HeaderProps) {
-  const store = useStore();
-  const router = useRouter();
-  const { view, navigate } = useWorkspaceNavigation();
-  const openCommands = useWorkspaceCommands();
-  const ViewIcon = currentProject
-    ? Hash
-    : view === 'upcoming'
-      ? CalendarDays
-      : Inbox;
+  onToggleSubtasks,
+}: {
+  scrollRef: RefObject<HTMLElement | null>;
+  mobile: boolean;
+  sidebarCollapsed: boolean;
+  toggleSidebar: () => void;
+  sidebarToggleRef: Ref<HTMLButtonElement>;
+  pageOptions: ReactNode;
+  headerAction?: ReactNode;
+  currentProject?: Project;
+  title: string;
+  summary?: ReactNode;
+  showSubtaskToggle: boolean;
+  subtasksExpanded: boolean;
+  onToggleSubtasks: () => void;
+}) {
+  const { view } = useWorkspaceNavigation();
+  const { hideCompleted, setHideCompleted } = useWorkspaceSession();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const [compact, setCompact] = useState(false);
+
+  useEffect(() => {
+    const root = scrollRef.current;
+    const heading = headingRef.current;
+    if (!root || !heading) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry?.rootBounds) return;
+        setCompact(
+          !entry.isIntersecting &&
+            entry.boundingClientRect.bottom <= entry.rootBounds.top,
+        );
+      },
+      { root },
+    );
+    observer.observe(heading);
+    return () => observer.disconnect();
+  }, [scrollRef]);
+
+  function scrollToTop() {
+    headingRef.current?.focus({ preventScroll: true });
+    scrollRef.current?.scrollTo({
+      top: 0,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        ? 'instant'
+        : 'smooth',
+    });
+  }
+
+  const list = isTaskListView(view) ? taskLists[view] : null;
+  const ViewIcon = list?.icon ?? CircleIcon;
+  const iconColor = currentProject
+    ? projectText[currentProject.color]
+    : (list?.tone ?? 'text-muted-foreground');
+  const toggleLabel = subtasksExpanded
+    ? 'Collapse subtasks'
+    : 'Expand subtasks';
   return (
     <>
-      {' '}
-      <div className="flex items-center justify-between gap-[16px] pb-6 max-[760px]:gap-[8px] max-[760px]:mb-0 max-[760px]:pb-4">
-        <div className="page-title flex min-w-0 items-center gap-[13px] [&_h1]:text-[26px] [&_h1]:font-[650] [&_h1]:leading-[1.3] [&_h1]:tracking-[-0.7px] [&_h1]:[overflow-wrap:anywhere] max-[760px]:gap-1.5 max-[760px]:[&_h1]:text-[25px] max-[760px]:[&_.view-icon]:hidden max-[760px]:[&_>_.view-icon]:hidden max-[760px]:[&_>_button]:ml-[-5px] max-[760px]:[&_>_button]:h-[30px] max-[760px]:[&_>_button]:w-[28px] max-[350px]:[&_h1]:text-[23px]">
-          {!mobile && (
+      <div className="pointer-events-none sticky top-0 z-[15] h-0 bg-inherit">
+        <div
+          aria-hidden={!compact}
+          inert={!compact}
+          className={`absolute inset-x-0 top-0 grid h-(--workspace-compact-height) place-items-center bg-inherit transition-opacity duration-feedback ease-out ${compact ? 'pointer-events-auto opacity-100' : 'opacity-0'}`}
+        >
+          <span
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-full h-4 bg-gradient-to-b from-(--workspace-fade) to-transparent"
+          />
+          {!mobile && sidebarCollapsed && compact && (
             <Button
               variant="ghost"
-              size="icon"
-              className="-ml-1 size-8 shrink-0 rounded-md bg-secondary text-muted-foreground hover:bg-accent hover:text-foreground"
-              aria-label={
-                sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
-              }
-              aria-controls="desktop-sidebar"
-              aria-expanded={!sidebarCollapsed}
+              size="icon-sm"
+              ref={sidebarToggleRef}
+              className="absolute start-3 text-muted-foreground"
               onClick={toggleSidebar}
-              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label="Expand sidebar"
+              aria-controls="desktop-sidebar"
+              aria-expanded={false}
+              title="Expand sidebar"
             >
-              <PanelLeftOpen size={18} />
+              <PanelLeftOpen className="size-[18px]" />
             </Button>
           )}
-          <span
-            className={`view-icon flex text-primary-text ${currentProject ? `${projectText[currentProject.color as keyof typeof projectText] || ''}` : ''}`}
+          <Button
+            type="button"
+            variant="plain"
+            size="sm"
+            className="h-10 max-w-[60%] gap-2 px-2.5 text-sm font-semibold"
+            aria-label={`Back to top of ${title}`}
+            title="Back to top"
+            onClick={scrollToTop}
           >
-            <ViewIcon size={26} strokeWidth={1.6} />
-          </span>
-          <h1
-            className={
-              view === 'upcoming' ? 'shrink-0 whitespace-nowrap' : undefined
-            }
-          >
-            {title}
-          </h1>
-          {view === 'upcoming' && (
-            <>
-              <div
-                data-week-navigator
-                className="flex h-8 shrink-0 items-center gap-0.5 rounded-lg border border-border bg-card p-0.5 shadow-[0_1px_0_color-mix(in_oklch,var(--foreground)_5%,transparent)] max-[760px]:hidden"
-                aria-label={`${title}, ${selectedWeekRange}`}
-              >
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      className="size-6 rounded-[6px] text-muted-foreground max-[760px]:size-5"
-                      aria-label="Previous week"
-                      onClick={() =>
-                        setSelectedDate(shiftDay(selectedDate, -7))
-                      }
-                    >
-                      <ChevronLeft className="size-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom" sideOffset={6}>
-                    Previous week
-                  </TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      className={`h-6 rounded-[6px] px-2 text-[11px] font-medium tabular-nums max-[760px]:px-1 max-[760px]:text-[10px] max-[350px]:hidden ${currentWeek ? 'text-primary-text' : 'text-muted-foreground'}`}
-                      aria-label={`Jump to today, ${selectedWeekRange}`}
-                      aria-current={currentWeek ? 'date' : undefined}
-                      onClick={() => setSelectedDate(dayKey())}
-                    >
-                      {selectedWeekCompactRange}
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom" sideOffset={6}>
-                    Jump to this week
-                  </TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon-xs"
-                      className="size-6 rounded-[6px] text-muted-foreground max-[760px]:size-5"
-                      aria-label="Next week"
-                      onClick={() => setSelectedDate(shiftDay(selectedDate, 7))}
-                    >
-                      <ChevronRight className="size-3.5" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent side="bottom" sideOffset={6}>
-                    Next week
-                  </TooltipContent>
-                </Tooltip>
-              </div>
-              <WeeklyNotes
-                key={selectedWeekStart}
-                weekStart={selectedWeekStart}
-                weekLabel={`Week ${weekNumber(selectedDate)}`}
-              />
-            </>
-          )}
+            <ViewIcon
+              aria-hidden="true"
+              className={`size-4 [--task-list-icon-cutout:var(--background)] ${iconColor} ${list?.fill ?? ''}`}
+              strokeWidth={1.75}
+            />
+            <span className="truncate">{title}</span>
+            <ChevronUpIcon
+              aria-hidden="true"
+              className="size-3 text-muted-foreground"
+            />
+          </Button>
         </div>
-        <div className="page-controls flex shrink-0 items-center gap-2 max-[760px]:gap-1">
-          <SyncStatus />
-          {!mobile && (
-            <Tooltip>
-              <TooltipTrigger asChild>
+      </div>
+      <div className="workspace-column pt-14 max-[760px]:pt-6">
+        <header className="page-title mb-6 px-1.5 pt-2 sm:mb-8">
+          <div className="flex min-w-0 items-start justify-between gap-3">
+            <div className="flex min-w-0 items-center gap-2.5">
+              {!mobile && sidebarCollapsed && (
                 <Button
                   variant="ghost"
-                  className="h-8 gap-2 rounded-lg border border-border/60 bg-secondary/50 px-2.5 text-muted-foreground hover:bg-accent hover:text-foreground"
-                  aria-label="Search and commands"
-                  onClick={openCommands}
+                  size="icon-sm"
+                  ref={compact ? undefined : sidebarToggleRef}
+                  aria-hidden={compact}
+                  inert={compact}
+                  className="-ml-1 shrink-0 text-muted-foreground"
+                  onClick={toggleSidebar}
+                  aria-label="Expand sidebar"
+                  aria-controls="desktop-sidebar"
+                  aria-expanded={false}
+                  title="Expand sidebar"
                 >
-                  <MagnifyingGlass className="size-4" />
-                  <Kbd className="bg-transparent px-0">⌘ / Ctrl K</Kbd>
+                  <PanelLeftOpen className="size-[18px]" />
                 </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom">
-                Search projects, weeks, and commands
-              </TooltipContent>
-            </Tooltip>
-          )}
-          {showSubtaskToggle && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="size-8 shrink-0 rounded-lg border border-border/60 bg-secondary/50 text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground max-[760px]:size-9 max-[350px]:size-8"
-                  aria-label={
-                    subtasksExpanded ? 'Collapse subtasks' : 'Expand subtasks'
-                  }
-                  aria-pressed={subtasksExpanded}
-                  onClick={() => setSubtasksExpanded((expanded) => !expanded)}
-                >
-                  {subtasksExpanded ? (
-                    <ArrowsInLineVertical size={19} />
-                  ) : (
-                    <ArrowsOutLineVertical size={19} />
-                  )}
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="bottom" sideOffset={6}>
-                {subtasksExpanded ? 'Collapse subtasks' : 'Expand subtasks'}
-              </TooltipContent>
-            </Tooltip>
-          )}
-          <Dropdown.DropdownMenu>
-            <Dropdown.DropdownMenuTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="size-8 shrink-0 rounded-lg border border-border/60 bg-secondary/50 text-muted-foreground hover:bg-accent hover:text-foreground data-[state=open]:bg-accent data-[state=open]:text-foreground max-[760px]:size-9 max-[350px]:size-8"
-                aria-label="More page options"
+              )}
+              <span
+                aria-hidden="true"
+                className={`view-icon flex shrink-0 [--task-list-icon-cutout:var(--background)] ${iconColor}`}
               >
-                <MoreHorizontal size={19} />
-              </Button>
-            </Dropdown.DropdownMenuTrigger>
-            <Dropdown.DropdownMenuContent
-              className="w-52 rounded-xl border-border p-1.5 [&_[role^=menuitem]]:min-h-9 [&_[role^=menuitem]]:rounded-md [&_[role^=menuitem]]:text-[13px] max-[760px]:[&_[role^=menuitem]]:min-h-11"
-              aria-label="Page options"
-              align="end"
-              sideOffset={7}
-            >
-              <Dropdown.DropdownMenuLabel className="px-2.5 pb-1.5 pt-2 text-[11px] font-medium text-muted-foreground">
-                Layout
-              </Dropdown.DropdownMenuLabel>
-              <Dropdown.DropdownMenuRadioGroup
-                value={pageLayout}
-                onValueChange={(nextLayout) => {
-                  const next = nextLayout as 'list' | 'board';
-                  if (view === 'upcoming')
-                    setUpcomingLayout(nextLayout as 'list' | 'board');
-                  else setLayout(next);
-                }}
+                <ViewIcon
+                  className={`size-6 ${list?.fill ?? ''}`}
+                  strokeWidth={1.75}
+                />
+              </span>
+              <h1
+                ref={headingRef}
+                tabIndex={-1}
+                className="min-w-0 break-words text-2xl font-semibold leading-8 tracking-[-0.025em]"
               >
-                {(['list', 'board'] as const).map((value) => {
-                  const LayoutIcon = value === 'list' ? List : Columns3;
-                  const label =
-                    value === 'list'
-                      ? view === 'upcoming'
-                        ? 'Day'
-                        : 'List'
-                      : view === 'upcoming'
-                        ? 'Board'
-                        : 'Kanban';
-                  return (
-                    <Dropdown.DropdownMenuRadioItem
-                      key={value}
-                      value={value}
-                      className="gap-2.5 pl-2.5 pr-2.5 [&>span:first-child]:hidden"
+                {title}
+              </h1>
+            </div>
+            <div className="flex shrink-0 items-center gap-1">
+              {view !== 'logbook' && view !== 'trash' && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="rounded-full bg-sidebar-accent text-foreground hover:bg-accent max-[760px]:size-10"
+                      aria-label="Filter tasks"
+                      title="Filter tasks"
                     >
-                      <LayoutIcon className="size-4 text-muted-foreground" />
-                      <span className="flex-1">{label}</span>
-                      {pageLayout === value && (
-                        <Check
-                          className="size-4 text-foreground"
-                          aria-hidden="true"
-                        />
+                      <Filter className="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuCheckboxItem
+                      checked={hideCompleted}
+                      onCheckedChange={setHideCompleted}
+                    >
+                      Hide completed
+                    </DropdownMenuCheckboxItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
+              {showSubtaskToggle && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      className="rounded-full bg-sidebar-accent text-foreground hover:bg-accent max-[760px]:size-10"
+                      aria-label={toggleLabel}
+                      aria-pressed={subtasksExpanded}
+                      onClick={onToggleSubtasks}
+                    >
+                      {subtasksExpanded ? (
+                        <ArrowsInLineVertical className="size-4" />
+                      ) : (
+                        <ArrowsOutLineVertical className="size-4" />
                       )}
-                    </Dropdown.DropdownMenuRadioItem>
-                  );
-                })}
-              </Dropdown.DropdownMenuRadioGroup>
-              <Dropdown.DropdownMenuSeparator className="mx-1 my-1.5" />
-              <Dropdown.DropdownMenuCheckboxItem
-                className="gap-2.5 pl-2.5 pr-8 [&>span:first-child]:left-auto [&>span:first-child]:right-2.5"
-                checked={hideCompleted}
-                onCheckedChange={(checked) =>
-                  setHideCompleted(checked === true)
-                }
-              >
-                <SquareCheck className="size-4 text-muted-foreground" />
-                <span className="flex-1">Hide completed</span>
-              </Dropdown.DropdownMenuCheckboxItem>
-              <Dropdown.DropdownMenuSeparator />
-              <CopyTaskMenuItems
-                tasks={copyTasks}
-                hideCompletedSubtasks={hideCompletedSubtasks}
-              />
-              {currentProject && (
-                <>
-                  <Dropdown.DropdownMenuSeparator />
-                  <MenuItem onSelect={() => openProject(currentProject)}>
-                    <Pencil className="size-4" />
-                    Edit project
-                  </MenuItem>
-                  <MenuItem
-                    onSelect={async () => {
-                      if (
-                        await store.saveProject({
-                          ...currentProject,
-                          archived: !currentProject.archived,
-                        })
-                      ) {
-                        toast.success(
-                          currentProject.archived
-                            ? 'Project restored'
-                            : 'Project archived',
-                        );
-                        navigate('inbox');
-                      }
-                    }}
-                  >
-                    <Archive className="size-4" />
-                    {currentProject.archived
-                      ? 'Restore project'
-                      : 'Archive project'}
-                  </MenuItem>
-                  <MenuItem
-                    danger
-                    onSelect={() => setDeleteProject(currentProject)}
-                  >
-                    <Trash2 className="size-4" />
-                    Delete project
-                  </MenuItem>
-                </>
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent side="bottom">{toggleLabel}</TooltipContent>
+                </Tooltip>
               )}
-              {mobile && (
-                <>
-                  <Dropdown.DropdownMenuSeparator />
-                  <MenuItem onSelect={() => router.push('/account')}>
-                    <UserRound className="size-4" />
-                    Account
-                  </MenuItem>
-                </>
-              )}
-            </Dropdown.DropdownMenuContent>
-          </Dropdown.DropdownMenu>
-        </div>
+              {headerAction}
+              {mobile && view !== 'trash' && pageOptions}
+            </div>
+          </div>
+          {summary && (
+            <div className="mt-2 text-sm leading-5 text-muted-foreground">
+              {summary}
+            </div>
+          )}
+        </header>
       </div>
     </>
   );

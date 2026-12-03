@@ -4,11 +4,8 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import NetInfo from '@react-native-community/netinfo';
 import * as Crypto from 'expo-crypto';
 import { focusManager, onlineManager } from '@tanstack/react-query';
-import {
-  LocalWorkspace,
-  emptyWeek,
-} from '@myactivity/shared/api/local-workspace';
-import { createSyncSchedule } from '@myactivity/shared/api/sync-schedule';
+import { LocalWorkspace } from '@myactivity/shared/api/local-workspace';
+import { connectWorkspace } from '@myactivity/shared/api/realtime-workspace';
 import { backend } from '@/lib/config';
 import { useAuth } from '@/features/auth/auth-context';
 import type { WorkspaceValue } from './workspace-context';
@@ -19,9 +16,6 @@ export function useWorkspaceState(): WorkspaceValue {
     tasks: [],
     projects: [],
     ready: false,
-    weeks: {},
-    writing: [],
-    writingReady: false,
     remoteTaskIds: [],
     hasAttachments: {},
     pending: 0,
@@ -32,9 +26,10 @@ export function useWorkspaceState(): WorkspaceValue {
   const cache = useRef<LocalWorkspace | null>(null);
   const [online, setOnline] = useState(true);
   useEffect(() => {
-    const key = `myactivity.workspace:${backend.origin}:${user!.id}`;
+    if (!user || !api.channel) return;
+    const key = `myactivity.workspace:${backend.origin}:${user.id}`;
     const local = new LocalWorkspace(
-      user!,
+      user,
       {
         get: () => AsyncStorage.getItem(key),
         set: (value) => AsyncStorage.setItem(key, value),
@@ -50,21 +45,22 @@ export function useWorkspaceState(): WorkspaceValue {
         : AppState.currentState === 'active';
     let connected = Platform.OS === 'web' ? navigator.onLine : true;
     let restored = false;
-    const schedule = createSyncSchedule(() => local.sync());
-    local.onChange = () => schedule.request();
+    const realtime = connectWorkspace(local, api.channel, () => api.session());
     const update = () => {
       focusManager.setFocused(active);
       onlineManager.setOnline(connected);
       setOnline(connected);
-      if (restored) schedule.setState(active, connected);
+      if (restored) realtime.setState(active, connected);
     };
     void local
       .restore()
       .then(() => {
+        if (cache.current !== local) return;
         restored = true;
         update();
       })
-      .catch((error) =>
+      .catch((error) => {
+        if (cache.current !== local) return;
         setState((previous) => ({
           ...previous,
           loading: false,
@@ -72,8 +68,8 @@ export function useWorkspaceState(): WorkspaceValue {
             error instanceof Error
               ? error.message
               : 'Could not read your saved workspace.',
-        })),
-      );
+        }));
+      });
     const app = AppState.addEventListener('change', (value) => {
       active = value === 'active';
       update();
@@ -95,7 +91,7 @@ export function useWorkspaceState(): WorkspaceValue {
     }
     return () => {
       cache.current = null;
-      schedule.stop();
+      realtime.stop();
       local.dispose();
       unsubscribe();
       app.remove();
@@ -110,15 +106,6 @@ export function useWorkspaceState(): WorkspaceValue {
   return {
     ...state,
     online,
-    saveWriting: async (content, id, date, time) => {
-      if (!cache.current) throw new Error('Workspace is not ready.');
-      return cache.current.saveWriting(content, id, date, time);
-    },
-    deleteWriting: async (id) => {
-      if (!cache.current) throw new Error('Workspace is not ready.');
-      return cache.current.deleteWriting(id);
-    },
-    watchWriting: () => cache.current?.watchWriting() ?? (() => {}),
     commit: async (transform, movedId) => {
       if (!cache.current) return false;
       return cache.current.commit(transform, movedId);
@@ -131,15 +118,5 @@ export function useWorkspaceState(): WorkspaceValue {
     setAttachmentFlag: (id, value) => {
       void cache.current?.setAttachmentFlag(id, value);
     },
-    saveWeek: async (week, patch) => {
-      if (!cache.current) throw new Error('Workspace is not ready.');
-      return cache.current.saveWeek(week, patch);
-    },
-    refreshWeek: async (week) => {
-      if (!cache.current) throw new Error('Workspace is not ready.');
-      if (!online) return state.weeks[week] ?? emptyWeek(week);
-      return cache.current.refreshWeek(week);
-    },
-    watchWeek: (week) => cache.current?.watchWeek(week) ?? (() => {}),
   };
 }

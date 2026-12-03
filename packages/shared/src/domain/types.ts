@@ -46,13 +46,6 @@ export const taskPatchSchema = taskFieldsSchema
   .partial()
   .strict();
 
-export const weeklyNotePatchSchema = z
-  .object({
-    plan: z.string().max(10000).optional(),
-    review: z.string().max(10000).optional(),
-  })
-  .strict();
-
 export type Project = {
   id: string;
   name: string;
@@ -75,6 +68,12 @@ export type TaskResource = {
   updatedAt: string;
 };
 
+export type TrashedTaskResource = TaskResource & { deletedAt: string | null };
+
+export type TrashDestination =
+  | { destination: 'inbox' | 'today' | 'upcoming' | 'anytime' | 'someday' }
+  | { destination: 'project'; projectId: string };
+
 type TaskViewFields = Omit<
   TaskResource,
   'createdAt' | 'updatedAt' | 'completedAt'
@@ -92,12 +91,6 @@ export type Task = TaskViewFields & {
 };
 
 export type Workspace = { projects: Project[]; tasks: Task[] };
-export type WeeklyNote = {
-  weekStart: string;
-  plan: string;
-  review: string;
-  updatedAt: string | null;
-};
 export type User = { id: string; email: string };
 export type View = 'inbox' | 'upcoming' | `project:${string}`;
 export type Attachment = {

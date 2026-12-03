@@ -66,7 +66,7 @@ export function TaskList({
                 : colors['muted-foreground'],
             }}
           >
-            {project ? '# ' + project.name : 'Someday'}
+            {project ? '# ' + project.name : 'No project'}
           </Text>
         )}
         <TaskRow

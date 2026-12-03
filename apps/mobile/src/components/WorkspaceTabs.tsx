@@ -4,7 +4,6 @@ import {
   CalendarDays,
   Folder,
   Inbox,
-  NotebookPen,
   UserCircle,
   type LucideIcon,
 } from 'lucide-react-native';
@@ -92,16 +91,6 @@ export function WorkspaceTabs() {
           title: 'Projects',
           tabBarAccessibilityLabel: 'Projects',
           tabBarIcon: (props) => <WorkspaceTabIcon icon={Folder} {...props} />,
-        }}
-      />
-      <Tabs.Screen
-        name="writing"
-        options={{
-          title: 'Writing',
-          tabBarAccessibilityLabel: 'Writing',
-          tabBarIcon: (props) => (
-            <WorkspaceTabIcon icon={NotebookPen} {...props} />
-          ),
         }}
       />
       <Tabs.Screen

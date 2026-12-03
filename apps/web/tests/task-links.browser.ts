@@ -1,10 +1,11 @@
 // Run by Vitest through tests/browser.test.ts.
 // API fixtures are synthetic; this never reads or changes a real workspace.
+import { mockWorkspace, waitForWorkspaceResult } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { chromium, type Page } from 'playwright';
 
-const baseURL = process.env.BROWSER_BASE_URL || 'http://localhost:3000';
+const baseURL = process.env.BROWSER_BASE_URL || 'http://localhost:5173';
 const output = 'outputs/task-links';
 const stamp = '2026-10-09T10:00:00Z';
 const parentTitle =
@@ -84,7 +85,7 @@ try {
         body: '<title>Reference fixture</title>',
       }),
     );
-    await page.route('**/api/**', async (route) => {
+    await mockWorkspace(page, async (route) => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
       if (path === '/api/me')
@@ -93,17 +94,6 @@ try {
         });
       if (path === '/api/projects')
         return route.fulfill({ json: { projects: [] } });
-      if (path.startsWith('/api/weeks/'))
-        return route.fulfill({
-          json: {
-            weeklyNote: {
-              weekStart: path.split('/').at(-1),
-              plan: '',
-              review: '',
-              updatedAt: null,
-            },
-          },
-        });
       if (request.method() === 'GET')
         return route.fulfill({
           json: path.endsWith('/attachments') ? { attachments: [] } : { tasks },
@@ -123,10 +113,7 @@ try {
     const parent = page.locator('[data-task-id="release"]');
     const child = parent.locator('[data-subtask-id="review-docs"]');
     await child.waitFor();
-    assert.equal(
-      await parent.locator('.task-heading .task-links a').count(),
-      2,
-    );
+    assert.equal(await parent.locator('.task-body > .task-links a').count(), 2);
     assert.equal(await child.locator('.task-links a').count(), 3);
     assert.equal(
       await parent
@@ -228,7 +215,7 @@ try {
       );
       await screenshot(page, 'desktop-links');
       // Preserve the original URL-only tooltip on both tasks and subtasks.
-      const parentLink = parent.locator('.task-heading .task-links a').first();
+      const parentLink = parent.locator('.task-body > .task-links a').first();
       await parentLink.hover();
       const tooltip = page.getByRole('tooltip');
       await tooltip.waitFor();
@@ -281,6 +268,7 @@ try {
       assert.equal(popup.url(), 'https://react.dev/reference/react');
       assert.equal(await popup.evaluate(() => window.opener), null);
       await popup.close();
+      await page.bringToFront();
       assert.equal(await page.locator('.task-editor-form').count(), 0);
       assert.equal(writes.length, 0);
 
@@ -309,10 +297,16 @@ try {
         .fill('Release PR');
       await editingChild.scrollIntoViewIfNeeded();
       await screenshot(page, 'desktop-editor');
+      const childSaved = waitForWorkspaceResult(
+        page,
+        (call) =>
+          call.operation === 'taskUpdate' && call.params.id === 'review-docs',
+      );
       await form
-        .getByRole('button', { name: 'Save changes', exact: true })
-        .click();
+        .getByLabel('Task name', { exact: true })
+        .press('Control+Enter');
       await form.waitFor({ state: 'hidden' });
+      await childSaved;
       assert.equal(
         writes.length,
         2,
@@ -408,18 +402,19 @@ try {
           .querySelector('.task-drag-preview output')
           ?.textContent?.includes('task Prepare release'),
       );
-      const promotion = page.waitForResponse(
-        (response) =>
-          response.url().endsWith('/api/tasks/review-docs') &&
-          response.request().method() === 'PATCH' &&
-          response.request().postDataJSON().parentId === null,
+      const promotion = waitForWorkspaceResult(
+        page,
+        (call) =>
+          call.operation === 'taskUpdate' &&
+          call.params.id === 'review-docs' &&
+          call.body?.parentId === null,
       );
       await drag.press('Space');
       await promotion;
       const promoted = page.locator('[data-task-id="review-docs"]');
       await promoted.waitFor();
       assert.equal(
-        await promoted.locator('.task-heading .task-links a').count(),
+        await promoted.locator('.task-body > .task-links a').count(),
         3,
       );
       assert.equal(

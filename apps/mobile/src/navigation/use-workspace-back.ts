@@ -6,7 +6,7 @@ import { useFocusEffect, useRouter, useSegments } from 'expo-router';
  * screen still has a useful parent, even when there is no previous entry. */
 export function useWorkspaceBack() {
   const router = useRouter();
-  const segments = useSegments();
+  const segments: readonly string[] = useSegments();
   const atHome = segments[0] === '(tabs)' && segments[1] === 'week';
   const project = segments[0] === 'project';
   useFocusEffect(

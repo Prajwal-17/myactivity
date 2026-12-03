@@ -1,5 +1,5 @@
-import { Linking, View, Text as NativeText } from 'react-native';
-import Markdown, { type RenderFunction } from 'react-native-markdown-display';
+import { Linking, View } from 'react-native';
+import Markdown from 'react-native-markdown-display';
 import { Eye, Pencil } from 'lucide-react-native';
 import { toggleMarkdownTask } from '@myactivity/shared/domain/markdown';
 import { markdownSegments } from '@/lib/markdown';
@@ -8,7 +8,6 @@ import { Input } from './ui/input';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import { useTheme } from '@/providers/ThemeProvider';
-import { SearchHighlight } from './SearchHighlight';
 
 export function MarkdownEditor({
   value,
@@ -21,7 +20,6 @@ export function MarkdownEditor({
   fill = false,
   compact = false,
   placeholder = 'Add a description…',
-  highlightWords,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -33,27 +31,8 @@ export function MarkdownEditor({
   fill?: boolean;
   compact?: boolean;
   placeholder?: string;
-  highlightWords?: readonly string[];
 }) {
   const { colors } = useTheme();
-  const highlighted: RenderFunction = (
-    node,
-    _children,
-    _parents,
-    styles,
-    inheritedStyles = {},
-  ) => (
-    <NativeText key={node.key} style={[inheritedStyles, styles[node.type]]}>
-      <SearchHighlight
-        text={
-          node.type === 'fence' || node.type === 'code_block'
-            ? node.content.replace(/\n$/, '')
-            : node.content
-        }
-        words={highlightWords ?? []}
-      />
-    </NativeText>
-  );
   const style = {
     body: {
       color: colors.foreground,
@@ -82,16 +61,6 @@ export function MarkdownEditor({
   const render = (text: string) => (
     <Markdown
       style={style}
-      rules={
-        highlightWords?.length
-          ? {
-              text: highlighted,
-              code_inline: highlighted,
-              code_block: highlighted,
-              fence: highlighted,
-            }
-          : undefined
-      }
       onLinkPress={(url) => {
         if (/^(https?:|mailto:)/i.test(url)) void Linking.openURL(url);
         return false;

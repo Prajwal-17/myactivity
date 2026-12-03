@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { readdir, readFile } from 'node:fs/promises';
-const base = process.env.BROWSER_BASE_URL || 'http://127.0.0.1:4173';
+const base = process.env.BROWSER_BASE_URL || 'http://localhost:4173';
 assert(['localhost', '127.0.0.1'].includes(new URL(base).hostname));
-for (const root of ['dist/server', 'dist/client']) {
+for (const root of ['../backend/dist', 'dist']) {
   for (const file of await readdir(root, { recursive: true })) {
     if (!file.endsWith('.js')) continue;
     const source = await readFile(`${root}/${file}`, 'utf8');

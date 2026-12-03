@@ -79,12 +79,13 @@ test('cached hashed assets load without contacting the network', async () => {
   ).toBe('cached app');
   expect(fetch).not.toHaveBeenCalled();
 });
-test('the worker never serves private API data or a different route as a shell fallback', async () => {
+test('only app routes can use the shell offline, and private APIs bypass the cache', async () => {
   const { request, entries, fetch } = fixture();
   entries.set('/', new Response('root shell'));
   expect(request('/api/tasks').response).toBeUndefined();
   fetch.mockRejectedValue(new Error('offline'));
-  await expect(request('/projects/unknown').response).rejects.toThrow(
-    'offline',
+  expect(await (await request('/projects/example').response!)?.text()).toBe(
+    'root shell',
   );
+  await expect(request('/unknown').response).rejects.toThrow('offline');
 });

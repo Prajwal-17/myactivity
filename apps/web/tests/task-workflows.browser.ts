@@ -1,3 +1,4 @@
+import { waitForWorkspaceResult } from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import type { BrowserContext, Page } from 'playwright';
 
@@ -15,7 +16,6 @@ export interface TaskWorkflowsState {
   tasks: TaskWorkflowsTask[];
   attachments: Array<{ id: string }>;
   writes: unknown[];
-  weeklyNotes: Record<string, { plan: string; review: string }>;
   failNext: boolean;
   [key: string]: unknown;
 }
@@ -56,22 +56,43 @@ export async function checkTaskWorkflows({
 }): Promise<void> {
   for (const width of [1440, 390]) {
     const { page, state, errors, context } = await fixture(width, 900);
+    const scheduledPage = page.url();
     const row = page.locator('[data-task-id="review"]');
     const complete = page.getByRole('checkbox', {
       name: 'Complete task: Review task details',
       exact: true,
     });
+    const completed = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' &&
+        call.params.id === 'review' &&
+        typeof call.body?.completedAt === 'string',
+    );
     await complete.click();
-    await row.locator('.task-completion-time:visible').waitFor();
     assert.equal(await page.locator('.completed-toggle').count(), 0);
-    const time = row.locator('time:visible');
     const savedTime = '2026-09-25T10:00:00.000Z';
+    await completed;
     assert.equal(
       state.tasks.find((task) => task.id === 'review')?.completedAt,
       savedTime,
     );
+    assert.equal(await row.locator('time').count(), 0);
+    assert.equal(
+      await row
+        .locator('.task-name')
+        .evaluate((element) => getComputedStyle(element).textDecorationLine),
+      'none',
+    );
+    assert.equal(page.url(), scheduledPage);
+
+    const logbookPage = new URL('/logbook', scheduledPage).href;
+    await page.goto(logbookPage);
+    const time = row.locator('time');
+    await time.waitFor();
     assert.equal(await time.getAttribute('datetime'), savedTime);
-    assert.equal(await time.textContent(), '25/9 3:30 pm');
+    assert.equal(await time.textContent(), '25 Sept');
+    assert.match((await time.getAttribute('title')) ?? '', /3:30/i);
     assert.equal(await time.isVisible(), true);
     for (const theme of ['Light', 'Dark']) {
       const switchLabel =
@@ -83,7 +104,7 @@ export async function checkTaskWorkflows({
       if (await switcher.count()) await switcher.click();
       assert.equal(await time.isVisible(), true);
       await page.screenshot({
-        path: `${output}/${width}-completion-${theme.toLowerCase()}.png`,
+        path: `${output}/${width}-logbook-${theme.toLowerCase()}.png`,
       });
     }
     await page.reload();
@@ -106,90 +127,47 @@ export async function checkTaskWorkflows({
       savedTime,
       'Failed reopening should retain the saved completion time',
     );
-    await reopen.click();
-    await complete.waitFor();
+    const reopened = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' &&
+        call.params.id === 'review' &&
+        call.body?.completedAt === null,
+    );
+    await page
+      .getByRole('button', { name: 'Couldn’t sync · Retry', exact: true })
+      .first()
+      .click();
+    await reopened;
+    await row.waitFor({ state: 'hidden' });
     assert.equal(
       state.tasks.find((task) => task.id === 'review')?.completedAt,
       null,
     );
-    assert.equal(await row.locator('.task-completion-time:visible').count(), 0);
     await page.clock.setFixedTime(new Date('2026-09-26T00:30:00Z'));
+    await page.goto(scheduledPage);
+    const completedAgain = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' &&
+        call.params.id === 'review' &&
+        call.body?.completedAt === '2026-09-26T00:30:00.000Z',
+    );
     await complete.click();
+    await completedAgain;
+    assert.equal(await row.locator('time').count(), 0);
+    await page.goto(logbookPage);
     assert.equal(
       await time.getAttribute('datetime'),
       '2026-09-26T00:30:00.000Z',
       'Completing again should show the new completion time',
     );
-    // The authenticated root now opens Week directly, with desktop navigation collapsed.
-    assert.equal(new URL(page.url()).pathname, '/week');
-    await page
-      .getByRole('button', { name: 'Weekly plan', exact: true })
-      .click();
-    await page
-      .getByRole('heading', {
-        name: 'Weekly plan · Week 39',
-        exact: true,
-      })
-      .waitFor();
-    assert.equal(
-      await page
-        .getByText('Set the outcome and guardrails for this week.', {
-          exact: true,
-        })
-        .count(),
-      0,
-    );
-    const plan = page.getByRole('textbox', {
-      name: 'Weekly plan text',
-      exact: true,
-    });
-    await plan.fill('# Ship the release\n\n- Keep scope tight');
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: 'Preview', exact: true })
-      .click();
-    await plan.waitFor({ state: 'hidden' });
-    await page
-      .getByRole('heading', { name: 'Ship the release', exact: true })
-      .waitFor();
-    await page.screenshot({
-      path: `${output}/${width}-weekly-note-preview.png`,
-    });
-    await page.getByRole('button', { name: 'Save plan', exact: true }).click();
-    await page
-      .getByRole('button', { name: 'Weekly review', exact: true })
-      .click();
-    const review = page.getByRole('textbox', {
-      name: 'Weekly review text',
-      exact: true,
-    });
-    await review.fill('## Review\n\n- The scope stayed focused');
-    await page
-      .getByRole('dialog')
-      .getByRole('button', { name: 'Preview', exact: true })
-      .click();
-    await review.waitFor({ state: 'hidden' });
-    await page.getByRole('heading', { name: 'Review', exact: true }).waitFor();
-    await page
-      .getByRole('button', { name: 'Save review', exact: true })
-      .click();
-    assert.equal(
-      state.weeklyNotes['2026-09-21'].plan,
-      '# Ship the release\n\n- Keep scope tight',
-    );
-    assert.equal(
-      state.weeklyNotes['2026-09-21'].review,
-      '## Review\n\n- The scope stayed focused',
-    );
-    await page.screenshot({
-      path: `${output}/${width}-weekly-notes.png`,
-    });
     assert.deepEqual(
       errors.filter((error) => !error.includes('status of 500')),
       [],
     );
     console.log(
-      `PASS completion ${width}px: compact inline time in both themes, reload, failed reopen, fresh timestamp`,
+      `PASS completion ${width}px: Logbook-only dates in both themes, reload, failed reopen, fresh timestamp`,
     );
     await context.close();
   }
@@ -235,12 +213,12 @@ export async function checkTaskWorkflows({
     const { page, state, errors, context } = await fixture(width, height, {
       leadingTasks: height > 500 ? 4 : 1,
     });
-    await page.goto(new URL('/someday', page.url()).href);
+    await page.goto(new URL('/all-tasks', page.url()).href);
     const row = page.locator('[data-task-id="review"]');
     await row.hover();
     await page
       .getByRole('button', {
-        name: 'Reschedule Review task details',
+        name: 'Change scheduled date for Review task details',
         exact: true,
       })
       .click();
@@ -264,12 +242,6 @@ export async function checkTaskWorkflows({
       'Save is offscreen',
     );
     await popup.getByRole('button', { name: /Saturday, September 26/ }).click();
-    await popup.getByRole('combobox', { name: 'Hour', exact: true }).click();
-    await page.getByRole('option', { name: '7', exact: true }).click();
-    await popup
-      .getByRole('combobox', { name: 'AM or PM', exact: true })
-      .click();
-    await page.getByRole('option', { name: 'AM', exact: true }).click();
     await page.waitForTimeout(200);
     await page.screenshot({ path: `${output}/${width}-schedule.png` });
     state.failNext = true;
@@ -277,46 +249,59 @@ export async function checkTaskWorkflows({
     await page
       .getByText('Test save failed. Try again.', { exact: true })
       .waitFor({ state: width > 760 ? 'visible' : 'attached' });
-    await popup.getByRole('alert').waitFor();
+    await popup.waitFor({ state: 'hidden' });
     assert.equal(
       state.tasks.find((t) => t.id === 'review')?.date,
       '2026-09-25',
     );
-    const retried = page.waitForResponse(
-      (response) =>
-        response.url().endsWith('/api/tasks/review') &&
-        response.request().method() === 'PATCH',
+    const retried = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'taskUpdate' && call.params.id === 'review',
     );
-    await popup.getByRole('button', { name: 'Save', exact: true }).click();
+    await page
+      .getByRole('button', { name: 'Couldn’t sync · Retry', exact: true })
+      .first()
+      .click();
     await retried;
     assert.equal(
       state.tasks.find((t) => t.id === 'review')?.date,
       '2026-09-26',
     );
-    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '07:30');
+    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '17:30');
     await page.reload();
     await row.waitFor();
-    assert.match(
-      (await row
-        .getByRole('button', {
-          name: 'Change scheduled date for Review task details',
-          exact: true,
-        })
-        .innerText()) ?? '',
-      /26 Sat · 7:30 AM/,
-    );
+    const scheduled = row.getByRole('button', {
+      name: 'Change scheduled date for Review task details',
+      exact: true,
+    });
+    assert.match(await scheduled.innerText(), /26 Sat/);
+    const title = await row
+      .getByRole('button', { name: 'Task: Review task details', exact: true })
+      .boundingBox();
+    const scheduleLabel = await scheduled.boundingBox();
+    assert(title && scheduleLabel);
+    assert(scheduleLabel.x >= title.x + title.width);
+    assert(scheduleLabel.x - (title.x + title.width) < 20);
     await row.hover();
     await page
       .getByRole('button', {
-        name: 'Reschedule Review task details',
+        name: 'Change scheduled date for Review task details',
         exact: true,
       })
       .click();
     await popup
       .getByRole('button', { name: 'Remove date', exact: true })
       .click();
+    const removed = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' &&
+        call.params.id === 'review' &&
+        call.body?.date === null,
+    );
     await save.click();
     await popup.waitFor({ state: 'hidden' });
+    await removed;
     assert.equal(state.tasks.find((t) => t.id === 'review')?.date, null);
     assert.equal(state.tasks.find((t) => t.id === 'review')?.time, null);
     assert.deepEqual(
@@ -324,7 +309,7 @@ export async function checkTaskWorkflows({
       [],
     );
     console.log(
-      `PASS scheduling ${width} × ${height}: visible Save, calendar scroll, AM/PM, failure/retry, reload, remove date`,
+      `PASS scheduling ${width} × ${height}: visible Save, calendar scroll, failure/retry, reload, remove date`,
     );
     await context.close();
   }
@@ -334,8 +319,11 @@ export async function checkTaskWorkflows({
     [390, 844],
   ]) {
     const { page, state, errors, context } = await fixture(width, height);
-    await page.goto(new URL('/someday', page.url()).href);
+    await page.goto(new URL('/all-tasks', page.url()).href);
     await openEditor(page);
+    await page
+      .getByRole('button', { name: 'Attachments', exact: true })
+      .click();
     const fileInput = page.getByLabel('Choose task attachments', {
       exact: true,
     });
@@ -377,69 +365,43 @@ export async function checkTaskWorkflows({
       .getByRole('dialog', { name: 'Choose date', exact: true })
       .getByRole('button', { name: /Saturday, September 26/ })
       .click();
-    await page
-      .getByRole('button', { name: 'Task time: 5:30 PM', exact: true })
-      .click();
-    await page.getByRole('combobox', { name: 'Hour', exact: true }).click();
-    await page.getByRole('option', { name: '12', exact: true }).click();
-    await page.getByRole('combobox', { name: 'AM or PM', exact: true }).click();
-    await page.getByRole('option', { name: 'AM', exact: true }).click();
-    await page.getByRole('listbox').waitFor({ state: 'hidden' });
-    await page.keyboard.press('Escape');
-    await page
-      .getByRole('dialog', { name: 'Choose a 12-hour task time', exact: true })
-      .waitFor({ state: 'hidden' });
     await geometry(page, width, height);
     state.failNext = true;
-    await page
-      .getByRole('button', { name: 'Save changes', exact: true })
-      .click();
+    await page.getByLabel('Task name', { exact: true }).press('Control+Enter');
     await page
       .getByText('Test save failed. Try again.', { exact: true })
       .waitFor({ state: width > 760 ? 'visible' : 'attached' });
-    assert(
-      await page.locator('.task-editor-form').isVisible(),
-      'A failed editor save must retain the draft',
-    );
-    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '17:30');
-    await page
-      .getByRole('button', { name: 'Save changes', exact: true })
-      .click();
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
-    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '00:30');
+    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '17:30');
+    const dateSaved = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' &&
+        call.params.id === 'review' &&
+        call.body?.date === '2026-09-26',
+    );
+    await page
+      .getByRole('button', { name: 'Couldn’t sync · Retry', exact: true })
+      .first()
+      .click();
+    await dateSaved;
+    assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '17:30');
     assert.equal(
       state.tasks.find((t) => t.id === 'review')?.date,
       '2026-09-26',
     );
-    assert.equal(new URL(page.url()).pathname, '/someday');
+    assert.equal(new URL(page.url()).pathname, '/all-tasks');
     const row = page.locator('[data-task-id="review"]');
-    if (width > 760) {
-      await row.hover();
-      await page
-        .getByRole('button', {
-          name: 'Add subtask to Review task details',
-          exact: true,
-        })
-        .click();
-      const quick = page.getByRole('textbox', {
-        name: 'New subtask for Review task details',
-        exact: true,
-      });
-      await quick.fill('A quick step');
-      await quick.press('Enter');
-    } else {
-      await openEditor(page);
-      await page
-        .getByRole('textbox', { name: 'New subtask', exact: true })
-        .fill('A quick step');
-      await page
-        .getByRole('textbox', { name: 'New subtask', exact: true })
-        .press('Enter');
-      await page
-        .getByRole('button', { name: 'Save changes', exact: true })
-        .click();
-      await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
-    }
+    await openEditor(page);
+    await page.getByRole('button', { name: 'Checklist', exact: true }).click();
+    const quick = page.getByRole('textbox', {
+      name: 'New subtask',
+      exact: true,
+    });
+    await quick.fill('A quick step');
+    await quick.press('Enter');
+    await page.getByLabel('Task name', { exact: true }).press('Control+Enter');
+    await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
     const child = page.getByRole('button', {
       name: 'Subtask: A quick step',
       exact: true,
@@ -447,7 +409,7 @@ export async function checkTaskWorkflows({
     await child.waitFor();
     assert(
       !(await page.locator('.task-editor-form').count()),
-      'Quick add should not open editor',
+      'Saving the quick add should restore the task row',
     );
     assert.notEqual(
       await row
@@ -455,21 +417,27 @@ export async function checkTaskWorkflows({
         .evaluate((el) => getComputedStyle(el).cursor),
       'grab',
     );
-    await child.hover();
-    await page
-      .getByRole('button', {
-        name: 'Delete subtask: A quick step',
-        exact: true,
-      })
-      .click();
+    const childRemoved = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'taskDelete',
+    );
+    if (width > 760) {
+      await child.press('Delete');
+    } else {
+      await child.click();
+      await page
+        .getByRole('button', { name: 'Delete subtask', exact: true })
+        .click();
+    }
     await child.waitFor({ state: 'hidden' });
+    await childRemoved;
     assert(!state.tasks.some((t) => t.title === 'A quick step'));
     assert.deepEqual(
       errors.filter((e) => !e.includes('status of 500')),
       [],
     );
     console.log(
-      `PASS workflows ${width} × ${height}: image preview/download/delete confirmation, date/time, inline subtask add/delete`,
+      `PASS workflows ${width} × ${height}: image preview/download/delete confirmation, date, inline subtask add/delete`,
     );
     await context.close();
   }

@@ -1,6 +1,5 @@
-/* oxlint-disable next/no-img-element -- Favicons are remote site-owned assets with a local fallback. */
 import { useState } from 'react';
-import { GlobeIcon } from '@phosphor-icons/react';
+import { Globe } from '@/src/components/ui/icons';
 
 /** Prefer the site's vector favicon, then its conventional raster favicon. */
 export function SiteIcon({ url }: { url: string }) {
@@ -12,7 +11,7 @@ function SiteFavicon({ origin }: { origin: string }) {
   const [attempt, setAttempt] = useState(0);
   const paths = ['/favicon.svg', '/favicon.ico'];
   if (attempt >= paths.length)
-    return <GlobeIcon className="size-3.5 shrink-0" aria-hidden="true" />;
+    return <Globe className="size-3.5 shrink-0" aria-hidden="true" />;
   return (
     <img
       src={`${origin}${paths[attempt]}`}

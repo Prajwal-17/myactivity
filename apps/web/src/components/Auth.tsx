@@ -1,9 +1,9 @@
 import { authClient } from '@/lib/auth-client';
-import { GoogleLogo, SpinnerGap } from '@/src/components/ui/icons';
+import { LogIn, SpinnerGap } from '@/src/components/ui/icons';
 import { useState } from 'react';
 import { Button } from './ui/button';
 import { ThemeControl } from './ThemeControl';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams } from 'react-router';
 import { signInDestination } from '@/src/features/workspace/routes';
 import { Logo } from './Logo';
 
@@ -12,7 +12,7 @@ export function Auth() {
   const [email, setEmail] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
-  const searchParams = useSearchParams();
+  const [searchParams] = useSearchParams();
   const destination = signInDestination(searchParams.get('next'));
   const errorCallbackURL =
     '/sign-in?' +
@@ -117,7 +117,7 @@ export function Auth() {
               {loading ? (
                 <SpinnerGap className="size-[18px] animate-spin" />
               ) : (
-                <GoogleLogo className="size-[18px]" weight="bold" />
+                <LogIn className="size-[18px]" aria-hidden="true" />
               )}
               {loading ? 'Connecting…' : 'Continue with Google'}
             </Button>

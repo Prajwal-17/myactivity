@@ -1,5 +1,4 @@
 import { cn } from '@/src/lib/utils';
-import Image from 'next/image';
 
 export function Logo({ small = false }: { small?: boolean }) {
   return (
@@ -9,12 +8,11 @@ export function Logo({ small = false }: { small?: boolean }) {
         small && 'brand-small gap-2 text-[15px] font-[650] tracking-[-0.3px]',
       )}
     >
-      <Image
+      <img
         src="/favicon.svg?v=3"
         alt=""
         width={small ? 20 : 31}
         height={small ? 20 : 31}
-        unoptimized
         className={cn('brand-mark shrink-0', small ? 'size-5' : 'size-[31px]')}
       />
       <span>
