@@ -22,6 +22,7 @@ const buttonVariants = cva(
           'bg-(--ui-hover) text-(--ui-ink) hover:bg-(--ui-pressed) active:bg-(--ui-pressed)',
         ghost:
           'text-(--ui-ink) hover:bg-(--ui-hover) active:bg-(--ui-pressed) aria-expanded:bg-(--ui-hover) aria-pressed:bg-(--ui-hover) aria-pressed:hover:bg-(--ui-pressed)',
+        plain: 'text-(--ui-ink)',
         link: 'text-(--ui-ink) underline-offset-4 hover:underline',
       },
       size: {

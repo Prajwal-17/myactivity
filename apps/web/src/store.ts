@@ -8,6 +8,7 @@ import {
   queryClient,
   request,
   setUnauthorizedHandler,
+  trashQueryKey,
 } from './lib/query';
 import { reorderVisibleTasks } from '@myactivity/shared/domain/task-order';
 import {
@@ -45,7 +46,11 @@ type Store = Workspace & {
   boot: (recover?: boolean) => Promise<void>;
   refresh: () => Promise<void>;
   logout: () => Promise<void>;
-  commit: (next: Workspace, movedId?: string) => Promise<boolean>;
+  commit: (
+    next: Workspace,
+    movedId?: string,
+    restoreId?: string,
+  ) => Promise<boolean>;
   addTask: (data: Partial<Task> & { title: string }) => Promise<boolean>;
   updateTask: (id: string, patch: Partial<Task>) => Promise<boolean>;
   removeTask: (id: string) => Promise<boolean>;
@@ -60,9 +65,12 @@ type Store = Workspace & {
 let local: LocalWorkspace | null = null;
 let realtimeWorkspace: ReturnType<typeof connectWorkspace> | null = null;
 let workspaceChannel: BroadcastChannel | null = null;
+let unsubscribeTrash: (() => void) | null = null;
 let booting: Promise<void> | null = null;
 let epoch = 0;
 function stop() {
+  unsubscribeTrash?.();
+  unsubscribeTrash = null;
   realtimeWorkspace?.stop();
   realtimeWorkspace = null;
   workspaceChannel?.close();
@@ -92,6 +100,12 @@ async function openWorkspace(user: User, recover = false) {
   stop();
   useStore.setState({ canRecoverWorkspace: false });
   const { api, channel } = openRequestAccount(user.id);
+  const invalidateTrash = () => {
+    void queryClient.invalidateQueries({ queryKey: trashQueryKey(user.id) });
+  };
+  unsubscribeTrash = channel.subscribe((event) => {
+    if (event === 'ready' || event === 'changed') invalidateTrash();
+  });
   const storage = workspaceStorage(user.id);
   const cache = new LocalWorkspace(user, storage, api, () =>
     crypto.randomUUID(),
@@ -101,6 +115,7 @@ async function openWorkspace(user: User, recover = false) {
   cache.subscribe(() => {
     if (local !== cache) return;
     const state = cache.state;
+    const queued = useStore.getState().pendingCount;
     useStore.setState({
       projects: state.projects,
       tasks: state.tasks,
@@ -113,6 +128,7 @@ async function openWorkspace(user: User, recover = false) {
       bootError: state.error,
       user,
     });
+    if (queued > 0 && state.pending === 0) invalidateTrash();
     for (const failure of state.failures)
       if (!shown.has(failure.id)) {
         shown.add(failure.id);
@@ -285,7 +301,7 @@ export const useStore = create<Store>((set, get) => ({
     }
     expire();
   },
-  commit: async (next, movedId) => {
+  commit: async (next, movedId, restoreId) => {
     if (!local) return false;
     try {
       const before = get();
@@ -296,6 +312,7 @@ export const useStore = create<Store>((set, get) => ({
       return await local.commit(
         (current) => applyWorkspaceChange(current, change),
         movedId,
+        restoreId,
       );
     } catch (error) {
       toast.error(

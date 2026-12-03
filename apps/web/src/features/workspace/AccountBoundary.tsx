@@ -4,8 +4,7 @@ import { useStore } from '@/src/store';
 import { AppLoading } from '@/src/components/AppLoading';
 import { SessionLoading } from '@/src/components/SessionLoading';
 import { Button } from '@/src/components/ui/button';
-import { signInDestination, signInHref, workspaceDate } from './routes';
-import { dayKey } from '@myactivity/shared/domain/dates';
+import { signInDestination, signInHref, taskListView } from './routes';
 
 export function AccountBoundary({ children }: { children: ReactNode }) {
   const mode = useStore((state) => state.mode);
@@ -33,17 +32,14 @@ export function AccountBoundary({ children }: { children: ReactNode }) {
 
   if ((mode === 'loading' && !user) || (mode === 'auth' && redirectTo))
     return <SessionLoading />;
-  if (mode === 'loading' || redirectTo)
-    return pathname === '/week' || redirectTo?.startsWith('/week') ? (
-      <AppLoading
-        selectedDate={workspaceDate(
-          new URLSearchParams(redirectTo?.split('?')[1] ?? search).get('date'),
-          dayKey(),
-        )}
-      />
+  if (mode === 'loading' || redirectTo) {
+    const loadingView = taskListView(redirectTo?.split('?')[0] ?? pathname);
+    return loadingView ? (
+      <AppLoading view={loadingView} />
     ) : (
       <SessionLoading workspace />
     );
+  }
   if (mode === 'error')
     return (
       <main className="mx-auto max-w-lg px-5 py-12" role="alert">

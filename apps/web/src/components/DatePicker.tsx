@@ -1,153 +1,119 @@
 import { useState } from 'react';
+import { CalendarDays, Star, X } from '@/src/components/ui/icons';
 import {
-  CalendarBlank,
-  CalendarCheck,
-  CalendarDays,
-  ChevronDown,
-  X,
-} from '@/src/components/ui/icons';
-import {
-  APP_TIME_ZONE,
   calendarDate,
   calendarDayKey,
-  dateObject,
   dayKey,
-  dateLabel,
-  shiftDay,
-  weekStart,
+  taskDateLabel,
 } from '@myactivity/shared/domain/dates';
 import { cn } from '@/src/lib/utils';
 import { Button } from './ui/button';
 import { Calendar } from './ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from './ui/popover';
+import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
+
 export function DatePicker({
   value,
   onChange,
-  label = 'Task date',
-  id,
-  disabled = false,
-  displayValue,
-  heading = false,
-  clearable = true,
-  shortcuts = true,
   className,
 }: {
   value: string;
-  onChange: (value: string) => void;
-  label?: string;
-  id?: string;
-  disabled?: boolean;
-  displayValue?: string;
-  heading?: boolean;
-  clearable?: boolean;
-  shortcuts?: boolean;
+  onChange: (date: string) => void;
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const today = dayKey();
+  const isToday = value === today;
+  const label = isToday ? 'Today' : value ? taskDateLabel(value, today) : '';
+
+  function select(date: string) {
+    onChange(date);
+    setOpen(false);
+  }
+
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <Button
-          id={id}
-          disabled={disabled}
-          type="button"
-          variant={heading ? 'ghost' : 'outline'}
-          aria-label={label}
-          className={cn(
-            heading
-              ? 'h-8 gap-2 px-0 text-sm font-medium hover:bg-transparent'
-              : 'h-9 justify-start gap-2 text-xs',
-            className,
-          )}
-        >
-          {!heading && <CalendarDays className="size-3.5" />}
-          {value
-            ? (displayValue ??
-              (heading
-                ? dateObject(value).toLocaleDateString(undefined, {
-                    month: 'long',
-                    year: 'numeric',
-                    timeZone: APP_TIME_ZONE,
-                  })
-                : dateLabel(value)))
-            : 'Set date'}
-          {heading && (
-            <ChevronDown className="size-3.5 text-muted-foreground" />
-          )}
-        </Button>
-      </PopoverTrigger>
+      <Tooltip>
+        <PopoverTrigger asChild>
+          <TooltipTrigger asChild>
+            <Button
+              type="button"
+              variant="plain"
+              aria-label="Task date"
+              aria-description={label || undefined}
+              className={cn('h-9 justify-start gap-1.5 text-sm', className)}
+            >
+              {isToday ? (
+                <Star className="size-4 fill-current text-(--ui-today-icon)" />
+              ) : (
+                <CalendarDays className="size-4 text-(--ui-week-icon)" />
+              )}
+              {label && <span className="truncate">{label}</span>}
+            </Button>
+          </TooltipTrigger>
+        </PopoverTrigger>
+        <TooltipContent>{value ? 'Change date' : 'Set date'}</TooltipContent>
+      </Tooltip>
       <PopoverContent
         side="bottom"
         align="start"
-        sideOffset={8}
+        sideOffset={7}
         collisionPadding={12}
         sticky="always"
-        className="max-h-[var(--radix-popover-content-available-height)] w-[min(300px,calc(100vw-24px))] overflow-y-auto overscroll-contain p-0"
+        className="max-h-[var(--radix-popover-content-available-height)] w-[min(310px,calc(100vw-24px))] overflow-y-auto overscroll-contain p-0"
         aria-label="Choose date"
       >
-        {shortcuts && (
-          <div
-            className={`grid ${clearable ? 'grid-cols-4' : 'grid-cols-3'} gap-1 border-b border-border p-2`}
+        <div className="p-2">
+          <h2 className="px-2 pb-1 pt-0.5 text-sm font-semibold">Schedule</h2>
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="h-8 w-full justify-start gap-2 px-2 text-sm font-normal"
+            aria-pressed={isToday}
+            onClick={() => select(today)}
           >
-            {[
-              { label: 'Today', date: dayKey(), icon: CalendarCheck },
-              {
-                label: 'Tmrw',
-                date: shiftDay(dayKey(), 1),
-                icon: CalendarDays,
-              },
-              {
-                label: 'Week',
-                date: shiftDay(weekStart(dayKey()), 6),
-                icon: CalendarBlank,
-              },
-              ...(clearable ? [{ label: 'None', date: '', icon: X }] : []),
-            ].map((shortcut) => (
-              <Button
-                key={shortcut.label}
-                type="button"
-                disabled={disabled}
-                variant="ghost"
-                size="sm"
-                className="h-9 min-w-0 flex-col justify-center gap-0.5 px-1 text-[10px] font-normal text-muted-foreground hover:text-foreground"
-                onClick={() => {
-                  onChange(shortcut.date);
-                  setOpen(false);
-                }}
-              >
-                <shortcut.icon className="size-3.5" />
-                {shortcut.label}
-              </Button>
-            ))}
+            <Star className="size-4 fill-current text-(--ui-today-icon)" />{' '}
+            Today
+          </Button>
+        </div>
+        <div className="border-t border-border">
+          <Calendar
+            mode="single"
+            required
+            selected={value ? calendarDate(value) : undefined}
+            defaultMonth={calendarDate(value || today)}
+            onSelect={(date) => {
+              if (date) select(calendarDayKey(date));
+            }}
+            className="mx-auto max-[340px]:[--cell-size:--spacing(7)]"
+            startMonth={new Date(1970, 0, 1, 12)}
+            endMonth={
+              new Date(
+                Math.max(
+                  Number(today.slice(0, 4)) + 50,
+                  Number(value.slice(0, 4)),
+                ),
+                11,
+                1,
+                12,
+              )
+            }
+          />
+        </div>
+        {value && (
+          <div className="border-t border-border p-2">
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 w-full justify-start gap-2 px-2 text-sm font-normal text-muted-foreground"
+              onClick={() => select('')}
+            >
+              <X className="size-4" /> Clear date
+            </Button>
           </div>
         )}
-        <Calendar
-          mode="single"
-          required={!clearable}
-          disabled={disabled}
-          selected={value ? calendarDate(value) : undefined}
-          defaultMonth={value ? calendarDate(value) : undefined}
-          onSelect={(date: Date | undefined) => {
-            if (date) {
-              onChange(calendarDayKey(date));
-              setOpen(false);
-            }
-          }}
-          captionLayout="dropdown"
-          className="mx-auto max-[340px]:[--cell-size:--spacing(7)]"
-          startMonth={new Date(1970, 0, 1, 12)}
-          endMonth={
-            new Date(
-              Math.max(
-                Number(dayKey().slice(0, 4)) + 50,
-                value ? Number(value.slice(0, 4)) : 0,
-              ),
-              11,
-              1,
-              12,
-            )
-          }
-        />
       </PopoverContent>
     </Popover>
   );

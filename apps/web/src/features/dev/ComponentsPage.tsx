@@ -421,13 +421,11 @@ function ComponentGallery() {
               </TabsContent>
             </Tabs>
             <Collapsible>
-              <CollapsibleTrigger asChild>
-                <Button variant="ghost">
-                  Details
-                  <ChevronDown />
-                </Button>
+              <CollapsibleTrigger>
+                Details
+                <ChevronDown aria-hidden="true" />
               </CollapsibleTrigger>
-              <CollapsibleContent className="px-3 py-2 text-sm">
+              <CollapsibleContent className="pb-2 text-sm text-muted-foreground">
                 Expandable content.
               </CollapsibleContent>
             </Collapsible>

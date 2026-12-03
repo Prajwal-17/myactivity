@@ -113,10 +113,7 @@ try {
     const parent = page.locator('[data-task-id="release"]');
     const child = parent.locator('[data-subtask-id="review-docs"]');
     await child.waitFor();
-    assert.equal(
-      await parent.locator('.task-heading .task-links a').count(),
-      2,
-    );
+    assert.equal(await parent.locator('.task-body > .task-links a').count(), 2);
     assert.equal(await child.locator('.task-links a').count(), 3);
     assert.equal(
       await parent
@@ -218,7 +215,7 @@ try {
       );
       await screenshot(page, 'desktop-links');
       // Preserve the original URL-only tooltip on both tasks and subtasks.
-      const parentLink = parent.locator('.task-heading .task-links a').first();
+      const parentLink = parent.locator('.task-body > .task-links a').first();
       await parentLink.hover();
       const tooltip = page.getByRole('tooltip');
       await tooltip.waitFor();
@@ -306,8 +303,8 @@ try {
           call.operation === 'taskUpdate' && call.params.id === 'review-docs',
       );
       await form
-        .getByRole('button', { name: 'Save changes', exact: true })
-        .click();
+        .getByLabel('Task name', { exact: true })
+        .press('Control+Enter');
       await form.waitFor({ state: 'hidden' });
       await childSaved;
       assert.equal(
@@ -417,7 +414,7 @@ try {
       const promoted = page.locator('[data-task-id="review-docs"]');
       await promoted.waitFor();
       assert.equal(
-        await promoted.locator('.task-heading .task-links a').count(),
+        await promoted.locator('.task-body > .task-links a').count(),
         3,
       );
       assert.equal(

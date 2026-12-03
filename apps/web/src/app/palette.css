@@ -2,6 +2,10 @@
 :root {
   color-scheme: light;
   --background: #fbfaf9;
+  --workspace-editing-background: #f8f8f6;
+  --workspace-composer-background: var(--card);
+  --workspace-action-background: #f1f0ee;
+  --workspace-action-editing-background: #f1f0ee;
   --foreground: #252422;
   --card: #fff;
   --popover: var(--card);
@@ -58,6 +62,10 @@
 .dark {
   color-scheme: dark;
   --background: #292927;
+  --workspace-editing-background: #1f1e1c;
+  --workspace-composer-background: #252422;
+  --workspace-action-background: #292927;
+  --workspace-action-editing-background: var(--workspace-editing-background);
   --foreground: #f5f2ee;
   --card: #2f2e2d;
   --popover: #383735;
@@ -135,6 +143,7 @@
   --ui-danger-focus: #c42d2d;
   --ui-info-icon: #007d98;
   --ui-today-icon: #a56800;
+  --ui-week-icon: #b91c4b;
   --ui-warning-icon: #9d5800;
   --ui-popover-shadow:
     0 0 0 1px rgb(39 32 25 / 0.1), 0 6px 20px -6px rgb(39 32 25 / 0.2);
@@ -163,6 +172,7 @@
   --ui-danger-focus: var(--destructive);
   --ui-info-icon: #45c6f0;
   --ui-today-icon: #ffc62c;
+  --ui-week-icon: #ff537f;
   --ui-warning-icon: #ffb550;
   --ui-popover-shadow:
     0 0 0 1px rgb(255 255 255 / 0.09), 0 6px 20px -6px rgb(0 0 0 / 0.55);

@@ -49,7 +49,7 @@ try {
     await page
       .getByPlaceholder('What needs to be done?')
       .fill('Canceled draft');
-    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await page.getByLabel('Task name', { exact: true }).press('Escape');
     await page
       .getByPlaceholder('What needs to be done?')
       .waitFor({ state: 'hidden' });
@@ -60,9 +60,7 @@ try {
     await page
       .getByLabel('Notes', { exact: true })
       .fill('Synthetic local-only task.');
-    await page
-      .getByRole('button', { name: 'Create task', exact: true })
-      .click();
+    await page.getByLabel('Task name', { exact: true }).press('Enter');
     await page
       .getByRole('button', { name: `Task: ${title}`, exact: true })
       .waitFor();

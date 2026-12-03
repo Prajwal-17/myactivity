@@ -1,32 +1,66 @@
 import { useLocation, useNavigate } from 'react-router';
-import {
-  CalendarDays,
-  Folder,
-  Inbox,
-  Plus,
-  UserRound,
-} from '@/src/components/ui/icons';
+import { useState, type ReactNode } from 'react';
+import { Folder, List, Plus, UserRound } from '@/src/components/ui/icons';
+import { useStore } from '@/src/store';
 import { useWorkspaceNavigation } from '@/src/features/workspace/navigation';
-import { dayKey, weekNumber } from '@myactivity/shared/domain/dates';
-import type { View } from '@myactivity/shared/domain';
+import type {
+  TaskListView,
+  WorkspaceView,
+} from '@/src/features/workspace/routes';
+import { taskListGroups, taskLists } from '@/src/features/workspace/task-lists';
 import { Button } from './ui/button';
+import { ProjectEditor } from './ProjectEditor';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from './ui/dropdown-menu';
+
 export function MobileNavigation({
   onAdd,
   hideAdd = false,
   onNavigate,
+  moveAction,
+  deleteAction,
 }: {
   onAdd: () => void;
   hideAdd?: boolean;
-  onNavigate: (view: View) => void;
+  onNavigate: (view: WorkspaceView) => void;
+  moveAction?: ReactNode;
+  deleteAction?: ReactNode;
 }) {
   const navigateTo = useNavigate();
+  const projects = useStore((state) => state.projects);
+  const [creatingProject, setCreatingProject] = useState(false);
   const { pathname } = useLocation();
   const { view } = useWorkspaceNavigation();
+  const onTaskPage = pathname !== '/account';
+  const items = ['today', 'upcoming'] as const;
+  const otherGroupActive =
+    onTaskPage &&
+    !pathname.startsWith('/projects/') &&
+    !items.some((id) => id === view);
+  function listButton(id: TaskListView) {
+    const { label, icon: Icon, fill, tone } = taskLists[id];
+    return (
+      <Button
+        key={id}
+        variant="ghost"
+        aria-current={onTaskPage && view === id ? 'page' : undefined}
+        onClick={() => onNavigate(id)}
+      >
+        <Icon className={`size-[19px] ${tone} ${fill}`} />
+        <span>{label}</span>
+      </Button>
+    );
+  }
   return (
     <>
       {!hideAdd && (
         <Button
-          className="mobile-fab hidden max-[760px]:fixed max-[760px]:bottom-[calc(72px_+_env(safe-area-inset-bottom))] max-[760px]:right-4 max-[760px]:z-[34] max-[760px]:h-12 max-[760px]:w-12 max-[760px]:rounded-full max-[760px]:shadow-capture max-[760px]:flex"
+          className="mobile-fab hidden [@media(max-width:760px)]:fixed [@media(max-width:760px)]:bottom-[calc(72px_+_env(safe-area-inset-bottom))] [@media(max-width:760px)]:right-4 [@media(max-width:760px)]:z-[34] [@media(max-width:760px)]:size-12 [@media(max-width:760px)]:rounded-full [@media(max-width:760px)]:shadow-capture [@media(max-width:760px)]:flex"
           size="icon"
           aria-label="Add task"
           onClick={onAdd}
@@ -35,56 +69,104 @@ export function MobileNavigation({
         </Button>
       )}
       <nav
-        className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-4 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 max-[760px]:grid max-[760px]:[&_button]:flex max-[760px]:[&_button]:h-12 max-[760px]:[&_button]:flex-col max-[760px]:[&_button]:gap-1 max-[760px]:[&_button]:rounded-md max-[760px]:[&_button]:text-[11px] max-[760px]:[&_button]:text-muted-foreground max-[760px]:[&_button.active]:bg-accent max-[760px]:[&_button.active]:text-primary-text"
+        className="fixed inset-x-0 bottom-0 z-[35] hidden grid-cols-5 border-t border-border bg-sidebar px-1 pb-[max(7px,env(safe-area-inset-bottom))] pt-1.5 [--task-list-icon-cutout:var(--sidebar)] [@media(max-width:760px)]:grid [&_button]:h-12 [&_button]:flex-col [&_button]:gap-1 [&_button]:rounded-md [&_button]:px-1 [&_button]:text-[11px] [&_button]:text-muted-foreground [&_button[aria-current=page]]:bg-sidebar-accent [&_button[aria-current=page]]:text-foreground [&_button[aria-current=page]]:[--task-list-icon-cutout:var(--sidebar-accent)]"
         aria-label="Mobile navigation"
       >
-        {[
-          { id: 'inbox', label: 'Someday', icon: Inbox },
-          {
-            id: 'upcoming',
-            label: `Week ${weekNumber(dayKey())}`,
-            icon: CalendarDays,
-          },
-        ].map((item) => (
-          <Button
-            key={item.id}
-            variant="ghost"
-            className={
-              pathname !== '/projects' &&
-              pathname !== '/account' &&
-              view === item.id
-                ? 'active [&_.nav-count]:text-primary-text'
-                : ''
-            }
-            onClick={() => onNavigate(item.id as 'inbox' | 'upcoming')}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              aria-current={otherGroupActive ? 'page' : undefined}
+            >
+              <List className="size-[19px]" />
+              Lists
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side="top"
+            align="start"
+            sideOffset={8}
+            className="w-48"
+            aria-label="Task lists"
           >
-            <item.icon size={20} />
-            <span>{item.label}</span>
+            {taskListGroups.map((group, index) => (
+              <div key={group[0]}>
+                {index > 0 && <DropdownMenuSeparator />}
+                {group.map((id) => {
+                  const { label, icon: Icon, fill, tone } = taskLists[id];
+                  return (
+                    <DropdownMenuItem
+                      key={id}
+                      aria-current={
+                        onTaskPage && view === id ? 'page' : undefined
+                      }
+                      onSelect={() => onNavigate(id)}
+                    >
+                      <Icon
+                        className={`size-4 [--task-list-icon-cutout:var(--popover)] ${tone} ${fill}`}
+                      />
+                      {label}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </div>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {listButton('today')}
+        {moveAction ?? listButton('upcoming')}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              aria-current={
+                pathname.startsWith('/projects/') ? 'page' : undefined
+              }
+            >
+              <Folder className="size-[19px]" />
+              <span>Projects</span>
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side="top"
+            align="center"
+            sideOffset={8}
+            className="w-52"
+            aria-label="Projects"
+          >
+            <DropdownMenuItem onSelect={() => setCreatingProject(true)}>
+              <Plus className="size-4" /> Add project
+            </DropdownMenuItem>
+            {projects.length > 0 && <DropdownMenuSeparator />}
+            {projects.map((project) => (
+              <DropdownMenuItem
+                key={project.id}
+                onSelect={() => onNavigate(`project:${project.id}`)}
+              >
+                <span className="truncate">
+                  {project.name}
+                  {project.archived ? ' (archived)' : ''}
+                </span>
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        {deleteAction ?? (
+          <Button
+            variant="ghost"
+            aria-current={pathname === '/account' ? 'page' : undefined}
+            onClick={() => navigateTo('/account')}
+          >
+            <UserRound className="size-[19px]" />
+            <span>Profile</span>
           </Button>
-        ))}
-        <Button
-          variant="ghost"
-          className={
-            pathname.startsWith('/projects')
-              ? 'active [&_.nav-count]:text-primary-text'
-              : ''
-          }
-          onClick={() => navigateTo('/projects')}
-        >
-          <Folder size={20} />
-          <span>Projects</span>
-        </Button>
-
-        <Button
-          variant="ghost"
-          className={pathname === '/account' ? 'active' : ''}
-          aria-current={pathname === '/account' ? 'page' : undefined}
-          onClick={() => navigateTo('/account')}
-        >
-          <UserRound size={20} />
-          <span>Profile</span>
-        </Button>
+        )}
       </nav>
+      <ProjectEditor
+        key={creatingProject ? 'new' : 'closed'}
+        project={creatingProject ? {} : null}
+        onClose={() => setCreatingProject(false)}
+      />
     </>
   );
 }
