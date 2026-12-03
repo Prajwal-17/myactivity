@@ -211,7 +211,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
               onValueChange={setQuery}
               className="h-10.5 text-base max-mobile:pe-10"
             />
-            <CommandList className="max-h-[min(26rem,55dvh)] p-1.5 scroll-p-1.5">
+            <CommandList className="max-h-[min(26rem,55dvh)] [--ui-container-inset:0.375rem]">
               <CommandEmpty className="px-2 py-4 text-start text-sm">
                 No matching views
               </CommandEmpty>

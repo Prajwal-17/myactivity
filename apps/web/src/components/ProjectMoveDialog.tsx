@@ -77,7 +77,7 @@ export function ProjectMoveDialog({
             placeholder="Search projects…"
             className="h-10.5 text-base"
           />
-          <CommandList className="p-1.5 scroll-p-1.5">
+          <CommandList className="[--ui-container-inset:0.375rem]">
             <CommandEmpty className="px-2 py-4 text-start text-sm">
               No projects found.
             </CommandEmpty>

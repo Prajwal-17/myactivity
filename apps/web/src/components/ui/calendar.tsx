@@ -62,12 +62,12 @@ function Calendar({
         ),
         button_previous: cn(
           buttonVariants({ variant: buttonVariant }),
-          'size-(--cell-size) rounded-lg p-0 text-(--ui-muted) select-none hover:text-(--ui-ink) aria-disabled:opacity-50',
+          'size-(--cell-size) rounded-md p-0 text-(--ui-muted) select-none hover:text-(--ui-ink) aria-disabled:opacity-50',
           defaultClassNames.button_previous,
         ),
         button_next: cn(
           buttonVariants({ variant: buttonVariant }),
-          'size-(--cell-size) rounded-lg p-0 text-(--ui-muted) select-none hover:text-(--ui-ink) aria-disabled:opacity-50',
+          'size-(--cell-size) rounded-md p-0 text-(--ui-muted) select-none hover:text-(--ui-ink) aria-disabled:opacity-50',
           defaultClassNames.button_next,
         ),
         month_caption: cn(
@@ -214,7 +214,7 @@ function CalendarDayButton({
       data-range-end={modifiers.range_end}
       data-range-middle={modifiers.range_middle}
       className={cn(
-        'relative mx-auto flex aspect-square h-auto w-full max-w-(--cell-size) min-w-0 flex-col gap-1 rounded-lg p-0 text-sm leading-none font-normal tabular-nums group-data-[outside=true]/day:text-(--ui-muted) group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 data-[range-end=true]:rounded-md data-[range-end=true]:rounded-r-md data-[range-end=true]:bg-(--ui-action) data-[range-end=true]:text-(--ui-action-ink) data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-(--ui-hover) data-[range-middle=true]:text-(--ui-ink) data-[range-start=true]:rounded-md data-[range-start=true]:rounded-l-md data-[range-start=true]:bg-(--ui-action) data-[range-start=true]:text-(--ui-action-ink) data-[selected-single=true]:bg-(--ui-action) data-[selected-single=true]:font-medium data-[selected-single=true]:text-(--ui-action-ink) data-[selected-single=true]:hover:bg-(--ui-action) data-[today=true]:data-[selected-single=true]:bg-(--ui-hover) data-[today=true]:data-[selected-single=true]:hover:bg-(--ui-pressed) [&>span]:text-xs [&>span]:opacity-70',
+        'relative mx-auto flex aspect-square h-auto w-full max-w-(--cell-size) min-w-0 flex-col gap-1 rounded-md p-0 text-sm leading-none font-normal tabular-nums group-data-[outside=true]/day:text-(--ui-muted) group-data-[focused=true]/day:relative group-data-[focused=true]/day:z-10 data-[range-end=true]:rounded-md data-[range-end=true]:rounded-r-md data-[range-end=true]:bg-(--ui-action) data-[range-end=true]:text-(--ui-action-ink) data-[range-middle=true]:rounded-none data-[range-middle=true]:bg-(--ui-hover) data-[range-middle=true]:text-(--ui-ink) data-[range-start=true]:rounded-md data-[range-start=true]:rounded-l-md data-[range-start=true]:bg-(--ui-action) data-[range-start=true]:text-(--ui-action-ink) data-[selected-single=true]:bg-(--ui-action) data-[selected-single=true]:font-medium data-[selected-single=true]:text-(--ui-action-ink) data-[selected-single=true]:hover:bg-(--ui-action) data-[today=true]:data-[selected-single=true]:bg-(--ui-hover) data-[today=true]:data-[selected-single=true]:hover:bg-(--ui-pressed) [&>span]:text-xs [&>span]:opacity-70',
         defaultClassNames.day_button,
         className,
       )}

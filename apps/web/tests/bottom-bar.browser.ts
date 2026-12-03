@@ -108,6 +108,9 @@ try {
         );
       }
       await page.waitForURL('**/' + path);
+      await page
+        .getByRole('heading', { level: 1, name, exact: true })
+        .waitFor();
     }
 
     for (const [path, name, title] of [

@@ -58,7 +58,7 @@ function CommandList({
   return (
     <CommandPrimitive.List
       className={cn(
-        'max-h-80 min-h-0 overflow-y-auto overscroll-contain p-1 scroll-p-1',
+        'max-h-80 min-h-0 overflow-y-auto overscroll-contain p-(--ui-container-inset) scroll-p-(--ui-container-inset) [--ui-container-inset:0.25rem] [--ui-container-radius:var(--ui-radius-panel)]',
         className,
       )}
       {...props}
@@ -88,7 +88,7 @@ function CommandItem({
   return (
     <CommandPrimitive.Item
       className={cn(
-        'relative flex min-h-8 cursor-pointer items-center gap-2 rounded-lg px-2 py-1.5 text-sm outline-none data-[selected=true]:bg-(--ui-menu-hover) data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 max-mobile:min-h-11',
+        'relative flex min-h-8 cursor-pointer items-center gap-2 rounded-inset px-2 py-1.5 text-sm outline-none data-[selected=true]:bg-(--ui-menu-hover) data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 [&_svg]:size-4 [&_svg]:shrink-0 max-mobile:min-h-11',
         className,
       )}
       {...props}

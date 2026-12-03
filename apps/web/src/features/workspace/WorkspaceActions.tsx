@@ -13,6 +13,7 @@ import {
 import {
   Tooltip,
   TooltipContent,
+  TooltipProvider,
   TooltipTrigger,
 } from '@/src/components/ui/tooltip';
 import type { Task } from '@myactivity/shared/domain';
@@ -21,9 +22,10 @@ import { useNavigate } from 'react-router';
 import { useWorkspaceNavigation } from './navigation';
 import { useWorkspaceCommands } from './WorkspaceCommands';
 import { useWorkspaceSession } from './WorkspaceSession';
+import { workspaceActionColumns } from './workspace-styles';
 
 const actionClass =
-  'h-8 w-full rounded-md text-foreground hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent';
+  'h-8 w-full text-foreground hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent';
 
 export function WorkspaceActionBar({
   onAdd,
@@ -41,50 +43,48 @@ export function WorkspaceActionBar({
   children?: ReactNode;
 }) {
   const openCommands = useWorkspaceCommands();
+  const addAction = !editing && onAdd;
+  const columns = selectionMode
+    ? 'w-full grid-cols-3'
+    : addAction && deleteAction
+      ? 'w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)_4.75rem_2.25rem]'
+      : addAction || deleteAction
+        ? workspaceActionColumns
+        : 'w-fit grid-flow-col auto-cols-max';
   return (
     <section
-      className={`fixed inset-e-0 start-(--workspace-rail-offset) bottom-0 z-20 flex h-(--workspace-action-height) items-center border-t border-sidebar-border px-3 transition-[inset-inline-start,background-color] duration-panel ease-out motion-reduce:transition-none ${editing ? 'bg-(--workspace-action-editing-background)' : 'bg-(--workspace-action-background)'} ${selectionMode ? 'mobile-layout:h-(--workspace-mobile-navigation-height) mobile-layout:pb-[env(safe-area-inset-bottom)]' : 'mobile-layout:hidden'}`}
+      className={`fixed inset-e-0 start-(--workspace-rail-offset) bottom-0 z-20 flex h-(--workspace-action-height) items-center px-3 transition-[inset-inline-start,background-color] duration-panel ease-out motion-reduce:transition-none desktop:pointer-events-none desktop:px-4 ${editing ? '[--workspace-action-surface:var(--workspace-action-editing-background)]' : '[--workspace-action-surface:var(--workspace-action-background)]'} ${selectionMode ? 'mobile-layout:h-(--workspace-mobile-navigation-height) mobile-layout:border-t mobile-layout:border-sidebar-border mobile-layout:bg-(--workspace-action-surface) mobile-layout:pb-[env(safe-area-inset-bottom)]' : 'mobile-layout:hidden'}`}
       aria-label={selectionMode ? 'Selection actions' : 'Workspace actions'}
       data-workspace-actions
       data-task-selection-actions={selectionMode || undefined}
     >
-      <div className="mx-auto grid h-full w-full max-w-(--workspace-action-content-width) grid-cols-3 items-center gap-1">
-        {deleteAction ??
-          (onAdd ? (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  className={actionClass}
-                  aria-label="Add task"
-                  onClick={onAdd}
-                >
-                  <Plus className="size-4.5" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent side="top">Add task</TooltipContent>
-            </Tooltip>
+      <div
+        className={`mx-auto grid max-w-(--workspace-action-content-width) items-center gap-1 mobile-layout:h-full desktop:workspace-action-dock desktop:pointer-events-auto ${columns}`}
+      >
+        <TooltipProvider delayDuration={300}>
+          {addAction ? (
+            <Button className="h-8 w-full gap-2" onClick={addAction}>
+              <Plus className="size-4.5" aria-hidden="true" />
+              Add task
+            </Button>
           ) : (
-            <span aria-hidden="true" />
-          ))}
-        {moveAction ?? (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                className={actionClass}
-                aria-label="Quick Find"
-                aria-haspopup="dialog"
-                aria-keyshortcuts="Control+K Meta+K"
-                onClick={openCommands}
-              >
-                <MagnifyingGlass className="size-4.5" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="top">Quick Find</TooltipContent>
-          </Tooltip>
-        )}
-        {children}
+            deleteAction
+          )}
+          {moveAction ?? (
+            <Button
+              variant="ghost"
+              className={actionClass}
+              aria-haspopup="dialog"
+              aria-keyshortcuts="Control+K Meta+K"
+              onClick={openCommands}
+            >
+              <MagnifyingGlass className="size-4.5" aria-hidden="true" />
+              Quick Find
+            </Button>
+          )}
+          {addAction && deleteAction}
+          {children}
+        </TooltipProvider>
       </div>
     </section>
   );
@@ -110,26 +110,35 @@ export function WorkspacePageOptions({
   const { hideCompleted } = useWorkspaceSession();
   const trigger = useRef<HTMLButtonElement>(null);
   const showShortcutsAfterClose = useRef(false);
+  const label = mobile && bottom ? 'More task options' : 'More page options';
+  const menuTrigger = (
+    <Dropdown.DropdownMenuTrigger asChild>
+      <Button
+        ref={trigger}
+        variant="ghost"
+        size="icon"
+        className={
+          mobile && !bottom
+            ? 'size-9 rounded-lg border border-border/60 bg-secondary/50 text-muted-foreground hover:bg-accent hover:text-foreground max-[350px]:size-8'
+            : actionClass
+        }
+        aria-label={label}
+        title={mobile ? 'More page options' : undefined}
+      >
+        <MoreHorizontal className={mobile ? 'size-[19px]' : 'size-4.5'} />
+      </Button>
+    </Dropdown.DropdownMenuTrigger>
+  );
   return (
     <Dropdown.DropdownMenu>
-      <Dropdown.DropdownMenuTrigger asChild>
-        <Button
-          ref={trigger}
-          variant="ghost"
-          size="icon"
-          className={
-            mobile && !bottom
-              ? 'size-9 rounded-lg border border-border/60 bg-secondary/50 text-muted-foreground hover:bg-accent hover:text-foreground max-[350px]:size-8'
-              : actionClass
-          }
-          aria-label={
-            mobile && bottom ? 'More task options' : 'More page options'
-          }
-          title="More page options"
-        >
-          <MoreHorizontal className={mobile ? 'size-[19px]' : 'size-4.5'} />
-        </Button>
-      </Dropdown.DropdownMenuTrigger>
+      {mobile ? (
+        menuTrigger
+      ) : (
+        <Tooltip>
+          <TooltipTrigger asChild>{menuTrigger}</TooltipTrigger>
+          <TooltipContent side="top">{label}</TooltipContent>
+        </Tooltip>
+      )}
       <Dropdown.DropdownMenuContent
         className="min-w-44"
         aria-label="Page options"

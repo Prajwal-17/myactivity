@@ -57,6 +57,10 @@ filtered API results agree.
   to group related content. Reserve separators for boundaries people need to
   distinguish, and elevation for existing surfaces such as the composer,
   menus, and dialogs.
+- **Corners.** Use the shared radii for compact controls, fields and buttons,
+  popovers, and panels. For inset controls and selection highlights, subtract
+  the inset from the enclosing radius so the corners share a center. Include
+  the border width when measuring the inset. Round the exposed edges of sheets.
 - **Color.** Keep primary actions and ordinary controls neutral. List icons
   carry the same semantic colors in navigation and headings. Projects share
   one vivid blue marker with no color picker. Use green for ordinary
@@ -108,9 +112,10 @@ for list identity.
 ## Workspace
 
 - Use the centered `workspace-column` for the heading and content.
-  Desktop uses a collapsible side rail and bottom action bar. At 760px and
-  below, use bottom navigation and quick capture, with space for the safe area
-  and last row. Keep the compact heading and actions reachable as content scrolls.
+  Desktop uses a collapsible side rail and a floating bottom action bar with
+  labeled Add task and Quick Find controls. At 760px and below, use bottom
+  navigation and quick capture, with space for the safe area and last row.
+  Keep the compact heading and actions reachable as content scrolls.
 - Keep the row checkbox separate from the title action. Show notes, subtasks,
   attachments, and dates as compact indicators. Use indentation and disclosure
   to show hierarchy. Keep secondary actions in the row menu and give bulk

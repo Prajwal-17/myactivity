@@ -203,7 +203,7 @@ export function RowContextMenu({
                     {action.shortcut && (
                       <Kbd
                         aria-hidden="true"
-                        className="shrink-0 rounded-md border border-(--ui-edge) bg-transparent px-1 max-mobile:hidden"
+                        className="shrink-0 border border-(--ui-edge) bg-transparent px-1 max-mobile:hidden"
                       >
                         Del
                       </Kbd>

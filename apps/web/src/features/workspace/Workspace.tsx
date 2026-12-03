@@ -57,11 +57,6 @@ import {
   removeSubtaskWithUndo,
   removeTaskWithUndo,
 } from '@/src/components/task-removal';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/src/components/ui/tooltip';
 
 type TaskSelection = {
   listKey: string;
@@ -612,30 +607,20 @@ export default function App() {
     : creating
       ? 'Delete draft'
       : 'Delete task';
-  const deleteButton =
+  const deleteAction =
     creating || deleteTaskId || deleteSubtaskId ? (
       <Button
         type="button"
         variant="ghost"
-        className="h-7.5 w-full text-foreground hover:bg-sidebar-accent hover:text-destructive-foreground"
+        className="h-7.5 w-full text-foreground hover:bg-sidebar-accent hover:text-destructive-foreground desktop:h-8"
         aria-label={deleteLabel}
         data-task-delete-trigger
         onClick={() => deleteSelection(deleteTarget)}
       >
         <Trash2 className="size-4.5" />
-        {mobile && <span>Delete</span>}
+        <span>Delete</span>
       </Button>
     ) : undefined;
-  const deleteAction =
-    deleteButton && !mobile ? (
-      <Tooltip>
-        <TooltipTrigger asChild>{deleteButton}</TooltipTrigger>
-        <TooltipContent side="top">{deleteLabel}</TooltipContent>
-      </Tooltip>
-    ) : (
-      deleteButton
-    );
-
   const projectMove = {
     open: Boolean(composerKey && movingComposer === composerKey),
     onOpen(trigger: HTMLElement) {
@@ -658,12 +643,12 @@ export default function App() {
     setSelectedTrashId(item.task.id);
     setMoveFromTrash(item);
   }
-  const moveButton = (inTrash ? selectedTrash : composerKey) ? (
+  const moveAction = (inTrash ? selectedTrash : composerKey) ? (
     <Button
       ref={moveButtonRef}
       type="button"
       variant="ghost"
-      className="h-7.5 w-full text-foreground hover:bg-sidebar-accent"
+      className="h-7.5 w-full text-foreground hover:bg-sidebar-accent desktop:h-8"
       aria-label="Move task"
       aria-haspopup="dialog"
       aria-expanded={inTrash ? Boolean(moveFromTrash) : projectMove.open}
@@ -675,17 +660,9 @@ export default function App() {
       }}
     >
       <ArrowRight aria-hidden="true" className="size-4.5" />
+      {!mobile && <span>Move</span>}
     </Button>
   ) : undefined;
-  const moveAction =
-    moveButton && !mobile ? (
-      <Tooltip>
-        <TooltipTrigger asChild>{moveButton}</TooltipTrigger>
-        <TooltipContent side="top">Move task</TooltipContent>
-      </Tooltip>
-    ) : (
-      moveButton
-    );
   const inlineEditor = editedTask
     ? {
         id: editedTask.id,
@@ -1117,7 +1094,10 @@ export default function App() {
             </div>
           </main>
           {selecting ? (
-            <SelectedTaskActionBar selection={selectedActions} />
+            <SelectedTaskActionBar
+              selection={selectedActions}
+              onExit={finishTaskSelection}
+            />
           ) : (
             !mobile && (
               <WorkspaceActionBar

@@ -78,7 +78,7 @@ export function DatePickerContent({
           type="button"
           variant="ghost"
           size="icon-sm"
-          className="absolute right-2 rounded-lg text-muted-foreground"
+          className="absolute right-2 text-muted-foreground"
           aria-label="Close date picker"
           disabled={disabled}
           onClick={onClose}

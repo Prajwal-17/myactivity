@@ -83,7 +83,7 @@ export function ShortcutsDialog({
         showCloseButton={false}
         aria-describedby={undefined}
         overlayClassName="motion-reduce:animate-none"
-        className="flex w-[min(27rem,calc(100%-2rem))] max-w-none flex-col gap-0 overflow-hidden rounded-xl p-0 sm:max-w-none desktop:w-[min(40rem,calc(100%-2rem))] motion-reduce:animate-none"
+        className="flex w-[min(27rem,calc(100%-2rem))] max-w-none flex-col gap-0 overflow-hidden p-0 sm:max-w-none desktop:w-[min(40rem,calc(100%-2rem))] motion-reduce:animate-none"
         onCloseAutoFocus={(event) => {
           event.preventDefault();
           onRestoreFocus();
@@ -141,7 +141,7 @@ export function ShortcutsDialog({
                                   or
                                 </span>
                               )}
-                              <Kbd className="h-6 min-w-6 rounded-[5px] border border-b-2 border-(--ui-control-edge) bg-(--ui-outline) text-xs text-foreground contrast-more:border-(--ui-muted)">
+                              <Kbd className="h-6 min-w-6 border border-b-2 border-(--ui-control-edge) bg-(--ui-outline) text-xs text-foreground contrast-more:border-(--ui-muted)">
                                 {key}
                               </Kbd>
                             </span>

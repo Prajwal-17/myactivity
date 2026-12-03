@@ -542,7 +542,7 @@ export function TaskComposer({
       <fieldset disabled={saving} className="min-w-0">
         <div
           data-composer-surface
-          className={`rounded-2xl bg-(--workspace-composer-background) pb-2 pt-3.5 shadow-(--workspace-composer-shadow) sm:pb-2.5 sm:pt-4 ${alignWithTaskRows ? 'px-(--task-row-inset) [--composer-content-offset:24px]' : 'px-3 [--composer-content-offset:26px] sm:px-4'}`}
+          className={`rounded-xl bg-(--workspace-composer-background) pb-2 pt-3.5 shadow-(--workspace-composer-shadow) sm:pb-2.5 sm:pt-4 ${alignWithTaskRows ? 'px-(--task-row-inset) [--composer-content-offset:24px]' : 'px-3 [--composer-content-offset:26px] sm:px-4'}`}
         >
           <div
             className={`flex items-start ${alignWithTaskRows ? 'gap-2' : 'gap-2.5'}`}
@@ -552,7 +552,7 @@ export function TaskComposer({
               checked={done}
               onCheckedChange={(checked) => setDone(checked === true)}
               aria-label="Task completed"
-              className={`task-check mt-1 shadow-none ${alignWithTaskRows ? 'mx-px size-3.5 rounded-[3px]' : 'size-4 rounded-[4px]'}`}
+              className={`task-check mt-1 shadow-none ${alignWithTaskRows ? 'mx-px size-3.5 rounded-(--ui-radius-checkbox-compact)' : 'size-4'}`}
             />
             <Textarea
               ref={titleInput}

@@ -245,7 +245,7 @@ function TaskAttachmentPanel({
                 aria-hidden="true"
                 className="flex min-h-11 w-52 max-w-full items-center gap-2 rounded-lg border border-border/85 px-1.5 py-1 motion-safe:animate-pulse max-sm:w-full"
               >
-                <span className="size-8 shrink-0 rounded-md bg-muted" />
+                <span className="size-8 shrink-0 rounded-compact bg-muted" />
                 <span className="flex min-w-0 flex-1 flex-col gap-1.5">
                   <span className="h-2 w-20 max-w-full rounded-full bg-muted" />
                   <span className="h-1.5 w-11 rounded-full bg-muted/70" />
@@ -306,10 +306,10 @@ function TaskAttachmentPanel({
                 const image = isPreviewableImageType(attachment.contentType);
                 const name = attachment.fileName || 'Attachment';
                 const linkClass =
-                  'flex min-w-0 flex-1 items-center gap-2 rounded-md text-start text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring';
+                  'flex min-w-0 flex-1 items-center gap-2 rounded-sm text-start text-foreground focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring';
                 const label = (
                   <>
-                    <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-md bg-muted text-muted-foreground">
+                    <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-compact bg-muted text-muted-foreground">
                       {image ? (
                         <img
                           src={previewUrl(attachment.id)}
@@ -354,7 +354,7 @@ function TaskAttachmentPanel({
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <a
-                              className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground transition-colors duration-feedback hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-mobile:size-8"
+                              className="grid size-7 shrink-0 place-items-center rounded-compact text-muted-foreground transition-colors duration-feedback hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring max-mobile:size-8"
                               href={downloadUrl(attachment.id)}
                               download={name}
                               aria-label={`Download ${name}`}

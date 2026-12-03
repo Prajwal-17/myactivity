@@ -210,7 +210,7 @@ function SchedulePanel({
           onCloseAutoFocus={restoreFocus}
           aria-label={request.label}
           aria-labelledby={undefined}
-          className="max-h-[calc(100dvh-24px)] gap-0 overflow-hidden rounded-t-2xl border-0 bg-(--ui-surface) p-0 pb-[env(safe-area-inset-bottom)]"
+          className="max-h-[calc(100dvh-24px)] gap-0 overflow-hidden border-0 bg-(--ui-surface) p-0 pb-[env(safe-area-inset-bottom)]"
         >
           {content}
         </SheetContent>

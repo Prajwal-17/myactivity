@@ -140,7 +140,7 @@ try {
       0,
     );
     const move = page.getByRole('button', { name: 'Move task', exact: true });
-    assert.equal(await move.textContent(), '');
+    assert.equal(await move.textContent(), width === 390 ? '' : 'Move');
     await move.locator('svg').waitFor();
     await move.click();
     await page
