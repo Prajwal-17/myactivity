@@ -11,10 +11,10 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
-export const user = sqliteTable('user', {
+export const user = sqliteTable('auth_users', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
-  email: text('email').notNull().unique(),
+  email: text('email').notNull().unique('user_email_unique'),
   emailVerified: integer('email_verified', { mode: 'boolean' })
     .notNull()
     .default(false),
@@ -24,11 +24,11 @@ export const user = sqliteTable('user', {
 });
 
 export const session = sqliteTable(
-  'session',
+  'auth_sessions',
   {
     id: text('id').primaryKey(),
     expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
-    token: text('token').notNull().unique(),
+    token: text('token').notNull().unique('session_token_unique'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
     updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
     ipAddress: text('ip_address'),
@@ -41,7 +41,7 @@ export const session = sqliteTable(
 );
 
 export const account = sqliteTable(
-  'account',
+  'auth_accounts',
   {
     id: text('id').primaryKey(),
     accountId: text('account_id').notNull(),
@@ -73,7 +73,7 @@ export const account = sqliteTable(
 );
 
 export const verification = sqliteTable(
-  'verification',
+  'auth_verifications',
   {
     id: text('id').primaryKey(),
     identifier: text('identifier').notNull(),
@@ -85,9 +85,9 @@ export const verification = sqliteTable(
   (table) => [index('idx_verification_identifier').on(table.identifier)],
 );
 
-export const rateLimit = sqliteTable('rate_limit', {
+export const rateLimit = sqliteTable('auth_rate_limits', {
   id: text('id').primaryKey(),
-  key: text('key').notNull().unique(),
+  key: text('key').notNull().unique('rate_limit_key_unique'),
   count: integer('count').notNull(),
   lastRequest: integer('last_request').notNull(),
 });
@@ -168,7 +168,7 @@ export const tasks = sqliteTable(
 );
 
 export const trashFiles = sqliteTable(
-  'trash_files',
+  'attachment_cleanup_queue',
   {
     userId: text('user_id').notNull(),
     objectKey: text('object_key').notNull(),
@@ -199,7 +199,7 @@ export const weeklyNotes = sqliteTable(
 );
 
 export const attachments = sqliteTable(
-  'attachments',
+  'task_attachments',
   {
     id: text('id').primaryKey(),
     userId: text('user_id')
@@ -208,7 +208,9 @@ export const attachments = sqliteTable(
     taskId: text('task_id')
       .notNull()
       .references(() => tasks.id, { onDelete: 'cascade' }),
-    objectKey: text('object_key').notNull().unique(),
+    objectKey: text('object_key')
+      .notNull()
+      .unique('attachments_object_key_unique'),
     fileName: text('file_name').notNull(),
     contentType: text('content_type').notNull(),
     size: integer('size').notNull(),

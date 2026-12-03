@@ -1,14 +1,17 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  // The original Worker was renamed in place, preserving its deployment history.
   "name": "myactivity",
-  "routes": [{ "pattern": "myactivity.prajwal.sh", "custom_domain": true }],
+  "workers_dev": false,
+  "preview_urls": false,
+  "routes": [{ "pattern": "myactivity-api.prajwal.sh", "custom_domain": true }],
   "main": "src/index.ts",
   "minify": true,
   "compatibility_date": "2026-05-15",
   "compatibility_flags": ["nodejs_compat"],
   "durable_objects": {
-    "bindings": [{ "name": "WORKSPACES", "class_name": "WorkspaceObject" }],
+    "bindings": [
+      { "name": "WORKSPACE_SESSIONS", "class_name": "WorkspaceObject" },
+    ],
   },
   "migrations": [
     { "tag": "workspace-v1", "new_sqlite_classes": ["WorkspaceObject"] },
@@ -21,25 +24,19 @@
       "GOOGLE_CLIENT_SECRET",
     ],
   },
-  "assets": {
-    "directory": "../web/dist",
-    "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api", "/api/*", "/health"],
-  },
   "d1_databases": [
     {
-      "binding": "DB",
-      // Existing database and bucket retain their resource names and data.
-      "database_name": "todo",
-      "database_id": "8d5ca889-b575-498c-aa1a-0e3a9475d0ee",
+      "binding": "MYACTIVITY_DB",
+      "database_name": "myactivity-db",
+      "database_id": "d7afaa59-bf27-40b3-90c4-d14bbedf9abf",
       "migrations_dir": "drizzle",
       "remote": false,
     },
   ],
   "r2_buckets": [
     {
-      "binding": "FILES",
-      "bucket_name": "todo-images",
+      "binding": "TASK_ATTACHMENTS",
+      "bucket_name": "myactivity-attachments",
       "remote": false,
     },
   ],

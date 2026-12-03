@@ -1,8 +1,8 @@
 # MyActivity backend
 
-The Hono Worker serves Better Auth, the workspace WebSocket, private file
-transfers, and the built web app. Account Durable Objects coordinate workspace
-commands. D1 stores records and R2 stores attachments.
+The Hono Worker serves Better Auth, the workspace WebSocket, and private file
+transfers. Cloudflare Pages serves the web app. Account Durable Objects
+coordinate workspace commands. D1 stores records and R2 stores attachments.
 
 ## Local development
 
@@ -30,10 +30,16 @@ and use the HTTPS tunnel origin for OAuth.
 ## Cloudflare
 
 Run `pnpm build` from the root to build the SPA and dry-run the Worker bundle.
-The production `wrangler.jsonc` serves `../web/dist` alongside the API on the
-same origin. For a new Cloudflare account, configure the domain, bindings,
-auth origins, owner allowlist, and secrets for that account. Apply the D1
-migrations in `drizzle/` before serving traffic.
+The `myactivity` Worker serves the API through the Pages service binding.
+Production uses `myactivity-db` for workspace data and `myactivity-attachments`
+for private task files. Configure the database ID, bucket name, auth origin,
+and owner allowlist in `wrangler.jsonc`. Set Better Auth and Google secrets on
+this Worker and register the Pages custom domain's OAuth callback with Google.
 
-For Workers Builds, use the repository root, `pnpm build` as the build command,
-and `pnpm --filter @myactivity/backend exec wrangler deploy` as the deploy command.
+Apply D1 migrations before deploying the backend, then deploy the Pages frontend:
+
+```sh
+pnpm --filter @myactivity/backend exec wrangler d1 migrations apply MYACTIVITY_DB --remote
+pnpm --filter @myactivity/backend exec wrangler deploy
+pnpm --filter @myactivity/backend exec wrangler pages deploy --cwd ../web --branch master
+```

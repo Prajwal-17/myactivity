@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { projectWriteSchema, taskWriteSchema } from '@myactivity/shared/domain';
 import { developmentSeed, seedDevelopment } from '../scripts/seed';
 
@@ -83,6 +85,25 @@ function backend() {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('development dummy data', () => {
+  it('runs through the CLI loader and refuses a remote target', () => {
+    const result = spawnSync(
+      process.execPath,
+      [
+        '--import',
+        'tsx',
+        fileURLToPath(new URL('../scripts/seed.ts', import.meta.url).href),
+        '--url',
+        'https://myactivity.prajwal.sh',
+      ],
+      { encoding: 'utf8', timeout: 30000 },
+    );
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(1);
+    expect(result.stderr.trim()).toBe(
+      'Seeding requires an isolated HTTP loopback development backend.',
+    );
+  });
+
   it('uses valid account-specific IDs and the planner timezone across year boundaries', () => {
     const a = developmentSeed('first-account', now);
     const b = developmentSeed('other-account', now);

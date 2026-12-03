@@ -331,8 +331,10 @@ try {
         .click();
       await page.waitForURL((url) => url.pathname === '/someday');
       await nav.getByRole('button', { name: 'Projects', exact: true }).click();
-      await page.waitForURL((url) => url.pathname === '/projects');
-      await page.getByRole('link', { name: 'Work' }).click();
+      await page
+        .getByRole('menu', { name: 'Projects', exact: true })
+        .getByRole('menuitem', { name: 'Work', exact: true })
+        .click();
       await page.waitForURL((url) => url.pathname === '/projects/work');
       await nav.getByRole('button', { name: 'Profile', exact: true }).click();
     } else await page.goto(base + '/account');

@@ -4,8 +4,8 @@
   "id": "e16bb193-1301-4b6d-9b86-4ababc690056",
   "prevId": "08a882dc-0528-4f3f-bf03-f3e7e8dc9603",
   "tables": {
-    "account": {
-      "name": "account",
+    "auth_accounts": {
+      "name": "auth_accounts",
       "columns": {
         "id": {
           "name": "id",
@@ -112,10 +112,10 @@
         }
       },
       "foreignKeys": {
-        "account_user_id_user_id_fk": {
-          "name": "account_user_id_user_id_fk",
-          "tableFrom": "account",
-          "tableTo": "user",
+        "auth_accounts_user_id_auth_users_id_fk": {
+          "name": "auth_accounts_user_id_auth_users_id_fk",
+          "tableFrom": "auth_accounts",
+          "tableTo": "auth_users",
           "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
@@ -126,8 +126,8 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "attachments": {
-      "name": "attachments",
+    "task_attachments": {
+      "name": "task_attachments",
       "columns": {
         "id": {
           "name": "id",
@@ -199,18 +199,18 @@
         }
       },
       "foreignKeys": {
-        "attachments_user_id_user_id_fk": {
-          "name": "attachments_user_id_user_id_fk",
-          "tableFrom": "attachments",
-          "tableTo": "user",
+        "task_attachments_user_id_auth_users_id_fk": {
+          "name": "task_attachments_user_id_auth_users_id_fk",
+          "tableFrom": "task_attachments",
+          "tableTo": "auth_users",
           "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
           "onUpdate": "no action"
         },
-        "attachments_task_id_tasks_id_fk": {
-          "name": "attachments_task_id_tasks_id_fk",
-          "tableFrom": "attachments",
+        "task_attachments_task_id_tasks_id_fk": {
+          "name": "task_attachments_task_id_tasks_id_fk",
+          "tableFrom": "task_attachments",
           "tableTo": "tasks",
           "columnsFrom": ["task_id"],
           "columnsTo": ["id"],
@@ -255,14 +255,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "''"
-        },
         "color": {
           "name": "color",
           "type": "text",
@@ -299,6 +291,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
         }
       },
       "indexes": {
@@ -309,10 +309,10 @@
         }
       },
       "foreignKeys": {
-        "projects_user_id_user_id_fk": {
-          "name": "projects_user_id_user_id_fk",
+        "projects_user_id_auth_users_id_fk": {
+          "name": "projects_user_id_auth_users_id_fk",
           "tableFrom": "projects",
-          "tableTo": "user",
+          "tableTo": "auth_users",
           "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
@@ -332,8 +332,8 @@
         }
       }
     },
-    "rate_limit": {
-      "name": "rate_limit",
+    "auth_rate_limits": {
+      "name": "auth_rate_limits",
       "columns": {
         "id": {
           "name": "id",
@@ -376,8 +376,8 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "session": {
-      "name": "session",
+    "auth_sessions": {
+      "name": "auth_sessions",
       "columns": {
         "id": {
           "name": "id",
@@ -449,10 +449,10 @@
         }
       },
       "foreignKeys": {
-        "session_user_id_user_id_fk": {
-          "name": "session_user_id_user_id_fk",
-          "tableFrom": "session",
-          "tableTo": "user",
+        "auth_sessions_user_id_auth_users_id_fk": {
+          "name": "auth_sessions_user_id_auth_users_id_fk",
+          "tableFrom": "auth_sessions",
+          "tableTo": "auth_users",
           "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
@@ -584,10 +584,10 @@
         }
       },
       "foreignKeys": {
-        "tasks_user_id_user_id_fk": {
-          "name": "tasks_user_id_user_id_fk",
+        "tasks_user_id_auth_users_id_fk": {
+          "name": "tasks_user_id_auth_users_id_fk",
           "tableFrom": "tasks",
-          "tableTo": "user",
+          "tableTo": "auth_users",
           "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",
@@ -625,8 +625,8 @@
         }
       }
     },
-    "trash_files": {
-      "name": "trash_files",
+    "attachment_cleanup_queue": {
+      "name": "attachment_cleanup_queue",
       "columns": {
         "user_id": {
           "name": "user_id",
@@ -646,16 +646,16 @@
       "indexes": {},
       "foreignKeys": {},
       "compositePrimaryKeys": {
-        "trash_files_user_id_object_key_pk": {
+        "attachment_cleanup_queue_user_id_object_key_pk": {
           "columns": ["user_id", "object_key"],
-          "name": "trash_files_user_id_object_key_pk"
+          "name": "attachment_cleanup_queue_user_id_object_key_pk"
         }
       },
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "user": {
-      "name": "user",
+    "auth_users": {
+      "name": "auth_users",
       "columns": {
         "id": {
           "name": "id",
@@ -720,8 +720,8 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "verification": {
-      "name": "verification",
+    "auth_verifications": {
+      "name": "auth_verifications",
       "columns": {
         "id": {
           "name": "id",
@@ -828,10 +828,10 @@
       },
       "indexes": {},
       "foreignKeys": {
-        "weekly_notes_user_id_user_id_fk": {
-          "name": "weekly_notes_user_id_user_id_fk",
+        "weekly_notes_user_id_auth_users_id_fk": {
+          "name": "weekly_notes_user_id_auth_users_id_fk",
           "tableFrom": "weekly_notes",
-          "tableTo": "user",
+          "tableTo": "auth_users",
           "columnsFrom": ["user_id"],
           "columnsTo": ["id"],
           "onDelete": "cascade",

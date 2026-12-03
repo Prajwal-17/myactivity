@@ -17,8 +17,18 @@ pnpm --filter @myactivity/web test
 ## Production preview
 
 Run `pnpm build` and then `pnpm start` from the root. Open
-`http://localhost:4173` for the Vite preview, which proxies to the local Worker.
-Set `MYACTIVITY_WEB_PORT` to change the web port or
-`MYACTIVITY_PREVIEW_WORKER_ORIGIN` to use a different backend. For Google
-sign-in, configure the preview origin as described in the
-[backend README](../backend/README.md).
+`http://localhost:4173`; the web preview forwards API and WebSocket requests to
+the Worker on port 8787. Set `MYACTIVITY_WORKER_PORT` or
+`MYACTIVITY_WORKER_ORIGIN` to select a different backend, and
+`MYACTIVITY_WEB_PORT` to change the web port. The preview also accepts
+`MYACTIVITY_PREVIEW_WORKER_ORIGIN` as a proxy override. Google sign-in requires
+credentials and an authorized callback for the preview origin as described in
+the [backend README](../backend/README.md).
+
+## Cloudflare Pages
+
+Build with `pnpm --filter @myactivity/web build` and deploy from the root with
+`pnpm --filter @myactivity/backend exec wrangler pages deploy --cwd ../web --branch master`.
+The `myactivity-web` project serves the Vite output. Its Pages Function forwards
+`/api`, `/api/*`, and `/health` to the `myactivity` Worker using a service binding.
+Deployed builds use same-origin API URLs.

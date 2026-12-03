@@ -463,7 +463,7 @@ export async function checkResponsiveWorkflows(
         width > 760 ? 'desktop-week-grouped' : 'mobile-week-grouped',
       );
       await page
-        .getByRole('button', { name: 'More page options', exact: true })
+        .getByRole('button', { name: 'Filter tasks', exact: true })
         .click();
       await page
         .getByRole('menuitemcheckbox', {
@@ -522,7 +522,7 @@ export async function checkResponsiveWorkflows(
         1,
       );
       await page
-        .getByRole('button', { name: 'More page options', exact: true })
+        .getByRole('button', { name: 'Filter tasks', exact: true })
         .click();
       await page
         .getByRole('menuitemcheckbox', {

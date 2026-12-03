@@ -26,7 +26,7 @@ import { nestTasks } from '@myactivity/shared/domain/task-resources';
 import type { FeatureHandler } from '@/src/feature-handler';
 
 export const taskList: FeatureHandler = async ({ env, user, params }) => {
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   const { projectId, view, date } = params;
   if (date && view !== 'upcoming')
     throw new ApiError(400, 'The date filter requires the Upcoming list.');
@@ -77,7 +77,7 @@ export const taskList: FeatureHandler = async ({ env, user, params }) => {
 };
 
 export const taskCreate: FeatureHandler = async ({ env, user, body }) => {
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   const parsed = taskWriteSchema.safeParse(body);
   if (!parsed.success) throw new ApiError(400, 'Invalid task.');
   return Response.json(
@@ -91,7 +91,7 @@ export const taskGet: FeatureHandler = async ({
   user,
   params: { id },
 }) => {
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   const task = await findTask(db, user.id, id);
   if (!task) throw new ApiError(404, 'Task not found.');
   return Response.json({ task });
@@ -103,7 +103,7 @@ export const taskUpdate: FeatureHandler = async ({
   params: { id },
   body,
 }) => {
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   const current = await findTask(db, user.id, id);
   if (!current) throw new ApiError(404, 'Task not found.');
   const parsed = taskPatchSchema.safeParse(body);
@@ -136,7 +136,7 @@ export const taskDelete: FeatureHandler = async ({
   user,
   params: { id },
 }) => {
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   if (!(await trashTask(db, user.id, id)))
     throw new ApiError(404, 'Task not found.');
   return Response.json({ ok: true });
@@ -165,7 +165,7 @@ export const taskRestore: FeatureHandler = async ({
   if (!parsed.success)
     throw new ApiError(400, 'Choose a destination to restore this task.');
   await restoreTask(
-    getDb(env.DB),
+    getDb(env.MYACTIVITY_DB),
     user.id,
     id,
     parsed.data.destination === 'original' ? 'original' : parsed.data,
@@ -174,6 +174,6 @@ export const taskRestore: FeatureHandler = async ({
 };
 
 export const taskTrashEmpty: FeatureHandler = async ({ env, user }) => {
-  await emptyTaskTrash(getDb(env.DB), user.id);
+  await emptyTaskTrash(getDb(env.MYACTIVITY_DB), user.id);
   return Response.json({ ok: true });
 };

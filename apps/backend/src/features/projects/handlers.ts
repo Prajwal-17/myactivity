@@ -10,12 +10,12 @@ import { projectWriteSchema } from '@myactivity/shared/domain';
 import type { FeatureHandler } from '@/src/feature-handler';
 
 export const projectList: FeatureHandler = async ({ env, user }) => {
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   return Response.json({ projects: await listProjects(db, user.id) });
 };
 
 export const projectCreate: FeatureHandler = async ({ env, user, body }) => {
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   const parsed = projectWriteSchema.safeParse(body);
   if (!parsed.success) throw new ApiError(400, 'Invalid project.');
   return Response.json(
@@ -34,7 +34,7 @@ export const projectGet: FeatureHandler = async ({
   user,
   params: { id },
 }) => {
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   const project = await findProject(db, user.id, id);
   if (!project) throw new ApiError(404, 'Project not found.');
   return Response.json({ project });
@@ -46,7 +46,7 @@ export const projectUpdate: FeatureHandler = async ({
   params: { id },
   body,
 }) => {
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   const current = await findProject(db, user.id, id);
   if (!current) throw new ApiError(404, 'Project not found.');
   const parsed = projectPatchSchema.safeParse(body);
@@ -87,7 +87,7 @@ export const projectDelete: FeatureHandler = async ({
   user,
   params: { id },
 }) => {
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   if (!(await deleteProject(db, user.id, id)))
     throw new ApiError(404, 'Project not found.');
   return Response.json({ ok: true });

@@ -266,24 +266,20 @@ export async function checkTaskWorkflows({
     assert.equal(state.tasks.find((t) => t.id === 'review')?.time, '17:30');
     await page.reload();
     await row.waitFor();
-    const scheduled = row.getByRole('button', {
-      name: 'Change scheduled date for Review task details',
-      exact: true,
-    });
+    const scheduled = row.getByText('26 Sat', { exact: true });
     assert.match(await scheduled.innerText(), /26 Sat/);
-    const title = await row
-      .getByRole('button', { name: 'Task: Review task details', exact: true })
-      .boundingBox();
+    const title = await row.locator('.task-name').boundingBox();
     const scheduleLabel = await scheduled.boundingBox();
     assert(title && scheduleLabel);
     assert(scheduleLabel.x >= title.x + title.width);
     assert(scheduleLabel.x - (title.x + title.width) < 20);
     await row.hover();
+    await row
+      .getByRole('button', { name: 'Task: Review task details', exact: true })
+      .click({ button: 'right' });
     await page
-      .getByRole('button', {
-        name: 'Change scheduled date for Review task details',
-        exact: true,
-      })
+      .getByRole('menu', { name: 'Actions for Review task details' })
+      .getByRole('menuitem', { name: 'When…', exact: true })
       .click();
     const removed = waitForWorkspaceResult(
       page,
@@ -419,8 +415,19 @@ export async function checkTaskWorkflows({
     } else {
       await child.click();
       await page
-        .getByRole('button', { name: 'Delete subtask', exact: true })
+        .locator('.task-editor-form')
+        .getByRole('button', { name: 'Subtask: A quick step', exact: true })
         .click();
+      await page
+        .getByRole('button', {
+          name: 'Delete subtask: A quick step',
+          exact: true,
+        })
+        .click();
+      await page
+        .getByLabel('Task name', { exact: true })
+        .press('Control+Enter');
+      await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
     }
     await child.waitFor({ state: 'hidden' });
     await childRemoved;

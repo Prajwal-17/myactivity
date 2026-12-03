@@ -1,5 +1,9 @@
 // Run against pnpm dev. All API traffic is mocked; no account data is modified.
-import { mockWorkspace, waitForWorkspaceResult } from './workspace-browser.ts';
+import {
+  mockWorkspace,
+  waitForWorkspaceIdle,
+  waitForWorkspaceResult,
+} from './workspace-browser.ts';
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
@@ -240,12 +244,14 @@ try {
       });
       assert.equal(tasks[0].time, '09:30');
       assert.equal(tasks[0].projectId, 'work');
+      await waitForWorkspaceIdle(page);
       await page.reload();
       await day('2026-10-06')
         .locator('[data-task-id="task-0"] [data-subtask-id="subtask"]')
         .waitFor();
     }
 
+    await waitForWorkspaceIdle(page);
     const beforeNav = writes.length;
     await page
       .getByRole('button', { name: 'All upcoming', exact: true })
@@ -256,7 +262,8 @@ try {
     assert.equal(
       writes.length,
       beforeNav,
-      'Navigation must not write task data',
+      'Navigation must not write task data: ' +
+        JSON.stringify(writes.slice(beforeNav)),
     );
 
     const rowTitle = await day('2026-10-08')

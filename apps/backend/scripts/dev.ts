@@ -24,7 +24,7 @@ if (isolated || built)
     'd1',
     'migrations',
     'apply',
-    'DB',
+    'MYACTIVITY_DB',
     '--local',
     '--config',
     config,
@@ -63,9 +63,5 @@ wrangler([
   '0',
   '--define',
   '__DEV_CLIENT_ORIGINS__:' + JSON.stringify(origins),
-  ...(isolated
-    ? ['--persist-to', state]
-    : built
-      ? []
-      : ['--assets', '../web/public']),
+  ...(isolated ? ['--persist-to', state] : []),
 ]);

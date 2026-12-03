@@ -160,6 +160,8 @@ describe('production browser', { concurrent: false }, () => {
     state = await mkdtemp(path.join(tmpdir(), 'myactivity-production-tests-'));
     const listenPort = await port();
     base = `http://localhost:${listenPort}`;
+    const workerPort = await port();
+    const workerOrigin = `http://localhost:${workerPort}`;
     // The opt-in must be disabled by every production build.
     await run('build', 'pnpm', ['-w', 'build'], {
       MYACTIVITY_LOCAL_DEV: '1',
@@ -189,12 +191,21 @@ describe('production browser', { concurrent: false }, () => {
         '--ip',
         'localhost',
         '--port',
-        String(listenPort),
+        String(workerPort),
+        '--host',
+        `localhost:${listenPort}`,
         '--inspector-port',
         '0',
         '--persist-to',
         path.join(state, 'data'),
       ]),
+      workerOrigin + '/health',
+    );
+    await ready(
+      start('production-web', 'pnpm', ['exec', 'vite', 'preview'], {
+        MYACTIVITY_WEB_PORT: String(listenPort),
+        MYACTIVITY_PREVIEW_WORKER_ORIGIN: workerOrigin,
+      }),
     );
   }, 600000);
   afterAll(cleanup, 30000);

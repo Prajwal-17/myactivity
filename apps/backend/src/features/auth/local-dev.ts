@@ -45,7 +45,7 @@ export async function localIdentity(env: Cloudflare.Env, request: Request) {
   requireLocal(env, request);
   const value = token(request);
   if (!value) throw new ApiError(401, 'Please sign in to continue.');
-  const result = await getDb(env.DB)
+  const result = await getDb(env.MYACTIVITY_DB)
     .select({ id: user.id, email: user.email, sessionId: session.id })
     .from(session)
     .innerJoin(user, eq(session.userId, user.id))
@@ -67,7 +67,7 @@ export async function localSignIn(env: Cloudflare.Env, request: Request) {
     typeof data.email === 'string' ? data.email.trim().toLowerCase() : '';
   if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
     throw new ApiError(400, 'Enter a valid email address.');
-  const db = getDb(env.DB);
+  const db = getDb(env.MYACTIVITY_DB);
   const now = new Date();
   await db
     .insert(user)
@@ -118,7 +118,9 @@ export async function localSignOut(env: Cloudflare.Env, request: Request) {
     throw new ApiError(403, 'This request came from another site.');
   const value = token(request);
   if (value)
-    await getDb(env.DB).delete(session).where(eq(session.token, value));
+    await getDb(env.MYACTIVITY_DB)
+      .delete(session)
+      .where(eq(session.token, value));
   return Response.json(
     { success: true },
     {

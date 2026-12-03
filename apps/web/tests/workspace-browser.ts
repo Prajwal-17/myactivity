@@ -120,3 +120,31 @@ export function waitForWorkspaceResult(
   void result.catch(() => {});
   return result;
 }
+
+// A server response can arrive before its durable local acknowledgement.
+// Wait before reload assertions so a legitimate outbox replay is not mistaken
+// for a write caused by subsequent navigation.
+export async function waitForWorkspaceIdle(page: Page, userId = 'fixture') {
+  await page.waitForFunction(async (userId) => {
+    const db = await new Promise<IDBDatabase>((resolve, reject) => {
+      const request = indexedDB.open('myactivity', 1);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    try {
+      const snapshot = await new Promise<string | undefined>(
+        (resolve, reject) => {
+          const transaction = db.transaction('workspaces', 'readonly');
+          const request = transaction
+            .objectStore('workspaces')
+            .get(`workspace:${userId}`);
+          transaction.oncomplete = () => resolve(request.result);
+          transaction.onerror = () => reject(transaction.error);
+        },
+      );
+      return snapshot && JSON.parse(snapshot).queue.length === 0;
+    } finally {
+      db.close();
+    }
+  }, userId);
+}

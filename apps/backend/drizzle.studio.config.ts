@@ -8,14 +8,14 @@ const localD1Directory = resolve(
 );
 
 const applicationTables = [
-  'account',
-  'attachments',
+  'auth_accounts',
+  'task_attachments',
   'projects',
-  'rate_limit',
-  'session',
+  'auth_rate_limits',
+  'auth_sessions',
   'tasks',
-  'user',
-  'verification',
+  'auth_users',
+  'auth_verifications',
 ];
 
 function matchesApplicationSchema(databasePath: string) {
