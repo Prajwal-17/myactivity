@@ -1,17 +1,15 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { Controller, type UseFormReturn } from 'react-hook-form';
-import { CalendarDays, Clock3 } from 'lucide-react-native';
+import { CalendarDays } from 'lucide-react-native';
 import {
   calendarDate,
   calendarDayKey,
   dayKey,
-  formatTime,
   taskDateLabel,
 } from '@myactivity/shared/domain/dates';
 import DateTimePicker from '@/components/DateTimePicker';
 import { SelectField } from '@/components/ui/select-field';
-import { InlineError } from '@/components/ui/feedback';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { useTheme } from '@/providers/ThemeProvider';
 import type { TaskFormValues } from './use-task-editor';
@@ -26,15 +24,10 @@ export function TaskScheduleFields({
 }) {
   const workspace = useWorkspace();
   const { colors, dark } = useTheme();
-  const [picker, setPicker] = useState<'date' | 'time' | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
   const selectedDate = form.watch('date');
-  const time = form.watch('time');
   const selectedParent = form.watch('parentId');
   const dateValue = calendarDate(selectedDate ?? dayKey());
-  if (time) {
-    const [hours, minutes] = time.split(':').map(Number);
-    dateValue.setHours(hours, minutes);
-  }
   return (
     <>
       <View className="gap-1">
@@ -49,7 +42,7 @@ export function TaskScheduleFields({
                 disabled={disabled || !!selectedParent}
                 onChange={(value) => field.onChange(value || null)}
                 options={[
-                  { value: '', label: 'Someday' },
+                  { value: '', label: 'No project' },
                   ...workspace.projects
                     .filter(
                       (project) =>
@@ -73,9 +66,9 @@ export function TaskScheduleFields({
             icon={CalendarDays}
             label={selectedDate ? taskDateLabel(selectedDate) : 'Schedule'}
             disabled={disabled}
-            onPress={() => setPicker('date')}
+            onPress={() => setPickerOpen(true)}
             accessibilityLabel="Schedule task"
-            clearLabel="Remove date and time"
+            clearLabel="Remove date"
             onClear={
               selectedDate
                 ? () => {
@@ -85,51 +78,24 @@ export function TaskScheduleFields({
                 : undefined
             }
           />
-          {selectedDate && (
-            <ScheduleChip
-              icon={Clock3}
-              label={time ? formatTime(time) : 'Add time'}
-              disabled={disabled}
-              onPress={() => setPicker('time')}
-              accessibilityLabel="Set task time"
-              clearLabel="Remove time"
-              onClear={
-                time
-                  ? () => form.setValue('time', null, { shouldDirty: true })
-                  : undefined
-              }
-            />
-          )}
         </View>
       </View>
-      {picker && (
+      {pickerOpen && (
         <View>
           <DateTimePicker
             accentColor={colors['primary-text']}
             value={dateValue}
-            mode={picker}
+            mode="date"
             themeVariant={dark ? 'dark' : 'light'}
-            onDismiss={() => setPicker(null)}
+            onDismiss={() => setPickerOpen(false)}
             onValueChange={(_event, value) => {
-              setPicker(null);
-              if (picker === 'date')
-                form.setValue('date', calendarDayKey(value), {
-                  shouldDirty: true,
-                });
-              else
-                form.setValue(
-                  'time',
-                  String(value.getHours()).padStart(2, '0') +
-                    ':' +
-                    String(value.getMinutes()).padStart(2, '0'),
-                  { shouldDirty: true },
-                );
+              setPickerOpen(false);
+              form.setValue('date', calendarDayKey(value), {
+                shouldDirty: true,
+              });
             }}
           />
         </View>
-      )}
-      {form.formState.errors.time && (
-        <InlineError message={form.formState.errors.time.message!} />
       )}
     </>
   );
