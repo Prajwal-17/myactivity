@@ -63,9 +63,5 @@ wrangler([
   '0',
   '--define',
   '__DEV_CLIENT_ORIGINS__:' + JSON.stringify(origins),
-  ...(isolated
-    ? ['--persist-to', state]
-    : built
-      ? []
-      : ['--assets', '../web/public']),
+  ...(isolated ? ['--persist-to', state] : []),
 ]);
