@@ -11,11 +11,10 @@ export function ProjectProgressRing({
 }) {
   const progress = useStore(({ tasks }) => {
     const count = projectTaskCounts(tasks).get(projectId);
-    return count ? (count.total - count.open) / count.total : null;
+    return count ? (count.total - count.open) / count.total : 0;
   });
-  const complete = progress === 1;
-  const radius = 7.5;
-  const sweep = (progress ?? 0) * 2 * Math.PI;
+  const fillRadius = 4.9;
+  const sweep = progress * 2 * Math.PI;
 
   return (
     <svg
@@ -28,22 +27,15 @@ export function ProjectProgressRing({
         className,
       )}
     >
-      <circle
-        cx="10"
-        cy="10"
-        r={radius}
-        fill={complete ? 'currentColor' : 'none'}
-        stroke="currentColor"
-        strokeWidth="1.75"
-        strokeDasharray={progress === null ? '1.25 2.1' : undefined}
-        opacity={complete ? 1 : 0.6}
-      />
-      {progress !== null && progress > 0 && !complete && (
+      <circle cx="10" cy="10" r="7.4" stroke="currentColor" strokeWidth="1.9" />
+      {progress === 1 ? (
+        <circle cx="10" cy="10" r={fillRadius} fill="currentColor" />
+      ) : progress > 0 ? (
         <path
-          d={`M 10 10 V ${10 - radius} A ${radius} ${radius} 0 ${progress > 0.5 ? 1 : 0} 1 ${10 + radius * Math.sin(sweep)} ${10 - radius * Math.cos(sweep)} Z`}
+          d={`M 10 10 V ${10 - fillRadius} A ${fillRadius} ${fillRadius} 0 ${progress > 0.5 ? 1 : 0} 1 ${10 + fillRadius * Math.sin(sweep)} ${10 - fillRadius * Math.cos(sweep)} Z`}
           fill="currentColor"
         />
-      )}
+      ) : null}
     </svg>
   );
 }
