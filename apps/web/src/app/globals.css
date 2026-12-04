@@ -270,7 +270,11 @@
   }
 }
 
-.task-row:has(.task-main:focus):not([data-selecting]) {
+.task-main {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.task-row:has(.task-main:focus-visible):not([data-selecting]) {
   background: var(--ui-selected);
 }
 

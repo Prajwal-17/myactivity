@@ -53,8 +53,29 @@ try {
       name: 'Task: Keyboard task 1',
       exact: true,
     });
-    if (width < 760) await first.tap();
-    else await first.click();
+    if (width < 760) {
+      assert.equal(
+        await first.evaluate((node) =>
+          getComputedStyle(node).getPropertyValue(
+            '-webkit-tap-highlight-color',
+          ),
+        ),
+        'rgba(0, 0, 0, 0)',
+      );
+      await first.tap();
+    } else {
+      await first.hover();
+      await page.mouse.down();
+      assert.equal(
+        await first.evaluate(
+          (node) =>
+            getComputedStyle(node.closest('.task-row')!).backgroundColor,
+        ),
+        'rgba(0, 0, 0, 0)',
+        'Pointer focus should not show the blue selection fill',
+      );
+      await page.mouse.up();
+    }
     const editorTitle = page.getByPlaceholder('What needs to be done?');
     await editorTitle.waitFor();
     assert.equal(await editorTitle.inputValue(), 'Keyboard task 0');
