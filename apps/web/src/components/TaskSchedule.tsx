@@ -38,6 +38,7 @@ type ScheduleRequest = {
   saveDate: (date: string) => Promise<boolean>;
   anchor: HTMLElement;
   rect: DOMRect;
+  menuItemRect?: DOMRect;
   key: number;
 };
 const ScheduleContext = createContext<
@@ -63,7 +64,7 @@ export function TaskScheduleProvider({ children }: { children: ReactNode }) {
 export function useOpenTaskSchedule() {
   const openSchedule = useContext(ScheduleContext);
   return useCallback(
-    (target: Task | Task[], anchor: HTMLElement) => {
+    (target: Task | Task[], anchor: HTMLElement, menuItemRect?: DOMRect) => {
       const tasks = Array.isArray(target) ? target : [target];
       const task = tasks[0];
       if (!task) return;
@@ -89,6 +90,7 @@ export function useOpenTaskSchedule() {
         },
         anchor,
         rect: anchor.getBoundingClientRect(),
+        menuItemRect,
         key: Date.now(),
       });
     },
@@ -126,9 +128,10 @@ function SchedulePanel({
   const [virtualAnchor] = useState(() => ({
     current: {
       getBoundingClientRect: () =>
-        request.anchor.isConnected
+        request.menuItemRect ??
+        (request.anchor.isConnected
           ? request.anchor.getBoundingClientRect()
-          : request.rect,
+          : request.rect),
       contextElement: request.anchor.isConnected ? request.anchor : undefined,
     },
   }));
@@ -220,6 +223,7 @@ function SchedulePanel({
     <Popover open={open} onOpenChange={changeOpen}>
       <PopoverAnchor virtualRef={virtualAnchor} />
       <DatePickerPopoverContent
+        align={request.menuItemRect ? 'start' : 'end'}
         onCloseAutoFocus={restoreFocus}
         aria-label={request.label}
       >

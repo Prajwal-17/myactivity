@@ -86,7 +86,8 @@ export function TaskRowMenu({
                   {
                     label: 'When…',
                     icon: CalendarDays,
-                    run: (anchor) => openSchedule(task, anchor),
+                    run: (anchor, menuItemRect) =>
+                      openSchedule(task, anchor, menuItemRect),
                     opensPanel: true,
                   },
                   {

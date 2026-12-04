@@ -139,7 +139,8 @@ export function useSelectedTaskActions(
       {
         label: 'When…',
         icon: CalendarDays,
-        run: (anchor) => openSchedule(tasks, anchor),
+        run: (anchor, menuItemRect) =>
+          openSchedule(tasks, anchor, menuItemRect),
         opensPanel: true,
         disabled,
       },
