@@ -16,6 +16,7 @@ import {
   taskLists,
 } from '@/src/features/workspace/task-lists';
 import { dayKey, shiftDay } from '@myactivity/shared/domain/dates';
+import { projectTaskCounts } from '@/src/lib/project-task-counts';
 import { useStore } from '@/src/store';
 import { useShallow } from 'zustand/react/shallow';
 import type { Project } from '@myactivity/shared/domain';
@@ -93,20 +94,13 @@ export function Navigation({
   const today = dayKey();
   const tomorrow = shiftDay(today, 1);
   const listCounts: Partial<Record<TaskListView, number>> = {};
-  const totals = new Map<string | null, { total: number; open: number }>();
+  const totals = projectTaskCounts(tasks);
   for (const task of tasks) {
-    const count = totals.get(task.projectId) ?? { total: 0, open: 0 };
-    count.total++;
-    if (!task.done) {
-      count.open++;
-      if (!archivedIds.has(task.projectId ?? '')) {
-        for (const list of countedLists) {
-          if (matchesTaskList(task, list, today, tomorrow))
-            listCounts[list] = (listCounts[list] ?? 0) + 1;
-        }
-      }
+    if (task.done || archivedIds.has(task.projectId ?? '')) continue;
+    for (const list of countedLists) {
+      if (matchesTaskList(task, list, today, tomorrow))
+        listCounts[list] = (listCounts[list] ?? 0) + 1;
     }
-    totals.set(task.projectId, count);
   }
 
   return (
@@ -247,7 +241,6 @@ export function Navigation({
                       open: 0,
                     };
                     const completed = total - open;
-                    const progress = total ? completed / total : null;
                     const progressLabel = total
                       ? `${completed} of ${total} ${total === 1 ? 'task' : 'tasks'} completed`
                       : 'No tasks yet';
@@ -270,7 +263,7 @@ export function Navigation({
                           title={`${project.name} · ${progressLabel}`}
                         >
                           <ProjectProgressRing
-                            progress={progress}
+                            projectId={project.id}
                             className="-mx-px"
                           />
                           <span className="min-w-0 flex-1 truncate">

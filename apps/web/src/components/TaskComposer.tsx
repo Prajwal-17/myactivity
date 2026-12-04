@@ -136,12 +136,6 @@ export function TaskComposer({
   const currentProject = useStore((state) =>
     state.projects.find((item) => item.id === project),
   );
-  const projectProgress = useStore((state) => {
-    const tasks = state.tasks.filter((item) => item.projectId === project);
-    return tasks.length
-      ? tasks.filter((item) => item.done).length / tasks.length
-      : null;
-  });
   const [done, setDone] = useState(task?.done ?? false);
   const [subtasks, setSubtasks] = useState(task?.subtasks ?? []);
   const [subtaskTitle, setSubtaskTitle] = useState('');
@@ -781,7 +775,7 @@ export function TaskComposer({
                   className="task-composer-tool h-7 min-w-0 max-w-60 gap-1.5 px-1.5 text-sm font-normal text-muted-foreground max-[761px]:h-10"
                 >
                   <ProjectProgressRing
-                    progress={projectProgress}
+                    projectId={currentProject.id}
                     className="size-3"
                   />
                   <span className="truncate">{currentProject.name}</span>

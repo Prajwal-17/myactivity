@@ -7,7 +7,8 @@ import {
 import type { Task } from '@myactivity/shared/domain';
 import { useStore } from '@/src/store';
 import { Fragment } from 'react';
-import { Check, CircleIcon, Heading } from './ui/icons';
+import { ProjectProgressRing } from './ProjectProgressRing';
+import { Check, Heading } from './ui/icons';
 import {
   Command,
   CommandEmpty,
@@ -116,7 +117,10 @@ export function ProjectMoveDialog({
                   aria-label={project.name}
                   onSelect={() => select({ projectId: project.id })}
                 >
-                  <CircleIcon className="text-project-blue" />
+                  <ProjectProgressRing
+                    projectId={project.id}
+                    className="size-4"
+                  />
                   <span className="min-w-0 flex-1 wrap-anywhere">
                     {project.name}
                   </span>

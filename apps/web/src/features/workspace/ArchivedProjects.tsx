@@ -1,12 +1,10 @@
 import { useId, useState } from 'react';
 import { Link } from 'react-router';
 import type { Project, Task } from '@myactivity/shared/domain';
+import { ProjectProgressRing } from '@/src/components/ProjectProgressRing';
 import { Button } from '@/src/components/ui/button';
-import {
-  Archive,
-  ArrowCounterClockwise,
-  CircleIcon,
-} from '@/src/components/ui/icons';
+import { Archive, ArrowCounterClockwise } from '@/src/components/ui/icons';
+import { projectTaskCounts } from '@/src/lib/project-task-counts';
 import { useStore } from '@/src/store';
 import { workspaceHref } from './routes';
 
@@ -27,12 +25,7 @@ export function ArchivedProjects({
     );
   }
 
-  const counts = new Map<string, number>();
-  for (const { projectId } of tasks) {
-    if (projectId !== null) {
-      counts.set(projectId, (counts.get(projectId) ?? 0) + 1);
-    }
-  }
+  const counts = projectTaskCounts(tasks);
   return (
     <div className="mx-1.5">
       <p className="mb-2.5 text-xs font-medium tabular-nums text-muted-foreground">
@@ -46,7 +39,7 @@ export function ArchivedProjects({
           <ArchivedProjectRow
             key={project.id}
             project={project}
-            taskCount={counts.get(project.id) ?? 0}
+            taskCount={counts.get(project.id)?.total ?? 0}
           />
         ))}
       </ul>
@@ -100,10 +93,7 @@ function ArchivedProjectRow({
         aria-describedby={countId}
         className="-ms-2 flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-md px-2 py-1 text-foreground transition-colors duration-feedback hover:bg-task-hover focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
       >
-        <CircleIcon
-          aria-hidden="true"
-          className="size-4 shrink-0 text-project-blue"
-        />
+        <ProjectProgressRing projectId={project.id} className="size-4" />
         <span className="min-w-0">
           <span className="block text-base leading-5 font-medium wrap-anywhere">
             {project.name}

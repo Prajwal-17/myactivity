@@ -1,12 +1,18 @@
+import { projectTaskCounts } from '@/src/lib/project-task-counts';
 import { cn } from '@/src/lib/utils';
+import { useStore } from '@/src/store';
 
 export function ProjectProgressRing({
-  progress,
+  projectId,
   className,
 }: {
-  progress: number | null;
+  projectId: string;
   className?: string;
 }) {
+  const progress = useStore(({ tasks }) => {
+    const count = projectTaskCounts(tasks).get(projectId);
+    return count ? (count.total - count.open) / count.total : null;
+  });
   const complete = progress === 1;
   const radius = 7.5;
   const sweep = (progress ?? 0) * 2 * Math.PI;
@@ -14,6 +20,7 @@ export function ProjectProgressRing({
   return (
     <svg
       aria-hidden="true"
+      data-slot="project-progress"
       viewBox="0 0 20 20"
       fill="none"
       className={cn(

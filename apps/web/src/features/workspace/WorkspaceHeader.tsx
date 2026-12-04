@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from 'react';
 import type { Project } from '@myactivity/shared/domain';
+import { ProjectProgressRing } from '@/src/components/ProjectProgressRing';
 import { Button } from '@/src/components/ui/button';
 import {
   Archive,
@@ -125,11 +126,18 @@ export function WorkspaceHeader({
             title="Back to top"
             onClick={scrollToTop}
           >
-            <ViewIcon
-              aria-hidden="true"
-              className={`size-4 [--task-list-icon-cutout:var(--background)] ${iconColor} ${list?.fill ?? ''}`}
-              strokeWidth={1.75}
-            />
+            {currentProject ? (
+              <ProjectProgressRing
+                projectId={currentProject.id}
+                className="size-4"
+              />
+            ) : (
+              <ViewIcon
+                aria-hidden="true"
+                className={`size-4 [--task-list-icon-cutout:var(--background)] ${iconColor} ${list?.fill ?? ''}`}
+                strokeWidth={1.75}
+              />
+            )}
             <span className="truncate">{title}</span>
             <ChevronUpIcon
               aria-hidden="true"

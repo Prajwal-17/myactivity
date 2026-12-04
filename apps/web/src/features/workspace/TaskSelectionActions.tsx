@@ -11,13 +11,13 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
-  CircleIcon,
   Copy,
   ListChecks,
   MoreHorizontal,
   Trash2,
 } from '@/src/components/ui/icons';
 import type { RowMenuActions } from '@/src/components/ui/row-context-menu';
+import { ProjectProgressRing } from '@/src/components/ProjectProgressRing';
 import {
   Tooltip,
   TooltipContent,
@@ -286,7 +286,7 @@ function SelectedTaskMoveMenu({
                 key={id}
                 onSelect={() => void selection.moveTo({ kind: 'project', id })}
               >
-                <CircleIcon aria-hidden="true" className="text-project-blue" />
+                <ProjectProgressRing projectId={id} className="size-3.5" />
                 <span className="min-w-0 wrap-anywhere">{name}</span>
               </Dropdown.DropdownMenuItem>
             ))}

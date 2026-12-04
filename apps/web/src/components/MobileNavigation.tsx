@@ -17,6 +17,7 @@ import {
 } from '@/src/features/workspace/routes';
 import { taskListGroups, taskLists } from '@/src/features/workspace/task-lists';
 import { useWorkspaceCommands } from '@/src/features/workspace/WorkspaceCommands';
+import { ProjectProgressRing } from './ProjectProgressRing';
 import { Button } from './ui/button';
 import {
   DropdownMenu,
@@ -190,6 +191,10 @@ export function MobileNavigation({
                 key={project.id}
                 onSelect={() => onNavigate(`project:${project.id}`)}
               >
+                <ProjectProgressRing
+                  projectId={project.id}
+                  className="size-3.5"
+                />
                 <span className="truncate">{project.name}</span>
               </DropdownMenuItem>
             ))}

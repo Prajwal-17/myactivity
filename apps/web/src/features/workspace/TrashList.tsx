@@ -11,7 +11,6 @@ import { copyTasks } from '@/src/features/attachments/task-clipboard';
 import {
   ArrowCounterClockwise,
   Check,
-  CircleIcon,
   Copy,
   File,
   FlagBanner,
@@ -19,6 +18,7 @@ import {
   Paperclip,
   Trash2,
 } from '@/src/components/ui/icons';
+import { ProjectProgressRing } from '@/src/components/ProjectProgressRing';
 import {
   Command,
   CommandEmpty,
@@ -251,9 +251,9 @@ export function TrashMoveDialog({
                         })
                       }
                     >
-                      <CircleIcon
-                        aria-hidden="true"
-                        className="text-project-blue"
+                      <ProjectProgressRing
+                        projectId={project.id}
+                        className="size-4"
                       />
                       <span className="min-w-0 wrap-anywhere">
                         {project.name}

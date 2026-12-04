@@ -1,5 +1,6 @@
 import { MAX_PROJECT_NAME_LENGTH } from '@myactivity/shared/domain/constants';
 import { CircleIcon } from '@/src/components/ui/icons';
+import { ProjectProgressRing } from './ProjectProgressRing';
 import { toast } from 'sonner';
 import { useStore } from '@/src/store';
 import {
@@ -118,11 +119,18 @@ export function ProjectEditor({
       }}
       className="grid w-full min-w-0 grid-cols-[2rem_minmax(0,1fr)] items-start gap-x-2.5"
     >
-      <CircleIcon
-        aria-hidden="true"
-        className="mt-1 size-7 justify-self-center text-project-blue max-mobile:mt-2"
-        strokeWidth={2.3}
-      />
+      {project ? (
+        <ProjectProgressRing
+          projectId={project.id}
+          className="mt-1 size-7 justify-self-center max-mobile:mt-2"
+        />
+      ) : (
+        <CircleIcon
+          aria-hidden="true"
+          className="mt-1 size-7 justify-self-center text-project-blue max-mobile:mt-2"
+          strokeWidth={2.3}
+        />
+      )}
       <div className="min-w-0">
         <h1 className="sr-only" tabIndex={-1}>
           {project?.name ?? 'New project'}
