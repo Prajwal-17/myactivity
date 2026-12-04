@@ -190,11 +190,11 @@ export async function checkResponsiveWorkflows(
           .click();
         return;
       }
-      const expand = page.getByRole('button', {
-        name: 'Expand sidebar',
-        exact: true,
-      });
-      if (await expand.isVisible()) await expand.click();
+      if (
+        (await page.locator('#desktop-sidebar').getAttribute('aria-hidden')) ===
+        'true'
+      )
+        await page.keyboard.press('Control+b');
       await page
         .getByRole('navigation', { name: 'Task lists' })
         .getByRole('button', { name: 'Someday', exact: true })

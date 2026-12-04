@@ -129,6 +129,7 @@ export function TaskComposer({
     task ? (task.date ?? '') : projectId ? '' : defaultDate,
   );
   const [project, setProject] = useState(task ? task.projectId : projectId);
+  const [headingId, setHeadingId] = useState(task?.headingId ?? null);
   const [undatedList, setUndatedList] = useState(
     task ? task.undatedList : defaultUndatedList,
   );
@@ -379,6 +380,7 @@ export function TaskComposer({
         undatedList,
         time: date ? (task?.time ?? null) : null,
         projectId: project,
+        headingId,
         subtasks: nextSubtasks,
         done,
         completedAt: done ? (task?.completedAt ?? Date.now()) : null,
@@ -391,6 +393,7 @@ export function TaskComposer({
             ...(data.date !== task.date && { date: data.date }),
             ...(data.time !== task.time && { time: data.time }),
             ...(project !== task.projectId && { projectId: project }),
+            ...(headingId !== (task.headingId ?? null) && { headingId }),
             ...(undatedList !== task.undatedList && { undatedList }),
             ...(done !== task.done && { done, completedAt: data.completedAt }),
             ...((subtasks !== task.subtasks || subtaskTitle.trim()) && {
@@ -815,12 +818,18 @@ export function TaskComposer({
       </fieldset>
       <ProjectMoveDialog
         open={projectMove.open}
-        task={{ projectId: project, date: date || null, undatedList }}
+        task={{
+          projectId: project,
+          headingId,
+          date: date || null,
+          undatedList,
+        }}
         onClose={projectMove.onClose}
         onRestoreFocus={projectMove.onRestoreFocus}
         onSelect={(destination) => {
           if ('list' in destination) {
             setProject(null);
+            setHeadingId(null);
             setUndatedList(
               destination.list === 'inbox' ? null : destination.list,
             );
@@ -828,6 +837,7 @@ export function TaskComposer({
             setDone(false);
           } else {
             setProject(destination.projectId);
+            setHeadingId(destination.headingId ?? null);
             setUndatedList(null);
           }
         }}

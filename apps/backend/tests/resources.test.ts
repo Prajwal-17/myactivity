@@ -30,6 +30,7 @@ const migrationPaths = [
   resolve(root, 'drizzle/0005_workspace_storage.sql'),
   resolve(root, 'drizzle/0006_project_description.sql'),
   resolve(root, 'drizzle/0007_task_undated_list.sql'),
+  resolve(root, 'drizzle/0008_project_headings.sql'),
 ];
 
 class TestStatement {
@@ -77,10 +78,6 @@ class TestStatement {
     );
     return { meta: { changes: after - before } };
   }
-
-  get sqlText() {
-    return this.sql;
-  }
 }
 
 class TestD1 {
@@ -93,16 +90,17 @@ class TestD1 {
     return new TestStatement(this.database, sql);
   }
 
-  async batch(statements: { sql: string; values: unknown[] }[]) {
+  async batch(statements: TestStatement[]) {
     const results = [];
     this.database.exec('BEGIN');
     try {
       for (const statement of statements) {
-        const result = this.database
-          .prepare((statement as any).sql ?? (statement as any).sqlText ?? '')
-          .run(...(((statement as any).values ?? []) as any[]));
-        // Fallback: TestStatement instances carry sql/values
-        results.push({ meta: { changes: Number(result.changes) } });
+        const before = this.totalChanges();
+        const result = await statement.all();
+        results.push({
+          ...result,
+          meta: { changes: this.totalChanges() - before },
+        });
       }
       this.database.exec('COMMIT');
       return results;
@@ -110,6 +108,12 @@ class TestD1 {
       this.database.exec('ROLLBACK');
       throw error;
     }
+  }
+
+  private totalChanges() {
+    return Number(
+      this.database.prepare('SELECT total_changes() AS n').get()!.n,
+    );
   }
 }
 
@@ -182,6 +186,7 @@ describe('resources', () => {
         'deleted_at',
         'due_date',
         'due_time',
+        'heading_id',
         'id',
         'notes',
         'parent_id',

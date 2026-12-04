@@ -36,13 +36,11 @@ try {
 
     if (mobile)
       await page.getByRole('button', { name: 'Projects', exact: true }).click();
-    else {
-      const expand = page.getByRole('button', {
-        name: 'Expand sidebar',
-        exact: true,
-      });
-      if (await expand.count()) await expand.click();
-    }
+    else if (
+      (await page.locator('#desktop-sidebar').getAttribute('aria-hidden')) ===
+      'true'
+    )
+      await page.keyboard.press('Control+b');
     await page
       .getByRole(mobile ? 'menuitem' : 'button', {
         name: 'Add project',

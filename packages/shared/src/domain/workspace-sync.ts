@@ -10,6 +10,25 @@ export type WorkspaceChange = {
 const equal = (a: unknown, b: unknown) =>
   JSON.stringify(a) === JSON.stringify(b);
 
+function clearMissingHeadings<
+  T extends Pick<Row, 'projectId' | 'parentId' | 'headingId'>,
+>(tasks: T[], projects: Project[]): T[] {
+  const headingIds = new Map(
+    projects.map(({ id, headings }) => [
+      id,
+      new Set(headings?.map((heading) => heading.id)),
+    ]),
+  );
+  return tasks.map((task) =>
+    task.headingId &&
+    (task.parentId ||
+      !task.projectId ||
+      !headingIds.get(task.projectId)?.has(task.headingId))
+      ? { ...task, headingId: null }
+      : task,
+  );
+}
+
 /** Keep saved positions on ordinary edits/deletes. Only ordering changes need ranks. */
 function ranked<T extends { id: string; position?: number }>(
   before: T[],
@@ -165,7 +184,7 @@ export function normalizeOrder(
   } else tasks = ranked(before.tasks, tasks, movedId);
   return {
     projects: ranked(before.projects, next.projects),
-    tasks: tasks.map((task) => ({
+    tasks: clearMissingHeadings(tasks, next.projects).map((task) => ({
       ...task,
       completedAt: task.done ? (task.completedAt ?? Date.now()) : null,
       subtasks: ranked(
@@ -283,9 +302,10 @@ function applyModel(current: Model, change: WorkspaceChange): Model {
       tasks = tasks.map((row) =>
         row.projectId === edit.id ? { ...row, projectId: null } : row,
       );
+  const projects = apply(current.projects, change.projects);
   return {
-    tasks: apply(tasks, change.tasks),
-    projects: apply(current.projects, change.projects),
+    tasks: clearMissingHeadings(apply(tasks, change.tasks), projects),
+    projects,
   };
 }
 
@@ -341,7 +361,11 @@ export function reuseWorkspace(
   );
   const projects = next.projects.map((project) => {
     const old = oldProjects.get(project.id);
-    return old && sameFields(old, project) ? old : project;
+    return old &&
+      sameFields(old, project, 'headings') &&
+      equal(old.headings, project.headings)
+      ? old
+      : project;
   });
   return {
     tasks:

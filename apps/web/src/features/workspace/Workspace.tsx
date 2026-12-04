@@ -26,7 +26,11 @@ import {
 } from '@myactivity/shared/domain/task-lists';
 import { useStore } from '@/src/store';
 import type { TaskPurge } from '@myactivity/shared/api/workspace-protocol';
-import { type Project, type Task } from '@myactivity/shared/domain';
+import {
+  maxProjectHeadings,
+  type Project,
+  type Task,
+} from '@myactivity/shared/domain';
 import { DndContext } from '@dnd-kit/core';
 import { TaskDragOverlay } from '@/src/components/TaskDragOverlay';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -40,6 +44,7 @@ import {
 import { useWorkspaceNavigation } from './navigation';
 import { isTaskListView, workspaceHref } from './routes';
 import { ProjectHeading } from './ProjectHeading';
+import { ProjectTaskSection } from './ProjectTaskSection';
 import { matchesTaskList, taskLists } from './task-lists';
 import { WorkspaceActionBar, WorkspacePageOptions } from './WorkspaceActions';
 import { WorkspaceHeader } from './WorkspaceHeader';
@@ -121,7 +126,6 @@ export default function App() {
   }
   const {
     sidebarCollapsed,
-    setSidebarCollapsed,
     weekAnchor,
     hideCompleted: userHidesCompleted,
     subtasksExpanded,
@@ -129,11 +133,6 @@ export default function App() {
     composerView,
     setComposerView,
   } = useWorkspaceSession();
-  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
-  function toggleSidebar() {
-    setSidebarCollapsed((collapsed) => !collapsed);
-    window.requestAnimationFrame(() => sidebarToggleRef.current?.focus());
-  }
   const [mobile, setMobile] = useState(
     () => window.matchMedia(mobileQuery).matches,
   );
@@ -146,6 +145,11 @@ export default function App() {
   const scrollRef = useRef<HTMLElement>(null);
   const loggedItemsTrigger = useRef<HTMLButtonElement>(null);
   const [loggedItemsRoute, setLoggedItemsRoute] = useState<string | null>(null);
+  const [newHeading, setNewHeading] = useState<{
+    id: string;
+    projectId: string;
+    trigger: HTMLElement;
+  } | null>(null);
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ top: 0, behavior: 'instant' });
   }, [listKey]);
@@ -228,7 +232,24 @@ export default function App() {
     currentProject &&
     (loggedItemsRoute === routeKey || activeEditor?.task.done === true);
   orderTaskList(projectLog, 'logbook');
-  const visibleTasks = showProjectLog ? [...filtered, ...projectLog] : filtered;
+  const headingDraft =
+    currentProject?.id === newHeading?.projectId ? newHeading : null;
+  const headings = currentProject?.headings ?? [];
+  const projectRows = new Map<string | null, Task[]>([
+    [null, []],
+    ...headings.map(({ id }): [string, Task[]] => [id, []]),
+  ]);
+  if (currentProject) {
+    const unheaded = projectRows.get(null)!;
+    for (const task of filtered)
+      (projectRows.get(task.headingId ?? null) ?? unheaded).push(task);
+  }
+  const openTasks = headings.length
+    ? [...projectRows.values()].flat()
+    : filtered;
+  const visibleTasks = showProjectLog
+    ? [...openTasks, ...projectLog]
+    : openTasks;
   const selectable = canAddTask && !creating && !activeEditor;
   const bulk = useTaskSelection(
     listKey,
@@ -279,6 +300,7 @@ export default function App() {
       view === 'upcoming' ? weekdayFormatter : listDateFormatter;
     return formatter.format(dateObject(group));
   }
+  const inProject = Boolean(currentProject);
   const complete = useCallback(
     async (task: Task) => {
       const patch = {
@@ -286,8 +308,7 @@ export default function App() {
         completedAt: task.done ? null : Date.now(),
       };
       const row = `[data-task-id="${CSS.escape(task.id)}"]`;
-      const restoreFocus =
-        currentProject && document.activeElement?.closest(row);
+      const restoreFocus = inProject && document.activeElement?.closest(row);
       const saved = await updateTask(task.id, patch);
       if (saved && restoreFocus) {
         requestAnimationFrame(() => {
@@ -299,7 +320,7 @@ export default function App() {
         });
       }
     },
-    [currentProject, updateTask],
+    [inProject, updateTask],
   );
   const editTask = useCallback(
     (task: Task) => {
@@ -751,6 +772,19 @@ export default function App() {
   const pageOptionsProps = {
     copyTasks: canAddTask ? visibleTasks : undefined,
     mobile,
+    onAddHeading:
+      currentProject &&
+      !activeEditor &&
+      !creating &&
+      !headingDraft &&
+      headings.length < maxProjectHeadings
+        ? (trigger: HTMLElement) =>
+            setNewHeading({
+              id: crypto.randomUUID(),
+              projectId: currentProject.id,
+              trigger,
+            })
+        : undefined,
     onSelectTasks:
       selectable && visibleTasks.length ? startTaskSelection : undefined,
   };
@@ -765,6 +799,43 @@ export default function App() {
       onShortcuts={showPageShortcuts ? openShortcuts : undefined}
     />
   );
+  function cancelHeading(restoreFocus: boolean) {
+    setNewHeading(null);
+    if (restoreFocus) headingDraft?.trigger.focus({ preventScroll: true });
+  }
+  async function saveHeading(id: string, name: string, draft: boolean) {
+    const store = useStore.getState();
+    const project = store.projects.find(
+      (item) => item.id === currentProject?.id,
+    );
+    if (!project) return false;
+    const current = project.headings ?? [];
+    const exists = current.some((heading) => heading.id === id);
+    if (!exists && (!draft || current.length >= maxProjectHeadings))
+      return false;
+    const next = exists
+      ? current.map((heading) =>
+          heading.id === id ? { ...heading, name } : heading,
+        )
+      : [...current, { id, name }];
+    const saved = await store.saveProject({ ...project, headings: next });
+    if (saved && draft)
+      setNewHeading((item) => (item?.id === id ? null : item));
+    return saved;
+  }
+  async function deleteHeading(id: string) {
+    const store = useStore.getState();
+    const project = store.projects.find(
+      (item) => item.id === currentProject?.id,
+    );
+    if (!project?.headings) return;
+    const saved = await store.saveProject({
+      ...project,
+      headings: project.headings.filter((heading) => heading.id !== id),
+    });
+    if (saved && document.activeElement === document.body)
+      scrollRef.current?.querySelector<HTMLElement>('h1 input, h1')?.focus();
+  }
   function renderTaskRows(rows: Task[], logged = false) {
     return (
       <ProjectTaskList
@@ -892,10 +963,7 @@ export default function App() {
             <WorkspaceHeader
               scrollRef={scrollRef}
               pageOptions={pageOptions}
-              sidebarToggleRef={sidebarToggleRef}
               mobile={mobile}
-              sidebarCollapsed={sidebarCollapsed}
-              toggleSidebar={toggleSidebar}
               currentProject={currentProject}
               projectHeading={
                 (creatingProject || currentProject) && (
@@ -1038,21 +1106,50 @@ export default function App() {
                   />
                 </div>
               )}
-              {[...groups].map(([group, rows]) => {
-                const contents = renderTaskRows(rows);
-                return group ? (
-                  <TaskDayGroup
-                    key={group}
-                    label={groupLabel(group)}
-                    date={view === 'upcoming' ? group : undefined}
-                    droppable={view === 'upcoming'}
-                  >
-                    {contents}
-                  </TaskDayGroup>
-                ) : (
-                  <div key="unsplit">{contents}</div>
-                );
-              })}
+              {currentProject ? (
+                <div className="space-y-5">
+                  {Boolean(projectRows.get(null)?.length) &&
+                    renderTaskRows(projectRows.get(null)!)}
+                  {[
+                    ...headings,
+                    ...(headingDraft &&
+                    !headings.some(({ id }) => id === headingDraft.id)
+                      ? [{ id: headingDraft.id, name: '' }]
+                      : []),
+                  ].map((heading) => (
+                    <ProjectTaskSection
+                      key={heading.id}
+                      projectId={currentProject.id}
+                      heading={heading}
+                      draft={!heading.name}
+                      disabled={selecting || Boolean(composerKey)}
+                      onRename={(name) =>
+                        saveHeading(heading.id, name, !heading.name)
+                      }
+                      onCancel={cancelHeading}
+                      onDelete={() => void deleteHeading(heading.id)}
+                    >
+                      {renderTaskRows(projectRows.get(heading.id) ?? [])}
+                    </ProjectTaskSection>
+                  ))}
+                </div>
+              ) : (
+                [...groups].map(([group, rows]) => {
+                  const contents = renderTaskRows(rows);
+                  return group ? (
+                    <TaskDayGroup
+                      key={group}
+                      label={groupLabel(group)}
+                      date={view === 'upcoming' ? group : undefined}
+                      droppable={view === 'upcoming'}
+                    >
+                      {contents}
+                    </TaskDayGroup>
+                  ) : (
+                    <div key="unsplit">{contents}</div>
+                  );
+                })
+              )}
               {projectLog.length > 0 && (
                 <section aria-label="Project history" className="mt-5">
                   <button
@@ -1074,6 +1171,8 @@ export default function App() {
               )}
               {!inArchive &&
                 projectLog.length === 0 &&
+                headings.length === 0 &&
+                !headingDraft &&
                 (inTrash
                   ? !trash.items.length
                   : !filtered.length && !creating) && (

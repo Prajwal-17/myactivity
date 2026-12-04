@@ -116,6 +116,7 @@ for list identity.
   labeled Add task and Quick Find controls. At 760px and below, use bottom
   navigation and quick capture, with space for the safe area and last row.
   Keep the compact heading and actions reachable as content scrolls.
+  Use Ctrl+B to collapse or reopen the desktop sidebar.
 - Keep the row checkbox separate from the title action. Show notes, subtasks,
   attachments, and dates as compact indicators. Use indentation and disclosure
   to show hierarchy. Keep secondary actions in the row menu and give bulk
@@ -155,6 +156,10 @@ for list identity.
 - Edit project names and descriptions in the heading. Keep the text aligned
   across placeholder, focus, and saved states. Autosave changes and give save
   failures a retry action. The heading needs no Create, Save, or Cancel buttons.
+- Use Add heading in the page options to organize open project tasks. Keep
+  ungrouped tasks first, then headings in their saved order. Edit heading names
+  inline. Moving a task between headings preserves its schedule and checklist.
+  Deleting a heading keeps its tasks in the project.
 - Put the project's completed work below its open tasks, with the newest
   completions first. Keep it collapsed initially. Use plain `Show 3 logged
 items` text as the disclosure, with the actual count and correct plural. The

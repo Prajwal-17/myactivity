@@ -150,14 +150,16 @@ export function TaskRowMenu({
           onClose={() => setMoving(false)}
           onRestoreFocus={restoreMoveFocus}
           onSelect={(destination) =>
-            void useStore
-              .getState()
-              .updateTask(
-                task.id,
-                'list' in destination
-                  ? moveToUndatedList(destination.list)
-                  : { projectId: destination.projectId, undatedList: null },
-              )
+            void useStore.getState().updateTask(
+              task.id,
+              'list' in destination
+                ? moveToUndatedList(destination.list)
+                : {
+                    projectId: destination.projectId,
+                    headingId: destination.headingId ?? null,
+                    undatedList: null,
+                  },
+            )
           }
         />
       )}

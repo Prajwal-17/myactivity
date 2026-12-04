@@ -5,6 +5,7 @@ import {
   CircleCheckIcon,
   CircleHelp,
   Copy,
+  Heading,
   MagnifyingGlass,
   MoreHorizontal,
   Plus,
@@ -96,6 +97,7 @@ export function WorkspacePageOptions({
   onDuplicate,
   onShortcuts,
   bottom = !mobile,
+  onAddHeading,
   onSelectTasks,
 }: {
   copyTasks?: Task[];
@@ -103,13 +105,16 @@ export function WorkspacePageOptions({
   onDuplicate?: () => void;
   onShortcuts?: (trigger: HTMLElement) => void;
   bottom?: boolean;
+  onAddHeading?: (trigger: HTMLElement) => void;
   onSelectTasks?: () => void;
 }) {
   const navigateTo = useNavigate();
   const { view } = useWorkspaceNavigation();
   const { hideCompleted } = useWorkspaceSession();
   const trigger = useRef<HTMLButtonElement>(null);
-  const showShortcutsAfterClose = useRef(false);
+  const afterClose = useRef<((trigger: HTMLElement) => void) | undefined>(
+    undefined,
+  );
   const label = mobile && bottom ? 'More task options' : 'More page options';
   const menuTrigger = (
     <Dropdown.DropdownMenuTrigger asChild>
@@ -146,14 +151,23 @@ export function WorkspacePageOptions({
         align={mobile ? 'end' : 'center'}
         sideOffset={7}
         onCloseAutoFocus={(event) => {
-          if (!showShortcutsAfterClose.current) return;
-          showShortcutsAfterClose.current = false;
-          if (!onShortcuts || !trigger.current) return;
-          // Let the menu release focus before the dialog opens.
+          const action = afterClose.current;
+          afterClose.current = undefined;
+          if (!action || !trigger.current) return;
           event.preventDefault();
-          onShortcuts(trigger.current);
+          action(trigger.current);
         }}
       >
+        {onAddHeading && (
+          <Dropdown.DropdownMenuItem
+            onSelect={() => {
+              afterClose.current = onAddHeading;
+            }}
+          >
+            <Heading />
+            Add heading
+          </Dropdown.DropdownMenuItem>
+        )}
         {onSelectTasks && (
           <Dropdown.DropdownMenuItem onSelect={onSelectTasks}>
             <CircleCheckIcon />
@@ -183,7 +197,7 @@ export function WorkspacePageOptions({
           <Dropdown.DropdownMenuItem
             aria-haspopup="dialog"
             onSelect={() => {
-              showShortcutsAfterClose.current = true;
+              afterClose.current = onShortcuts;
             }}
           >
             <CircleHelp />

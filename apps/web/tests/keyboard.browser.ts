@@ -82,6 +82,18 @@ try {
       .waitFor({ state: 'hidden' });
 
     const desktop = width > 760;
+    if (desktop) {
+      const sidebar = page.getByRole('navigation', { name: 'Task lists' });
+      await sidebar.waitFor();
+      await page.keyboard.press('Control+b');
+      await sidebar.waitFor({ state: 'hidden' });
+      assert.equal(
+        await page.getByRole('button', { name: 'Expand sidebar' }).count(),
+        0,
+      );
+      await page.keyboard.press('Control+b');
+      await sidebar.waitFor();
+    }
     const shortcutTrigger = page.getByRole('button', {
       name: desktop ? 'Keyboard shortcuts' : 'More page options',
       exact: true,

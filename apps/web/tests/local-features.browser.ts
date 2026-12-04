@@ -542,8 +542,11 @@ try {
     await history.waitFor({ state: 'hidden' });
     await original.waitFor();
     if (width > 760) {
-      const expand = page.getByRole('button', { name: 'Expand sidebar' });
-      if (await expand.isVisible()) await expand.click();
+      if (
+        (await page.locator('#desktop-sidebar').getAttribute('aria-hidden')) ===
+        'true'
+      )
+        await page.keyboard.press('Control+b');
       await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
     } else {
       await page.keyboard.press('Alt+/');
@@ -604,8 +607,11 @@ try {
     }
     if (width > 760) {
       await page.goto(base + '/someday');
-      const expand = page.getByRole('button', { name: 'Expand sidebar' });
-      if (await expand.isVisible()) await expand.click();
+      if (
+        (await page.locator('#desktop-sidebar').getAttribute('aria-hidden')) ===
+        'true'
+      )
+        await page.keyboard.press('Control+b');
       const projects = page.getByRole('navigation', {
         name: 'Projects',
         exact: true,

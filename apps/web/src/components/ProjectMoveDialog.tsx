@@ -6,7 +6,8 @@ import {
 } from '@myactivity/shared/domain/task-lists';
 import type { Task } from '@myactivity/shared/domain';
 import { useStore } from '@/src/store';
-import { Check, CircleIcon } from './ui/icons';
+import { Fragment } from 'react';
+import { Check, CircleIcon, Heading } from './ui/icons';
 import {
   Command,
   CommandEmpty,
@@ -31,7 +32,7 @@ export function ProjectMoveDialog({
   onSelect,
 }: {
   open: boolean;
-  task: Pick<Task, 'projectId' | 'date' | 'undatedList'>;
+  task: Pick<Task, 'projectId' | 'headingId' | 'date' | 'undatedList'>;
   count?: number;
   onClose: () => void;
   onRestoreFocus: () => void;
@@ -68,7 +69,10 @@ export function ProjectMoveDialog({
           loop
           vimBindings={false}
           defaultValue={
-            task.projectId ?? (currentList ? `list:${currentList}` : undefined)
+            task.headingId && task.projectId
+              ? `heading:${task.projectId}:${task.headingId}`
+              : (task.projectId ??
+                (currentList ? `list:${currentList}` : undefined))
           }
           label="Search projects"
         >
@@ -105,26 +109,48 @@ export function ProjectMoveDialog({
               );
             })}
             {projects.map((project) => (
-              <CommandItem
-                key={project.id}
-                value={project.id}
-                keywords={[project.name]}
-                aria-label={project.name}
-                onSelect={() => select({ projectId: project.id })}
-              >
-                <CircleIcon className="text-project-blue" />
-                <span className="min-w-0 flex-1 wrap-anywhere">
-                  {project.name}
-                </span>
-                {project.archived && (
-                  <span className="text-xs text-muted-foreground">
-                    Archived
+              <Fragment key={project.id}>
+                <CommandItem
+                  value={project.id}
+                  keywords={[project.name]}
+                  aria-label={project.name}
+                  onSelect={() => select({ projectId: project.id })}
+                >
+                  <CircleIcon className="text-project-blue" />
+                  <span className="min-w-0 flex-1 wrap-anywhere">
+                    {project.name}
                   </span>
-                )}
-                {task.projectId === project.id && (
-                  <Check aria-label="Current destination" />
-                )}
-              </CommandItem>
+                  {project.archived && (
+                    <span className="text-xs text-muted-foreground">
+                      Archived
+                    </span>
+                  )}
+                  {task.projectId === project.id && !task.headingId && (
+                    <Check aria-label="Current destination" />
+                  )}
+                </CommandItem>
+                {project.headings?.map((heading) => (
+                  <CommandItem
+                    key={heading.id}
+                    value={`heading:${project.id}:${heading.id}`}
+                    keywords={[project.name, heading.name]}
+                    aria-label={`${heading.name} in ${project.name}`}
+                    className="ps-7"
+                    onSelect={() =>
+                      select({ projectId: project.id, headingId: heading.id })
+                    }
+                  >
+                    <Heading />
+                    <span className="min-w-0 flex-1 wrap-anywhere">
+                      {heading.name}
+                    </span>
+                    {task.projectId === project.id &&
+                      task.headingId === heading.id && (
+                        <Check aria-label="Current destination" />
+                      )}
+                  </CommandItem>
+                ))}
+              </Fragment>
             ))}
           </CommandList>
         </Command>
@@ -135,4 +161,4 @@ export function ProjectMoveDialog({
 
 export type TaskMoveDestination =
   | { list: UndatedTaskList }
-  | { projectId: string };
+  | { projectId: string; headingId?: string };

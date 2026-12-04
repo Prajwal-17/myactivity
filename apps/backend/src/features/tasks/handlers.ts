@@ -111,12 +111,17 @@ export const taskUpdate: FeatureHandler = async ({
   const parsed = taskPatchSchema.safeParse(body);
   if (!parsed.success || Object.keys(parsed.data ?? {}).length === 0)
     throw new ApiError(400, 'Invalid task update.');
+  const projectChanged =
+    parsed.data.projectId !== undefined &&
+    parsed.data.projectId !== current.projectId;
   const merged = taskWriteSchema.safeParse({
     id,
     title: current.title,
     notes: current.notes,
     projectId: current.projectId,
     parentId: current.parentId,
+    headingId:
+      projectChanged || parsed.data.parentId ? null : current.headingId,
     date: current.date,
     undatedList: current.undatedList,
     time: current.time,

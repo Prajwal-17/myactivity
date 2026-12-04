@@ -344,6 +344,7 @@ export const useStore = create<Store>((set, get) => ({
       notes: data.notes ?? '',
       projectId: data.projectId ?? null,
       parentId: null,
+      headingId: data.headingId,
       done: data.done ?? false,
       date: data.date ?? null,
       undatedList: data.undatedList,
