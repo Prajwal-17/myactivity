@@ -250,18 +250,7 @@ export const TaskRow = memo(function TaskRow({
                             event.ctrlKey)
                         )
                           onSelectTask(task.id, event.shiftKey);
-                        else if (event.detail === 0) onEdit(task);
-                      }}
-                      onDoubleClick={(event) => {
-                        if (
-                          !isDragging &&
-                          !selecting &&
-                          !event.shiftKey &&
-                          !event.metaKey &&
-                          !event.ctrlKey &&
-                          !event.altKey
-                        )
-                          onEdit(task);
+                        else if (!event.altKey) onEdit(task);
                       }}
                     />
                     {titleContent}

@@ -55,11 +55,11 @@ try {
     });
     if (width < 760) await first.tap();
     else await first.click();
+    const editorTitle = page.getByPlaceholder('What needs to be done?');
+    await editorTitle.waitFor();
+    assert.equal(await editorTitle.inputValue(), 'Keyboard task 0');
+    await editorTitle.press('Escape');
     await first.and(page.locator(':focus')).waitFor();
-    assert.equal(
-      await page.getByRole('form', { name: 'Task details' }).count(),
-      0,
-    );
     await page.keyboard.press('ArrowDown');
     assert(await second.evaluate((node) => node === document.activeElement));
     await page.keyboard.press('ArrowUp');

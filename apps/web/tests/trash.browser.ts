@@ -83,7 +83,7 @@ try {
       .waitFor({ state: 'hidden' });
     assert.equal(await taskButton('Discarded draft').count(), 0);
 
-    await taskButton(keep).click();
+    await taskButton(keep).focus();
     await taskButton(keep).and(page.locator(':focus')).waitFor();
     assert.equal(await titleField.count(), 0);
     const trashed = waitForWorkspaceResult(
@@ -103,7 +103,7 @@ try {
     const confirmation = page.getByRole('alertdialog', {
       name: 'Delete permanently?',
     });
-    await taskButton(direct).click();
+    await taskButton(direct).focus();
     await page.keyboard.press('Shift+Delete');
     await confirmation
       .getByRole('button', { name: 'Keep', exact: true })

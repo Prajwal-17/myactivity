@@ -123,7 +123,7 @@ try {
     await page.keyboard.press('Escape');
     await parent
       .locator('[data-task-main]')
-      .dblclick({ position: { x: 40, y: 12 } });
+      .click({ position: { x: 40, y: 12 } });
     const form = page.locator('.task-editor-form');
     const input = form.getByLabel('Task name', { exact: true });
     await input.waitFor();
