@@ -8,6 +8,8 @@ export function ProjectProgressRing({
   className?: string;
 }) {
   const complete = progress === 1;
+  const radius = 7.5;
+  const sweep = (progress ?? 0) * 2 * Math.PI;
 
   return (
     <svg
@@ -22,35 +24,17 @@ export function ProjectProgressRing({
       <circle
         cx="10"
         cy="10"
-        r="7.5"
+        r={radius}
+        fill={complete ? 'currentColor' : 'none'}
         stroke="currentColor"
         strokeWidth="1.75"
         strokeDasharray={progress === null ? '1.25 2.1' : undefined}
-        className={progress ? 'opacity-35' : 'opacity-60'}
+        opacity={complete ? 1 : 0.6}
       />
-      {progress !== null && progress > 0 && (
-        <circle
-          cx="10"
-          cy="10"
-          r="7.5"
-          pathLength="1"
-          transform="rotate(-90 10 10)"
-          fill="currentColor"
-          fillOpacity={complete ? 0.18 : 0.07}
-          stroke="currentColor"
-          strokeWidth="1.9"
-          strokeLinecap="round"
-          strokeDasharray={`${progress} 1`}
-          className="transition-[stroke-dasharray,fill-opacity] duration-panel ease-out motion-reduce:transition-none"
-        />
-      )}
-      {complete && (
+      {progress !== null && progress > 0 && !complete && (
         <path
-          d="m6.8 10 2.1 2.1 4.3-4.3"
-          stroke="currentColor"
-          strokeWidth="1.55"
-          strokeLinecap="round"
-          strokeLinejoin="round"
+          d={`M 10 10 V ${10 - radius} A ${radius} ${radius} 0 ${progress > 0.5 ? 1 : 0} 1 ${10 + radius * Math.sin(sweep)} ${10 - radius * Math.cos(sweep)} Z`}
+          fill="currentColor"
         />
       )}
     </svg>

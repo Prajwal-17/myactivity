@@ -71,13 +71,13 @@ export function ProjectTaskSection({
       <div
         ref={setNodeRef}
         data-drop-over={isOver || undefined}
-        className="mb-1 flex min-w-0 items-center gap-2 rounded-md px-(--task-row-inset) pb-px data-[drop-over]:bg-(--ui-selected)"
+        className="mb-1 flex min-w-0 items-center gap-2 rounded-t-md border-b border-(--ui-edge) px-(--task-row-inset) has-[input:focus]:border-(--ui-focus) data-[drop-over]:bg-(--ui-selected)"
       >
         <Input
           ref={input}
           aria-label={draft ? 'Heading name' : `Rename ${heading.name}`}
           placeholder="Heading name"
-          className="h-8 w-auto max-w-full field-sizing-content rounded-none border-0 border-b border-transparent bg-transparent p-0 text-sm font-semibold text-foreground shadow-none hover:enabled:border-transparent focus:enabled:border-(--ui-focus) focus-visible:ring-0 max-mobile:h-10 forced-colors:focus:outline"
+          className="h-8 w-auto max-w-full field-sizing-content rounded-none border-0 bg-transparent p-0 text-base font-bold text-foreground shadow-none focus-visible:ring-0 max-mobile:h-10 forced-colors:focus:outline"
           maxLength={MAX_PROJECT_NAME_LENGTH}
           value={name ?? heading.name}
           onChange={(event) => setName(event.currentTarget.value)}

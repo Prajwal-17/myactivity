@@ -248,13 +248,6 @@ export function Navigation({
                     };
                     const completed = total - open;
                     const progress = total ? completed / total : null;
-                    const rounded = Math.round((progress ?? 0) * 100);
-                    const percentage =
-                      progress && !rounded
-                        ? '<1%'
-                        : open && rounded === 100
-                          ? '>99%'
-                          : `${rounded}%`;
                     const progressLabel = total
                       ? `${completed} of ${total} ${total === 1 ? 'task' : 'tasks'} completed`
                       : 'No tasks yet';
@@ -268,7 +261,7 @@ export function Navigation({
                       >
                         <Button
                           variant="ghost"
-                          className={`group/project ${navItemClass}`}
+                          className={navItemClass}
                           onClick={() => navigate(destination)}
                           aria-current={
                             view === destination ? 'page' : undefined
@@ -282,12 +275,6 @@ export function Navigation({
                           />
                           <span className="min-w-0 flex-1 truncate">
                             {project.name}
-                          </span>
-                          <span
-                            aria-hidden="true"
-                            className="shrink-0 text-[11px] font-medium tabular-nums text-muted-foreground group-aria-[current=page]/project:text-project-blue"
-                          >
-                            {total ? percentage : '—'}
                           </span>
                         </Button>
                       </TaskDestination>
