@@ -158,7 +158,7 @@ try {
       await openActions
         .getByRole('menuitem', { name: 'Edit task', exact: true })
         .count(),
-      1,
+      0,
     );
     const firstAction = openActions.getByRole('menuitem').first();
     const rowHeight = await firstAction.evaluate((item) =>
@@ -169,16 +169,16 @@ try {
       parseFloat(getComputedStyle(menu).width),
     );
     assert.equal(menuWidth, 208);
-    assert.equal(await openActions.getByRole('separator').count(), 4);
+    assert.equal(await openActions.getByRole('separator').count(), 3);
     assert.equal(await openActions.locator('kbd').isVisible(), !phone);
     await page.screenshot({
       path: `${output}/${width}-${theme}.png`,
       animations: 'disabled',
     });
     if (phone) {
-      await openActions
-        .getByRole('menuitem', { name: 'Edit task', exact: true })
-        .tap();
+      await page.keyboard.press('Escape');
+      await openActions.waitFor({ state: 'hidden' });
+      await row.tap();
       const editor = page.getByRole('form', { name: 'Task details' });
       await editor.waitFor();
       await editor.getByRole('textbox', { name: 'Task name' }).press('Escape');
@@ -218,7 +218,6 @@ try {
       const when = keyboardMenu.getByRole('menuitem', { name: 'When…' });
       await when.waitFor();
       await page.keyboard.press('Home');
-      await page.keyboard.press('ArrowDown');
       await when.and(page.locator('[data-highlighted]')).waitFor();
       await page.keyboard.press('Enter');
       const picker = page.getByRole('dialog', { name: 'Schedule ' + title });

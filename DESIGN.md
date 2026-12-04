@@ -121,7 +121,7 @@ for list identity.
   attachments, and dates as compact indicators. Use indentation and disclosure
   to show hierarchy. Keep secondary actions in the row menu and give bulk
   selection its own visible state and action bar.
-- Open the task editor with a click, tap, Enter, or the row menu. Delete moves focused or selected tasks to Trash. Shift+Delete
+- Open the task editor with a click, tap, or Enter. Delete moves focused or selected tasks to Trash. Shift+Delete
   opens a confirmation for permanent deletion.
 - Let the bottom bar follow the current view and selection. Show capture where
   the view accepts tasks. Show Move and Delete when an open task or applicable
