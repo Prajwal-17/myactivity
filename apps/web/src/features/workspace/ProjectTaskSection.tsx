@@ -6,6 +6,10 @@ import { Button } from '@/src/components/ui/button';
 import * as Dropdown from '@/src/components/ui/dropdown-menu';
 import { MoreHorizontal, Trash2 } from '@/src/components/ui/icons';
 import { Input } from '@/src/components/ui/input';
+import { createAutosave } from '@/src/lib/autosave';
+import { useFlushAutosave } from '@/src/lib/use-flush-autosave';
+import { useStore } from '@/src/store';
+import { toast } from 'sonner';
 
 export function ProjectTaskSection({
   projectId,
@@ -21,16 +25,37 @@ export function ProjectTaskSection({
   heading: ProjectHeading;
   draft: boolean;
   disabled: boolean;
-  onRename: (name: string) => Promise<boolean>;
+  onRename: (name: string, allowCreate: boolean) => Promise<boolean>;
   onCancel: (restoreFocus: boolean) => void;
   onDelete: () => void;
   children: ReactNode;
 }) {
   const label = useId();
   const input = useRef<HTMLInputElement>(null);
-  const cancelBlur = useRef(false);
-  const submitting = useRef(false);
   const [name, setName] = useState<string>();
+  const [autosave] = useState(() => {
+    const accountId = useStore.getState().user?.id;
+    let allowCreate = draft;
+    return createAutosave(
+      async (value: string) => {
+        const next = value.trim();
+        if (!next || useStore.getState().user?.id !== accountId) return true;
+        const saved = await onRename(next, allowCreate);
+        if (saved) allowCreate = false;
+        return saved;
+      },
+      (saved, retry) => {
+        const id = `heading-save-${heading.id}`;
+        if (saved) toast.dismiss(id);
+        else
+          toast.error('Couldn’t save on this device.', {
+            id,
+            action: { label: 'Retry', onClick: () => void retry() },
+          });
+      },
+    );
+  });
+  useFlushAutosave(autosave.flush);
   const { setNodeRef, isOver } = useDroppable({
     id: `project-heading:${heading.id}`,
     data: {
@@ -46,21 +71,13 @@ export function ProjectTaskSection({
     if (draft) input.current?.focus();
   }, [draft]);
 
-  async function save() {
-    if (cancelBlur.current || submitting.current) return;
-    const trimmed = name?.trim();
-    if (!trimmed || trimmed === heading.name) {
-      if (draft) onCancel(false);
-      else setName(undefined);
+  async function finish(restoreFocus: boolean) {
+    if (draft && !name?.trim()) {
+      onCancel(restoreFocus);
       return;
     }
-    submitting.current = true;
-    try {
-      if (await onRename(trimmed))
-        setName((current) => (current === name ? undefined : current));
-    } finally {
-      submitting.current = false;
-    }
+    if ((await autosave.flush()) && input.current !== document.activeElement)
+      setName((current) => (current === name ? undefined : current));
   }
 
   return (
@@ -80,21 +97,21 @@ export function ProjectTaskSection({
           className="h-8 w-auto max-w-full field-sizing-content rounded-none border-0 bg-transparent p-0 text-base font-bold text-foreground shadow-none focus-visible:ring-0 max-mobile:h-10 forced-colors:focus:outline"
           maxLength={MAX_PROJECT_NAME_LENGTH}
           value={name ?? heading.name}
-          onChange={(event) => setName(event.currentTarget.value)}
-          onBlur={() => void save()}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            setName(value);
+            autosave.update(value);
+          }}
+          onBlur={() => void finish(false)}
           onKeyDown={(event) => {
             if (event.nativeEvent.isComposing) return;
             if (event.key === 'Enter') {
               event.preventDefault();
-              if (draft && !name?.trim()) return;
-              void save();
+              void autosave.flush();
             } else if (event.key === 'Escape') {
               event.preventDefault();
-              cancelBlur.current = true;
-              setName(undefined);
-              if (draft) onCancel(true);
+              if (draft && !name?.trim()) void finish(true);
               else event.currentTarget.blur();
-              cancelBlur.current = false;
             }
           }}
         />

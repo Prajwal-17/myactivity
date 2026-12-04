@@ -311,9 +311,16 @@ try {
         path: `${output}/mobile-project-search.png`,
         animations: 'disabled',
       });
+    const grillSaved = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' && call.body?.projectId === 'grill-me',
+    );
     await page.keyboard.press('Enter');
     await projectSearch.waitFor({ state: 'hidden' });
     assert.match(await projectActions.innerText(), /Grill Me/);
+    assert.equal((await grillSaved).status, 200);
+    assert(await title.isVisible());
     await projectActions.click();
     assert.deepEqual(
       await projectMenu.getByRole('menuitem').allTextContents(),
@@ -342,20 +349,21 @@ try {
     assert.match(
       await projectActions.innerText(),
       /Grill Me/,
-      'Cancel search preserves the draft selection',
+      'Cancel search preserves the selected project',
     );
+    assert.equal(writes, 1);
     await picker.click();
     await projectSearch.fill('relay');
-    await page.getByRole('option', { name: 'Relay', exact: true }).click();
     const saved = waitForWorkspaceResult(
       page,
       (call) =>
-        call.operation === 'taskUpdate' && call.params.id === 'task-fixture',
+        call.operation === 'taskUpdate' && call.body?.projectId === 'relay',
     );
+    await page.getByRole('option', { name: 'Relay', exact: true }).click();
+    assert.equal((await saved).status, 200);
     await page.getByLabel('Task name', { exact: true }).press('Control+Enter');
     await title.waitFor({ state: 'hidden' });
-    await saved;
-    assert.equal(writes, 1);
+    assert.equal(writes, 2);
     assert.equal(tasks[0].projectId, 'relay');
     await page
       .getByRole('button', {
@@ -368,7 +376,7 @@ try {
       .getByRole('menuitem', { name: 'Go to project', exact: true })
       .click();
     await page.getByRole('heading', { name: 'Relay', exact: true }).waitFor();
-    assert.equal(writes, 1);
+    assert.equal(writes, 2);
 
     // Moving a dated task to Someday removes the date, and scheduling it
     // again removes it from Someday without requiring a project.
@@ -381,6 +389,11 @@ try {
     await projectMenu
       .getByRole('menuitem', { name: 'Move', exact: true })
       .click();
+    const movedToSomeday = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' && call.body?.undatedList === 'someday',
+    );
     await moveDialog
       .getByRole('option', { name: 'Someday', exact: true })
       .click();
@@ -391,11 +404,6 @@ try {
         .getByRole('button', { name: 'Task date' })
         .getAttribute('aria-description'),
       'Someday',
-    );
-    const movedToSomeday = waitForWorkspaceResult(
-      page,
-      (call) =>
-        call.operation === 'taskUpdate' && call.params.id === 'task-fixture',
     );
     await page.getByLabel('Task name', { exact: true }).press('Control+Enter');
     await movedToSomeday;
@@ -408,17 +416,17 @@ try {
     await page.reload();
     await task.waitFor();
     await task.press('Enter');
+    const scheduled = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' && call.body?.date === '2026-10-12',
+    );
     await page.getByRole('button', { name: 'Task date', exact: true }).click();
     await page
       .getByRole('dialog', { name: 'Choose date' })
       .getByRole('button', { name: 'Today', exact: true })
       .click();
     assert.equal(await projectActions.count(), 0);
-    const scheduled = waitForWorkspaceResult(
-      page,
-      (call) =>
-        call.operation === 'taskUpdate' && call.params.id === 'task-fixture',
-    );
     await page.getByLabel('Task name', { exact: true }).press('Control+Enter');
     await scheduled;
     await task.waitFor({ state: 'hidden' });

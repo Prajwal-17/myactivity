@@ -86,7 +86,7 @@ try {
         call.operation === 'projectUpdate' && call.params.id === projectId,
     );
     await draft.fill('Planning');
-    await draft.press('Enter');
+    await draft.press('Escape');
     assert.equal((await created).status, 200);
     const section = page.getByRole('region', { name: 'Planning', exact: true });
     await section.waitFor();
@@ -148,13 +148,16 @@ try {
     );
     const title = section.getByRole('textbox', { name: 'Rename Planning' });
     await title.fill('Preparation');
-    await title.press('Tab');
     assert.equal((await renamed).status, 200);
-    await page.reload();
     const renamedSection = page.getByRole('region', {
       name: 'Preparation',
       exact: true,
     });
+    await renamedSection
+      .getByRole('textbox')
+      .and(page.locator(':focus'))
+      .waitFor();
+    await page.reload();
     await renamedSection
       .getByRole('button', { name: 'Task: Review agenda' })
       .waitFor();

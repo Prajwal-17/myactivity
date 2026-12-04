@@ -130,8 +130,8 @@ export default function App() {
     hideCompleted: userHidesCompleted,
     subtasksExpanded,
     setSubtasksExpanded,
-    composerView,
-    setComposerView,
+    capture,
+    setCapture,
   } = useWorkspaceSession();
   const [mobile, setMobile] = useState(
     () => window.matchMedia(mobileQuery).matches,
@@ -160,7 +160,7 @@ export default function App() {
     );
     return () => cancelAnimationFrame(frame);
   }, [inArchive]);
-  const creating = !creatingProject && composerView === view;
+  const creating = !creatingProject && capture?.view === view;
   const activeEditor = !creating && editor?.key === listKey ? editor : null;
   const [selection, setSelection] = useState<TaskSelection | null>(null);
   const composerRef = useRef<TaskComposerHandle>(null);
@@ -213,6 +213,7 @@ export default function App() {
     : tasks;
   const filtered = listTasks.filter((task) => {
     if (inArchive || creatingProject) return false;
+    if (creating && task.id === capture.id) return false;
     if (task.id === linkedTaskId) return true;
     if (!isTaskListView(view))
       return !task.done && `project:${task.projectId}` === view;
@@ -225,7 +226,10 @@ export default function App() {
     orderTaskList(filtered, view);
   const projectLog = currentProject
     ? listTasks.filter(
-        (task) => task.done && task.projectId === currentProject.id,
+        (task) =>
+          task.done &&
+          task.projectId === currentProject.id &&
+          (!creating || task.id !== capture.id),
       )
     : [];
   const showProjectLog =
@@ -334,7 +338,7 @@ export default function App() {
       setMovingComposer(null);
       setSelection(null);
       clearBulk();
-      setComposerView(null);
+      setCapture(null);
       setEditor({
         task,
         key: listKey,
@@ -348,7 +352,7 @@ export default function App() {
             : undefined,
       });
     },
-    [clearBulk, listKey, setComposerView],
+    [clearBulk, listKey, setCapture],
   );
   useEffect(() => {
     if (!linkedTaskId) {
@@ -382,7 +386,10 @@ export default function App() {
     setSelection(null);
     clearBulk();
     setEditor(null);
-    setComposerView(historyView ? 'capture' : view);
+    setCapture({
+      view: historyView ? 'capture' : view,
+      id: crypto.randomUUID(),
+    });
     if (historyView) navigate('capture');
   }, [
     clearBulk,
@@ -391,7 +398,7 @@ export default function App() {
     historyView,
     navigate,
     view,
-    setComposerView,
+    setCapture,
   ]);
 
   function startTaskSelection() {
@@ -420,7 +427,8 @@ export default function App() {
     );
     if (taskId)
       setEditor((current) => (current?.task.id === taskId ? null : current));
-    else setComposerView((current) => (current === view ? null : current));
+    else
+      setCapture((current) => (current?.id === capture?.id ? null : current));
     const trigger = createTrigger.current;
     if (!taskId) createTrigger.current = null;
     if (!restoreFocus) return;
@@ -690,6 +698,7 @@ export default function App() {
         element: (
           <TaskComposer
             key={editedTask.id}
+            taskId={editedTask.id}
             task={editedTask}
             alignWithTaskRows={view === 'upcoming'}
             ref={composerRef}
@@ -811,8 +820,10 @@ export default function App() {
     if (!project) return false;
     const current = project.headings ?? [];
     const exists = current.some((heading) => heading.id === id);
-    if (!exists && (!draft || current.length >= maxProjectHeadings))
-      return false;
+    if (!exists && !draft) return true;
+    if (!exists && current.length >= maxProjectHeadings) return false;
+    if (current.some((heading) => heading.id === id && heading.name === name))
+      return true;
     const next = exists
       ? current.map((heading) =>
           heading.id === id ? { ...heading, name } : heading,
@@ -1083,7 +1094,8 @@ export default function App() {
               {!inTrash && creating && (
                 <div data-new-task>
                   <TaskComposer
-                    key={listKey}
+                    key={capture.id}
+                    taskId={capture.id}
                     ref={composerRef}
                     selectedSubtaskId={
                       activeSelection?.inComposer ? deleteSubtaskId : undefined
@@ -1123,8 +1135,8 @@ export default function App() {
                       heading={heading}
                       draft={!heading.name}
                       disabled={selecting || Boolean(composerKey)}
-                      onRename={(name) =>
-                        saveHeading(heading.id, name, !heading.name)
+                      onRename={(name, allowCreate) =>
+                        saveHeading(heading.id, name, allowCreate)
                       }
                       onCancel={cancelHeading}
                       onDelete={() => void deleteHeading(heading.id)}

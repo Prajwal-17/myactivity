@@ -198,7 +198,6 @@ export async function checkSchedule({
     });
     await trigger.waitFor();
     assert.equal(await trigger.innerText(), 'Inbox');
-    const writes = state.writes.length;
     // Exercise the real editor trigger at every viewport edge, including when
     // neither side has enough room for a full-height calendar.
     for (const [left, top] of [
@@ -270,21 +269,29 @@ export async function checkSchedule({
       await picker.locator('.rdp-caption_label').innerText(),
       'January',
     );
+    const dateSaved = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' && call.body?.date === '2027-01-01',
+    );
     await picker
       .getByRole('button', { name: /Friday, January 1st, 2027/ })
       .click();
     await picker.waitFor({ state: 'hidden' });
     assert.match(await trigger.innerText(), /Jan 1|1 Jan/);
     assert.doesNotMatch(await trigger.innerText(), /2027/);
+    assert.equal((await dateSaved).status, 200);
+    assert(await editor.isVisible());
     await trigger.click();
+    const inboxSaved = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'taskUpdate' && call.body?.date === null,
+    );
     await picker.getByRole('button', { name: 'Inbox', exact: true }).click();
     await picker.waitFor({ state: 'hidden' });
     assert.equal(await trigger.innerText(), 'Inbox');
-    assert.equal(
-      state.writes.length,
-      writes,
-      'Choosing an editor date must only change the draft',
-    );
+    assert.equal((await inboxSaved).status, 200);
+    assert(await editor.isVisible());
     assert.equal(state.tasks[0].date, null);
     assert.equal(state.tasks[0].time, null);
     assert.deepEqual(

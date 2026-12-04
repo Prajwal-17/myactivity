@@ -1,13 +1,6 @@
 import type { Task } from '@myactivity/shared/domain';
 import { useStore } from '@/src/store';
 
-type Subtask = Task['subtasks'][number];
-
-export function restoreSubtask(items: Subtask[], item: Subtask, index: number) {
-  if (items.some((entry) => entry.id === item.id)) return items;
-  return [...items.slice(0, index), item, ...items.slice(index)];
-}
-
 export async function removeSubtaskWithUndo(taskId: string, subtaskId: string) {
   const { tasks, updateTask } = useStore.getState();
   const task = tasks.find((item) => item.id === taskId);

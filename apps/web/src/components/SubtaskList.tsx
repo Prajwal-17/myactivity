@@ -40,6 +40,7 @@ function Row({
   onRemove,
   selected,
   onTitleChange,
+  onCommitTitle,
   disabled,
   editable,
   reorderable,
@@ -53,6 +54,7 @@ function Row({
   onRemove?: () => boolean | Promise<boolean>;
   selected: boolean;
   onTitleChange?: (title: string) => void;
+  onCommitTitle?: () => void;
   disabled: boolean;
   editable: boolean;
   reorderable: boolean;
@@ -63,6 +65,7 @@ function Row({
   } | null;
 }) {
   const [editingTitle, setEditingTitle] = useState(false);
+  const [titleInput, setTitleInput] = useState<string>();
   const clickedTitle = useRef(false);
   const returnTitleFocus = useRef(false);
   const titleButton = useRef<HTMLButtonElement>(null);
@@ -148,12 +151,20 @@ function Row({
                 spellCheck
                 data-1p-ignore
                 data-lpignore="true"
-                value={item.title}
+                value={titleInput ?? item.title}
                 maxLength={MAX_TASK_TITLE_LENGTH}
                 aria-label="Subtask name"
                 className={`composer-subtask-input ${completedClass}`}
-                onChange={(event) => onTitleChange?.(event.target.value)}
-                onBlur={() => setEditingTitle(false)}
+                onChange={(event) => {
+                  const value = event.currentTarget.value;
+                  setTitleInput(value);
+                  if (value.trim()) onTitleChange?.(value);
+                }}
+                onBlur={() => {
+                  onCommitTitle?.();
+                  setTitleInput(undefined);
+                  setEditingTitle(false);
+                }}
                 onKeyDown={(event) => {
                   if (event.nativeEvent.isComposing) return;
                   if (
@@ -163,6 +174,8 @@ function Row({
                     event.preventDefault();
                     clickedTitle.current = false;
                     returnTitleFocus.current = true;
+                    onCommitTitle?.();
+                    setTitleInput(undefined);
                     setEditingTitle(false);
                   }
                 }}
@@ -320,6 +333,7 @@ export function SubtaskList({
   items,
   onChange,
   onRemove,
+  onCommitTitle,
   editable = false,
   disabled = false,
   reorderable = editable,
@@ -333,6 +347,7 @@ export function SubtaskList({
   onOpenParent?: () => void;
   onChange: (items: Sub[]) => void;
   onRemove?: (id: string) => boolean | Promise<boolean>;
+  onCommitTitle?: () => void;
   editable?: boolean;
   disabled?: boolean;
   reorderable?: boolean;
@@ -374,6 +389,7 @@ export function SubtaskList({
           parentId={parentId}
           dropHint={dropHint}
           onRemove={onRemove && (() => onRemove(item.id))}
+          onCommitTitle={onCommitTitle}
           onToggle={() =>
             onChange(
               items.map((entry) =>

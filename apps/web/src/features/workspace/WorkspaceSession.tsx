@@ -19,15 +19,17 @@ function useSessionState() {
       : null;
   const [hideCompleted, setHideCompleted] = useState(false);
   const [subtasksExpanded, setSubtasksExpanded] = useState(true);
-  const [composerView, setComposerView] = useState<WorkspaceView | null>(null);
+  const [capture, setCapture] = useState<{
+    view: WorkspaceView;
+    id: string;
+  } | null>(null);
   const [lastPathname, setLastPathname] = useState(pathname);
   if (lastPathname !== pathname) {
     setLastPathname(pathname);
     const nextView = pathname.startsWith('/projects/')
       ? workspaceView(pathname)
       : taskListView(pathname);
-    if (composerView !== null && composerView !== nextView)
-      setComposerView(null);
+    if (capture && capture.view !== nextView) setCapture(null);
   }
 
   return {
@@ -38,8 +40,8 @@ function useSessionState() {
     setHideCompleted,
     subtasksExpanded,
     setSubtasksExpanded,
-    composerView,
-    setComposerView,
+    capture,
+    setCapture,
   };
 }
 

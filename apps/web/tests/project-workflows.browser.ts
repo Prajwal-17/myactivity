@@ -171,7 +171,7 @@ try {
     );
     await page.context().setOffline(true);
     await description.fill('Saved offline.');
-    await description.press('Tab');
+    await description.press('Escape');
     assert.equal(await page.locator('[data-sync-status]').count(), 0);
     await page.context().setOffline(false);
     assert.equal((await offlineSave).status, 200);

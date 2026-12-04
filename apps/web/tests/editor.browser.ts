@@ -346,6 +346,11 @@ try {
       );
     await geometry(page, width, height);
     await page.getByRole('button', { name: 'Checklist', exact: true }).click();
+    const childSaved = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskCreate' && call.body?.parentId === 'review',
+    );
     await page
       .getByRole('textbox', { name: 'New subtask', exact: true })
       .fill('Check the finishing details');
@@ -364,11 +369,6 @@ try {
       animations: 'disabled',
       path: `${output}/${width}-long-bottom.png`,
     });
-    const childSaved = waitForWorkspaceResult(
-      page,
-      (call) =>
-        call.operation === 'taskCreate' && call.body?.parentId === 'review',
-    );
     await page.getByLabel('Task name', { exact: true }).press('Control+Enter');
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
     await childSaved;
@@ -394,7 +394,16 @@ try {
       name: 'Subtask: Check the finishing details',
       exact: true,
     });
+    const notesSaved = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' &&
+        call.params.id === 'review' &&
+        call.body?.notes === 'Keep this draft open',
+    );
     await notes.fill('Keep this draft open');
+    await notesSaved;
+    await notes.and(page.locator(':focus')).waitFor();
     await selectedChild.click();
     const childDeleted = waitForWorkspaceResult(
       page,
@@ -411,7 +420,7 @@ try {
     assert.equal(await notes.innerText(), 'Keep this draft open');
     assert.equal(
       state.tasks.find((item) => item.id === 'review')?.notes,
-      savedLongNotes,
+      'Keep this draft open',
     );
     await page.getByLabel('Task name', { exact: true }).press('Escape');
     if (width <= 760) await page.locator('.mobile-fab').click();
@@ -429,18 +438,68 @@ try {
       ),
       'New task title should receive focus when the editor opens',
     );
-    await newTaskTitle.fill('A fresh task');
-    await settled(page);
-    await geometry(page, width, height);
     const taskSaved = waitForWorkspaceResult(
       page,
       (call) =>
         call.operation === 'taskCreate' && call.body?.title === 'A fresh task',
     );
-    await page.getByLabel('Task name', { exact: true }).press('Enter');
+    await newTaskTitle.fill('A fresh task');
+    const { call } = await taskSaved;
+    await newTaskTitle.and(page.locator(':focus')).waitFor();
+    await geometry(page, width, height);
+    assert.equal(
+      await page
+        .getByRole('button', { name: 'Task: A fresh task', exact: true })
+        .count(),
+      0,
+    );
+    await page.getByRole('button', { name: 'Checklist', exact: true }).click();
+    const newChild = page.getByRole('textbox', {
+      name: 'New subtask',
+      exact: true,
+    });
+    const lastEditSaved = waitForWorkspaceResult(
+      page,
+      (edit) =>
+        edit.operation === 'taskCreate' &&
+        edit.body?.parentId === call.body?.id &&
+        edit.body?.title === 'Keep this subtask',
+    );
+    await context.setOffline(true);
+    await newChild.fill('Keep this subtask');
+    await newChild.press('Escape');
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
-    await taskSaved;
-    assert(state.tasks.some((t) => t.title === 'A fresh task'));
+    assert(!state.tasks.some((t) => t.title === 'Keep this subtask'));
+    await context.setOffline(false);
+    await lastEditSaved;
+    assert.equal(
+      state.tasks.filter((t) => t.title === 'A fresh task').length,
+      1,
+    );
+    await page.reload();
+    await openEditor(page, 'A fresh task');
+    await page
+      .getByRole('button', { name: 'Subtask: Keep this subtask', exact: true })
+      .press('Enter');
+    const subtaskName = page.getByRole('textbox', {
+      name: 'Subtask name',
+      exact: true,
+    });
+    const renamed = waitForWorkspaceResult(
+      page,
+      (edit) =>
+        edit.operation === 'taskUpdate' &&
+        edit.body?.title === 'Keep the latest name',
+    );
+    await subtaskName.fill('Keep the latest name');
+    await subtaskName.press('Escape');
+    await renamed;
+    await page
+      .getByRole('button', {
+        name: 'Subtask: Keep the latest name',
+        exact: true,
+      })
+      .waitFor();
     assert.deepEqual(errors, []);
     console.log(
       `PASS editor ${width} × ${height}: in-flow editor, wrapping, checklist, edit/reload/create`,

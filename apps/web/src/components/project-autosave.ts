@@ -49,7 +49,7 @@ export function createProjectAutosave({
       const fields = { ...pending };
       const next: Project = {
         ...(current ?? { id, color: 'blue' }),
-        name: (fields.name ?? current?.name ?? '').trim(),
+        name: fields.name?.trim() || current?.name || '',
         description: (fields.description ?? current?.description ?? '').trim(),
       };
       if (!next.name) {

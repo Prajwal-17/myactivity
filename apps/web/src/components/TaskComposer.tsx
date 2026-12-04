@@ -10,6 +10,7 @@ import {
   useId,
   useImperativeHandle,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
   type Ref,
@@ -17,6 +18,7 @@ import {
 import { animate } from 'motion/mini';
 import type { Task } from '@myactivity/shared/domain';
 import { useStore } from '@/src/store';
+import { useFlushAutosave } from '@/src/lib/use-flush-autosave';
 import { toast } from 'sonner';
 import { pastedTaskImages } from '@/src/features/attachments/task-clipboard';
 import {
@@ -49,12 +51,9 @@ import { ProjectMoveDialog } from './ProjectMoveDialog';
 import { ProjectProgressRing } from './ProjectProgressRing';
 import { SubtaskList } from './SubtaskList';
 import { TaskAttachments } from './TaskAttachments';
-import {
-  removeSubtaskWithUndo,
-  removeTaskWithUndo,
-  restoreSubtask,
-} from './task-removal';
+import { removeTaskWithUndo } from './task-removal';
 import { duplicateTask } from './task-actions';
+import { createTaskAutosave, type TaskDraft } from './task-autosave';
 
 export type TaskComposerEntry = {
   height: number;
@@ -69,6 +68,7 @@ export type TaskComposerHandle = {
 };
 
 type Props = {
+  taskId: string;
   ref?: Ref<TaskComposerHandle>;
   selectedSubtaskId?: string;
   task?: Task;
@@ -88,6 +88,7 @@ type Props = {
 };
 
 export function TaskComposer({
+  taskId,
   ref,
   selectedSubtaskId,
   task,
@@ -108,14 +109,11 @@ export function TaskComposer({
   const projectTrigger = useRef<HTMLButtonElement>(null);
   const attachmentInput = useRef<HTMLInputElement>(null);
   const uploadFiles = useRef<((files: File[]) => Promise<void>) | null>(null);
-  const draftId = useRef<string | null>(null);
   const [draftFiles, setDraftFiles] = useState<{ id: string; file: File }[]>(
     [],
   );
   const mounted = useRef(true);
   const inFlight = useRef(false);
-  const addTask = useStore((state) => state.addTask);
-  const updateTask = useStore((state) => state.updateTask);
   const hasAttachments = useStore((state) =>
     Boolean(task && state.hasAttachments[task.id]),
   );
@@ -138,10 +136,55 @@ export function TaskComposer({
   );
   const [done, setDone] = useState(task?.done ?? false);
   const [subtasks, setSubtasks] = useState(task?.subtasks ?? []);
-  const [subtaskTitle, setSubtaskTitle] = useState('');
+  const [pendingSubtask, setPendingSubtask] =
+    useState<Task['subtasks'][number]>();
+  const subtaskTitle = pendingSubtask?.title ?? '';
   const [checklistOpen, setChecklistOpen] = useState(subtasks.length > 0);
   const [filesOpen, setFilesOpen] = useState(hasAttachments);
   const [saving, setSaving] = useState(false);
+  const [autosave] = useState(() =>
+    createTaskAutosave(taskId, task, (saved, retry) => {
+      const id = `task-save-${taskId}`;
+      if (saved) toast.dismiss(id);
+      else
+        toast.error('Couldn’t save on this device.', {
+          id,
+          action: { label: 'Retry', onClick: () => void retry() },
+        });
+    }),
+  );
+  const draft = useMemo<TaskDraft>(
+    () => ({
+      title,
+      notes,
+      date: date || null,
+      projectId: project,
+      headingId,
+      undatedList,
+      done,
+      subtasks: pendingSubtask?.title.trim()
+        ? [...subtasks, pendingSubtask]
+        : subtasks,
+    }),
+    [
+      title,
+      notes,
+      date,
+      project,
+      headingId,
+      undatedList,
+      done,
+      subtasks,
+      pendingSubtask,
+    ],
+  );
+  const lastDraft = useRef(draft);
+  useLayoutEffect(() => {
+    if (lastDraft.current === draft) return;
+    lastDraft.current = draft;
+    autosave.update(draft);
+  }, [autosave, draft]);
+  useFlushAutosave(autosave.flush);
 
   useLayoutEffect(() => {
     const element = form.current;
@@ -239,60 +282,21 @@ export function TaskComposer({
     };
   }, []);
 
-  useEffect(() => {
-    const element = form.current;
-    function handleKey(event: KeyboardEvent) {
-      if (
-        event.defaultPrevented ||
-        event.isComposing ||
-        element?.querySelector('[data-drag-source]')
-      )
-        return;
-      if (
-        event.key === 'Escape' &&
-        !inFlight.current &&
-        !(
-          event.target instanceof HTMLInputElement &&
-          event.target.name.startsWith('subtask-')
-        )
-      ) {
-        event.preventDefault();
-        onClose();
-      } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
-        event.preventDefault();
-        element?.requestSubmit();
-      }
-    }
-    element?.addEventListener('keydown', handleKey);
-    return () => element?.removeEventListener('keydown', handleKey);
-  }, [onClose]);
-
   function addSubtask() {
-    if (!subtaskTitle.trim() || subtasks.length >= MAX_SUBTASKS) return;
+    if (!pendingSubtask?.title.trim() || subtasks.length >= MAX_SUBTASKS)
+      return;
     setSubtasks((items) => [
       ...items,
-      { id: crypto.randomUUID(), title: subtaskTitle.trim(), done: false },
+      { ...pendingSubtask, title: pendingSubtask.title.trim() },
     ]);
-    setSubtaskTitle('');
+    setPendingSubtask(undefined);
     subtaskInput.current?.focus();
   }
 
   function removeSubtask(id: string) {
     if (inFlight.current) return false;
-    const index = subtasks.findIndex((item) => item.id === id);
-    if (index === -1) return false;
-    const subtask = subtasks[index];
-    const restore = () => {
-      if (mounted.current)
-        setSubtasks((items) => restoreSubtask(items, subtask, index));
-    };
+    if (!subtasks.some((item) => item.id === id)) return false;
     setSubtasks((items) => items.filter((item) => item.id !== id));
-    if (task?.subtasks.some((item) => item.id === id)) {
-      void removeSubtaskWithUndo(task.id, id).then((removed) => {
-        if (!removed) restore();
-      });
-    } else {
-    }
     return true;
   }
 
@@ -348,65 +352,34 @@ export function TaskComposer({
     return () => document.removeEventListener('paste', handlePaste, true);
   }, []);
 
-  const save = async (restoreFocus = true, projectDestination?: string) => {
+  async function save(
+    restoreFocus = true,
+    projectDestination?: string,
+    allowEmpty = false,
+  ) {
     if (inFlight.current) return;
-    if (!title.trim()) {
+    const current = useStore.getState().tasks.find(({ id }) => id === taskId);
+    if (!title.trim() && !current && !task) {
+      if (
+        allowEmpty &&
+        !notes.trim() &&
+        !subtasks.length &&
+        !subtaskTitle.trim() &&
+        !draftFiles.length
+      ) {
+        onClose(restoreFocus);
+        return;
+      }
       titleInput.current?.setCustomValidity('Enter a task name.');
       titleInput.current?.reportValidity();
       return;
     }
     inFlight.current = true;
     setSaving(true);
+    const account = useStore.getState().user?.id;
     try {
-      const nextSubtasks = subtasks
-        .map((item) => ({ ...item, title: item.title.trim() }))
-        .filter((item) => item.title);
-      if (subtaskTitle.trim() && nextSubtasks.length < MAX_SUBTASKS)
-        nextSubtasks.push({
-          id: crypto.randomUUID(),
-          title: subtaskTitle.trim(),
-          done: false,
-        });
-      const data = {
-        title: title.trim(),
-        notes: notes.trim(),
-        date: date || null,
-        undatedList,
-        time: date ? (task?.time ?? null) : null,
-        projectId: project,
-        headingId,
-        subtasks: nextSubtasks,
-        done,
-        completedAt: done ? (task?.completedAt ?? Date.now()) : null,
-      };
-      // Only write fields changed in this draft. Another action may have updated the task while it was open.
-      const patch: Partial<Task> = task
-        ? {
-            ...(data.title !== task.title && { title: data.title }),
-            ...(data.notes !== task.notes && { notes: data.notes }),
-            ...(data.date !== task.date && { date: data.date }),
-            ...(data.time !== task.time && { time: data.time }),
-            ...(project !== task.projectId && { projectId: project }),
-            ...(headingId !== (task.headingId ?? null) && { headingId }),
-            ...(undatedList !== task.undatedList && { undatedList }),
-            ...(done !== task.done && { done, completedAt: data.completedAt }),
-            ...((subtasks !== task.subtasks || subtaskTitle.trim()) && {
-              subtasks: nextSubtasks,
-            }),
-          }
-        : {};
-      const account = useStore.getState().user?.id;
-      const saved = task
-        ? !Object.keys(patch).length || (await updateTask(task.id, patch))
-        : draftId.current &&
-            useStore.getState().tasks.some(({ id }) => id === draftId.current)
-          ? await updateTask(draftId.current, data)
-          : await addTask({
-              ...data,
-              id: (draftId.current ??= crypto.randomUUID()),
-            });
-      if (saved && draftFiles.length && draftId.current) {
-        const taskId = draftId.current;
+      if (!(await autosave.flush())) return;
+      if (draftFiles.length) {
         let failed = false;
         try {
           await waitForTaskSync(taskId, account);
@@ -439,17 +412,60 @@ export function TaskComposer({
         }
         if (failed) return;
       }
-      if (saved) {
-        if (mounted.current) {
-          onClose(restoreFocus);
-          if (projectDestination) onProjectOpen?.(projectDestination);
-        }
+      if (mounted.current) {
+        onClose(restoreFocus);
+        if (projectDestination) onProjectOpen?.(projectDestination);
       }
     } finally {
       inFlight.current = false;
       if (mounted.current) setSaving(false);
     }
-  };
+  }
+
+  const closeFromKeyboard = useEffectEvent(
+    () => void save(true, undefined, true),
+  );
+  useEffect(() => {
+    const element = form.current;
+    function handleKey(event: KeyboardEvent) {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        element?.querySelector('[data-drag-source]')
+      )
+        return;
+      if (
+        event.key === 'Escape' &&
+        !inFlight.current &&
+        !(
+          event.target instanceof HTMLInputElement &&
+          event.target.name.startsWith('subtask-')
+        )
+      ) {
+        event.preventDefault();
+        closeFromKeyboard();
+      } else if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) {
+        event.preventDefault();
+        element?.requestSubmit();
+      }
+    }
+    function handleFocusOut(event: FocusEvent) {
+      const target = event.relatedTarget;
+      if (
+        target instanceof Element &&
+        !element?.contains(target) &&
+        !target.closest('[data-task-delete-trigger]') &&
+        !inFlight.current
+      )
+        void autosave.flush();
+    }
+    element?.addEventListener('focusout', handleFocusOut);
+    element?.addEventListener('keydown', handleKey);
+    return () => {
+      element?.removeEventListener('focusout', handleFocusOut);
+      element?.removeEventListener('keydown', handleKey);
+    };
+  }, [autosave]);
 
   const dismissOnOutsideClick = useEffectEvent((event: MouseEvent) => {
     const element = form.current;
@@ -466,7 +482,12 @@ export function TaskComposer({
     )
       return;
 
-    if (title.trim()) void save(false);
+    if (
+      title.trim() ||
+      task ||
+      useStore.getState().tasks.some(({ id }) => id === taskId)
+    )
+      void save(false);
     else if (
       !task &&
       !notes.trim() &&
@@ -490,7 +511,10 @@ export function TaskComposer({
     inFlight.current = true;
     setSaving(true);
     try {
-      if ((await duplicateTask(task)) && mounted.current) onClose();
+      if (!(await autosave.flush())) return;
+      const current = useStore.getState().tasks.find(({ id }) => id === taskId);
+      if (current && (await duplicateTask(current)) && mounted.current)
+        onClose();
     } finally {
       inFlight.current = false;
       if (mounted.current) setSaving(false);
@@ -499,14 +523,14 @@ export function TaskComposer({
 
   async function deleteTask() {
     if (inFlight.current) return false;
-    const target =
-      task ??
-      useStore.getState().tasks.find(({ id }) => id === draftId.current);
-    if (!target) return true;
     inFlight.current = true;
     setSaving(true);
     try {
-      return await removeTaskWithUndo(target);
+      await autosave.discard();
+      const target = useStore.getState().tasks.find(({ id }) => id === taskId);
+      const removed = !target || (await removeTaskWithUndo(target));
+      if (!removed) autosave.update(draft);
+      return removed;
     } finally {
       inFlight.current = false;
       if (mounted.current) setSaving(false);
@@ -602,6 +626,7 @@ export function TaskComposer({
                     items={subtasks}
                     onChange={setSubtasks}
                     onRemove={removeSubtask}
+                    onCommitTitle={autosave.flush}
                     selectedId={selectedSubtaskId}
                     disabled={saving}
                     editable
@@ -622,7 +647,22 @@ export function TaskComposer({
                       placeholder="Add a subtask"
                       value={subtaskTitle}
                       maxLength={MAX_TASK_TITLE_LENGTH}
-                      onChange={(event) => setSubtaskTitle(event.target.value)}
+                      onChange={(event) => {
+                        const title = event.currentTarget.value;
+                        setPendingSubtask((current) =>
+                          title
+                            ? {
+                                id:
+                                  current &&
+                                  (title.trim() || !current.title.trim())
+                                    ? current.id
+                                    : crypto.randomUUID(),
+                                title,
+                                done: false,
+                              }
+                            : undefined,
+                        );
+                      }}
                       onKeyDown={(event) => {
                         if (
                           event.key === 'Enter' &&

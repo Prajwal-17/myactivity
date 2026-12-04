@@ -165,6 +165,10 @@ try {
       .getByRole('button', { name: 'Attachments', exact: true })
       .click();
     await (await draftChooser).setFiles([]);
+    const created = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'taskCreate',
+    );
     await page
       .getByPlaceholder('What needs to be done?')
       .fill('QA attachment and duplication');
@@ -231,10 +235,6 @@ try {
       .getByRole('button', { name: 'Remove rich.png', exact: true })
       .click();
     await page.getByLabel('Notes', { exact: true }).fill('Local fixture notes');
-    const created = waitForWorkspaceResult(
-      page,
-      (call) => call.operation === 'taskCreate',
-    );
     await page.getByLabel('Task name', { exact: true }).press('Enter');
     const result = await created;
     assert.equal(
@@ -417,7 +417,9 @@ try {
       await pastedImages.getByText('pasted.png', { exact: true }).waitFor();
       await pastedImages.getByText('second.png', { exact: true }).waitFor();
       assert.equal(await pastedImages.getByRole('listitem').count(), 2);
-      await page.keyboard.press('Escape');
+      await page
+        .getByRole('button', { name: 'Delete draft', exact: true })
+        .click();
       await newTask.waitFor({ state: 'hidden' });
     }
     await original.click({ button: 'right' });
@@ -445,6 +447,9 @@ try {
     await page
       .getByRole('button', { name: 'Delete task', exact: true })
       .click();
+    await page
+      .getByRole('form', { name: 'Task details' })
+      .waitFor({ state: 'hidden' });
     await duplicate.waitFor({ state: 'hidden' });
     await page.reload();
     await page

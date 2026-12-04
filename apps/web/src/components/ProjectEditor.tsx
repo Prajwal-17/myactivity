@@ -3,6 +3,7 @@ import { CircleIcon } from '@/src/components/ui/icons';
 import { ProjectProgressRing } from './ProjectProgressRing';
 import { toast } from 'sonner';
 import { useStore } from '@/src/store';
+import { useFlushAutosave } from '@/src/lib/use-flush-autosave';
 import {
   projectDescriptionLimit,
   type Project,
@@ -58,11 +59,9 @@ export function ProjectEditor({
       if (field instanceof HTMLInputElement)
         field.focus({ preventScroll: true });
     }
-    return () => {
-      unsubscribe();
-      void autosave.flush();
-    };
+    return unsubscribe;
   }, [autosave, arrival]);
+  useFlushAutosave(autosave.flush);
 
   useEffect(() => {
     for (const name of ['name', 'description'] as const) {

@@ -42,13 +42,13 @@ try {
       (c) => c.name === 'myactivity-local-session',
     );
     assert(originalCookie?.httpOnly && originalCookie.sameSite === 'Strict');
-    // Cancel a fresh editor before creating; repeat opening via keyboard/FAB.
+    // Save one task with Escape and another with Enter.
     if (width > 760) await page.keyboard.press('Alt+n');
     else
       await page.getByRole('button', { name: 'Add task', exact: true }).click();
     await page
       .getByPlaceholder('What needs to be done?')
-      .fill('Canceled draft');
+      .fill('Captured with Escape');
     await page.getByLabel('Task name', { exact: true }).press('Escape');
     await page
       .getByPlaceholder('What needs to be done?')
@@ -102,7 +102,10 @@ try {
       await context.request.get(base + '/api/tasks')
     ).json()) as { tasks: { id: string; title: string }[] };
     assert.equal(tasks.tasks.filter((t) => t.title === title).length, 1);
-    assert(!tasks.tasks.some((t) => t.title === 'Canceled draft'));
+    assert.equal(
+      tasks.tasks.filter((t) => t.title === 'Captured with Escape').length,
+      1,
+    );
     const taskId = tasks.tasks.find((t) => t.title === title)!.id;
     await signOut(page);
     await signIn(page, `other-${email}`);
@@ -136,7 +139,7 @@ try {
     assert.equal(crossOrigin.status(), 403);
     await signOut(page);
     console.log(
-      `PASS local ${width}px: email sign-in, cancel/repeat/create/complete/reopen/reload, same-email workspace, sign-out revocation, separate-email isolation and rejected cross-account writes`,
+      `PASS local ${width}px: email sign-in, Escape/Enter capture, complete/reopen/reload, same-email workspace, sign-out revocation, separate-email isolation and rejected cross-account writes`,
     );
     await context.close();
   }

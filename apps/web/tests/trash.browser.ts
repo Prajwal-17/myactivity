@@ -38,14 +38,14 @@ try {
     await page.waitForURL('**/today');
 
     const keep = 'Recover my task';
-    const purge = 'Permanently delete my task';
+    const purge = 'Permanently delete my edited task';
     const direct = 'Delete without sending to Trash';
     const alsoDirect = 'Also delete without sending to Trash';
     const directId = crypto.randomUUID();
     const alsoDirectId = crypto.randomUUID();
     for (const [id, title] of [
       [crypto.randomUUID(), keep],
-      [crypto.randomUUID(), purge],
+      [crypto.randomUUID(), 'Permanently delete my task'],
       [directId, direct],
       [alsoDirectId, alsoDirect],
     ]) {
@@ -94,11 +94,15 @@ try {
     assert.equal((await trashed).status, 200);
     await taskButton(keep).waitFor({ state: 'hidden' });
 
-    await taskButton(purge).press('Enter');
-    await titleField.fill('Unsaved edit');
+    await taskButton('Permanently delete my task').press('Enter');
+    const edited = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'taskUpdate' && call.body?.title === purge,
+    );
+    await titleField.fill(purge);
+    assert.equal((await edited).status, 200);
     await activateDelete('Delete task');
     await taskButton(purge).waitFor({ state: 'hidden' });
-    assert.equal(await taskButton('Unsaved edit').count(), 0);
 
     const confirmation = page.getByRole('alertdialog', {
       name: 'Delete permanently?',
