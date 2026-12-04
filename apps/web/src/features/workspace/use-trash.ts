@@ -4,6 +4,7 @@ import type {
   TrashDestination,
 } from '@myactivity/shared/domain';
 import { nestTasks } from '@myactivity/shared/domain/task-resources';
+import type { TaskPurge } from '@myactivity/shared/api/workspace-protocol';
 import { queryClient, request, trashQueryKey } from '@/src/lib/query';
 import { useStore } from '@/src/store';
 import { toast } from 'sonner';
@@ -15,6 +16,7 @@ type TrashData = {
 
 type TrashChange =
   | { kind: 'empty' }
+  | { kind: 'purge'; target: TaskPurge }
   | {
       kind: 'move';
       id: string;
@@ -34,18 +36,32 @@ export function useTrash(enabled: boolean) {
     enabled: enabled && Boolean(account),
   });
   const mutation = useMutation({
-    mutationFn: (change: TrashChange) =>
-      change.kind === 'empty'
-        ? request('/tasks/trash/items', { method: 'DELETE' })
-        : request('/tasks/' + encodeURIComponent(change.id) + '/restore', {
-            method: 'POST',
-            body: JSON.stringify({
-              ...change.target,
-              deletedAt: change.deletedAt,
-            }),
-          }),
+    networkMode: 'always',
+    mutationFn: async (change: TrashChange) => {
+      if (change.kind === 'purge')
+        return useStore.getState().permanentlyDeleteTasks(change.target);
+      if (change.kind === 'empty') {
+        await request('/tasks/trash/items', { method: 'DELETE' });
+        return;
+      }
+      await request('/tasks/' + encodeURIComponent(change.id) + '/restore', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...change.target,
+          deletedAt: change.deletedAt,
+        }),
+      });
+    },
     onSuccess: async (_, change) => {
       if (useStore.getState().user?.id !== account) return;
+      if (change.kind === 'purge' && change.target.source === 'workspace')
+        return;
+      const removedId =
+        change.kind === 'move'
+          ? change.id
+          : change.kind === 'purge' && change.target.source === 'trash'
+            ? change.target.id
+            : undefined;
       await queryClient.cancelQueries({ queryKey: key });
       if (useStore.getState().user?.id !== account) return;
       queryClient.setQueryData<TrashData>(
@@ -57,12 +73,12 @@ export function useTrash(enabled: boolean) {
               change.kind === 'empty'
                 ? []
                 : current.tasks.filter(
-                    (row) => row.id !== change.id && row.parentId !== change.id,
+                    (row) => row.id !== removedId && row.parentId !== removedId,
                   ),
           },
       );
 
-      void useStore.getState().refresh();
+      if (change.kind !== 'purge') void useStore.getState().refresh();
     },
     onError: (error) => toast.error(error.message),
     onSettled: () => {

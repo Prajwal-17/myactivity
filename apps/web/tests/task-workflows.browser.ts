@@ -413,21 +413,15 @@ export async function checkTaskWorkflows({
     if (width > 760) {
       await child.press('Delete');
     } else {
-      await child.click();
-      await page
-        .locator('.task-editor-form')
-        .getByRole('button', { name: 'Subtask: A quick step', exact: true })
-        .click();
+      await child.tap();
+      await child.and(page.locator(':focus')).waitFor();
+      assert.equal(await page.locator('.task-editor-form').count(), 0);
       await page
         .getByRole('button', {
-          name: 'Delete subtask: A quick step',
+          name: 'Delete subtask',
           exact: true,
         })
-        .click();
-      await page
-        .getByLabel('Task name', { exact: true })
-        .press('Control+Enter');
-      await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
+        .tap();
     }
     await child.waitFor({ state: 'hidden' });
     await childRemoved;

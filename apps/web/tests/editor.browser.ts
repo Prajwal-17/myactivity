@@ -215,7 +215,7 @@ async function openEditor(
 ): Promise<void> {
   await page
     .getByRole('button', { name: 'Task: ' + title, exact: true })
-    .click();
+    .press('Enter');
   await page.locator('.task-editor-form').waitFor();
   await settled(page);
 }

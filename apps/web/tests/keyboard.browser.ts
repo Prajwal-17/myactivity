@@ -53,7 +53,34 @@ try {
       name: 'Task: Keyboard task 1',
       exact: true,
     });
-    await first.focus();
+    if (width < 760) {
+      assert.equal(
+        await first.evaluate((node) =>
+          getComputedStyle(node).getPropertyValue(
+            '-webkit-tap-highlight-color',
+          ),
+        ),
+        'rgba(0, 0, 0, 0)',
+      );
+      await first.tap();
+    } else {
+      await first.hover();
+      await page.mouse.down();
+      assert.equal(
+        await first.evaluate(
+          (node) =>
+            getComputedStyle(node.closest('.task-row')!).backgroundColor,
+        ),
+        'rgba(0, 0, 0, 0)',
+        'Pointer focus should not show the blue selection fill',
+      );
+      await page.mouse.up();
+    }
+    const editorTitle = page.getByPlaceholder('What needs to be done?');
+    await editorTitle.waitFor();
+    assert.equal(await editorTitle.inputValue(), 'Keyboard task 0');
+    await editorTitle.press('Escape');
+    await first.and(page.locator(':focus')).waitFor();
     await page.keyboard.press('ArrowDown');
     assert(await second.evaluate((node) => node === document.activeElement));
     await page.keyboard.press('ArrowUp');
@@ -68,12 +95,26 @@ try {
     // otherwise consume Escape before the dialog does.
     await page.getByPlaceholder('What needs to be done?').click();
     await page.getByRole('tooltip').waitFor({ state: 'hidden' });
+    await page.keyboard.press('Shift+Delete');
+    assert.equal(await page.getByRole('alertdialog').count(), 0);
     await page.keyboard.press('Escape');
     await page
       .getByPlaceholder('What needs to be done?')
       .waitFor({ state: 'hidden' });
 
     const desktop = width > 760;
+    if (desktop) {
+      const sidebar = page.getByRole('navigation', { name: 'Task lists' });
+      await sidebar.waitFor();
+      await page.keyboard.press('Control+b');
+      await sidebar.waitFor({ state: 'hidden' });
+      assert.equal(
+        await page.getByRole('button', { name: 'Expand sidebar' }).count(),
+        0,
+      );
+      await page.keyboard.press('Control+b');
+      await sidebar.waitFor();
+    }
     const shortcutTrigger = page.getByRole('button', {
       name: desktop ? 'Keyboard shortcuts' : 'More page options',
       exact: true,
@@ -100,6 +141,11 @@ try {
     await shortcutTrigger.and(page.locator(':focus')).waitFor();
 
     await first.focus();
+    await page.keyboard.press('?');
+    await closeGuide.and(page.locator(':focus')).waitFor();
+    await page.keyboard.press('Escape');
+    await first.and(page.locator(':focus')).waitFor();
+
     await page.keyboard.press('Alt+/');
     await closeGuide.and(page.locator(':focus')).waitFor();
     await closeGuide.click();

@@ -11,6 +11,8 @@ import {
   max,
   notExists,
   or,
+  sql,
+  type SQL,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { attachments, projects, tasks, trashFiles } from '@/db/schema';
@@ -19,6 +21,7 @@ import type {
   TaskResource,
   TrashDestination,
 } from '@myactivity/shared/domain';
+import type { TaskPurge } from '@myactivity/shared/api/workspace-protocol';
 import { dayKey, shiftDay } from '@myactivity/shared/domain/dates';
 import { moveToUndatedList } from '@myactivity/shared/domain/task-lists';
 import { ApiError } from '@/src/http';
@@ -28,6 +31,7 @@ export type ProjectResource = {
   name: string;
   description: string;
   color: string;
+  headings: NonNullable<Project['headings']>;
   archived: boolean;
   position: number;
   createdAt: string;
@@ -50,6 +54,7 @@ const taskSelection = {
   notes: tasks.notes,
   projectId: tasks.projectId,
   parentId: tasks.parentId,
+  headingId: tasks.headingId,
   date: tasks.dueDate,
   undatedList: tasks.undatedList,
   time: tasks.dueTime,
@@ -63,6 +68,7 @@ const projectSelection = {
   id: projects.id,
   name: projects.name,
   description: projects.description,
+  headings: projects.headings,
   color: projects.color,
   archived: projects.archived,
   position: projects.position,
@@ -209,6 +215,7 @@ export async function createTask(
       userId,
       projectId: task.projectId,
       parentId: task.parentId,
+      headingId: task.headingId,
       title: task.title,
       notes: task.notes,
       dueDate: task.date,
@@ -236,7 +243,8 @@ export async function updateTask(
   if (!current) return null;
   if (
     current.parentId !== task.parentId ||
-    current.projectId !== task.projectId
+    current.projectId !== task.projectId ||
+    current.headingId !== task.headingId
   )
     await validateTaskRelations(db, userId, { id, ...task });
 
@@ -246,6 +254,8 @@ export async function updateTask(
   const fields: Partial<typeof tasks.$inferInsert> = { updatedAt: now };
   if (shouldUpdate('projectId')) fields.projectId = task.projectId;
   if (shouldUpdate('parentId')) fields.parentId = task.parentId;
+  if (current.headingId !== task.headingId)
+    fields.headingId = task.headingId ?? null;
   if (shouldUpdate('title')) fields.title = task.title;
   if (shouldUpdate('notes')) fields.notes = task.notes;
   if (shouldUpdate('date')) fields.dueDate = task.date;
@@ -383,6 +393,7 @@ export async function restoreTask(
       ...schedule,
       projectId: nextProjectId,
       parentId: null,
+      headingId: nextProjectId === task.projectId ? task.headingId : null,
       deletedAt: null,
       updatedAt: nowIso(),
     })
@@ -398,7 +409,13 @@ export async function restoreTask(
   } else await update;
 }
 
-export async function emptyTaskTrash(db: Database, userId: string) {
+async function purgeTasks(
+  db: Database,
+  userId: string,
+  predicate: SQL | undefined,
+) {
+  const root = and(eq(tasks.userId, userId), predicate);
+  const deletedRoots = db.select({ id: tasks.id }).from(tasks).where(root);
   const files = db
     .select({ userId: attachments.userId, objectKey: attachments.objectKey })
     .from(attachments)
@@ -407,15 +424,39 @@ export async function emptyTaskTrash(db: Database, userId: string) {
       and(
         eq(tasks.userId, userId),
         eq(attachments.userId, userId),
-        or(isNotNull(tasks.deletedAt), exists(trashedParent(db))),
+        or(
+          inArray(tasks.id, deletedRoots),
+          inArray(tasks.parentId, deletedRoots),
+        ),
       ),
     );
-  await db.batch([
+  const [, deleted] = await db.batch([
     db.insert(trashFiles).select(files).onConflictDoNothing(),
-    db
-      .delete(tasks)
-      .where(and(eq(tasks.userId, userId), isNotNull(tasks.deletedAt))),
+    db.delete(tasks).where(root),
   ]);
+  return deleted.meta.changes;
+}
+
+export async function emptyTaskTrash(db: Database, userId: string) {
+  await purgeTasks(db, userId, isNotNull(tasks.deletedAt));
+}
+
+export async function permanentlyDeleteTasks(
+  db: Database,
+  userId: string,
+  target: TaskPurge,
+) {
+  const predicate =
+    target.source === 'trash'
+      ? and(eq(tasks.id, target.id), eq(tasks.deletedAt, target.deletedAt))
+      : inArray(
+          tasks.id,
+          // Bind the selection as one value so large selections fit D1's parameter limit.
+          sql`(select value from json_each(${JSON.stringify(target.ids)}))`,
+        );
+  const deleted = await purgeTasks(db, userId, predicate);
+  if (target.source === 'trash' && !deleted)
+    throw new ApiError(409, 'This task changed. Refresh Trash and try again.');
 }
 
 export async function cleanTrashFiles(
@@ -446,10 +487,18 @@ export async function cleanTrashFiles(
 async function validateTaskRelations(
   db: Database,
   userId: string,
-  task: Pick<TaskResource, 'id' | 'projectId' | 'parentId'>,
+  task: Pick<TaskResource, 'id' | 'projectId' | 'parentId' | 'headingId'>,
 ) {
-  if (task.projectId && !(await findProject(db, userId, task.projectId)))
-    throw new ApiError(400, 'Project not found.');
+  const project =
+    task.projectId && (await findProject(db, userId, task.projectId));
+  if (task.projectId && !project) throw new ApiError(400, 'Project not found.');
+  if (
+    task.headingId &&
+    (task.parentId ||
+      !project ||
+      !project.headings.some(({ id }) => id === task.headingId))
+  )
+    throw new ApiError(400, 'Choose a heading in this project.');
   if (!task.parentId) return;
   if (task.parentId === task.id)
     throw new ApiError(400, 'A task cannot be its own parent.');
@@ -520,6 +569,7 @@ export async function createProject(
       name: project.name,
       description: project.description ?? '',
       color: project.color,
+      headings: project.headings ?? [],
       archived: project.archived ?? false,
       position,
       createdAt: now,
@@ -541,7 +591,7 @@ export async function updateProject(
   const current = await findProject(db, userId, id);
   if (!current) return null;
   const changed = (field: string) => !fields || fields.includes(field);
-  await db
+  const update = db
     .update(projects)
     .set({
       ...(changed('name') ? { name: project.name } : {}),
@@ -549,6 +599,7 @@ export async function updateProject(
         ? { description: project.description ?? '' }
         : {}),
       ...(changed('color') ? { color: project.color } : {}),
+      ...(changed('headings') ? { headings: project.headings ?? [] } : {}),
       ...(changed('archived') ? { archived: project.archived ?? false } : {}),
       ...(changed('position')
         ? { position: project.position ?? current.position }
@@ -556,18 +607,50 @@ export async function updateProject(
       updatedAt: nowIso(),
     })
     .where(and(eq(projects.userId, userId), eq(projects.id, id)));
+  const kept = new Set(project.headings?.map((heading) => heading.id));
+  const removed = changed('headings')
+    ? current.headings
+        .map((heading) => heading.id)
+        .filter((headingId) => !kept.has(headingId))
+    : [];
+  if (removed.length)
+    await db.batch([
+      update,
+      db
+        .update(tasks)
+        .set({ headingId: null })
+        .where(
+          and(
+            eq(tasks.userId, userId),
+            eq(tasks.projectId, id),
+            inArray(tasks.headingId, removed),
+          ),
+        ),
+    ]);
+  else await update;
   return findProject(db, userId, id);
 }
 
 export async function deleteProject(db: Database, userId: string, id: string) {
   // D1 meta.changes also counts cascades; only the returned owner-scoped row
   // determines whether this resource existed.
-  const result = await db
-    .delete(projects)
-    .where(and(eq(projects.userId, userId), eq(projects.id, id)))
-    .returning({ id: projects.id })
-    .get();
-  return Boolean(result);
+  const [, deleted] = await db.batch([
+    db
+      .update(tasks)
+      .set({ headingId: null })
+      .where(
+        and(
+          eq(tasks.userId, userId),
+          eq(tasks.projectId, id),
+          isNotNull(tasks.headingId),
+        ),
+      ),
+    db
+      .delete(projects)
+      .where(and(eq(projects.userId, userId), eq(projects.id, id)))
+      .returning({ id: projects.id }),
+  ]);
+  return deleted.length > 0;
 }
 
 export function nowIso() {

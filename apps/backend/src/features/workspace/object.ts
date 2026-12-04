@@ -128,7 +128,10 @@ export class WorkspaceObject extends DurableObject<Cloudflare.Env> {
     const run = async (): Promise<WorkspaceResult> => {
       try {
         const account = await this.#activeAccount(credential);
-        if (command.operation === 'taskTrashEmpty')
+        if (
+          command.operation === 'taskTrashEmpty' ||
+          command.operation === 'taskPurge'
+        )
           await this.ctx.storage.setAlarm(Date.now() + 1000);
         const response = await workspaceHandlers[command.operation]({
           env: this.env,

@@ -27,6 +27,7 @@ export {
   Flag as FlagBanner,
   Folder,
   Hash,
+  Heading,
   Filter,
   Inbox,
   Info as InfoIcon,

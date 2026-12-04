@@ -19,6 +19,7 @@ export async function duplicateTasks(tasks: Task[]) {
     title: `${task.title.slice(0, 293)} (copy)`,
     notes: task.notes,
     projectId: task.projectId,
+    headingId: task.headingId,
     date: task.date,
     undatedList: task.undatedList,
     time: task.time,

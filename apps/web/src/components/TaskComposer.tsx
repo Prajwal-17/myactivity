@@ -46,6 +46,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from './ui/tooltip';
 import { TaskDescription } from './TaskDescription';
 import { DatePicker } from './DatePicker';
 import { ProjectMoveDialog } from './ProjectMoveDialog';
+import { ProjectProgressRing } from './ProjectProgressRing';
 import { SubtaskList } from './SubtaskList';
 import { TaskAttachments } from './TaskAttachments';
 import {
@@ -128,18 +129,13 @@ export function TaskComposer({
     task ? (task.date ?? '') : projectId ? '' : defaultDate,
   );
   const [project, setProject] = useState(task ? task.projectId : projectId);
+  const [headingId, setHeadingId] = useState(task?.headingId ?? null);
   const [undatedList, setUndatedList] = useState(
     task ? task.undatedList : defaultUndatedList,
   );
   const currentProject = useStore((state) =>
     state.projects.find((item) => item.id === project),
   );
-  const projectProgress = useStore((state) => {
-    const tasks = state.tasks.filter((item) => item.projectId === project);
-    return tasks.length
-      ? tasks.filter((item) => item.done).length / tasks.length
-      : 0;
-  });
   const [done, setDone] = useState(task?.done ?? false);
   const [subtasks, setSubtasks] = useState(task?.subtasks ?? []);
   const [subtaskTitle, setSubtaskTitle] = useState('');
@@ -378,6 +374,7 @@ export function TaskComposer({
         undatedList,
         time: date ? (task?.time ?? null) : null,
         projectId: project,
+        headingId,
         subtasks: nextSubtasks,
         done,
         completedAt: done ? (task?.completedAt ?? Date.now()) : null,
@@ -390,6 +387,7 @@ export function TaskComposer({
             ...(data.date !== task.date && { date: data.date }),
             ...(data.time !== task.time && { time: data.time }),
             ...(project !== task.projectId && { projectId: project }),
+            ...(headingId !== (task.headingId ?? null) && { headingId }),
             ...(undatedList !== task.undatedList && { undatedList }),
             ...(done !== task.done && { done, completedAt: data.completedAt }),
             ...((subtasks !== task.subtasks || subtaskTitle.trim()) && {
@@ -523,6 +521,7 @@ export function TaskComposer({
 
   const toolbarButton =
     'task-composer-tool size-7 text-muted-foreground hover:text-foreground aria-expanded:text-foreground aria-pressed:text-foreground max-mobile:size-9';
+  const showCalendarTool = !date && project !== null;
 
   return (
     <form
@@ -540,7 +539,7 @@ export function TaskComposer({
       <fieldset disabled={saving} className="min-w-0">
         <div
           data-composer-surface
-          className={`rounded-2xl bg-(--workspace-composer-background) pb-2 pt-3.5 shadow-(--workspace-composer-shadow) sm:pb-2.5 sm:pt-4 ${alignWithTaskRows ? 'px-(--task-row-inset) [--composer-content-offset:24px]' : 'px-3 [--composer-content-offset:26px] sm:px-4'}`}
+          className={`rounded-xl bg-(--workspace-composer-background) pb-2 pt-3.5 shadow-(--workspace-composer-shadow) sm:pb-2.5 sm:pt-4 ${alignWithTaskRows ? 'px-(--task-row-inset) [--composer-content-offset:24px]' : 'px-3 [--composer-content-offset:26px] sm:px-4'}`}
         >
           <div
             className={`flex items-start ${alignWithTaskRows ? 'gap-2' : 'gap-2.5'}`}
@@ -550,7 +549,7 @@ export function TaskComposer({
               checked={done}
               onCheckedChange={(checked) => setDone(checked === true)}
               aria-label="Task completed"
-              className={`task-check mt-1 shadow-none ${alignWithTaskRows ? 'mx-px size-3.5 rounded-[3px]' : 'size-4 rounded-[4px]'}`}
+              className={`task-check mt-1 shadow-none ${alignWithTaskRows ? 'mx-px size-3.5 rounded-(--ui-radius-checkbox-compact)' : 'size-4'}`}
             />
             <Textarea
               ref={titleInput}
@@ -698,15 +697,21 @@ export function TaskComposer({
           <div
             data-composer-toolbar
             data-composer-reveal
-            className="mt-2 flex items-center gap-2 ps-(--composer-content-offset) sm:mt-2.5"
+            className={`mt-2 flex items-center ps-(--composer-content-offset) sm:mt-2.5 ${showCalendarTool ? 'gap-0.5' : 'gap-2'}`}
           >
             <DatePicker
               value={date}
               noDateList={project ? null : (undatedList ?? 'inbox')}
               onChange={setDate}
-              className="task-composer-tool h-8 min-w-0 justify-start gap-1.5 px-0 text-sm font-normal text-muted-foreground max-mobile:h-10"
+              className={
+                showCalendarTool
+                  ? 'task-composer-tool ms-auto h-8 w-7 px-0 text-muted-foreground hover:text-foreground aria-expanded:text-foreground max-mobile:h-10 max-mobile:w-9'
+                  : 'task-composer-tool h-8 min-w-0 justify-start gap-1.5 px-0 text-sm font-normal text-muted-foreground max-mobile:h-10'
+              }
             />
-            <div className="ms-auto flex shrink-0 items-center gap-0.5">
+            <div
+              className={`flex shrink-0 items-center gap-0.5 ${showCalendarTool ? '' : 'ms-auto'}`}
+            >
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
@@ -769,20 +774,10 @@ export function TaskComposer({
                   aria-description={currentProject.name}
                   className="task-composer-tool h-7 min-w-0 max-w-60 gap-1.5 px-1.5 text-sm font-normal text-muted-foreground max-[761px]:h-10"
                 >
-                  <span
-                    aria-hidden="true"
-                    className="relative size-3 shrink-0 text-project-blue"
-                  >
-                    <CircleIcon className="size-full" />
-                    {projectProgress > 0 && (
-                      <span
-                        className="absolute inset-[2px] rounded-full"
-                        style={{
-                          background: `conic-gradient(currentColor ${projectProgress}turn, transparent 0)`,
-                        }}
-                      />
-                    )}
-                  </span>
+                  <ProjectProgressRing
+                    projectId={currentProject.id}
+                    className="size-3"
+                  />
                   <span className="truncate">{currentProject.name}</span>
                   <ChevronDown className="size-3" />
                 </Button>
@@ -817,12 +812,18 @@ export function TaskComposer({
       </fieldset>
       <ProjectMoveDialog
         open={projectMove.open}
-        task={{ projectId: project, date: date || null, undatedList }}
+        task={{
+          projectId: project,
+          headingId,
+          date: date || null,
+          undatedList,
+        }}
         onClose={projectMove.onClose}
         onRestoreFocus={projectMove.onRestoreFocus}
         onSelect={(destination) => {
           if ('list' in destination) {
             setProject(null);
+            setHeadingId(null);
             setUndatedList(
               destination.list === 'inbox' ? null : destination.list,
             );
@@ -830,6 +831,7 @@ export function TaskComposer({
             setDone(false);
           } else {
             setProject(destination.projectId);
+            setHeadingId(destination.headingId ?? null);
             setUndatedList(null);
           }
         }}

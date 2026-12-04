@@ -20,6 +20,7 @@ function taskWrite(
     notes: task.notes ?? '',
     projectId,
     parentId,
+    headingId: task.headingId ?? null,
     date: task.date ?? null,
     undatedList: task.undatedList ?? null,
     time: task.date ? (task.time ?? null) : null,
@@ -76,8 +77,10 @@ export const persistWorkspaceChange = async (
         if (
           row &&
           typeof row === 'object' &&
-          Object.entries(payload).every(([field, value]) =>
-            Object.is((row as Record<string, unknown>)[field], value),
+          Object.entries(payload).every(
+            ([field, value]) =>
+              JSON.stringify((row as Record<string, unknown>)[field]) ===
+              JSON.stringify(value),
           )
         )
           return;
@@ -98,6 +101,9 @@ export const persistWorkspaceChange = async (
           color: edit.after.color,
           archived: edit.after.archived ?? false,
           position: edit.after.position ?? 0,
+          ...(edit.after.headings !== undefined && {
+            headings: edit.after.headings,
+          }),
           ...(!edit.before ? { id: edit.id } : {}),
         }
       : undefined;
@@ -108,11 +114,12 @@ export const persistWorkspaceChange = async (
           )
         : full;
     if (!edit.before && full) {
-      const { description, ...fields } = full;
+      const { description, headings, ...fields } = full;
       await create('/projects', {
         ...fields,
         id: edit.id,
         ...(description && { description }),
+        ...(headings?.length && { headings }),
       });
     } else
       await send(path, {
@@ -165,8 +172,8 @@ export const persistWorkspaceChange = async (
     const fields = Object.keys(payload);
     const deletedProject =
       previous &&
-      fields.length === 1 &&
-      fields[0] === 'projectId' &&
+      fields.includes('projectId') &&
+      fields.every((field) => field === 'projectId' || field === 'headingId') &&
       row.projectId === null &&
       change.projects.find(
         (project) => project.id === previous.projectId && !project.after,
@@ -176,6 +183,23 @@ export const persistWorkspaceChange = async (
         ...(deferred.get(deletedProject.id) ?? []),
         edit,
       ]);
+      return;
+    }
+    if (
+      fields.length === 1 &&
+      fields[0] === 'headingId' &&
+      row.headingId === null &&
+      change.projects.some(
+        (project) =>
+          project.id === previous?.projectId &&
+          project.before?.headings?.some(
+            ({ id }) => id === previous?.headingId,
+          ) &&
+          project.after &&
+          !project.after.headings?.some(({ id }) => id === previous?.headingId),
+      )
+    ) {
+      saved({ tasks: [edit], projects: [] });
       return;
     }
     const cascade =
@@ -194,10 +218,11 @@ export const persistWorkspaceChange = async (
       return;
     }
     if (!edit.before) {
-      const { undatedList, ...fields } = next;
+      const { undatedList, headingId, ...fields } = next;
       await create('/tasks', {
         ...fields,
         ...(undatedList && { undatedList }),
+        ...(headingId && { headingId }),
       });
     } else if (Object.keys(payload).length)
       await send(

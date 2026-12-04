@@ -11,7 +11,6 @@ import { copyTasks } from '@/src/features/attachments/task-clipboard';
 import {
   ArrowCounterClockwise,
   Check,
-  CircleIcon,
   Copy,
   File,
   FlagBanner,
@@ -19,6 +18,7 @@ import {
   Paperclip,
   Trash2,
 } from '@/src/components/ui/icons';
+import { ProjectProgressRing } from '@/src/components/ProjectProgressRing';
 import {
   Command,
   CommandEmpty,
@@ -41,12 +41,14 @@ export function TrashList({
   selectedId,
   onSelect,
   onMove,
+  onDelete,
   canMove,
 }: {
   items: TrashItem[];
   selectedId?: string;
   onSelect: (id: string) => void;
   onMove: (item: TrashItem, anchor: HTMLElement) => void;
+  onDelete: (item: TrashItem, anchor: HTMLElement) => void;
   canMove: boolean;
 }) {
   const projects = useStore((state) => state.projects);
@@ -76,6 +78,16 @@ export function TrashList({
                 ],
                 [
                   {
+                    label: 'Delete permanently…',
+                    icon: Trash2,
+                    opensPanel: true,
+                    destructive: true,
+                    disabled: !canMove,
+                    run: (anchor) => onDelete(item, anchor),
+                  },
+                ],
+                [
+                  {
                     label: 'Copy task',
                     icon: Copy,
                     run: () => void copyTasks([task]),
@@ -86,11 +98,15 @@ export function TrashList({
               <button
                 type="button"
                 data-task-main
-                aria-keyshortcuts="Shift+F10"
+                data-trash-task={task.id}
+                aria-keyshortcuts="Shift+F10 Shift+Delete"
                 aria-pressed={selected}
                 aria-label={`Select deleted task: ${task.title}${overdue && task.date ? `, ${overdueLabel(task.date, today)}` : ''}`}
                 className={`task-row-layout w-full rounded-md text-start transition-colors duration-feedback focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring data-[state=open]:bg-(--ui-selected) ${selected ? 'bg-sidebar-accent' : 'hover:bg-task-hover'}`}
-                onClick={() => onSelect(task.id)}
+                onClick={(event) => {
+                  event.currentTarget.focus({ preventScroll: true });
+                  onSelect(task.id);
+                }}
                 onFocus={() => onSelect(task.id)}
               >
                 <span
@@ -235,9 +251,9 @@ export function TrashMoveDialog({
                         })
                       }
                     >
-                      <CircleIcon
-                        aria-hidden="true"
-                        className="text-project-blue"
+                      <ProjectProgressRing
+                        projectId={project.id}
+                        className="size-4"
                       />
                       <span className="min-w-0 wrap-anywhere">
                         {project.name}

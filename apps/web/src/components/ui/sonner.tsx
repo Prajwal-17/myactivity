@@ -30,7 +30,7 @@ const Toaster = ({ ...props }: ToasterProps) => {
           '--normal-bg': 'var(--ui-surface)',
           '--normal-text': 'var(--ui-ink)',
           '--normal-border': 'var(--ui-edge)',
-          '--border-radius': 'var(--radius)',
+          '--border-radius': 'var(--ui-radius-popover)',
           '--toast-close-button-start': 'unset',
           '--toast-close-button-end': '0',
           '--toast-close-button-transform': 'none',

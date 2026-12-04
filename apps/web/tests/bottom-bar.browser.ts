@@ -108,6 +108,9 @@ try {
         );
       }
       await page.waitForURL('**/' + path);
+      await page
+        .getByRole('heading', { level: 1, name, exact: true })
+        .waitFor();
     }
 
     for (const [path, name, title] of [
@@ -139,7 +142,7 @@ try {
       await page
         .getByRole('button', { name: 'Add task', exact: true })
         .waitFor();
-      await tap(task(title));
+      await task(title).press('Enter');
       await input.waitFor();
       await button('Delete task').waitFor();
       await tap(button('Move task'));
@@ -216,7 +219,7 @@ try {
     await task('Captured in project').waitFor();
 
     await navigateList('Today', 'today');
-    await tap(task('Today task'));
+    await task('Today task').press('Enter');
     await button('Delete task').waitFor();
     await navigateList('Someday', 'someday');
     await input.waitFor({ state: 'hidden' });
@@ -240,14 +243,14 @@ try {
     await input.fill('Captured in Someday');
     await input.press('Enter');
     await task('Captured in Someday').waitFor();
-    await tap(task('Someday task'));
+    await task('Someday task').press('Enter');
     await tap(button('Delete task'));
     await task('Someday task').waitFor({ state: 'hidden' });
     await navigateList('Anytime', 'anytime');
     await task('Anytime task').waitFor();
     assert.equal(await task('Project task').count(), 0);
     assert.equal(await task('Captured in Someday').count(), 0);
-    await tap(task('Anytime task'));
+    await task('Anytime task').press('Enter');
     await tap(button('Delete task'));
     await task('Anytime task').waitFor({ state: 'hidden' });
     await navigateList('Inbox', 'inbox');
@@ -255,7 +258,7 @@ try {
 
     await page.goto(base + '/projects/' + projectId);
     await task('Project task').waitFor();
-    await tap(task('Captured in project'));
+    await task('Captured in project').press('Enter');
     await tap(button('Move task'));
     const projectMove = page.getByRole('dialog', {
       name: 'Move task',

@@ -25,7 +25,12 @@ import {
   upcomingRange,
 } from '@myactivity/shared/domain/task-lists';
 import { useStore } from '@/src/store';
-import { type Project, type Task } from '@myactivity/shared/domain';
+import type { TaskPurge } from '@myactivity/shared/api/workspace-protocol';
+import {
+  maxProjectHeadings,
+  type Project,
+  type Task,
+} from '@myactivity/shared/domain';
 import { DndContext } from '@dnd-kit/core';
 import { TaskDragOverlay } from '@/src/components/TaskDragOverlay';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -39,6 +44,7 @@ import {
 import { useWorkspaceNavigation } from './navigation';
 import { isTaskListView, workspaceHref } from './routes';
 import { ProjectHeading } from './ProjectHeading';
+import { ProjectTaskSection } from './ProjectTaskSection';
 import { matchesTaskList, taskLists } from './task-lists';
 import { WorkspaceActionBar, WorkspacePageOptions } from './WorkspaceActions';
 import { WorkspaceHeader } from './WorkspaceHeader';
@@ -56,11 +62,6 @@ import {
   removeSubtaskWithUndo,
   removeTaskWithUndo,
 } from '@/src/components/task-removal';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@/src/components/ui/tooltip';
 
 type TaskSelection = {
   listKey: string;
@@ -107,6 +108,13 @@ export default function App() {
   const [selectedTrashId, setSelectedTrashId] = useState<string>();
   const [moveFromTrash, setMoveFromTrash] = useState<TrashItem | null>(null);
   const [emptyTrash, setEmptyTrash] = useState(false);
+  const [purgeRequest, setPurgeRequest] = useState<{
+    target: TaskPurge;
+    label: string;
+    routeKey: string;
+  } | null>(null);
+  const purgeTrigger = useRef<HTMLElement | null>(null);
+  if (purgeRequest && purgeRequest.routeKey !== routeKey) setPurgeRequest(null);
   const trashMoveTrigger = useRef<HTMLElement | null>(null);
   const selectedTrash = inTrash
     ? trash.items.find(({ task }) => task.id === selectedTrashId)
@@ -118,7 +126,6 @@ export default function App() {
   }
   const {
     sidebarCollapsed,
-    setSidebarCollapsed,
     weekAnchor,
     hideCompleted: userHidesCompleted,
     subtasksExpanded,
@@ -126,11 +133,6 @@ export default function App() {
     composerView,
     setComposerView,
   } = useWorkspaceSession();
-  const sidebarToggleRef = useRef<HTMLButtonElement>(null);
-  function toggleSidebar() {
-    setSidebarCollapsed((collapsed) => !collapsed);
-    window.requestAnimationFrame(() => sidebarToggleRef.current?.focus());
-  }
   const [mobile, setMobile] = useState(
     () => window.matchMedia(mobileQuery).matches,
   );
@@ -143,6 +145,11 @@ export default function App() {
   const scrollRef = useRef<HTMLElement>(null);
   const loggedItemsTrigger = useRef<HTMLButtonElement>(null);
   const [loggedItemsRoute, setLoggedItemsRoute] = useState<string | null>(null);
+  const [newHeading, setNewHeading] = useState<{
+    id: string;
+    projectId: string;
+    trigger: HTMLElement;
+  } | null>(null);
   useLayoutEffect(() => {
     scrollRef.current?.scrollTo({ top: 0, behavior: 'instant' });
   }, [listKey]);
@@ -225,7 +232,24 @@ export default function App() {
     currentProject &&
     (loggedItemsRoute === routeKey || activeEditor?.task.done === true);
   orderTaskList(projectLog, 'logbook');
-  const visibleTasks = showProjectLog ? [...filtered, ...projectLog] : filtered;
+  const headingDraft =
+    currentProject?.id === newHeading?.projectId ? newHeading : null;
+  const headings = currentProject?.headings ?? [];
+  const projectRows = new Map<string | null, Task[]>([
+    [null, []],
+    ...headings.map(({ id }): [string, Task[]] => [id, []]),
+  ]);
+  if (currentProject) {
+    const unheaded = projectRows.get(null)!;
+    for (const task of filtered)
+      (projectRows.get(task.headingId ?? null) ?? unheaded).push(task);
+  }
+  const openTasks = headings.length
+    ? [...projectRows.values()].flat()
+    : filtered;
+  const visibleTasks = showProjectLog
+    ? [...openTasks, ...projectLog]
+    : openTasks;
   const selectable = canAddTask && !creating && !activeEditor;
   const bulk = useTaskSelection(
     listKey,
@@ -276,6 +300,7 @@ export default function App() {
       view === 'upcoming' ? weekdayFormatter : listDateFormatter;
     return formatter.format(dateObject(group));
   }
+  const inProject = Boolean(currentProject);
   const complete = useCallback(
     async (task: Task) => {
       const patch = {
@@ -283,8 +308,7 @@ export default function App() {
         completedAt: task.done ? null : Date.now(),
       };
       const row = `[data-task-id="${CSS.escape(task.id)}"]`;
-      const restoreFocus =
-        currentProject && document.activeElement?.closest(row);
+      const restoreFocus = inProject && document.activeElement?.closest(row);
       const saved = await updateTask(task.id, patch);
       if (saved && restoreFocus) {
         requestAnimationFrame(() => {
@@ -296,7 +320,7 @@ export default function App() {
         });
       }
     },
-    [currentProject, updateTask],
+    [inProject, updateTask],
   );
   const editTask = useCallback(
     (task: Task) => {
@@ -423,7 +447,9 @@ export default function App() {
   const composerKey = creating
     ? `${listKey}:new`
     : editedTask && `${listKey}:${editedTask.id}`;
-  const selectedTask = filtered.find((task) => task.id === selection?.taskId);
+  const selectedTask = visibleTasks.find(
+    (task) => task.id === selection?.taskId,
+  );
   const selectedSubtaskVisible =
     !selection?.subtaskId ||
     selectedTask?.subtasks.some(
@@ -468,6 +494,50 @@ export default function App() {
         ? current
         : next,
     );
+  }
+
+  function requestPermanentDelete(
+    target: TaskPurge,
+    label: string,
+    trigger: HTMLElement,
+  ) {
+    if (trash.busy || purgeRequest) return;
+    purgeTrigger.current = trigger;
+    setPurgeRequest({ target, label, routeKey });
+  }
+
+  function requestTrashDelete(item: TrashItem, trigger: HTMLElement) {
+    requestPermanentDelete(
+      { source: 'trash', id: item.task.id, deletedAt: item.deletedAt },
+      `“${item.task.title}”`,
+      trigger,
+    );
+  }
+
+  function requestFocusedDelete(focused: HTMLElement) {
+    const trashId =
+      focused.closest<HTMLElement>('[data-trash-task]')?.dataset.trashTask;
+    if (inTrash) {
+      const item = trash.items.find(({ task }) => task.id === trashId);
+      if (!item) return false;
+      requestTrashDelete(item, focused);
+      return true;
+    }
+    const target = focused.closest('[data-task-delete-trigger]')
+      ? deleteTarget
+      : selectionFrom(focused);
+    if (!target?.taskId || target.inComposer) return false;
+    const parent = tasks.find(({ id }) => id === target.taskId);
+    const task = target.subtaskId
+      ? parent?.subtasks.find(({ id }) => id === target.subtaskId)
+      : parent;
+    if (!task) return false;
+    requestPermanentDelete(
+      { source: 'workspace', ids: [task.id] },
+      `“${task.title}”`,
+      focused,
+    );
+    return true;
   }
 
   function deleteSelection(target: TaskSelection | null) {
@@ -558,30 +628,20 @@ export default function App() {
     : creating
       ? 'Delete draft'
       : 'Delete task';
-  const deleteButton =
+  const deleteAction =
     creating || deleteTaskId || deleteSubtaskId ? (
       <Button
         type="button"
         variant="ghost"
-        className="h-7.5 w-full text-foreground hover:bg-sidebar-accent hover:text-destructive-foreground"
+        className="h-7.5 w-full text-foreground hover:bg-sidebar-accent hover:text-destructive-foreground desktop:h-8"
         aria-label={deleteLabel}
         data-task-delete-trigger
         onClick={() => deleteSelection(deleteTarget)}
       >
         <Trash2 className="size-4.5" />
-        {mobile && <span>Delete</span>}
+        <span>Delete</span>
       </Button>
     ) : undefined;
-  const deleteAction =
-    deleteButton && !mobile ? (
-      <Tooltip>
-        <TooltipTrigger asChild>{deleteButton}</TooltipTrigger>
-        <TooltipContent side="top">{deleteLabel}</TooltipContent>
-      </Tooltip>
-    ) : (
-      deleteButton
-    );
-
   const projectMove = {
     open: Boolean(composerKey && movingComposer === composerKey),
     onOpen(trigger: HTMLElement) {
@@ -604,12 +664,12 @@ export default function App() {
     setSelectedTrashId(item.task.id);
     setMoveFromTrash(item);
   }
-  const moveButton = (inTrash ? selectedTrash : composerKey) ? (
+  const moveAction = (inTrash ? selectedTrash : composerKey) ? (
     <Button
       ref={moveButtonRef}
       type="button"
       variant="ghost"
-      className="h-7.5 w-full text-foreground hover:bg-sidebar-accent"
+      className="h-7.5 w-full text-foreground hover:bg-sidebar-accent desktop:h-8"
       aria-label="Move task"
       aria-haspopup="dialog"
       aria-expanded={inTrash ? Boolean(moveFromTrash) : projectMove.open}
@@ -621,17 +681,9 @@ export default function App() {
       }}
     >
       <ArrowRight aria-hidden="true" className="size-4.5" />
+      {!mobile && <span>Move</span>}
     </Button>
   ) : undefined;
-  const moveAction =
-    moveButton && !mobile ? (
-      <Tooltip>
-        <TooltipTrigger asChild>{moveButton}</TooltipTrigger>
-        <TooltipContent side="top">Move task</TooltipContent>
-      </Tooltip>
-    ) : (
-      moveButton
-    );
   const inlineEditor = editedTask
     ? {
         id: editedTask.id,
@@ -680,28 +732,59 @@ export default function App() {
         bulk.selectAll();
         return true;
       }
-      if (event.ctrlKey || event.metaKey || event.shiftKey) return false;
+      if (event.ctrlKey || event.metaKey) return false;
+      if (event.key === 'Delete') {
+        if (
+          !event.repeat &&
+          event.shiftKey &&
+          bulk.ids.size &&
+          event.target instanceof HTMLElement
+        ) {
+          requestPermanentDelete(
+            { source: 'workspace', ids: [...bulk.ids] },
+            bulk.ids.size === 1
+              ? 'the selected task'
+              : `the ${bulk.ids.size} selected tasks`,
+            event.target,
+          );
+        } else if (!event.repeat && !event.shiftKey) {
+          selectedActions.remove();
+        }
+        return true;
+      }
+      if (event.shiftKey) return false;
       if (event.key === 'Escape') {
         finishTaskSelection();
         return true;
       }
-      if (event.key === 'Delete') {
-        if (!event.repeat) selectedActions.remove();
-        return true;
-      }
       return false;
     },
-    onDelete: (focused) =>
-      deleteSelection(
-        focused.closest('[data-task-delete-trigger]')
-          ? deleteTarget
-          : selectionFrom(focused),
-      ),
+    onDelete: (focused, permanent) =>
+      permanent
+        ? requestFocusedDelete(focused)
+        : deleteSelection(
+            focused.closest('[data-task-delete-trigger]')
+              ? deleteTarget
+              : selectionFrom(focused),
+          ),
     openShortcuts,
   });
   const pageOptionsProps = {
     copyTasks: canAddTask ? visibleTasks : undefined,
     mobile,
+    onAddHeading:
+      currentProject &&
+      !activeEditor &&
+      !creating &&
+      !headingDraft &&
+      headings.length < maxProjectHeadings
+        ? (trigger: HTMLElement) =>
+            setNewHeading({
+              id: crypto.randomUUID(),
+              projectId: currentProject.id,
+              trigger,
+            })
+        : undefined,
     onSelectTasks:
       selectable && visibleTasks.length ? startTaskSelection : undefined,
   };
@@ -716,6 +799,43 @@ export default function App() {
       onShortcuts={showPageShortcuts ? openShortcuts : undefined}
     />
   );
+  function cancelHeading(restoreFocus: boolean) {
+    setNewHeading(null);
+    if (restoreFocus) headingDraft?.trigger.focus({ preventScroll: true });
+  }
+  async function saveHeading(id: string, name: string, draft: boolean) {
+    const store = useStore.getState();
+    const project = store.projects.find(
+      (item) => item.id === currentProject?.id,
+    );
+    if (!project) return false;
+    const current = project.headings ?? [];
+    const exists = current.some((heading) => heading.id === id);
+    if (!exists && (!draft || current.length >= maxProjectHeadings))
+      return false;
+    const next = exists
+      ? current.map((heading) =>
+          heading.id === id ? { ...heading, name } : heading,
+        )
+      : [...current, { id, name }];
+    const saved = await store.saveProject({ ...project, headings: next });
+    if (saved && draft)
+      setNewHeading((item) => (item?.id === id ? null : item));
+    return saved;
+  }
+  async function deleteHeading(id: string) {
+    const store = useStore.getState();
+    const project = store.projects.find(
+      (item) => item.id === currentProject?.id,
+    );
+    if (!project?.headings) return;
+    const saved = await store.saveProject({
+      ...project,
+      headings: project.headings.filter((heading) => heading.id !== id),
+    });
+    if (saved && document.activeElement === document.body)
+      scrollRef.current?.querySelector<HTMLElement>('h1 input, h1')?.focus();
+  }
   function renderTaskRows(rows: Task[], logged = false) {
     return (
       <ProjectTaskList
@@ -843,10 +963,7 @@ export default function App() {
             <WorkspaceHeader
               scrollRef={scrollRef}
               pageOptions={pageOptions}
-              sidebarToggleRef={sidebarToggleRef}
               mobile={mobile}
-              sidebarCollapsed={sidebarCollapsed}
-              toggleSidebar={toggleSidebar}
               currentProject={currentProject}
               projectHeading={
                 (creatingProject || currentProject) && (
@@ -945,6 +1062,7 @@ export default function App() {
                     selectedId={selectedTrashId}
                     onSelect={setSelectedTrashId}
                     onMove={openTrashMove}
+                    onDelete={requestTrashDelete}
                     canMove={trash.canChange}
                   />
                   {trash.refreshFailed && (
@@ -988,21 +1106,50 @@ export default function App() {
                   />
                 </div>
               )}
-              {[...groups].map(([group, rows]) => {
-                const contents = renderTaskRows(rows);
-                return group ? (
-                  <TaskDayGroup
-                    key={group}
-                    label={groupLabel(group)}
-                    date={view === 'upcoming' ? group : undefined}
-                    droppable={view === 'upcoming'}
-                  >
-                    {contents}
-                  </TaskDayGroup>
-                ) : (
-                  <div key="unsplit">{contents}</div>
-                );
-              })}
+              {currentProject ? (
+                <div className="space-y-5">
+                  {Boolean(projectRows.get(null)?.length) &&
+                    renderTaskRows(projectRows.get(null)!)}
+                  {[
+                    ...headings,
+                    ...(headingDraft &&
+                    !headings.some(({ id }) => id === headingDraft.id)
+                      ? [{ id: headingDraft.id, name: '' }]
+                      : []),
+                  ].map((heading) => (
+                    <ProjectTaskSection
+                      key={heading.id}
+                      projectId={currentProject.id}
+                      heading={heading}
+                      draft={!heading.name}
+                      disabled={selecting || Boolean(composerKey)}
+                      onRename={(name) =>
+                        saveHeading(heading.id, name, !heading.name)
+                      }
+                      onCancel={cancelHeading}
+                      onDelete={() => void deleteHeading(heading.id)}
+                    >
+                      {renderTaskRows(projectRows.get(heading.id) ?? [])}
+                    </ProjectTaskSection>
+                  ))}
+                </div>
+              ) : (
+                [...groups].map(([group, rows]) => {
+                  const contents = renderTaskRows(rows);
+                  return group ? (
+                    <TaskDayGroup
+                      key={group}
+                      label={groupLabel(group)}
+                      date={view === 'upcoming' ? group : undefined}
+                      droppable={view === 'upcoming'}
+                    >
+                      {contents}
+                    </TaskDayGroup>
+                  ) : (
+                    <div key="unsplit">{contents}</div>
+                  );
+                })
+              )}
               {projectLog.length > 0 && (
                 <section aria-label="Project history" className="mt-5">
                   <button
@@ -1024,6 +1171,8 @@ export default function App() {
               )}
               {!inArchive &&
                 projectLog.length === 0 &&
+                headings.length === 0 &&
+                !headingDraft &&
                 (inTrash
                   ? !trash.items.length
                   : !filtered.length && !creating) && (
@@ -1044,7 +1193,10 @@ export default function App() {
             </div>
           </main>
           {selecting ? (
-            <SelectedTaskActionBar selection={selectedActions} />
+            <SelectedTaskActionBar
+              selection={selectedActions}
+              onExit={finishTaskSelection}
+            />
           ) : (
             !mobile && (
               <WorkspaceActionBar
@@ -1111,6 +1263,35 @@ export default function App() {
             ) {
               setMoveFromTrash(null);
               setSelectedTrashId(undefined);
+            }
+          }}
+        />
+        <ConfirmDialog
+          open={Boolean(purgeRequest)}
+          onOpenChange={(open) => !open && !trash.busy && setPurgeRequest(null)}
+          title="Delete permanently?"
+          description={`Permanently delete ${purgeRequest?.label ?? 'the selected tasks'}, including any subtasks and attachments. This cannot be undone.`}
+          cancelLabel="Keep"
+          confirmLabel="Delete permanently"
+          busy={trash.busy}
+          onRestoreFocus={() => {
+            const trigger = purgeTrigger.current;
+            purgeTrigger.current = null;
+            (trigger?.isConnected
+              ? trigger
+              : scrollRef.current?.querySelector('h1')
+            )?.focus({
+              preventScroll: true,
+            });
+          }}
+          onConfirm={async () => {
+            if (!purgeRequest || trash.busy) return;
+            const { target } = purgeRequest;
+            if (await trash.change({ kind: 'purge', target })) {
+              setPurgeRequest(null);
+              setSelection(null);
+              if (target.source === 'trash') setSelectedTrashId(undefined);
+              else clearBulk();
             }
           }}
         />

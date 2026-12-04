@@ -7,6 +7,7 @@ import { cn } from '@/src/lib/utils';
 import { taskListGroups, taskLists } from '@/src/features/workspace/task-lists';
 import type { TaskListView } from '@/src/features/workspace/routes';
 import {
+  workspaceActionColumns,
   workspaceHeading,
   workspaceHeadingColumn,
   workspacePageTitle,
@@ -103,8 +104,8 @@ export function AppLoading({ view }: { view: TaskListView }) {
             ))}
           </div>
         </main>
-        <div className="fixed inset-e-0 start-(--workspace-rail-offset) bottom-0 hidden h-(--workspace-action-height) items-center border-t border-sidebar-border bg-(--workspace-action-background) px-3 text-muted-foreground desktop:flex">
-          <div className="mx-auto grid w-full max-w-(--workspace-action-content-width) grid-cols-3 gap-1">
+        <div className="pointer-events-none fixed inset-e-0 start-(--workspace-rail-offset) bottom-0 hidden h-(--workspace-action-height) items-center px-4 text-muted-foreground desktop:flex">
+          <div className={cn('workspace-action-dock', workspaceActionColumns)}>
             {[Plus, MagnifyingGlass, MoreHorizontal].map(
               (ToolbarIcon, index) => (
                 <ToolbarIcon key={index} className="mx-auto size-4.5" />

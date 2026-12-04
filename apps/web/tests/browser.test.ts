@@ -292,6 +292,7 @@ describe('local browser', { concurrent: false }, () => {
     'local-dev',
     'local-features',
     'project-workflows',
+    'project-headings',
     'archived-projects',
     'trash',
     'task-context-menu',

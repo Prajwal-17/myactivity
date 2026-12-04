@@ -5,6 +5,7 @@ import {
   listProjects,
   listTasks,
   listTrashedTasks,
+  permanentlyDeleteTasks,
   restoreTask,
   trashTask,
   updateTask,
@@ -15,6 +16,7 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { getDb } from '@/db';
 import { taskPatchSchema, taskWriteSchema } from '@myactivity/shared/domain';
+import { taskPurgeSchema } from '@myactivity/shared/api/workspace-protocol';
 import { trashListDestinations } from '@myactivity/shared/domain/constants';
 import { dayKey } from '@myactivity/shared/domain/dates';
 import {
@@ -109,12 +111,17 @@ export const taskUpdate: FeatureHandler = async ({
   const parsed = taskPatchSchema.safeParse(body);
   if (!parsed.success || Object.keys(parsed.data ?? {}).length === 0)
     throw new ApiError(400, 'Invalid task update.');
+  const projectChanged =
+    parsed.data.projectId !== undefined &&
+    parsed.data.projectId !== current.projectId;
   const merged = taskWriteSchema.safeParse({
     id,
     title: current.title,
     notes: current.notes,
     projectId: current.projectId,
     parentId: current.parentId,
+    headingId:
+      projectChanged || parsed.data.parentId ? null : current.headingId,
     date: current.date,
     undatedList: current.undatedList,
     time: current.time,
@@ -176,5 +183,13 @@ export const taskRestore: FeatureHandler = async ({
 
 export const taskTrashEmpty: FeatureHandler = async ({ env, user }) => {
   await emptyTaskTrash(getDb(env.MYACTIVITY_DB), user.id);
+  return Response.json({ ok: true });
+};
+
+export const taskPurge: FeatureHandler = async ({ env, user, body }) => {
+  const parsed = taskPurgeSchema.safeParse(body);
+  if (!parsed.success)
+    throw new ApiError(400, 'Choose tasks to delete permanently.');
+  await permanentlyDeleteTasks(getDb(env.MYACTIVITY_DB), user.id, parsed.data);
   return Response.json({ ok: true });
 };

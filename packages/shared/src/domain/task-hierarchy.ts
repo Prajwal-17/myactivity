@@ -97,6 +97,7 @@ export function moveTaskHierarchy(
           title: child!.title,
           notes: child!.notes ?? '',
           projectId: targetParent.projectId,
+          ...(targetParent.headingId && { headingId: targetParent.headingId }),
           parentId: null,
           done: child!.done,
           date: child!.date ?? targetParent.date ?? null,

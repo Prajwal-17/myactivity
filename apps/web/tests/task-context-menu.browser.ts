@@ -175,7 +175,15 @@ try {
       path: `${output}/${width}-${theme}.png`,
       animations: 'disabled',
     });
-    await page.keyboard.press('Escape');
+    if (phone) {
+      await page.keyboard.press('Escape');
+      await openActions.waitFor({ state: 'hidden' });
+      await row.tap();
+      const editor = page.getByRole('form', { name: 'Task details' });
+      await editor.waitFor();
+      await editor.getByRole('textbox', { name: 'Task name' }).press('Escape');
+      await editor.waitFor({ state: 'hidden' });
+    } else await page.keyboard.press('Escape');
 
     if (!phone && theme === 'light') {
       await row.focus();
@@ -205,12 +213,23 @@ try {
         .getByRole('checkbox', { name: 'Reopen subtask: Read draft' })
         .waitFor();
 
-      let menu = await openMenu(page, title);
-      await menu.getByRole('menuitem', { name: 'When…', exact: true }).click();
-      await page.getByRole('dialog', { name: 'Schedule ' + title }).waitFor();
-      await page.getByRole('button', { name: 'Close date picker' }).click();
+      await row.focus();
+      await page.keyboard.press('Shift+F10');
+      const when = keyboardMenu.getByRole('menuitem', { name: 'When…' });
+      await when.waitFor();
+      await page.keyboard.press('Home');
+      await when.and(page.locator('[data-highlighted]')).waitFor();
+      await page.keyboard.press('Enter');
+      const picker = page.getByRole('dialog', { name: 'Schedule ' + title });
+      await picker.waitFor();
+      await page.keyboard.press('Escape');
+      await picker.waitFor({ state: 'hidden' });
+      await page.waitForFunction(
+        (name) => document.activeElement?.getAttribute('aria-label') === name,
+        'Task: ' + title,
+      );
 
-      menu = await openMenu(page, title);
+      let menu = await openMenu(page, title);
       assert.equal(
         await menu
           .getByRole('menuitem', { name: 'Copy link', exact: true })

@@ -146,7 +146,7 @@ export function useTaskDrag(view: WorkspaceView) {
       ]),
     );
     const hits = pointerWithin(args);
-    for (const kind of ['subtask', 'task', 'project', 'date']) {
+    for (const kind of ['subtask', 'task', 'heading', 'project', 'date']) {
       const preferred = hits.find(
         ({ id }) => containers.get(id)?.kind === kind,
       );
@@ -156,13 +156,23 @@ export function useTaskDrag(view: WorkspaceView) {
       if (
         preferred.id === args.active.id ||
         (source?.kind === 'task' && target?.taskId === args.active.id) ||
-        (source?.kind === 'subtask' && (kind === 'project' || kind === 'date'))
+        (source?.kind === 'subtask' &&
+          (kind === 'heading' || kind === 'project' || kind === 'date'))
       )
         return [];
       if (kind === 'project' || kind === 'date') {
         const task = tasks.find((item) => item.id === args.active.id);
         if (!task || (kind === 'date' && task.date === target?.date)) return [];
         if (kind === 'project' && isCurrentDestination(task, target?.projectId))
+          return [];
+      }
+      if (kind === 'heading') {
+        const task = tasks.find((item) => item.id === args.active.id);
+        if (
+          !task ||
+          task.projectId !== target?.projectId ||
+          task.headingId === target?.headingId
+        )
           return [];
       }
       return [preferred];
@@ -298,6 +308,7 @@ export function useTaskDrag(view: WorkspaceView) {
     }
     if (kind === 'date')
       return `Move to ${dateLabel(String(over.data.current?.date))}`;
+    if (kind === 'heading') return `Move to ${over.data.current?.title}`;
     if (kind === 'project') {
       const projectId = over.data.current?.projectId as string | null;
       return `Move to ${projects.find((project) => project.id === projectId)?.name || 'Someday'}`;
@@ -362,6 +373,10 @@ export function useTaskDrag(view: WorkspaceView) {
           ? {
               ...task,
               date: view === 'upcoming' ? target.date : task.date,
+              ...(view === `project:${task.projectId}` &&
+                target.projectId === task.projectId && {
+                  headingId: target.headingId ?? null,
+                }),
             }
           : task,
       );
@@ -371,6 +386,12 @@ export function useTaskDrag(view: WorkspaceView) {
         placement,
       );
       return !next || !(await commit({ projects, tasks: next }, dragged.id));
+    }
+    if (dragged && over.data.current?.kind === 'heading') {
+      const { projectId, headingId } = over.data.current;
+      if (dragged.projectId !== projectId || dragged.headingId === headingId)
+        return true;
+      return !(await updateTask(dragged.id, { headingId: String(headingId) }));
     }
     if (view === 'upcoming' && dragged && over.data.current?.kind === 'date') {
       const date = over.data.current.date as string | undefined;

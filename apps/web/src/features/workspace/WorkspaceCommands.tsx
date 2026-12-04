@@ -25,7 +25,7 @@ import {
 } from '@/src/components/ui/dialog';
 import { useStore } from '@/src/store';
 import { commandDialog, commandOverlay } from '@/src/components/ui/styles';
-import { CircleIcon, Archive } from '@/src/components/ui/icons';
+import { ProjectProgressRing } from '@/src/components/ProjectProgressRing';
 import {
   taskListView,
   workspaceHref,
@@ -211,7 +211,7 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
               onValueChange={setQuery}
               className="h-10.5 text-base max-mobile:pe-10"
             />
-            <CommandList className="max-h-[min(26rem,55dvh)] p-1.5 scroll-p-1.5">
+            <CommandList className="max-h-[min(26rem,55dvh)] [--ui-container-inset:0.375rem]">
               <CommandEmpty className="px-2 py-4 text-start text-sm">
                 No matching views
               </CommandEmpty>
@@ -246,7 +246,6 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                   .filter((project) => !project.archived || query.trim())
                   .map((project) => {
                     const destination = `project:${project.id}` as const;
-                    const Icon = project.archived ? Archive : CircleIcon;
                     return (
                       <CommandItem
                         key={project.id}
@@ -264,13 +263,9 @@ export function WorkspaceCommands({ children }: { children: ReactNode }) {
                         onSelect={() => select(destination)}
                         className={resultRow}
                       >
-                        <Icon
-                          className={
-                            project.archived
-                              ? 'text-muted-foreground'
-                              : 'text-project-blue'
-                          }
-                          aria-hidden="true"
+                        <ProjectProgressRing
+                          projectId={project.id}
+                          className="size-4"
                         />
                         <span className="min-w-0 flex-1 truncate">
                           {project.name}

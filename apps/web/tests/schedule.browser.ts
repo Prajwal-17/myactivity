@@ -45,18 +45,37 @@ export async function checkSchedule({
       name: 'Schedule Review task details',
       exact: true,
     });
-    const open = async (): Promise<void> => {
-      await page
-        .getByRole('button', {
-          name: 'Task: Review task details',
-          exact: true,
-        })
-        .click({ button: 'right' });
-      await page
+    const task = page.getByRole('button', {
+      name: 'Task: Review task details',
+      exact: true,
+    });
+    const open = async (nearRightEdge = false): Promise<void> => {
+      const x = nearRightEdge
+        ? await task.evaluate((element) => element.clientWidth - 16)
+        : 48;
+      await task.click({ button: 'right', position: { x, y: 12 } });
+      const when = page
         .getByRole('menu', { name: 'Actions for Review task details' })
-        .getByRole('menuitem', { name: 'When…', exact: true })
-        .click();
+        .getByRole('menuitem', { name: 'When…', exact: true });
+      await when.click({ trial: true });
+      const item = await when.boundingBox();
+      assert(item, 'The When menu item must be measurable');
+      await when.click();
       await popup.waitFor();
+      if (width > 760) {
+        const box = await popup.boundingBox();
+        assert(box, 'The date picker must be measurable');
+        const left = Math.max(12, Math.min(item.x, width - box.width - 12));
+        assert.ok(
+          Math.abs(box.x - left) <= 2,
+          `Expected the date picker next to When (${left}), got ${box.x}`,
+        );
+        const gap = Math.max(
+          box.y - item.y - item.height,
+          item.y - box.y - box.height,
+        );
+        assert.ok(gap >= 6 && gap <= 10, `Unexpected picker gap: ${gap}`);
+      }
     };
     await open();
     assert.equal(
@@ -118,7 +137,7 @@ export async function checkSchedule({
       'Dismissing the picker must not write',
     );
     assert.equal(state.tasks[0].date, '2026-09-25');
-    await open();
+    await open(width > 760);
     state.failNext = true;
     await popup.getByRole('button', { name: 'Tomorrow', exact: true }).click();
     await popup.waitFor({ state: 'hidden' });
@@ -167,7 +186,7 @@ export async function checkSchedule({
     await popup.waitFor({ state: 'hidden' });
     await page
       .getByRole('button', { name: 'Task: Review task details', exact: true })
-      .click();
+      .press('Enter');
     const editor = page.locator('.task-editor-form');
     const trigger = editor.getByRole('button', {
       name: 'Task date',

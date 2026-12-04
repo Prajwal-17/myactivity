@@ -3,10 +3,10 @@ import {
   useRef,
   useState,
   type ReactNode,
-  type Ref,
   type RefObject,
 } from 'react';
 import type { Project } from '@myactivity/shared/domain';
+import { ProjectProgressRing } from '@/src/components/ProjectProgressRing';
 import { Button } from '@/src/components/ui/button';
 import {
   Archive,
@@ -15,7 +15,6 @@ import {
   ChevronUpIcon,
   CircleIcon,
   Filter,
-  PanelLeftOpen,
 } from '@/src/components/ui/icons';
 import {
   Tooltip,
@@ -41,9 +40,6 @@ import {
 export function WorkspaceHeader({
   scrollRef,
   mobile,
-  sidebarCollapsed,
-  toggleSidebar,
-  sidebarToggleRef,
   pageOptions,
   headerAction,
   selectionAction,
@@ -57,9 +53,6 @@ export function WorkspaceHeader({
 }: {
   scrollRef: RefObject<HTMLElement | null>;
   mobile: boolean;
-  sidebarCollapsed: boolean;
-  toggleSidebar: () => void;
-  sidebarToggleRef: Ref<HTMLButtonElement>;
   pageOptions: ReactNode;
   headerAction?: ReactNode;
   selectionAction?: ReactNode;
@@ -124,21 +117,6 @@ export function WorkspaceHeader({
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-full h-4 bg-gradient-to-b from-(--workspace-fade) to-transparent"
           />
-          {!mobile && sidebarCollapsed && compact && (
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              ref={sidebarToggleRef}
-              className="absolute start-3 text-muted-foreground"
-              onClick={toggleSidebar}
-              aria-label="Expand sidebar"
-              aria-controls="desktop-sidebar"
-              aria-expanded={false}
-              title="Expand sidebar"
-            >
-              <PanelLeftOpen className="size-[18px]" />
-            </Button>
-          )}
           <Button
             type="button"
             variant="plain"
@@ -148,11 +126,18 @@ export function WorkspaceHeader({
             title="Back to top"
             onClick={scrollToTop}
           >
-            <ViewIcon
-              aria-hidden="true"
-              className={`size-4 [--task-list-icon-cutout:var(--background)] ${iconColor} ${list?.fill ?? ''}`}
-              strokeWidth={1.75}
-            />
+            {currentProject ? (
+              <ProjectProgressRing
+                projectId={currentProject.id}
+                className="size-4"
+              />
+            ) : (
+              <ViewIcon
+                aria-hidden="true"
+                className={`size-4 [--task-list-icon-cutout:var(--background)] ${iconColor} ${list?.fill ?? ''}`}
+                strokeWidth={1.75}
+              />
+            )}
             <span className="truncate">{title}</span>
             <ChevronUpIcon
               aria-hidden="true"
@@ -177,23 +162,6 @@ export function WorkspaceHeader({
               ref={headingRef}
               className={`flex min-w-0 gap-2.5 ${projectHeading ? 'flex-1 items-start' : 'items-center'}`}
             >
-              {!mobile && sidebarCollapsed && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  ref={compact ? undefined : sidebarToggleRef}
-                  aria-hidden={compact}
-                  inert={compact}
-                  className="-ml-1 shrink-0 text-muted-foreground"
-                  onClick={toggleSidebar}
-                  aria-label="Expand sidebar"
-                  aria-controls="desktop-sidebar"
-                  aria-expanded={false}
-                  title="Expand sidebar"
-                >
-                  <PanelLeftOpen className="size-[18px]" />
-                </Button>
-              )}
               {projectHeading || (
                 <>
                   <span

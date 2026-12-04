@@ -256,7 +256,7 @@ try {
         name: 'Task: QA attachment and duplication',
         exact: true,
       })
-      .click();
+      .press('Enter');
     await expectComposerTools();
     await page
       .getByRole('button', { name: 'View pasted.png', exact: true })
@@ -441,7 +441,7 @@ try {
       exact: true,
     });
     await Promise.all([copiedImage, copiedDocument]);
-    await duplicate.click();
+    await duplicate.press('Enter');
     await page
       .getByRole('button', { name: 'Delete task', exact: true })
       .click();
@@ -530,7 +530,7 @@ try {
         .count(),
       0,
     );
-    await original.click();
+    await original.press('Enter');
     await expectComposerTools();
     await page.keyboard.press('Escape');
     await history
@@ -542,8 +542,11 @@ try {
     await history.waitFor({ state: 'hidden' });
     await original.waitFor();
     if (width > 760) {
-      const expand = page.getByRole('button', { name: 'Expand sidebar' });
-      if (await expand.isVisible()) await expand.click();
+      if (
+        (await page.locator('#desktop-sidebar').getAttribute('aria-hidden')) ===
+        'true'
+      )
+        await page.keyboard.press('Control+b');
       await page.getByRole('button', { name: 'Keyboard shortcuts' }).click();
     } else {
       await page.keyboard.press('Alt+/');
@@ -604,8 +607,11 @@ try {
     }
     if (width > 760) {
       await page.goto(base + '/someday');
-      const expand = page.getByRole('button', { name: 'Expand sidebar' });
-      if (await expand.isVisible()) await expand.click();
+      if (
+        (await page.locator('#desktop-sidebar').getAttribute('aria-hidden')) ===
+        'true'
+      )
+        await page.keyboard.press('Control+b');
       const projects = page.getByRole('navigation', {
         name: 'Projects',
         exact: true,

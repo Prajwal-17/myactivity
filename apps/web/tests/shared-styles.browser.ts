@@ -119,16 +119,75 @@ try {
           .isVisible(),
         width <= 760,
       );
+      if (!baseline && width > 760) {
+        const add = page
+          .getByRole('region', { name: 'Workspace actions' })
+          .getByRole('button', { name: 'Add task', exact: true });
+        const corners = await add.evaluate((button) => {
+          const dock = button.parentElement!;
+          const inner = button.getBoundingClientRect();
+          const outer = dock.getBoundingClientRect();
+          return {
+            horizontalInset: inner.left - outer.left,
+            verticalInset: inner.top - outer.top,
+            outerRadius: parseFloat(getComputedStyle(dock).borderTopLeftRadius),
+            innerRadius: parseFloat(
+              getComputedStyle(button).borderTopLeftRadius,
+            ),
+          };
+        });
+        assert.equal(corners.horizontalInset, corners.verticalInset);
+        assert.equal(
+          corners.outerRadius,
+          corners.innerRadius + corners.horizontalInset,
+        );
+      }
       await page.screenshot({
         path: `${output}/${width}-${theme}-loaded.png`,
         animations: 'disabled',
       });
+      if (!baseline && width > 760) {
+        const bar = page.getByRole('region', { name: 'Workspace actions' });
+        const more = bar.getByRole('button', { name: 'More page options' });
+        const quickFind = bar.getByRole('button', { name: 'Quick Find' });
+        const tooltip = page.locator('[data-slot="tooltip-content"]');
+        assert.equal(await more.getAttribute('title'), null);
+        await more.hover();
+        await tooltip.filter({ hasText: 'More page options' }).waitFor();
+        const quickFindBounds = (await quickFind.boundingBox())!;
+        await page.mouse.move(
+          quickFindBounds.x + quickFindBounds.width / 2,
+          quickFindBounds.y + quickFindBounds.height / 2,
+          { steps: 8 },
+        );
+        await tooltip.waitFor({ state: 'hidden' });
+        assert.equal(await quickFind.getAttribute('aria-describedby'), null);
+        await more.focus();
+        await tooltip.filter({ hasText: 'More page options' }).waitFor();
+        await page.keyboard.press('Escape');
+        await tooltip.waitFor({ state: 'hidden' });
+        assert(
+          await more.evaluate((button) => button === document.activeElement),
+        );
+      }
       const task = page.getByRole('button', {
         name: 'Task: Review task details',
         exact: true,
       });
       await task.click({ button: 'right' });
-      await page.getByRole('menuitem', { name: 'When…', exact: true }).click();
+      const when = page.getByRole('menuitem', { name: 'When…', exact: true });
+      if (!baseline) {
+        const corners = await when.evaluate((item) => {
+          const menu = getComputedStyle(item.closest('[role="menu"]')!);
+          return {
+            inset: parseFloat(menu.paddingLeft),
+            outerRadius: parseFloat(menu.borderTopLeftRadius),
+            innerRadius: parseFloat(getComputedStyle(item).borderTopLeftRadius),
+          };
+        });
+        assert.equal(corners.outerRadius, corners.innerRadius + corners.inset);
+      }
+      await when.click();
       const schedule = page.getByRole('dialog', {
         name: 'Schedule Review task details',
         exact: true,
@@ -155,7 +214,7 @@ try {
           '.workspace-content h1, [data-task-main], [data-slot="context-menu-trigger"]',
         ),
       );
-      await task.click();
+      await task.press('Enter');
       const composer = page.locator('[data-composer-surface]');
       await composer.waitFor();
       await page.waitForTimeout(300);

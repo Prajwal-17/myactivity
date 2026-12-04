@@ -11,13 +11,13 @@ import {
   ArrowRight,
   CalendarDays,
   Check,
-  CircleIcon,
   Copy,
   ListChecks,
   MoreHorizontal,
   Trash2,
 } from '@/src/components/ui/icons';
 import type { RowMenuActions } from '@/src/components/ui/row-context-menu';
+import { ProjectProgressRing } from '@/src/components/ProjectProgressRing';
 import {
   Tooltip,
   TooltipContent,
@@ -139,7 +139,8 @@ export function useSelectedTaskActions(
       {
         label: 'When…',
         icon: CalendarDays,
-        run: (anchor) => openSchedule(tasks, anchor),
+        run: (anchor, menuItemRect) =>
+          openSchedule(tasks, anchor, menuItemRect),
         opensPanel: true,
         disabled,
       },
@@ -214,9 +215,11 @@ type SelectionActions = ReturnType<typeof useSelectedTaskActions>;
 function SelectedTaskMoveMenu({
   selection,
   buttonClass,
+  onEscapeKeyDown,
 }: {
   selection: SelectionActions;
   buttonClass: string;
+  onEscapeKeyDown: (event: KeyboardEvent) => void;
 }) {
   const trigger = useRef<HTMLButtonElement>(null);
   const projects = useStore((state) => state.projects).filter(
@@ -244,7 +247,9 @@ function SelectedTaskMoveMenu({
             </Button>
           </Dropdown.DropdownMenuTrigger>
         </TooltipTrigger>
-        <TooltipContent side="top">Move</TooltipContent>
+        <TooltipContent side="top" onEscapeKeyDown={onEscapeKeyDown}>
+          Move
+        </TooltipContent>
       </Tooltip>
       <Dropdown.DropdownMenuContent
         aria-labelledby={undefined}
@@ -282,7 +287,7 @@ function SelectedTaskMoveMenu({
                 key={id}
                 onSelect={() => void selection.moveTo({ kind: 'project', id })}
               >
-                <CircleIcon aria-hidden="true" className="text-project-blue" />
+                <ProjectProgressRing projectId={id} className="size-3.5" />
                 <span className="min-w-0 wrap-anywhere">{name}</span>
               </Dropdown.DropdownMenuItem>
             ))}
@@ -295,13 +300,22 @@ function SelectedTaskMoveMenu({
 
 export function SelectedTaskActionBar({
   selection,
+  onExit,
 }: {
   selection: SelectionActions;
+  onExit: () => void;
 }) {
   const more = useRef<HTMLButtonElement>(null);
   const nextAction = useRef<((anchor: HTMLElement) => void) | null>(null);
   const buttonClass =
     'h-full w-full text-foreground hover:bg-sidebar-accent mobile-layout:h-11';
+
+  function exitOnEscape(event: KeyboardEvent) {
+    // Tooltips handle Escape before the workspace shortcut listener.
+    if (!event.altKey && !event.shiftKey && !event.metaKey && !event.ctrlKey)
+      onExit();
+  }
+
   return (
     <WorkspaceActionBar
       selectionMode
@@ -318,24 +332,37 @@ export function SelectedTaskActionBar({
               <Trash2 className="size-4.5" />
             </Button>
           </TooltipTrigger>
-          <TooltipContent side="top">Move to Trash</TooltipContent>
+          <TooltipContent side="top" onEscapeKeyDown={exitOnEscape}>
+            Move to Trash
+          </TooltipContent>
         </Tooltip>
       }
       moveAction={
-        <SelectedTaskMoveMenu selection={selection} buttonClass={buttonClass} />
+        <SelectedTaskMoveMenu
+          selection={selection}
+          buttonClass={buttonClass}
+          onEscapeKeyDown={exitOnEscape}
+        />
       }
     >
       <Dropdown.DropdownMenu>
-        <Dropdown.DropdownMenuTrigger asChild>
-          <Button
-            ref={more}
-            variant="ghost"
-            className={buttonClass}
-            aria-label="Selected task options"
-          >
-            <MoreHorizontal className="size-4.5" />
-          </Button>
-        </Dropdown.DropdownMenuTrigger>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Dropdown.DropdownMenuTrigger asChild>
+              <Button
+                ref={more}
+                variant="ghost"
+                className={buttonClass}
+                aria-label="Selected task options"
+              >
+                <MoreHorizontal className="size-4.5" />
+              </Button>
+            </Dropdown.DropdownMenuTrigger>
+          </TooltipTrigger>
+          <TooltipContent side="top" onEscapeKeyDown={exitOnEscape}>
+            Selected task options
+          </TooltipContent>
+        </Tooltip>
         <Dropdown.DropdownMenuContent
           aria-labelledby={undefined}
           aria-label="Selected task actions"

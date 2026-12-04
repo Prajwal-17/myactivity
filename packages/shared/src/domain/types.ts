@@ -13,6 +13,13 @@ export { colors, projectDescriptionLimit } from './constants';
 // Demo rows are namespaced with colons; keep IDs URL-safe while accepting them.
 const idSchema = z.string().regex(/^[a-zA-Z0-9_.~:-]{1,100}$/);
 
+export const maxProjectHeadings = 64;
+const projectHeadingSchema = z.strictObject({
+  id: idSchema,
+  name: z.string().trim().min(1).max(MAX_PROJECT_NAME_LENGTH),
+});
+export type ProjectHeading = z.infer<typeof projectHeadingSchema>;
+
 export const projectWriteSchema = z
   .object({
     id: idSchema,
@@ -21,6 +28,14 @@ export const projectWriteSchema = z
     color: z.enum(colors),
     archived: z.boolean().optional(),
     position: z.number().optional(),
+    headings: z
+      .array(projectHeadingSchema)
+      .max(maxProjectHeadings)
+      .refine(
+        (headings) =>
+          new Set(headings.map(({ id }) => id)).size === headings.length,
+      )
+      .optional(),
   })
   .strict();
 
@@ -31,6 +46,7 @@ const taskFieldsSchema = z
     notes: z.string().max(MAX_TASK_NOTES_LENGTH),
     projectId: idSchema.nullable(),
     parentId: idSchema.nullable(),
+    headingId: idSchema.nullish(),
     date: z.iso.date().nullable(),
     undatedList: z.enum(['anytime', 'someday']).nullish(),
     time: z
@@ -64,6 +80,7 @@ export type Project = {
   color: (typeof colors)[number];
   archived?: boolean;
   position?: number;
+  headings?: ProjectHeading[];
 };
 
 export type TaskResource = {
@@ -72,6 +89,7 @@ export type TaskResource = {
   notes: string;
   projectId: string | null;
   parentId: string | null;
+  headingId?: string | null;
   date: string | null;
   undatedList?: 'anytime' | 'someday' | null;
   time: string | null;

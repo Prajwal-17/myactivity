@@ -203,7 +203,7 @@ try {
       .locator('.task-row')
       .evaluate((el) => getComputedStyle(el).outlineStyle);
     assert.notEqual(focus, 'none');
-    await child.locator('[data-subtask-main]').click();
+    await child.locator('[data-subtask-main]').press('Enter');
     await page.locator('[data-task-editor]').waitFor();
     const editor = page.locator('[data-task-editor]');
     assert.equal(

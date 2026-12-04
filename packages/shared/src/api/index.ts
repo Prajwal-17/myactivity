@@ -99,13 +99,14 @@ export function createApiClient(config: {
       ]);
       return {
         projects: projects.projects.map(
-          ({ id, name, description, color, archived, position }) => ({
+          ({ id, name, description, color, archived, position, headings }) => ({
             id,
             name,
             description: description ?? '',
             color,
             archived,
             position,
+            ...(headings?.length && { headings }),
           }),
         ),
         tasks: tasks.tasks,

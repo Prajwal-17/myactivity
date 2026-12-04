@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import { workspaceCallSchema } from '@myactivity/shared/api/workspace-protocol';
 import { chromium, type Page } from 'playwright';
+import {
+  observeWorkspace,
+  waitForWorkspaceResult,
+} from './workspace-browser.ts';
 
 async function assertEmptyTrash(page: Page, status = 'No tasks in Trash.') {
   const content = page.locator('[aria-label="Trash tasks"]');
@@ -26,6 +30,7 @@ try {
       hasTouch: width === 390,
     });
     const page = await context.newPage();
+    observeWorkspace(page);
     const account = `trash-${width}-${Date.now()}@example.test`;
     await page.goto(base + '/sign-in');
     await page.getByLabel('Local workspace email').fill(account);
@@ -34,9 +39,15 @@ try {
 
     const keep = 'Recover my task';
     const purge = 'Permanently delete my task';
+    const direct = 'Delete without sending to Trash';
+    const alsoDirect = 'Also delete without sending to Trash';
+    const directId = crypto.randomUUID();
+    const alsoDirectId = crypto.randomUUID();
     for (const [id, title] of [
       [crypto.randomUUID(), keep],
       [crypto.randomUUID(), purge],
+      [directId, direct],
+      [alsoDirectId, alsoDirect],
     ]) {
       const response = await page.request.post(base + '/api/tasks', {
         headers: { Origin: base },
@@ -72,28 +83,64 @@ try {
       .waitFor({ state: 'hidden' });
     assert.equal(await taskButton('Discarded draft').count(), 0);
 
-    for (const title of [keep, purge]) {
-      await taskButton(title).click();
-      await titleField.fill('Unsaved edit');
-      if (title === keep) await taskButton(purge).focus();
-      await activateDelete('Delete task');
-      await page
-        .getByRole('form', { name: 'Task details' })
-        .waitFor({ state: 'hidden' });
-      await taskButton(title).waitFor({ state: 'hidden' });
-      await page
-        .getByRole('button', { name: 'Delete task', exact: true })
-        .waitFor({ state: 'hidden' });
-      assert.equal(await taskButton('Unsaved edit').count(), 0);
-    }
+    await taskButton(keep).focus();
+    await taskButton(keep).and(page.locator(':focus')).waitFor();
+    assert.equal(await titleField.count(), 0);
+    const trashed = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'taskDelete',
+    );
+    await page.keyboard.press('Delete');
+    assert.equal((await trashed).status, 200);
+    await taskButton(keep).waitFor({ state: 'hidden' });
+
+    await taskButton(purge).press('Enter');
+    await titleField.fill('Unsaved edit');
+    await activateDelete('Delete task');
+    await taskButton(purge).waitFor({ state: 'hidden' });
+    assert.equal(await taskButton('Unsaved edit').count(), 0);
+
+    const confirmation = page.getByRole('alertdialog', {
+      name: 'Delete permanently?',
+    });
+    await taskButton(direct).focus();
+    await page.keyboard.press('Shift+Delete');
+    await confirmation
+      .getByRole('button', { name: 'Keep', exact: true })
+      .click();
+    await taskButton(direct).and(page.locator(':focus')).waitFor();
+    await taskButton(direct).click({ modifiers: ['Control'] });
+    await taskButton(alsoDirect).click();
+    await page.keyboard.press('Shift+Delete');
+    await confirmation.getByText(/the 2 selected tasks/).waitFor();
+    const purged = waitForWorkspaceResult(
+      page,
+      (call) => call.operation === 'taskPurge',
+    );
+    await confirmation
+      .getByRole('button', { name: 'Delete permanently', exact: true })
+      .click();
+    assert.deepEqual((await purged).call.body, {
+      source: 'workspace',
+      ids: [directId, alsoDirectId],
+    });
+    await taskButton(direct).waitFor({ state: 'hidden' });
+    await taskButton(alsoDirect).waitFor({ state: 'hidden' });
+    await confirmation.waitFor({ state: 'hidden' });
     await page.goto(base + '/trash');
     const selected = page.getByRole('button', {
       name: 'Select deleted task: ' + keep,
     });
     await selected.click();
     assert.equal(await selected.getAttribute('aria-pressed'), 'true');
+    assert.equal(
+      await page
+        .getByRole('button', { name: 'Select deleted task: ' + direct })
+        .count(),
+      0,
+    );
     const move = page.getByRole('button', { name: 'Move task', exact: true });
-    assert.equal(await move.textContent(), '');
+    assert.equal(await move.textContent(), width === 390 ? '' : 'Move');
     await move.locator('svg').waitFor();
     await move.click();
     await page
@@ -112,12 +159,13 @@ try {
     await page
       .getByRole('button', { name: 'Select deleted task: ' + purge })
       .waitFor();
-    await page
-      .getByRole('button', { name: 'Empty Trash', exact: true })
-      .click();
-    await page
-      .getByRole('alertdialog')
-      .getByRole('button', { name: 'Empty Trash', exact: true })
+    const deletedTask = page.getByRole('button', {
+      name: 'Select deleted task: ' + purge,
+    });
+    await deletedTask.click();
+    await page.keyboard.press('Shift+Delete');
+    await confirmation
+      .getByRole('button', { name: 'Delete permanently', exact: true })
       .click();
     await assertEmptyTrash(page);
     await page.reload();
@@ -167,7 +215,7 @@ try {
     await context.close();
   }
   console.log(
-    'Trash selection, Move to Inbox, Empty Trash confirmation, and reload passed at desktop and phone widths.',
+    'Focused Delete, confirmed Shift+Delete, bulk selection, Trash recovery, and reload passed at desktop and phone widths.',
   );
 } finally {
   await browser.close();

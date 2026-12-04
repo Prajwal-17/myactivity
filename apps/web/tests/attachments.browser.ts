@@ -152,7 +152,7 @@ try {
       (await task.getAttribute('aria-description'))!,
       /Has attachments/,
     );
-    await task.click();
+    await task.press('Enter');
     const form = page.locator('.task-editor-form');
     const panel = form.locator(
       'section[aria-labelledby="task-attachments-title"]',
@@ -414,7 +414,7 @@ try {
     await form.getByLabel('Task name', { exact: true }).press('Escape');
     await form.waitFor({ state: 'hidden' });
     outcome = 'empty';
-    await task.click();
+    await task.press('Enter');
     await panel.getByText('No files attached yet.', { exact: true }).waitFor();
     assert.equal(await panel.getByRole('alert').count(), 0);
     assert.equal(await panel.getByRole('list').count(), 0);

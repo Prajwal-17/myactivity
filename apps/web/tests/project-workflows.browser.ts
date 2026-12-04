@@ -36,13 +36,11 @@ try {
 
     if (mobile)
       await page.getByRole('button', { name: 'Projects', exact: true }).click();
-    else {
-      const expand = page.getByRole('button', {
-        name: 'Expand sidebar',
-        exact: true,
-      });
-      if (await expand.count()) await expand.click();
-    }
+    else if (
+      (await page.locator('#desktop-sidebar').getAttribute('aria-hidden')) ===
+      'true'
+    )
+      await page.keyboard.press('Control+b');
     await page
       .getByRole(mobile ? 'menuitem' : 'button', {
         name: 'Add project',
@@ -242,10 +240,17 @@ try {
     );
     await page
       .getByRole('button', { name: 'Task: Check the lights', exact: true })
-      .click();
+      .press('Enter');
     const toolbar = page.locator('[data-composer-toolbar]');
     const dateButton = toolbar.getByRole('button', { name: 'Task date' });
+    const checklist = toolbar.getByRole('button', { name: 'Checklist' });
     assert.equal(await toolbar.locator('time').count(), 0);
+    const undatedBounds = await dateButton.boundingBox();
+    const checklistBounds = await checklist.boundingBox();
+    assert(undatedBounds && checklistBounds);
+    assert(undatedBounds.x + undatedBounds.width <= checklistBounds.x);
+    assert(checklistBounds.x - (undatedBounds.x + undatedBounds.width) <= 4);
+    const dateTrigger = await dateButton.elementHandle();
     await dateButton.click();
     await page
       .getByRole('dialog', { name: 'Choose date' })
@@ -256,12 +261,13 @@ try {
     assert.equal(await date.getAttribute('datetime'), dayKey());
     const dateBounds = await date.boundingBox();
     const buttonBounds = await dateButton.boundingBox();
-    const checklistBounds = await toolbar
-      .getByRole('button', { name: 'Checklist' })
-      .boundingBox();
-    assert(dateBounds && buttonBounds && checklistBounds);
+    assert(dateBounds && buttonBounds);
     assert(dateBounds.x + dateBounds.width < checklistBounds.x);
-    assert(buttonBounds.x < checklistBounds.x);
+    assert(buttonBounds.x < undatedBounds.x);
+    await dateButton.and(page.locator(':focus')).waitFor();
+    assert(
+      await dateTrigger?.evaluate((node) => node === document.activeElement),
+    );
     assert.equal(
       await toolbar.getByRole('button', { name: 'Task date' }).count(),
       1,

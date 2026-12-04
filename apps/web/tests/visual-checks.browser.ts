@@ -78,11 +78,11 @@ export async function chooseAppearance(
       .getByRole('button', { name: 'Profile', exact: true })
       .click();
   } else {
-    const expand = page.getByRole('button', {
-      name: 'Expand sidebar',
-      exact: true,
-    });
-    if (await expand.isVisible()) await expand.click();
+    if (
+      (await page.locator('#desktop-sidebar').getAttribute('aria-hidden')) ===
+      'true'
+    )
+      await page.keyboard.press('Control+b');
   }
   await page
     .getByRole('button', {

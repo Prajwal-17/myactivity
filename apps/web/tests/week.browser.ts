@@ -270,7 +270,7 @@ try {
       .getByText('Week task 4', { exact: true })
       .boundingBox();
     assert(rowTitle);
-    await title('Week task 4').click();
+    await title('Week task 4').press('Enter');
     await page.waitForFunction(
       () =>
         document.querySelector<HTMLElement>('[data-task-editor="task-3"]')

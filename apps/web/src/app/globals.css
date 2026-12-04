@@ -55,17 +55,27 @@
   --color-completion: var(--completion);
   --color-completion-foreground: var(--completion-foreground);
   --color-overlay: var(--overlay);
-  --radius-sm: calc(var(--radius) - 2px);
-  --radius-md: var(--radius);
-  --radius-lg: calc(var(--radius) + 2px);
-  --radius-xl: calc(var(--radius) + 6px);
+  --radius-sm: calc(var(--ui-radius-control) - 2px);
+  --radius-md: var(--ui-radius-control);
+  --radius-lg: var(--ui-radius-popover);
+  --radius-xl: var(--ui-radius-panel);
+  --radius-compact: var(--ui-radius-compact);
+  --radius-inset: max(
+    0px,
+    calc(var(--ui-container-radius) - var(--ui-container-inset))
+  );
 }
 @layer base {
   :root {
-    --radius: 0.5rem;
     --workspace-action-height: 40px;
     --workspace-action-content-width: 680px;
     --task-row-inset: 0.5rem;
+  }
+  @variant desktop {
+    :root {
+      --workspace-action-height: 4rem;
+      --workspace-action-content-width: 22rem;
+    }
   }
   * {
     @apply border-border outline-ring/50;
@@ -205,6 +215,40 @@
   @apply mx-auto w-full max-w-[944px] px-8 max-[1050px]:px-6 max-mobile:px-3;
 }
 
+@utility workspace-action-dock {
+  --ui-container-radius: var(--ui-radius-panel);
+  --ui-container-inset: 0.375rem;
+  @apply mx-auto grid h-11 max-w-(--workspace-action-content-width) items-center gap-1 rounded-xl border border-sidebar-border shadow-(--ui-popover-elevation) contrast-more:border-ring forced-colors:border-[CanvasText];
+  padding: calc(var(--ui-container-inset) - 1px);
+  background-color: var(
+    --workspace-action-surface,
+    var(--workspace-action-background)
+  );
+
+  & > button {
+    @apply rounded-inset;
+  }
+
+  @supports (backdrop-filter: blur(1px)) {
+    background-color: color-mix(
+      in srgb,
+      var(--workspace-action-surface, var(--workspace-action-background)) 88%,
+      transparent
+    );
+    backdrop-filter: blur(16px) saturate(145%);
+  }
+
+  @media (prefers-reduced-transparency: reduce),
+    (prefers-contrast: more),
+    (forced-colors: active) {
+    background-color: var(
+      --workspace-action-surface,
+      var(--workspace-action-background)
+    );
+    backdrop-filter: none;
+  }
+}
+
 @utility task-row-layout {
   --task-row-action-width: 1.75rem;
 
@@ -226,6 +270,14 @@
   }
 }
 
+.task-main {
+  -webkit-tap-highlight-color: transparent;
+}
+
+.task-row:has(.task-main:focus-visible):not([data-selecting]) {
+  background: var(--ui-selected);
+}
+
 .task-row:has(.task-main:focus-visible),
 .inline-subtask:not(.composer-subtask-row):has(
     [data-subtask-main]:focus-visible
@@ -244,7 +296,7 @@
 }
 
 .task-row-box {
-  @apply mt-[5px] size-3.5 justify-self-center rounded-[3px];
+  @apply mt-[5px] size-3.5 justify-self-center rounded-(--ui-radius-checkbox-compact);
 }
 
 .task-row[data-selecting] {
@@ -359,7 +411,7 @@
 .composer-note-preview [data-slot='checkbox'] {
   width: 0.875rem;
   height: 0.875rem;
-  border-radius: 0.1875rem;
+  border-radius: var(--ui-radius-checkbox-compact);
   vertical-align: -0.125rem;
 }
 
@@ -525,7 +577,7 @@ body:has([data-workspace-actions])
   gap: 10px;
   padding: 12px 38px 12px 12px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--ui-radius-popover);
   box-shadow: var(--ui-popover-shadow);
   font-family: inherit;
 }
@@ -549,7 +601,7 @@ body:has([data-workspace-actions])
   height: 28px;
   margin: 0;
   padding-inline: 9px;
-  border-radius: 6px;
+  border-radius: var(--ui-radius-compact);
   background: var(--secondary);
   color: var(--ui-ink);
   transition: background 120ms ease-out;
@@ -564,7 +616,7 @@ body:has([data-workspace-actions])
   width: 26px;
   height: 26px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--ui-radius-compact);
   color: var(--ui-muted);
   background: transparent;
   transform: none;

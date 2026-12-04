@@ -14,7 +14,7 @@ import {
 type RowAction = {
   label: string;
   icon: LucideIcon;
-  run: (anchor: HTMLElement) => void;
+  run: (anchor: HTMLElement, menuItemRect?: DOMRect) => void;
   shortcut?: 'Delete';
   disabled?: boolean;
   destructive?: boolean;
@@ -40,7 +40,7 @@ export function RowContextMenu({
 }) {
   const trigger = useRef<HTMLElement | null>(null);
   const keyboardInvoker = useRef<HTMLElement | null>(null);
-  const nextAction = useRef<RowAction | null>(null);
+  const nextAction = useRef<((anchor: HTMLElement) => void) | null>(null);
   const outside = useRef(false);
   const [open, setOpen] = useState(false);
 
@@ -65,9 +65,11 @@ export function RowContextMenu({
         );
   }
 
-  function selectAction(action: RowAction) {
+  function selectAction(action: RowAction, menuItem?: HTMLElement) {
     if (action.opensPanel) {
-      nextAction.current = action;
+      // Read the menu item's position before the menu closes and unmounts.
+      const rect = menuItem?.getBoundingClientRect();
+      nextAction.current = (anchor) => action.run(anchor, rect);
       return;
     }
     const anchor = origin();
@@ -171,7 +173,7 @@ export function RowContextMenu({
               (invoker?.isConnected ? invoker : anchor).focus({
                 preventScroll: true,
               });
-            action?.run(anchor);
+            action?.(anchor);
           }}
           className={cn(
             menuSurface,
@@ -193,7 +195,9 @@ export function RowContextMenu({
                     }
                     disabled={action.disabled}
                     aria-keyshortcuts={action.shortcut}
-                    onSelect={() => selectAction(action)}
+                    onSelect={(event) =>
+                      selectAction(action, event.currentTarget as HTMLElement)
+                    }
                     className={cn(menuRow, menuItemState, menuDangerState)}
                   >
                     <action.icon aria-hidden="true" />
@@ -203,7 +207,7 @@ export function RowContextMenu({
                     {action.shortcut && (
                       <Kbd
                         aria-hidden="true"
-                        className="shrink-0 rounded-md border border-(--ui-edge) bg-transparent px-1 max-mobile:hidden"
+                        className="shrink-0 border border-(--ui-edge) bg-transparent px-1 max-mobile:hidden"
                       >
                         Del
                       </Kbd>

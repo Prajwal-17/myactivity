@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm';
+import type { ProjectHeading } from '@myactivity/shared/domain';
 import {
   check,
   type AnySQLiteColumn,
@@ -102,6 +103,10 @@ export const projects = sqliteTable(
     name: text('name').notNull(),
     description: text('description').notNull().default(''),
     color: text('color').notNull(),
+    headings: text('headings', { mode: 'json' })
+      .$type<ProjectHeading[]>()
+      .notNull()
+      .default(sql`'[]'`),
     archived: integer('archived', { mode: 'boolean' }).notNull().default(false),
     position: real('position').notNull().default(0),
     createdAt: text('created_at').notNull(),
@@ -134,6 +139,7 @@ export const tasks = sqliteTable(
     parentId: text('parent_id').references((): AnySQLiteColumn => tasks.id, {
       onDelete: 'cascade',
     }),
+    headingId: text('heading_id'),
     title: text('title').notNull(),
     notes: text('notes').notNull().default(''),
     dueDate: text('due_date'),

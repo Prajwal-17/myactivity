@@ -73,7 +73,7 @@ function SelectContent({
         <SelectPrimitive.Viewport
           tabIndex={0}
           className={cn(
-            'p-1',
+            'p-(--ui-container-inset) [--ui-container-inset:0.25rem] [--ui-container-radius:var(--ui-radius-popover)]',
             position === 'popper' &&
               'h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1',
           )}

@@ -59,6 +59,7 @@ export const projectUpdate: FeatureHandler = async ({
     color: current.color,
     archived: current.archived,
     position: current.position,
+    headings: current.headings,
     ...parsed.data,
   });
   if (!merged.success) throw new ApiError(400, 'Invalid project update.');
@@ -73,6 +74,7 @@ export const projectUpdate: FeatureHandler = async ({
       color: project.color,
       archived: project.archived,
       position: project.position ?? current.position,
+      headings: project.headings,
     },
     Object.keys(parsed.data),
   );
