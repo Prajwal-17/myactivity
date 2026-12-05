@@ -3,9 +3,13 @@ import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Crypto from 'expo-crypto';
 import Sortable from 'react-native-sortables';
-import type { ProjectHeading, Task } from '@myactivity/shared/domain';
+import type { Project, ProjectHeading, Task } from '@myactivity/shared/domain';
 import { maxProjectHeadings } from '@myactivity/shared/domain';
-import { MAX_PROJECT_NAME_LENGTH } from '@myactivity/shared/domain/constants';
+import {
+  MAX_PROJECT_NAME_LENGTH,
+  projectDescriptionLimit,
+} from '@myactivity/shared/domain/constants';
+import { Controller } from 'react-hook-form';
 import { WorkspaceScreen } from '@/components/WorkspaceScreen';
 import { Input } from '@/components/ui/input';
 import { Text } from '@/components/ui/text';
@@ -17,6 +21,9 @@ import { TaskActions } from '@/features/tasks/TaskActions';
 import { findTask } from '@/features/tasks/task-actions';
 import { Button } from '@/components/ui/button';
 import { UndoFeedback } from '@/features/tasks/UndoFeedback';
+import { InlineError } from '@/components/ui/feedback';
+import { ProjectProgressRing } from './ProjectProgressRing';
+import { useProjectEditor } from './editor/use-project-editor';
 
 export function ProjectScreen({ projectId }: { projectId: string }) {
   const workspace = useWorkspace();
@@ -115,8 +122,6 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
   function action(id: string) {
     if (!project) return;
     if (id === 'select') setSelecting(true);
-    if (id === 'edit')
-      router.push({ pathname: '/project/edit', params: { id: projectId } });
     if (id === 'heading')
       updateHeadings((headings) =>
         headings.length < maxProjectHeadings
@@ -208,7 +213,7 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
               ),
             }))
             .then((ok) => {
-              if (ok) router.dismissTo('/(tabs)/projects');
+              if (ok) router.dismissTo('/projects');
               else setError('Could not delete the project. Please retry.');
             }),
       });
@@ -355,7 +360,7 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
   );
   return (
     <WorkspaceScreen
-      title={project?.name ?? 'Project'}
+      title={project ? '' : 'Project'}
       projectId={projectId}
       capture={!!project && !project.archived}
       feedback={
@@ -374,7 +379,6 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
             label="Project options"
             actions={[
               { id: 'select', title: 'Select tasks' },
-              { id: 'edit', title: 'Edit project', icon: 'edit' },
               {
                 id: 'heading',
                 title: 'Add heading',
@@ -413,17 +417,7 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
               paddingBottom: 120,
             }}
           >
-            <Pressable
-              onPress={() => action('edit')}
-              accessibilityRole="button"
-              accessibilityLabel="Edit project name and description"
-              className="px-2 py-4"
-            >
-              <Text className="text-2xl font-semibold">{project.name}</Text>
-              <Text className="mt-1 text-sm text-muted-foreground">
-                {project.description || 'Add a description'}
-              </Text>
-            </Pressable>
+            <ProjectHeadingEditor key={project.id} project={project} />
             {selecting && (
               <View className="min-h-12 flex-row items-center px-2">
                 <Text className="flex-1 text-sm font-medium">
@@ -559,5 +553,52 @@ function HeadingName({
       maxLength={MAX_PROJECT_NAME_LENGTH}
       className="min-w-0 flex-1 border-0 bg-transparent px-2 font-medium"
     />
+  );
+}
+
+function ProjectHeadingEditor({ project }: { project: Project }) {
+  const { form, error, busy, save } = useProjectEditor(project);
+  return (
+    <View className="flex-row items-start gap-3 px-2 py-4">
+      <View className="pt-2">
+        <ProjectProgressRing projectId={project.id} size={28} />
+      </View>
+      <View className="min-w-0 flex-1">
+        <Controller
+          control={form.control}
+          name="name"
+          render={({ field }) => (
+            <Input
+              value={field.value}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              editable={!busy}
+              accessibilityLabel="Project name"
+              placeholder="New project"
+              maxLength={MAX_PROJECT_NAME_LENGTH}
+              className="min-h-12 border-0 bg-transparent px-0 text-2xl font-semibold"
+            />
+          )}
+        />
+        <Controller
+          control={form.control}
+          name="description"
+          render={({ field }) => (
+            <Input
+              value={field.value ?? ''}
+              onChangeText={field.onChange}
+              onBlur={field.onBlur}
+              editable={!busy}
+              accessibilityLabel="Project description"
+              placeholder="Add a description…"
+              maxLength={projectDescriptionLimit}
+              multiline
+              className="min-h-12 border-0 bg-transparent px-0 text-sm text-muted-foreground"
+            />
+          )}
+        />
+        {error && <InlineError message={error} retry={() => void save()} />}
+      </View>
+    </View>
   );
 }

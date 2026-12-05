@@ -68,6 +68,15 @@ export function UpcomingScreen() {
   return (
     <WorkspaceScreen
       title="Upcoming"
+      titleIcon={
+        <CalendarDays
+          size={24}
+          color={colors['list-upcoming']}
+          fill={colors['list-upcoming']}
+          fillOpacity={0.18}
+          strokeWidth={1.8}
+        />
+      }
       date={captureDate}
       feedback={
         undo && (

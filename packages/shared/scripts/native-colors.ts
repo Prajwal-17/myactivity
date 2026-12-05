@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 type Palette = Record<string, string>;
 
 const root = new URL('../src/design-tokens/', import.meta.url);
-const css = readFileSync(new URL('styles/native-tokens.css', root), 'utf8');
+const css = readFileSync(new URL('styles/tokens.css', root), 'utf8');
 const hex = (value: number): string =>
   Math.round(Math.max(0, Math.min(1, value)) * 255)
     .toString(16)
@@ -11,6 +11,23 @@ const gamma = (value: number): number =>
   value <= 0.0031308 ? 12.92 * value : 1.055 * value ** (1 / 2.4) - 0.055;
 function color(value: string): string {
   if (value.startsWith('#')) return value;
+  if (value.startsWith('hsl(')) {
+    const [hue, saturation, lightness] = value
+      .slice(4, -1)
+      .split(/\s+/)
+      .map(parseFloat);
+    const light = lightness / 100;
+    const chroma = (saturation / 100) * Math.min(light, 1 - light);
+    const channel = (offset: number) => {
+      const position = (offset + hue / 30) % 12;
+      return (
+        light - chroma * Math.max(-1, Math.min(position - 3, 9 - position, 1))
+      );
+    };
+    return '#' + [0, 8, 4].map(channel).map(hex).join('');
+  }
+  if (!value.startsWith('oklch('))
+    throw new Error('Unsupported native color: ' + value);
   const [l, c, hue, alpha] = value
     .slice(6, -1)
     .split(/[\s/]+/)
@@ -33,35 +50,78 @@ function color(value: string): string {
     (alpha === undefined ? '' : hex(alpha))
   );
 }
-function readPalette(selector: string): Palette {
-  const block = css.match(new RegExp(selector + '\\s*\\{([^}]+)\\}'))?.[1];
-  if (!block) throw new Error('Missing palette: ' + selector);
-  const values: Palette = Object.fromEntries(
-    [...block.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, key, value]) => [
-      key,
-      value.trim(),
-    ]),
-  );
-  function resolve(key: string, visited = new Set<string>()): string {
-    if (!values[key] || visited.has(key))
-      throw new Error('Invalid color reference: ' + key);
-    visited.add(key);
-    return values[key].startsWith('var(')
-      ? resolve(values[key].slice(6, -1), visited)
-      : color(values[key]);
-  }
+function declarations(selector: string): Palette {
+  const blocks = css.matchAll(new RegExp(selector + '\\s*\\{([^}]+)\\}', 'g'));
   return Object.fromEntries(
-    Object.keys(values)
-      .filter((key) => /^(#|oklch\(|var\()/.test(values[key]))
-      .map((key) => [key, resolve(key)]),
+    Array.from(blocks).flatMap(([, block]) =>
+      Array.from(
+        block.matchAll(/--([\w-]+):\s*([^;]+);/g),
+        ([, name, value]) => [name, value.trim()],
+      ),
+    ),
   );
 }
-// Only color declarations, not shadows (which also start with OKLCH), belong in
-// the native palette. Shadows begin with a length in the shared source.
-const light = readPalette(':root');
-const dark = { ...light, ...readPalette('\\.dark') };
+
+const sameRoles = [
+  'background',
+  'foreground',
+  'card',
+  'popover',
+  'primary',
+  'primary-foreground',
+  'primary-text',
+  'primary-soft',
+  'secondary',
+  'secondary-foreground',
+  'muted',
+  'muted-foreground',
+  'accent',
+  'accent-foreground',
+  'destructive',
+  'destructive-foreground',
+  'border',
+  'input',
+  'ring',
+  'project-blue',
+  'success',
+  'completion',
+  'completion-foreground',
+  'overlay',
+];
+const webRoles = {
+  ...Object.fromEntries(sameRoles.map((role) => [role, role])),
+  'checkbox-border': 'ui-checkbox-edge',
+  'selection-soft': 'ui-selected',
+  'selection-foreground': 'ui-selected-ink',
+  'list-inbox': 'task-list-inbox-icon',
+  'list-today': 'task-list-today-icon',
+  'list-upcoming': 'task-list-upcoming-icon',
+  'list-anytime': 'task-list-anytime-icon',
+  'list-someday': 'task-list-someday-icon',
+  'list-all': 'task-list-all-tasks-icon',
+  'logbook-completion': 'logbook-completion',
+};
+
+function nativePalette(values: Palette): Palette {
+  function resolve(key: string, visited = new Set<string>()): string {
+    const value = values[key];
+    if (!value || visited.has(key))
+      throw new Error('Invalid color reference: ' + key);
+    visited.add(key);
+    return value.startsWith('var(')
+      ? resolve(value.slice(6, -1), visited)
+      : color(value);
+  }
+  return Object.fromEntries(
+    Object.entries(webRoles).map(([role, source]) => [role, resolve(source)]),
+  );
+}
+
+const webLight = declarations(':root');
+const light = nativePalette(webLight);
+const dark = nativePalette({ ...webLight, ...declarations('\\.dark') });
 const generated =
-  '// Generated from styles/native-tokens.css. Run pnpm --filter @myactivity/shared generate.\n';
+  '// Generated from styles/tokens.css. Run pnpm --filter @myactivity/shared generate.\n';
 const declaration = (name: string, palette: Palette): string =>
   'export const ' +
   name +
@@ -81,7 +141,7 @@ const files = {
   'colors.generated.ts':
     generated + declaration('light', light) + declaration('dark', dark),
   'styles/native.css':
-    '/* Generated from native-tokens.css; do not edit. */\n@layer theme {\n  :root {\n' +
+    '/* Generated from tokens.css; do not edit. */\n@layer theme {\n  :root {\n' +
     Object.entries({ light, dark })
       .map(
         ([theme, values]) =>

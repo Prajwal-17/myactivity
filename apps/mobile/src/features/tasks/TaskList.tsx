@@ -12,7 +12,6 @@ import { taskDateLabel } from '@myactivity/shared/domain/dates';
 import { Button } from '@/components/ui/button';
 import { TaskActions } from './TaskActions';
 import { Text } from '@/components/ui/text';
-import { useTheme } from '@/providers/ThemeProvider';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
 import { TaskRow } from './TaskRow';
@@ -20,7 +19,6 @@ import { findTask, reorderTaskRows } from './task-actions';
 
 export function TaskList({
   tasks,
-  grouped = false,
   dateGrouped = false,
   hideCompleted = false,
   hideDate = false,
@@ -29,7 +27,6 @@ export function TaskList({
   emptyMessage = 'Use Add task to capture something for later.',
 }: {
   tasks: Task[];
-  grouped?: boolean;
   dateGrouped?: boolean;
   hideCompleted?: boolean;
   hideDate?: boolean;
@@ -41,22 +38,13 @@ export function TaskList({
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const { colors } = useTheme();
   const { bottomInset } = useWorkspaceInsets();
   const scrollRef = useAnimatedRef<ScrollView>();
   const reduced = useReducedMotion();
-  const rows = useMemo(() => {
-    const visible = tasks.filter((task) => !hideCompleted || !task.done);
-    if (!grouped) return visible;
-    const order = new Map(
-      workspace.projects.map((project, i) => [project.id, i]),
-    );
-    return [...visible].sort(
-      (a, b) =>
-        (a.projectId ? (order.get(a.projectId) ?? Infinity) : -1) -
-        (b.projectId ? (order.get(b.projectId) ?? Infinity) : -1),
-    );
-  }, [tasks, hideCompleted, grouped, workspace.projects]);
+  const rows = useMemo(
+    () => tasks.filter((task) => !hideCompleted || !task.done),
+    [tasks, hideCompleted],
+  );
   const visibleIds = rows.flatMap((task) => [
     task.id,
     ...(expanded.has(task.id)
@@ -89,18 +77,13 @@ export function TaskList({
           rows.map((task) => task.id),
           active.id,
           over.id,
-          grouped ? 'project' : dateGrouped ? 'date' : null,
+          dateGrouped ? 'date' : null,
         ),
       }),
       active.id,
     );
   }
   function render({ item, index }: SortableGridRenderItemInfo<Task>) {
-    const project = workspace.projects.find(
-      (project) => project.id === item.projectId,
-    );
-    const header =
-      grouped && (index === 0 || rows[index - 1]?.projectId !== item.projectId);
     return (
       <View>
         {dateGrouped &&
@@ -110,22 +93,10 @@ export function TaskList({
               {taskDateLabel(item.date)}
             </Text>
           )}
-        {header && (
-          <Text
-            className="px-3 pb-1 pt-5 font-medium text-sm"
-            style={{
-              color: project
-                ? colors[`project-${project.color}`]
-                : colors['muted-foreground'],
-            }}
-          >
-            {project ? '# ' + project.name : 'No project'}
-          </Text>
-        )}
         <TaskRow
           task={item}
           hideDate={hideDate}
-          hideProject={grouped}
+          hideProject={false}
           hideCompleted={hideCompleted}
           onUndo={onUndo}
           selecting={selecting}

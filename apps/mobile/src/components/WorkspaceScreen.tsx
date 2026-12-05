@@ -17,6 +17,7 @@ import {
 
 export function WorkspaceScreen({
   title,
+  titleIcon,
   children,
   actions,
   feedback,
@@ -28,6 +29,7 @@ export function WorkspaceScreen({
   resourceName = 'tasks',
 }: {
   title: string;
+  titleIcon?: ReactNode;
   children: ReactNode;
   actions?: ReactNode;
   feedback?: ReactNode;
@@ -60,6 +62,20 @@ export function WorkspaceScreen({
       options={{
         title,
         headerTitleStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 18 },
+        headerTitle: titleIcon
+          ? () => (
+              <View className="min-w-0 flex-row items-center gap-2 px-1">
+                {titleIcon}
+                <Text
+                  role="heading"
+                  numberOfLines={1}
+                  className="min-w-0 shrink font-semibold text-2xl tracking-tight"
+                >
+                  {title}
+                </Text>
+              </View>
+            )
+          : undefined,
         headerRight: () => (
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             {actions}

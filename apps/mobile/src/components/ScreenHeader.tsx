@@ -43,14 +43,23 @@ export function ScreenHeader({
             />
           </Button>
         )}
-        <Text
-          role="heading"
-          numberOfLines={1}
-          className="min-w-0 flex-1 px-1 font-semibold text-xl"
-          style={options.headerTitleStyle}
-        >
-          {title}
-        </Text>
+        {typeof options.headerTitle === 'function' ? (
+          <View className="min-w-0 flex-1">
+            {options.headerTitle({
+              children: title,
+              tintColor: colors.foreground,
+            })}
+          </View>
+        ) : (
+          <Text
+            role="heading"
+            numberOfLines={1}
+            className="min-w-0 flex-1 px-1 font-semibold text-xl"
+            style={options.headerTitleStyle}
+          >
+            {title}
+          </Text>
+        )}
         <View className="shrink-0 flex-row items-center">
           {options.headerRight?.({
             tintColor: colors.foreground,

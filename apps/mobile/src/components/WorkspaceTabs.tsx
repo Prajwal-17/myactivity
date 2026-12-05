@@ -76,7 +76,12 @@ export function WorkspaceTabs() {
         options={{
           title: 'Today',
           tabBarIcon: (props) => (
-            <WorkspaceTabIcon icon={Star} activeFill={1} {...props} />
+            <WorkspaceTabIcon
+              icon={Star}
+              activeColor={colors['list-today']}
+              activeFill={1}
+              {...props}
+            />
           ),
         }}
       />
@@ -87,6 +92,7 @@ export function WorkspaceTabs() {
           tabBarIcon: (props) => (
             <WorkspaceTabIcon
               icon={CalendarDays}
+              activeColor={colors['list-upcoming']}
               activeFill={0.18}
               {...props}
             />
@@ -102,16 +108,6 @@ export function WorkspaceTabs() {
           ),
         }}
       />
-      <Tabs.Screen name="week" options={{ href: null }} />
-      <Tabs.Screen name="someday" options={{ href: null }} />
-      <Tabs.Screen
-        name="projects"
-        options={{ href: null, tabBarStyle: { display: 'none' } }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{ href: null, tabBarStyle: { display: 'none' } }}
-      />
     </Tabs>
   );
 }
@@ -121,13 +117,16 @@ function WorkspaceTabIcon({
   color,
   focused,
   activeFill = 0,
+  activeColor,
 }: {
   icon: LucideIcon;
   color: ColorValue;
   focused: boolean;
   activeFill?: number;
+  activeColor?: string;
 }) {
   const { colors } = useTheme();
+  const tint = focused ? (activeColor ?? colors['primary-text']) : color;
   return (
     <View
       style={{
@@ -142,8 +141,8 @@ function WorkspaceTabIcon({
       <Icon
         size={21}
         strokeWidth={focused ? 2 : 1.7}
-        color={focused ? colors['primary-text'] : color}
-        fill={focused && activeFill ? colors['primary-text'] : 'none'}
+        color={tint}
+        fill={focused && activeFill ? tint : 'none'}
         fillOpacity={activeFill}
       />
     </View>

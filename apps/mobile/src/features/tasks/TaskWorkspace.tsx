@@ -8,6 +8,8 @@ import {
 } from '@myactivity/shared/domain/task-lists';
 import { WorkspaceScreen } from '@/components/WorkspaceScreen';
 import { Button } from '@/components/ui/button';
+import { NativeMenu } from '@/components/ui/native-menu';
+import { useTheme } from '@/providers/ThemeProvider';
 import { Text } from '@/components/ui/text';
 import {
   destinations,
@@ -15,14 +17,12 @@ import {
 } from '@/features/lists/list-destinations';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { TaskList } from './TaskList';
-import { TaskBoard } from './TaskBoard';
-import { ViewOptions } from './ViewOptions';
 import { UndoFeedback } from './UndoFeedback';
 
 export function TaskWorkspace({ list }: { list: LocalTaskList | 'today' }) {
   const workspace = useWorkspace();
   const router = useRouter();
-  const [board, setBoard] = useState(false);
+  const { colors } = useTheme();
   const [hideCompleted, setHideCompleted] = useState(false);
   const [undo, setUndo] = useState<(() => void) | null>(null);
   const [today, setToday] = useState(dayKey);
@@ -56,9 +56,19 @@ export function TaskWorkspace({ list }: { list: LocalTaskList | 'today' }) {
         ).length
       : 0;
   const onUndo = (action: () => void) => setUndo(() => action);
+  const { icon: ListIcon, color, fillOpacity, title } = destinations[list];
   return (
     <WorkspaceScreen
-      title={destinations[list].title}
+      title={title}
+      titleIcon={
+        <ListIcon
+          size={24}
+          color={colors[color]}
+          fill={colors[color]}
+          fillOpacity={fillOpacity}
+          strokeWidth={1.8}
+        />
+      }
       list={list === 'today' || list === 'all' ? undefined : list}
       date={list === 'today' ? today : undefined}
       feedback={
@@ -72,12 +82,20 @@ export function TaskWorkspace({ list }: { list: LocalTaskList | 'today' }) {
         )
       }
       actions={
-        <ViewOptions
-          board={board}
-          setBoard={setBoard}
-          hideCompleted={hideCompleted}
-          setHideCompleted={setHideCompleted}
-        />
+        list === 'all' ? (
+          <NativeMenu
+            label="View options"
+            actions={[
+              {
+                id: 'completed',
+                title: 'Hide completed',
+                icon: 'completed',
+                state: hideCompleted ? 'on' : 'off',
+              },
+            ]}
+            onAction={() => setHideCompleted((hidden) => !hidden)}
+          />
+        ) : undefined
       }
     >
       {completedToday > 0 && (
@@ -93,24 +111,12 @@ export function TaskWorkspace({ list }: { list: LocalTaskList | 'today' }) {
           </Button>
         </View>
       )}
-      {board ? (
-        <TaskBoard
-          columns={[
-            { title: 'To do', tasks: tasks.filter((task) => !task.done) },
-            ...(!hideCompleted
-              ? [{ title: 'Done', tasks: tasks.filter((task) => task.done) }]
-              : []),
-          ]}
-          onUndo={onUndo}
-        />
-      ) : (
-        <TaskList
-          tasks={tasks}
-          hideCompleted={hideCompleted}
-          emptyTitle={list === 'today' ? 'All caught up' : 'No tasks here'}
-          onUndo={onUndo}
-        />
-      )}
+      <TaskList
+        tasks={tasks}
+        hideCompleted={hideCompleted}
+        emptyTitle={list === 'today' ? 'All caught up' : 'No tasks here'}
+        onUndo={onUndo}
+      />
     </WorkspaceScreen>
   );
 }

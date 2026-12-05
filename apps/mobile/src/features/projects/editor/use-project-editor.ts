@@ -8,12 +8,10 @@ import { usePreventRemove } from 'expo-router/react-navigation';
 import { useForm, useWatch } from 'react-hook-form';
 import * as Crypto from 'expo-crypto';
 import { projectWriteSchema, type Project } from '@myactivity/shared/domain';
-import { useConfirm } from '@/providers/ConfirmDialogProvider';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 
 export function useProjectEditor(existing?: Project) {
   const workspace = useWorkspace();
-  const confirm = useConfirm();
   const { user, generation } = useAuth();
   const existingId = existing?.id;
   const recoveryKey = user
@@ -30,7 +28,6 @@ export function useProjectEditor(existing?: Project) {
   const [busy, setBusy] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const created = useRef(!!existing);
-  const deleted = useRef(false);
   const initial = useRef(
     existing ??
       ({ id: newId, name: '', color: 'blue', archived: false } as Project),
@@ -69,7 +66,6 @@ export function useProjectEditor(existing?: Project) {
       return !draft.name.trim() && !created.current;
     pending.current = pending.current
       .then(async () => {
-        if (deleted.current) return true;
         const old = savedFields.current;
         const patch: Partial<Project> = {};
         for (const key of [
@@ -164,11 +160,28 @@ export function useProjectEditor(existing?: Project) {
     };
   }, [recoveryKey, generation, form, existingId]);
   useEffect(() => {
+    if (!existing || recovering) return;
+    for (const field of ['name', 'description'] as const) {
+      const value = form.getValues(field);
+      if (value === savedFields.current[field] && value !== existing[field]) {
+        savedFields.current = {
+          ...savedFields.current,
+          [field]: existing[field],
+        };
+        form.setValue(field, existing[field]);
+      }
+    }
+  }, [existing?.name, existing?.description, recovering, form]);
+  useEffect(() => {
     const subscription = form.watch((draft) => {
-      if (!recoveryLoading.current && active.current)
-        void persist(draft as Project).catch(() =>
-          setError('Could not save the recovery draft.'),
-        );
+      if (!recoveryLoading.current && active.current) {
+        const changed = (
+          ['name', 'description', 'color', 'archived'] as const
+        ).some((field) => draft[field] !== savedFields.current[field]);
+        void persist(
+          created.current && !changed ? null : (draft as Project),
+        ).catch(() => setError('Could not save the recovery draft.'));
+      }
     });
     return () => subscription.unsubscribe();
   }, [form, persist]);
@@ -204,7 +217,7 @@ export function useProjectEditor(existing?: Project) {
         'hardwareBackPress',
         () => {
           if (router.canGoBack()) return false;
-          if (!busy && !recovering) router.replace('/(tabs)/projects');
+          if (!busy && !recovering) router.replace('/projects');
           return true;
         },
       );
@@ -222,68 +235,11 @@ export function useProjectEditor(existing?: Project) {
       } else setError('Could not save. Your changes are still here. Retry.');
     });
   });
-  function cancel() {
-    if (router.canGoBack()) router.back();
-    else router.replace('/(tabs)/projects');
-  }
-  async function move(offset: number) {
-    await workspace.commit((previous) => {
-      const projects = [...previous.projects];
-      const index = projects.findIndex(
-        (project) => project.id === initial.current.id,
-      );
-      const next = index + offset;
-      if (index < 0 || next < 0 || next >= projects.length) return previous;
-      const [project] = projects.splice(index, 1);
-      projects.splice(next, 0, project);
-      return { ...previous, projects };
-    });
-  }
-  function remove() {
-    if (!created.current) return;
-    confirm({
-      title: 'Delete project?',
-      message:
-        'The project will be deleted. Its tasks will be kept without a project.',
-      icon: 'delete',
-      confirmLabel: 'Delete project',
-      onConfirm: () => {
-        deleted.current = true;
-        setBusy(true);
-        void pending.current
-          .then(() =>
-            workspace.commit((previous) => ({
-              projects: previous.projects.filter(
-                (project) => project.id !== initial.current.id,
-              ),
-              tasks: previous.tasks.map((task) =>
-                task.projectId === initial.current.id
-                  ? { ...task, projectId: null, headingId: null }
-                  : task,
-              ),
-            })),
-          )
-          .then((ok) => {
-            setBusy(false);
-            if (ok) {
-              setLeaving(true);
-              requestAnimationFrame(() => router.dismissTo('/(tabs)/projects'));
-            } else {
-              deleted.current = false;
-              setError('Could not delete the project. Please retry.');
-            }
-          });
-      },
-    });
-  }
   return {
     form,
     error,
     busy: busy || recovering,
     disabled: busy || recovering || !workspace.ready,
-    cancel,
     save: flush,
-    move,
-    remove,
   };
 }

@@ -97,6 +97,9 @@ export function RootNavigator() {
               }}
             />
 
+            <Stack.Screen name="projects" options={{ title: 'Projects' }} />
+            <Stack.Screen name="week" options={{ headerShown: false }} />
+            <Stack.Screen name="someday" options={{ headerShown: false }} />
             <Stack.Screen name="profile" options={{ title: 'Profile' }} />
             <Stack.Screen name="quick-find" options={{ title: 'Quick Find' }} />
             <Stack.Screen name="logbook" options={{ title: 'Logbook' }} />

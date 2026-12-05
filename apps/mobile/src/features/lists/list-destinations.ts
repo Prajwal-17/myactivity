@@ -64,7 +64,7 @@ export const destinations = {
     title: 'All tasks',
     icon: ListTodo,
     fillOpacity: 0.16,
-    color: 'project-blue',
+    color: 'list-all',
     href: '/(tabs)/lists/all',
   },
   projects: {
@@ -72,7 +72,7 @@ export const destinations = {
     icon: Folder,
     fillOpacity: 0.14,
     color: 'project-blue',
-    href: '/(tabs)/projects',
+    href: '/projects',
   },
   logbook: {
     title: 'Logbook',

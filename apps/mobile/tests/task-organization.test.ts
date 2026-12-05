@@ -30,7 +30,7 @@ describe('task organization', () => {
     expect(result[2]).toMatchObject({ date: '2026-12-07', time: '09:00' });
     expect(result[0]).toBe(tasks[1]);
   });
-  test('project drop clears the old section while preserving schedule and children', () => {
+  test('list reorder preserves project, section, schedule, and children', () => {
     const tasks = [
       task('one', {
         projectId: 'old',
@@ -40,16 +40,10 @@ describe('task organization', () => {
       }),
       task('two', { projectId: 'new' }),
     ];
-    const result = reorderTaskRows(
-      tasks,
-      ['one', 'two'],
-      'one',
-      'two',
-      'project',
-    );
+    const result = reorderTaskRows(tasks, ['one', 'two'], 'one', 'two', null);
     expect(result[1]).toMatchObject({
-      projectId: 'new',
-      headingId: null,
+      projectId: 'old',
+      headingId: 'old-heading',
       date: '2026-12-06',
       subtasks: [{ id: 'child' }],
     });
@@ -57,7 +51,7 @@ describe('task organization', () => {
   test('stale targets and same-row drops do not change tasks', () => {
     const tasks = [task('one'), task('two')];
     expect(
-      reorderTaskRows(tasks, ['one', 'two'], 'one', 'missing', 'project'),
+      reorderTaskRows(tasks, ['one', 'two'], 'one', 'missing', 'date'),
     ).toBe(tasks);
     expect(reorderTaskRows(tasks, ['one', 'two'], 'one', 'one', 'date')).toBe(
       tasks,

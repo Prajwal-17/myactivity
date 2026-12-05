@@ -4,7 +4,7 @@ import Index from '../src/app/index';
 
 const state = vi.hoisted(() => ({
   platform: 'android',
-  segments: ['(tabs)', 'projects'],
+  segments: ['(tabs)', 'upcoming'],
   canGoBack: vi.fn(),
   replace: vi.fn(),
   listener: undefined as (() => boolean) | undefined,
@@ -41,7 +41,7 @@ vi.mock('@/features/auth/auth-context', () => ({ useAuth: () => state.auth }));
 beforeEach(() => {
   vi.clearAllMocks();
   state.platform = 'android';
-  state.segments = ['(tabs)', 'projects'];
+  state.segments = ['(tabs)', 'upcoming'];
   state.canGoBack.mockReturnValue(false);
   state.listener = undefined;
   state.cleanup = undefined;
@@ -71,7 +71,7 @@ test('direct project and tab links return to their workspace instead of exiting'
   state.segments = ['project', '[id]'];
   useWorkspaceBack();
   expect(state.listener?.()).toBe(true);
-  expect(state.replace).toHaveBeenLastCalledWith('/(tabs)/projects');
+  expect(state.replace).toHaveBeenLastCalledWith('/projects');
 });
 test('only the home screen with no history allows the Android system exit', () => {
   state.segments = ['(tabs)', 'today'];

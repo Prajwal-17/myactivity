@@ -21,9 +21,9 @@ Keep one bottom-right capture action on task screens, independent completion and
 
 Native Google uses Credential Manager or the iOS Google SDK and a Better Auth ID-token exchange. Workspace data uses account/backend-scoped AsyncStorage and native credentials use SecureStore. Account changes clear queries and cached private files. Stage draft attachments locally and upload them when their task exists on the server.
 
-Android Back follows stack and visited-tab history, after the keyboard or overlay dismisses. Direct links return to a relevant parent. Only the Today root without history may exit. Keep system Back on the guarded navigation path. Use Inter for custom text, with readable task titles and smaller metadata. Keep 48 dp touch targets and support system text scaling.
+Android Back follows stack and visited-tab history, after the keyboard or overlay dismisses. Direct links return to a relevant parent. Only the Today root without history may exit. Keep system Back on the guarded navigation path. Use Inter for custom text, with readable task titles and smaller metadata. Long-pressing the task title starts reordering. Keep 48 dp touch targets and support system text scaling.
 
-Use shared design tokens, safe areas, accessible labels, scalable text, reduced motion, and keyboard-reachable form actions. Keep native navigation/platform controls and use web fallbacks only where needed. Preserve the owned primitive license notice in `NOTICE.md`.
+Generate native colors from the website tokens in `packages/shared/src/design-tokens/styles/tokens.css`. Use safe areas, accessible labels, scalable text, reduced motion, and keyboard-reachable form actions. Keep native navigation/platform controls and use web fallbacks only where needed. Preserve the owned primitive license notice in `NOTICE.md`.
 
 EAS Update uses fingerprint runtimes and separate development, preview, and production channels. Build APKs with Gradle in GitHub Actions and distribute through GitHub Releases; Expo hosts OTA updates only. Publish OTA with the matching EAS Update environment. Keep one permanent production signing key in GitHub secrets; never use a debug key for production releases. Development clients must never use a preview/production channel. Preserve cached startup, automatic recovery, and durable local writes. Apply updates without force-reloading an open editor.
 

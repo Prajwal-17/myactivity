@@ -1,5 +1,4 @@
-import { View } from 'react-native';
-import Svg, { Rect, Path } from 'react-native-svg';
+import { Image, View } from 'react-native';
 import { Text } from './ui/text';
 
 export function Logo({ small = false }: { small?: boolean }) {
@@ -9,16 +8,11 @@ export function Logo({ small = false }: { small?: boolean }) {
       className="flex-row items-center gap-2.5"
       accessibilityLabel="MyActivity"
     >
-      <Svg width={size} height={size} viewBox="0 0 40 40" aria-hidden>
-        <Rect width={40} height={40} rx={12} fill="#a6be18" />
-        <Path
-          d="M11 13h18M11 20h13M11 27h8"
-          fill="none"
-          stroke="#172000"
-          strokeWidth={3.5}
-          strokeLinecap="round"
-        />
-      </Svg>
+      <Image
+        source={require('../../assets/icon.png')}
+        style={{ width: size, height: size, borderRadius: size * 0.25 }}
+        accessible={false}
+      />
       <Text
         className={small ? 'font-semibold text-xl' : 'font-semibold text-3xl'}
       >

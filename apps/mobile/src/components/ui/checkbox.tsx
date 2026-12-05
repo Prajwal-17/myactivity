@@ -38,14 +38,14 @@ function Checkbox({
       {!props.checked && (
         <View
           className={cn(
-            'border-completion size-5 rounded-[4px] border-2',
+            'border-checkbox-border size-[18px] rounded-[4px] border',
             uncheckedClassName,
           )}
         />
       )}
       <CheckboxPrimitive.Indicator
         className={cn(
-          'bg-completion size-5 rounded-[4px] items-center justify-center',
+          'bg-completion size-[18px] rounded-[4px] items-center justify-center',
           indicatorClassName,
         )}
       >

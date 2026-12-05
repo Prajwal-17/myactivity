@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Sortable from 'react-native-sortables';
-import { ChevronRight, GripVertical, Plus } from 'lucide-react-native';
+import { ChevronRight, Plus } from 'lucide-react-native';
 import Animated, {
   cubicBezier,
   useReducedMotion,
@@ -75,6 +75,17 @@ export function TaskRow({
   }
   const open = (id: string) =>
     router.push({ pathname: '/task/[id]', params: { id } });
+  const title = (
+    <Pressable
+      className="min-h-12 min-w-0 flex-1 justify-center gap-1 py-2 pr-1"
+      accessibilityRole="button"
+      accessibilityLabel={`${selecting ? 'Select' : 'Edit'} ${task.title}`}
+      onPress={() => (selecting ? onSelect?.() : open(task.id))}
+    >
+      <TaskTitle title={task.title} done={task.done} />
+      <TaskMetadata task={task} hideProject={hideProject} hideDate={hideDate} />
+    </Pressable>
+  );
   return (
     <View className="py-0.5">
       <View
@@ -89,30 +100,27 @@ export function TaskRow({
           accessibilityLabel={`${selecting ? 'Select' : task.done ? 'Reopen' : 'Complete'} ${task.title}`}
           indicatorClassName={
             selecting
-              ? 'bg-primary'
+              ? 'bg-selection-foreground'
               : history && task.done
-                ? 'bg-project-blue'
+                ? 'bg-logbook-completion'
                 : undefined
           }
-          uncheckedClassName={selecting ? 'border-input' : undefined}
-          iconClassName={selecting ? 'text-primary-foreground' : undefined}
+          uncheckedClassName={
+            selecting ? 'border-selection-foreground' : undefined
+          }
+          iconClassName={selecting ? 'text-background' : undefined}
           onCheckedChange={() => (selecting ? onSelect?.() : void toggle(task))}
         />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <Pressable
-            className="min-h-12 min-w-0 flex-1 justify-center gap-1 py-2 pr-1"
-            accessibilityRole="button"
-            accessibilityLabel={`${selecting ? 'Select' : 'Edit'} ${task.title}`}
-            onPress={() => (selecting ? onSelect?.() : open(task.id))}
+        {history ? (
+          <View style={{ flex: 1, minWidth: 0 }}>{title}</View>
+        ) : (
+          <Sortable.Handle
+            style={{ flex: 1, minWidth: 0 }}
+            mode={workspace.ready && !selecting ? 'draggable' : 'non-draggable'}
           >
-            <TaskTitle title={task.title} done={task.done} />
-            <TaskMetadata
-              task={task}
-              hideProject={hideProject}
-              hideDate={hideDate}
-            />
-          </Pressable>
-        </View>
+            {title}
+          </Sortable.Handle>
+        )}
         {task.subtasks.length > 0 && (
           <Button
             variant="ghost"
@@ -160,18 +168,6 @@ export function TaskRow({
             label={`Actions for ${task.title}`}
           />
         )}
-        {!selecting && !history && (
-          <Sortable.Handle
-            mode={workspace.ready ? 'draggable' : 'non-draggable'}
-          >
-            <View
-              className="h-12 w-12 items-center justify-center"
-              accessibilityLabel={`Hold to reorder ${task.title}`}
-            >
-              <GripVertical size={16} color={colors['muted-foreground']} />
-            </View>
-          </Sortable.Handle>
-        )}
       </View>
       <TaskHierarchyActions
         parent={task}
@@ -188,15 +184,15 @@ export function TaskRow({
                 accessibilityLabel={`${selecting ? 'Select' : child.done ? 'Reopen' : 'Complete'} ${child.title}`}
                 indicatorClassName={
                   selecting
-                    ? 'bg-primary'
+                    ? 'bg-selection-foreground'
                     : history && child.done
-                      ? 'bg-project-blue'
+                      ? 'bg-logbook-completion'
                       : undefined
                 }
-                uncheckedClassName={selecting ? 'border-input' : undefined}
-                iconClassName={
-                  selecting ? 'text-primary-foreground' : undefined
+                uncheckedClassName={
+                  selecting ? 'border-selection-foreground' : undefined
                 }
+                iconClassName={selecting ? 'text-background' : undefined}
                 disabled={!workspace.ready}
                 onCheckedChange={() =>
                   selecting ? onSelectId?.(child.id) : void toggle(child)

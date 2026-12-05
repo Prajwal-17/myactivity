@@ -10,8 +10,9 @@ export function useWorkspaceBack() {
   const nestedList = root === '(tabs)' && tab === 'lists' && !!screen;
   const parent =
     root === 'project'
-      ? '/(tabs)/projects'
+      ? '/projects'
       : nestedList ||
+          root === 'projects' ||
           root === 'trash' ||
           root === 'logbook' ||
           root === 'quick-find' ||

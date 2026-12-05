@@ -66,7 +66,7 @@ export function reorderTaskRows(
   visibleIds: string[],
   activeId: string,
   overId: string,
-  grouping: 'project' | 'date' | null,
+  grouping: 'date' | null,
 ): Task[] {
   const over = tasks.find((task) => task.id === overId);
   if (
@@ -77,17 +77,12 @@ export function reorderTaskRows(
     !visibleIds.includes(overId)
   )
     return tasks;
-  return reorderVisibleTasks(tasks, visibleIds, activeId, overId).map((task) =>
-    task.id !== activeId
-      ? task
-      : {
-          ...task,
-          ...(grouping === 'project'
-            ? { projectId: over.projectId, headingId: null, undatedList: null }
-            : {}),
-          ...(grouping === 'date'
-            ? { date: over.date, time: over.date ? task.time : null }
-            : {}),
-        },
-  );
+  const reordered = reorderVisibleTasks(tasks, visibleIds, activeId, overId);
+  return grouping === 'date'
+    ? reordered.map((task) =>
+        task.id === activeId
+          ? { ...task, date: over.date, time: over.date ? task.time : null }
+          : task,
+      )
+    : reordered;
 }

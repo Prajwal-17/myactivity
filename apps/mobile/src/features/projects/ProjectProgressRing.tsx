@@ -4,7 +4,13 @@ import Svg, { Circle, Path } from 'react-native-svg';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { useTheme } from '@/providers/ThemeProvider';
 
-export function ProjectProgressRing({ projectId }: { projectId: string }) {
+export function ProjectProgressRing({
+  projectId,
+  size = 18,
+}: {
+  projectId: string;
+  size?: number;
+}) {
   const { tasks } = useWorkspace();
   const { colors } = useTheme();
   const projectTasks = tasks.filter((task) => task.projectId === projectId);
@@ -23,18 +29,18 @@ export function ProjectProgressRing({ projectId }: { projectId: string }) {
         max: projectTasks.length || 1,
         now: completed,
       }}
-      style={{ width: 18, height: 18 }}
+      style={{ width: size, height: size }}
     >
       <CircleIcon
-        size={16}
+        size={(size * 16) / 18}
         color={fill}
         strokeWidth={2.565}
-        style={{ position: 'absolute', top: 1, left: 1 }}
+        style={{ position: 'absolute', top: size / 18, left: size / 18 }}
       />
       {progress > 0 && (
         <Svg
-          width={18}
-          height={18}
+          width={size}
+          height={size}
           viewBox="0 0 20 20"
           style={{ position: 'absolute', top: 0, left: 0 }}
           pointerEvents="none"
