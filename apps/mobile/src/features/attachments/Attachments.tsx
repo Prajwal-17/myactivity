@@ -1,5 +1,5 @@
 import { ActivityIndicator, View } from 'react-native';
-import { File, Paperclip } from 'lucide-react-native';
+import { File } from 'lucide-react-native';
 import { isPreviewableImageType } from '@myactivity/shared/domain/constants';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { ImageViewer } from './ImageViewer';
 import { useAttachments } from './use-attachments';
 import { AttachmentThumbnail } from './AttachmentThumbnail';
 import { NativeMenu } from '@/components/ui/native-menu';
+import { DraftAttachments } from './DraftAttachments';
 
 export function Attachments({ taskId }: { taskId: string }) {
   const { colors } = useTheme();
@@ -22,27 +23,14 @@ export function Attachments({ taskId }: { taskId: string }) {
     setImage,
     online,
     synced,
-    upload,
+    copyImage,
     open,
     remove,
     retry,
   } = useAttachments(taskId);
   return (
     <View className="gap-2 border-t border-border py-4">
-      <View className="flex-row items-center justify-between">
-        <Text className="font-medium text-sm text-muted-foreground">
-          Attachments
-        </Text>
-        <Button
-          variant="ghost"
-          size="sm"
-          disabled={busy || !online || !synced}
-          onPress={() => void upload()}
-        >
-          <Paperclip size={16} color={colors['muted-foreground']} />
-          <Text>Add file</Text>
-        </Button>
-      </View>
+      <DraftAttachments taskId={taskId} />
       {query.data === undefined && !query.error && (
         <Text className="text-sm text-muted-foreground">
           {!synced
@@ -119,6 +107,15 @@ export function Attachments({ taskId }: { taskId: string }) {
                 icon: 'share',
                 attributes: { disabled: busy || !online },
               },
+              ...(isPreviewableImageType(attachment.contentType)
+                ? [
+                    {
+                      id: 'copy',
+                      title: 'Copy image',
+                      attributes: { disabled: busy || !online },
+                    },
+                  ]
+                : []),
               {
                 id: 'delete',
                 title: 'Delete attachment',
@@ -128,6 +125,7 @@ export function Attachments({ taskId }: { taskId: string }) {
             ]}
             onAction={(action) => {
               if (action === 'delete') remove(attachment);
+              else if (action === 'copy') void copyImage(attachment);
               else void open(attachment, action === 'share');
             }}
           />

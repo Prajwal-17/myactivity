@@ -76,6 +76,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     ...(development ? ['./plugins/with-development-network.cjs'] : []),
+    './plugins/with-task-share.cjs',
     'expo-router',
     'expo-secure-store',
     'expo-font',
