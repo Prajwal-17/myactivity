@@ -339,9 +339,14 @@ export async function restoreTask(
   db: Database,
   userId: string,
   id: string,
-  target: (TrashDestination & { deletedAt: string }) | 'original',
+  target:
+    | (TrashDestination & { deletedAt: string })
+    | { destination: 'original'; deletedAt?: string }
+    | 'original',
 ) {
-  const original = target === 'original';
+  const original = target === 'original' || target.destination === 'original';
+  const expectedDeletedAt =
+    target === 'original' ? undefined : target.deletedAt;
   const owner = and(eq(tasks.userId, userId), eq(tasks.id, id));
   const task = await db
     .select({ ...taskSelection, deletedAt: tasks.deletedAt })
@@ -349,8 +354,17 @@ export async function restoreTask(
     .where(owner)
     .get();
   if (!task) throw new ApiError(404, 'Task not found.');
-  if (original && !task.deletedAt && (await findTask(db, userId, id))) return;
-  if (!task.deletedAt || (!original && task.deletedAt !== target.deletedAt))
+  if (
+    original &&
+    !expectedDeletedAt &&
+    !task.deletedAt &&
+    (await findTask(db, userId, id))
+  )
+    return;
+  if (
+    !task.deletedAt ||
+    (expectedDeletedAt && task.deletedAt !== expectedDeletedAt)
+  )
     throw new ApiError(409, 'This task changed. Refresh Trash and try again.');
   if (original) {
     if (task.parentId && !(await findTask(db, userId, task.parentId)))
