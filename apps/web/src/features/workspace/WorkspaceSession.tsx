@@ -18,10 +18,12 @@ function useSessionState() {
       ? workspaceDate(searchParams.get('date'), '') || null
       : null;
   const [hideCompleted, setHideCompleted] = useState(false);
-  const [subtasksExpanded, setSubtasksExpanded] = useState(true);
+  const [subtasksExpanded, setSubtasksExpanded] = useState(false);
   const [capture, setCapture] = useState<{
     view: WorkspaceView;
     id: string;
+    animate: boolean;
+    fromButton: boolean;
   } | null>(null);
   const [lastPathname, setLastPathname] = useState(pathname);
   if (lastPathname !== pathname) {

@@ -353,6 +353,22 @@ try {
       await nav.getByRole('button', { name: 'Profile', exact: true }).click();
     } else await page.goto(base + '/account');
     await page.waitForURL((url) => url.pathname === '/account');
+    const settings = page.getByRole('navigation', {
+      name: 'Settings',
+      exact: true,
+    });
+    const shortcuts = settings.getByRole('link', {
+      name: 'Shortcuts',
+      exact: true,
+    });
+    await shortcuts.click();
+    await page
+      .getByRole('heading', { name: 'Keyboard shortcuts', exact: true })
+      .waitFor();
+    assert.equal(await shortcuts.getAttribute('aria-current'), 'page');
+    await page.getByText('Save task changes', { exact: true }).waitFor();
+    await page.goBack();
+    await page.waitForURL((url) => url.pathname === '/account' && !url.search);
     await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await page.waitForURL((url) => url.pathname === '/sign-in');
     await page.getByRole('button', { name: 'Continue with Google' }).waitFor();

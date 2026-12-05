@@ -1,5 +1,5 @@
 import { Link, useLocation, useNavigate } from 'react-router';
-import { useRef, type ReactNode } from 'react';
+import { useRef, type MouseEventHandler, type ReactNode } from 'react';
 import {
   Archive,
   Folder,
@@ -34,7 +34,7 @@ export function MobileNavigation({
   deleteAction,
   moreAction,
 }: {
-  onAdd?: () => void;
+  onAdd?: MouseEventHandler<HTMLButtonElement>;
   onNavigate: (view: WorkspaceView) => void;
   moveAction?: ReactNode;
   deleteAction?: ReactNode;
@@ -76,6 +76,7 @@ export function MobileNavigation({
           className="mobile-fab hidden mobile-layout:fixed mobile-layout:bottom-[calc(72px_+_env(safe-area-inset-bottom))] mobile-layout:right-4 mobile-layout:z-[34] mobile-layout:size-12 mobile-layout:rounded-full mobile-layout:shadow-capture mobile-layout:flex"
           size="icon"
           aria-label="Add task"
+          data-task-capture-trigger
           onClick={onAdd}
         >
           <Plus size={23} />

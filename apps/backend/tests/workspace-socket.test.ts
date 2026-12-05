@@ -262,6 +262,10 @@ test('task list filters agree across HTTP and WebSocket and preserve the selecte
       projectId: 'lists-archived',
     },
     'lists-next': { date: tomorrow },
+    'lists-finished-next': {
+      date: tomorrow,
+      completedAt: `${today}T07:00:00.000Z`,
+    },
     'lists-later': { date: later },
     'lists-unassigned': { projectId: null },
     'lists-archived-task': { projectId: 'lists-archived' },
@@ -296,12 +300,7 @@ test('task list filters agree across HTTP and WebSocket and preserve the selecte
     { view: 'inbox', ids: ['lists-unassigned'] },
     {
       view: 'today',
-      ids: [
-        'lists-evening',
-        'lists-finished',
-        'lists-child',
-        'lists-unassigned-today',
-      ],
+      ids: ['lists-evening', 'lists-unassigned-today'],
     },
     { view: 'upcoming', ids: ['lists-next', 'lists-later'] },
     { view: 'upcoming', date: later, ids: ['lists-later'] },
@@ -314,6 +313,7 @@ test('task list filters agree across HTTP and WebSocket and preserve the selecte
         'lists-finished',
         'lists-child',
         'lists-next',
+        'lists-finished-next',
         'lists-later',
         'lists-unassigned',
         'lists-unassigned-today',
@@ -325,7 +325,12 @@ test('task list filters agree across HTTP and WebSocket and preserve the selecte
     },
     {
       view: 'logbook',
-      ids: ['lists-finished', 'lists-child', 'lists-earlier'],
+      ids: [
+        'lists-finished',
+        'lists-child',
+        'lists-finished-next',
+        'lists-earlier',
+      ],
     },
     { view: 'trash', ids: [] },
   ];

@@ -70,13 +70,21 @@ export async function checkTaskWorkflows({
         typeof call.body?.completedAt === 'string',
     );
     await complete.click();
-    assert.equal(await page.locator('.completed-toggle').count(), 0);
+    await row.waitFor({ state: 'hidden' });
+    assert.equal(page.url(), scheduledPage);
     const savedTime = '2026-09-25T10:00:00.000Z';
     await completed;
     assert.equal(
       state.tasks.find((task) => task.id === 'review')?.completedAt,
       savedTime,
     );
+    await page.goto(new URL('/all-tasks', scheduledPage).href);
+    await row
+      .getByRole('checkbox', {
+        name: 'Reopen task: Review task details',
+        exact: true,
+      })
+      .waitFor();
     assert.equal(await row.locator('time').count(), 0);
     assert.equal(
       await row
@@ -84,8 +92,6 @@ export async function checkTaskWorkflows({
         .evaluate((element) => getComputedStyle(element).textDecorationLine),
       'none',
     );
-    assert.equal(page.url(), scheduledPage);
-
     const logbookPage = new URL('/logbook', scheduledPage).href;
     await page.goto(logbookPage);
     const time = row.locator('time');
@@ -155,7 +161,7 @@ export async function checkTaskWorkflows({
     );
     await complete.click();
     await completedAgain;
-    assert.equal(await row.locator('time').count(), 0);
+    await row.waitFor({ state: 'hidden' });
     await page.goto(logbookPage);
     assert.equal(
       await time.getAttribute('datetime'),
@@ -391,6 +397,7 @@ export async function checkTaskWorkflows({
     await quick.press('Enter');
     await page.getByLabel('Task name', { exact: true }).press('Control+Enter');
     await page.locator('.task-editor-form').waitFor({ state: 'hidden' });
+    await row.getByRole('button', { name: /^Expand task:/ }).click();
     const child = page.getByRole('button', {
       name: 'Subtask: A quick step',
       exact: true,

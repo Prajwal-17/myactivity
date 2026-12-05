@@ -7,9 +7,9 @@ import { ProjectTaskList } from '@/src/components/ProjectTaskList';
 import { SyncStatus } from '@/src/components/SyncStatus';
 import {
   TaskComposer,
-  type TaskComposerEntry,
   type TaskComposerHandle,
 } from '@/src/components/TaskComposer';
+import type { TaskComposerEntry } from '@/src/components/composer-motion';
 import { Button } from '@/src/components/ui/button';
 import { ArrowRight, CircleIcon, Trash2 } from '@/src/components/ui/icons';
 import { ShortcutsDialog } from '@/src/features/workspace/ShortcutsDialog';
@@ -33,13 +33,14 @@ import {
 } from '@myactivity/shared/domain';
 import { DndContext } from '@dnd-kit/core';
 import { TaskDragOverlay } from '@/src/components/TaskDragOverlay';
-import { useLocation, useNavigate, useSearchParams } from 'react-router';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router';
 import {
   useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
+  type MouseEvent,
 } from 'react';
 import { useWorkspaceNavigation } from './navigation';
 import { isTaskListView, workspaceHref } from './routes';
@@ -164,7 +165,11 @@ export default function App() {
   const activeEditor = !creating && editor?.key === listKey ? editor : null;
   const [selection, setSelection] = useState<TaskSelection | null>(null);
   const composerRef = useRef<TaskComposerHandle>(null);
-  const createTrigger = useRef<HTMLElement | null>(null);
+  const composerReturnFocus = useRef<{
+    listKey: string;
+    taskId?: string;
+    fromCaptureButton: boolean;
+  } | null>(null);
   const moveTrigger = useRef<HTMLElement | null>(null);
   const moveButtonRef = useRef<HTMLButtonElement>(null);
   const [movingComposer, setMovingComposer] = useState<string | null>(null);
@@ -312,25 +317,49 @@ export default function App() {
         completedAt: task.done ? null : Date.now(),
       };
       const row = `[data-task-id="${CSS.escape(task.id)}"]`;
-      const restoreFocus = inProject && document.activeElement?.closest(row);
+      const main = scrollRef.current;
+      const focused = document.activeElement;
+      const focusedRow = focused?.closest(row);
+      const restoreFocus =
+        focusedRow && (inProject || focused?.matches(':focus-visible'));
+      const href = window.location.href;
+      const taskButtons =
+        restoreFocus && !inProject && main
+          ? Array.from(main.querySelectorAll<HTMLElement>('[data-task-main]'))
+          : [];
+      const position = taskButtons.findIndex((button) =>
+        focusedRow?.contains(button),
+      );
       const saved = await updateTask(task.id, patch);
       if (saved && restoreFocus) {
         requestAnimationFrame(() => {
-          if (document.activeElement !== document.body) return;
-          const taskButton = scrollRef.current?.querySelector<HTMLElement>(
+          if (
+            scrollRef.current !== main ||
+            window.location.href !== href ||
+            document.activeElement !== document.body
+          )
+            return;
+          const taskButton = main?.querySelector<HTMLElement>(
             `${row} [data-task-main]`,
           );
-          (taskButton ?? loggedItemsTrigger.current)?.focus();
+          const fallback = inProject
+            ? loggedItemsTrigger.current
+            : [taskButtons[position + 1], taskButtons[position - 1]].find(
+                (button) => button?.isConnected,
+              );
+          (taskButton ?? fallback ?? main)?.focus();
         });
       }
     },
     [inProject, updateTask],
   );
   const editTask = useCallback(
-    (task: Task) => {
-      const row = document.querySelector<HTMLElement>(
-        `[data-task-id="${CSS.escape(task.id)}"]`,
-      );
+    (task: Task, animate = false) => {
+      const row = animate
+        ? scrollRef.current?.querySelector<HTMLElement>(
+            `[data-task-id="${CSS.escape(task.id)}"]`,
+          )
+        : null;
       const bounds = row?.getBoundingClientRect();
       const titleBounds = row
         ?.querySelector('.task-name')
@@ -371,35 +400,38 @@ export default function App() {
     });
     return () => cancelAnimationFrame(frame);
   }, [editTask, linkedTask, linkedTaskId]);
-  const addTask = useCallback(() => {
-    if (creatingProject) return;
-    scrollRef.current?.scrollTo({ top: 0, behavior: 'instant' });
-    if (creating) {
-      document.querySelector<HTMLElement>('[data-new-task] textarea')?.focus();
-      return;
-    }
-    createTrigger.current =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    setMovingComposer(null);
-    setSelection(null);
-    clearBulk();
-    setEditor(null);
-    setCapture({
-      view: historyView ? 'capture' : view,
-      id: crypto.randomUUID(),
-    });
-    if (historyView) navigate('capture');
-  }, [
-    clearBulk,
-    creating,
-    creatingProject,
-    historyView,
-    navigate,
-    view,
-    setCapture,
-  ]);
+  const addTask = useCallback(
+    (event?: MouseEvent<HTMLButtonElement>) => {
+      if (creatingProject) return;
+      scrollRef.current?.scrollTo({ top: 0, behavior: 'instant' });
+      if (creating) {
+        document
+          .querySelector<HTMLElement>('[data-new-task] textarea')
+          ?.focus();
+        return;
+      }
+      setMovingComposer(null);
+      setSelection(null);
+      clearBulk();
+      setEditor(null);
+      setCapture({
+        view: historyView ? 'capture' : view,
+        id: crypto.randomUUID(),
+        animate: Boolean(event?.detail),
+        fromButton: Boolean(event),
+      });
+      if (historyView) navigate('capture');
+    },
+    [
+      clearBulk,
+      creating,
+      creatingProject,
+      historyView,
+      navigate,
+      view,
+      setCapture,
+    ],
+  );
 
   function startTaskSelection() {
     setSelection(null);
@@ -422,6 +454,13 @@ export default function App() {
   }
 
   function closeComposer(taskId?: string, restoreFocus = true) {
+    composerReturnFocus.current = restoreFocus
+      ? {
+          listKey,
+          taskId: taskId ?? capture?.id,
+          fromCaptureButton: !taskId && Boolean(capture?.fromButton),
+        }
+      : null;
     setSelection((current) =>
       current?.inComposer && current.taskId === taskId ? null : current,
     );
@@ -429,32 +468,46 @@ export default function App() {
       setEditor((current) => (current?.task.id === taskId ? null : current));
     else
       setCapture((current) => (current?.id === capture?.id ? null : current));
-    const trigger = createTrigger.current;
-    if (!taskId) createTrigger.current = null;
-    if (!restoreFocus) return;
-    requestAnimationFrame(() => {
-      if (
-        document.activeElement instanceof HTMLElement &&
-        document.activeElement.closest('[data-task-editor]')
-      )
-        return;
-      const previousRow = taskId
-        ? document.querySelector<HTMLElement>(
-            `[data-task-id="${CSS.escape(taskId)}"] [data-task-main]`,
-          )
-        : trigger;
-      const fallback = document.querySelector<HTMLElement>(
-        '.workspace-content h1',
-      );
-      (previousRow?.isConnected ? previousRow : fallback)?.focus({
-        preventScroll: true,
-      });
-    });
   }
   const editedTask = activeEditor?.task;
   const composerKey = creating
     ? `${listKey}:new`
     : editedTask && `${listKey}:${editedTask.id}`;
+  useLayoutEffect(() => {
+    const target = composerReturnFocus.current;
+    composerReturnFocus.current = null;
+    const main = scrollRef.current;
+    if (
+      !target ||
+      !main ||
+      composerKey ||
+      target.listKey !== listKey ||
+      document.activeElement !== document.body
+    )
+      return;
+
+    const row = target.taskId
+      ? main.querySelector<HTMLElement>(
+          `[data-task-id="${CSS.escape(target.taskId)}"] [data-task-main]`,
+        )
+      : null;
+    const captureButton =
+      target.fromCaptureButton &&
+      !row &&
+      !useStore.getState().tasks.some(({ id }) => id === target.taskId)
+        ? main.parentElement?.querySelector<HTMLElement>(
+            '[data-task-capture-trigger]',
+          )
+        : null;
+    const viewport = main.getBoundingClientRect();
+    const bounds = row?.getBoundingClientRect();
+    // A newly captured task can be at the far end of a long list.
+    const visibleRow =
+      bounds && bounds.top >= viewport.top && bounds.bottom <= viewport.bottom
+        ? row
+        : null;
+    (visibleRow ?? captureButton ?? main).focus({ preventScroll: true });
+  }, [composerKey, listKey]);
   const selectedTask = visibleTasks.find(
     (task) => task.id === selection?.taskId,
   );
@@ -913,6 +966,20 @@ export default function App() {
         data-task-dragging={Boolean(draggingId) || undefined}
         className={`app-shell workspace-frame flex h-dvh overflow-hidden ${sidebarCollapsed || mobile ? '' : '[--workspace-rail-offset:var(--workspace-rail-width)]'}`}
       >
+        <Button
+          asChild
+          className="fixed start-3 top-3 z-50 -translate-y-20 focus-visible:translate-y-0"
+        >
+          <a
+            href="#workspace-content"
+            onClick={(event) => {
+              event.preventDefault();
+              scrollRef.current?.focus({ preventScroll: true });
+            }}
+          >
+            Skip to tasks
+          </a>
+        </Button>
         <SyncStatus />
         {!mobile && (
           <aside
@@ -924,32 +991,23 @@ export default function App() {
             <Navigation onShortcuts={openShortcuts} />
           </aside>
         )}
-        {mobile && !selecting && (
-          <MobileNavigation
-            onAdd={canAddTask ? addTask : undefined}
-            moveAction={moveAction}
-            deleteAction={deleteAction}
-            moreAction={
-              editedTask && (
-                <WorkspacePageOptions
-                  {...pageOptionsProps}
-                  bottom
-                  onDuplicate={onDuplicate}
-                />
-              )
-            }
-            onNavigate={(nextView) => navigate(nextView)}
-          />
-        )}
-
         <div
           className={`main-shell ms-(--workspace-rail-offset) flex min-w-0 flex-1 flex-col transition-[margin-inline-start,background-color] duration-panel ease-out motion-reduce:transition-none ${creating || editedTask ? 'bg-(--workspace-editing-background) [--workspace-fade:var(--workspace-editing-background)]' : 'bg-background [--workspace-fade:var(--background)]'}`}
         >
           <main
             ref={scrollRef}
+            id="workspace-content"
+            tabIndex={-1}
             onFocusCapture={(event) => {
-              if (!selecting && event.currentTarget.contains(event.target))
-                selectFrom(event.target);
+              const { currentTarget, target } = event;
+              // The row's click opens the editor after pointer focus lands.
+              if (
+                selecting ||
+                !currentTarget.contains(target) ||
+                target.matches('[data-task-main]:not(:focus-visible)')
+              )
+                return;
+              selectFrom(target);
             }}
             onClickCapture={(event) => {
               const target = event.target;
@@ -1033,7 +1091,12 @@ export default function App() {
                     'Archived projects stay out of active task lists.'
                   ) : null
                 ) : completedToday > 0 ? (
-                  `${completedToday} done today`
+                  <Link
+                    to={workspaceHref('logbook')}
+                    className="rounded-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline focus-visible:text-foreground focus-visible:underline focus-visible:outline-2 focus-visible:outline-ring"
+                  >
+                    {completedToday} done today
+                  </Link>
                 ) : weekAnchor ? (
                   <div className="flex flex-wrap items-center gap-2">
                     <span>
@@ -1092,7 +1155,10 @@ export default function App() {
                 </>
               )}
               {!inTrash && creating && (
-                <div data-new-task>
+                <div
+                  data-new-task
+                  data-composer-enter={capture.animate || undefined}
+                >
                   <TaskComposer
                     key={capture.id}
                     taskId={capture.id}
@@ -1209,17 +1275,31 @@ export default function App() {
               selection={selectedActions}
               onExit={finishTaskSelection}
             />
+          ) : mobile ? (
+            <MobileNavigation
+              onAdd={canAddTask ? addTask : undefined}
+              moveAction={moveAction}
+              deleteAction={deleteAction}
+              moreAction={
+                editedTask && (
+                  <WorkspacePageOptions
+                    {...pageOptionsProps}
+                    bottom
+                    onDuplicate={onDuplicate}
+                  />
+                )
+              }
+              onNavigate={navigate}
+            />
           ) : (
-            !mobile && (
-              <WorkspaceActionBar
-                onAdd={canAddTask ? addTask : undefined}
-                editing={Boolean(composerKey)}
-                moveAction={moveAction}
-                deleteAction={deleteAction}
-              >
-                {pageOptions}
-              </WorkspaceActionBar>
-            )
+            <WorkspaceActionBar
+              onAdd={canAddTask ? addTask : undefined}
+              editing={Boolean(composerKey)}
+              moveAction={moveAction}
+              deleteAction={deleteAction}
+            >
+              {pageOptions}
+            </WorkspaceActionBar>
           )}
         </div>
         <ConfirmDialog

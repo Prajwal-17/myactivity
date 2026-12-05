@@ -6,4 +6,4 @@ export const workspaceHeading =
   'min-w-0 break-words text-2xl font-semibold leading-8 tracking-[-0.025em]';
 
 export const workspaceActionColumns =
-  'w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2.25rem]';
+  'w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)_2rem]';

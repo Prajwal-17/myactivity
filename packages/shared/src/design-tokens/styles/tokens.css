@@ -60,11 +60,9 @@
   --motion-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
   --motion-duration-feedback: 140ms;
   --motion-duration-panel: 200ms;
-  --motion-duration-composer-expand: 240ms;
-  --motion-ease-composer-expand: cubic-bezier(0.16, 1, 0.3, 1);
-  --motion-duration-composer-reveal: 160ms;
-  --motion-duration-composer-open: 160ms;
-  --motion-ease-composer-open: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-duration-composer-expand: 180ms;
+  --motion-duration-composer-reveal: 150ms;
+  --motion-duration-composer-open: 150ms;
 
   /* Attachment controls remain on dark image surfaces in either app theme. */
   /* Retain Tailwind's OKLab opacity mixing for the same composited colors. */

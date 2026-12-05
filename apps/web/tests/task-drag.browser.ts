@@ -114,6 +114,10 @@ try {
     const row = (id: string) => page.locator(`[data-task-id="${id}"]`);
     const first = row('first').locator('[data-task-main]');
     await first.waitFor();
+    const disclosure = row('first').getByRole('button', {
+      name: 'Expand task: Write the brief',
+    });
+    await page.getByRole('button', { name: 'Expand subtasks' }).click();
     const child = row('first').getByRole('button', {
       name: 'Subtask: Check sources',
       exact: true,
@@ -315,6 +319,7 @@ try {
     );
     if (!phone) {
       await page.reload();
+      await disclosure.click();
       await row('first').locator('[data-subtask-id="child"]').waitFor();
       const expanded = await bounds(row('first'));
       await first.focus();
