@@ -5,7 +5,7 @@ export default function Index() {
   const auth = useAuth();
   return (
     <Redirect
-      href={auth.status === 'ready' && auth.user ? '/(tabs)/week' : '/sign-in'}
+      href={auth.status === 'ready' && auth.user ? '/(tabs)/today' : '/sign-in'}
     />
   );
 }

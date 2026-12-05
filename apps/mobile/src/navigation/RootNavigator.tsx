@@ -27,7 +27,7 @@ export function RootNavigator() {
   const signedIn = auth.status === 'ready' && !!auth.user;
   useEffect(() => {
     if (auth.status === 'ready' && segments[0] === 'auth-callback')
-      router.replace('/(tabs)/week');
+      router.replace('/(tabs)/today');
   }, [auth.status, segments, router]);
   const navigationTheme = dark ? DarkTheme : DefaultTheme;
   useEffect(() => {
@@ -60,7 +60,7 @@ export function RootNavigator() {
                 : (props) => <ScreenHeader {...props} />,
             headerStyle: { backgroundColor: colors.background },
             headerTintColor: colors.foreground,
-            headerTitleStyle: { fontFamily: 'Geist_600SemiBold', fontSize: 18 },
+            headerTitleStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 18 },
             headerBackButtonMenuEnabled: false,
             headerShadowVisible: false,
             contentStyle: { backgroundColor: colors.background },
@@ -98,6 +98,9 @@ export function RootNavigator() {
             />
 
             <Stack.Screen name="profile" options={{ title: 'Profile' }} />
+            <Stack.Screen name="quick-find" options={{ title: 'Quick Find' }} />
+            <Stack.Screen name="logbook" options={{ title: 'Logbook' }} />
+            <Stack.Screen name="trash" options={{ title: 'Trash' }} />
           </Stack.Protected>
         </Stack>
       </WorkspaceBoundary>

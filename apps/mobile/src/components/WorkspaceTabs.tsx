@@ -1,106 +1,96 @@
 import { Tabs } from 'expo-router';
-import { Text, View, type ColorValue } from 'react-native';
+import { View, type ColorValue } from 'react-native';
 import {
   CalendarDays,
-  Folder,
-  Inbox,
-  UserCircle,
+  LayoutList,
+  Sun,
   type LucideIcon,
 } from 'lucide-react-native';
-import { useKeyboardState } from 'react-native-keyboard-controller';
-import { dayKey, weekNumber } from '@myactivity/shared/domain/dates';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
 import { useTheme } from '@/providers/ThemeProvider';
+import { Text } from './ui/text';
 
 export function WorkspaceTabs() {
   const { colors } = useTheme();
-  const { tabBarHeight, tabBarBottom, tabBarSideInset, labelLines } =
-    useWorkspaceInsets();
-  const keyboardVisible = useKeyboardState((state) => state.isVisible);
+  const { rail, tabBarHeight, labelLines } = useWorkspaceInsets();
+  const insets = useSafeAreaInsets();
+  const bar = {
+    backgroundColor: colors.card,
+    borderColor: colors.border,
+    elevation: 0,
+  };
   return (
-    // Router's bottom tabs allow an inset dock on both platforms while keeping
-    // the existing native screen stacks and visited-tab Back history.
     <Tabs
       backBehavior="history"
-      safeAreaInsets={{ bottom: 0, left: 0, right: 0 }}
+      safeAreaInsets={insets}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors['primary-text'],
+        tabBarActiveTintColor: colors.foreground,
         tabBarInactiveTintColor: colors['muted-foreground'],
-        tabBarLabelPosition: 'below-icon',
-        tabBarAllowFontScaling: true,
+        tabBarPosition: rail ? 'left' : 'bottom',
+        tabBarVariant: rail ? 'material' : 'uikit',
+        tabBarLabelPosition: rail ? 'beside-icon' : 'below-icon',
+        tabBarHideOnKeyboard: true,
         tabBarLabel: ({ color, children }) => (
           <Text
             numberOfLines={labelLines}
-            style={{
-              color,
-              fontFamily: 'Geist_500Medium',
-              fontSize: 11,
-              lineHeight: 16,
-              textAlign: 'center',
-            }}
+            className="text-xs font-medium"
+            style={{ color, textAlign: rail ? 'left' : 'center' }}
           >
             {children}
           </Text>
         ),
-        tabBarIconStyle: { width: 48, height: 28, marginBottom: 4 },
-        tabBarStyle: {
-          // The default hide animation assumes a bar flush with the edge.
-          display: keyboardVisible ? 'none' : 'flex',
-          position: 'absolute',
-          start: tabBarSideInset,
-          end: tabBarSideInset,
-          bottom: tabBarBottom,
-          height: tabBarHeight,
-          paddingHorizontal: 4,
-          paddingTop: 4,
-          paddingBottom: 4,
-          borderTopWidth: 0,
-          borderRadius: 32,
-          backgroundColor: colors.popover,
-          shadowColor: colors.overlay,
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.6,
-          shadowRadius: 12,
-          elevation: 6,
-        },
+        tabBarStyle: rail
+          ? {
+              ...bar,
+              width: 160 + insets.left,
+              paddingLeft: insets.left + 8,
+              paddingRight: 8,
+              paddingTop: insets.top + 12,
+            }
+          : {
+              ...bar,
+              position: 'absolute',
+              height: tabBarHeight + insets.bottom,
+              paddingTop: 6,
+            },
       }}
     >
       <Tabs.Screen
-        name="someday"
+        name="today"
         options={{
-          title: 'Someday',
-          tabBarAccessibilityLabel: 'Someday',
-          tabBarIcon: (props) => <WorkspaceTabIcon icon={Inbox} {...props} />,
+          title: 'Today',
+          tabBarIcon: (props) => <WorkspaceTabIcon icon={Sun} {...props} />,
         }}
       />
       <Tabs.Screen
-        name="week"
+        name="upcoming"
         options={{
-          title: 'Week ' + weekNumber(dayKey()),
-          tabBarAccessibilityLabel: 'Week ' + weekNumber(dayKey()),
+          title: 'Upcoming',
           tabBarIcon: (props) => (
             <WorkspaceTabIcon icon={CalendarDays} {...props} />
           ),
         }}
       />
       <Tabs.Screen
-        name="projects"
+        name="lists"
         options={{
-          title: 'Projects',
-          tabBarAccessibilityLabel: 'Projects',
-          tabBarIcon: (props) => <WorkspaceTabIcon icon={Folder} {...props} />,
+          title: 'Lists',
+          tabBarIcon: (props) => (
+            <WorkspaceTabIcon icon={LayoutList} {...props} />
+          ),
         }}
+      />
+      <Tabs.Screen name="week" options={{ href: null }} />
+      <Tabs.Screen name="someday" options={{ href: null }} />
+      <Tabs.Screen
+        name="projects"
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
       />
       <Tabs.Screen
         name="profile"
-        options={{
-          title: 'Profile',
-          tabBarAccessibilityLabel: 'Profile',
-          tabBarIcon: (props) => (
-            <WorkspaceTabIcon icon={UserCircle} {...props} />
-          ),
-        }}
+        options={{ href: null, tabBarStyle: { display: 'none' } }}
       />
     </Tabs>
   );
@@ -119,15 +109,19 @@ function WorkspaceTabIcon({
   return (
     <View
       style={{
-        width: 48,
+        width: 50,
         height: 28,
         borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: focused ? colors['primary-soft'] : 'transparent',
+        backgroundColor: focused ? colors['selection-soft'] : 'transparent',
       }}
     >
-      <Icon size={22} strokeWidth={focused ? 2 : 1.7} color={color} />
+      <Icon
+        size={21}
+        strokeWidth={focused ? 2 : 1.7}
+        color={focused ? colors['project-blue'] : color}
+      />
     </View>
   );
 }

@@ -80,7 +80,7 @@ export function TaskRow({
       <View
         className="min-h-12 flex-row items-start"
         style={{
-          backgroundColor: selected ? colors['primary-soft'] : 'transparent',
+          backgroundColor: selected ? colors['selection-soft'] : 'transparent',
         }}
       >
         <Checkbox

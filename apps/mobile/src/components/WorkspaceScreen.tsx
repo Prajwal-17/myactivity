@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import type { UndatedTaskList } from '@myactivity/shared/domain/task-lists';
 import { View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { QuickTaskButton } from './QuickTaskButton';
@@ -9,7 +10,10 @@ import { SafeAreaView } from './ui/safe-area';
 import { Text } from './ui/text';
 import { InlineError, Status } from './ui/feedback';
 import { useWorkspaceBack } from '@/navigation/use-workspace-back';
-import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
+import {
+  useWorkspaceInsets,
+  workspaceColumnWidth,
+} from '@/navigation/use-workspace-insets';
 
 export function WorkspaceScreen({
   title,
@@ -18,6 +22,8 @@ export function WorkspaceScreen({
   feedback,
   date,
   projectId,
+  sectionId,
+  list,
   capture = true,
   resourceName = 'tasks',
 }: {
@@ -27,6 +33,8 @@ export function WorkspaceScreen({
   feedback?: ReactNode;
   date?: string;
   projectId?: string;
+  sectionId?: string;
+  list?: UndatedTaskList;
   capture?: boolean;
   resourceName?: string;
 }) {
@@ -43,13 +51,15 @@ export function WorkspaceScreen({
         id: 'new',
         ...(date ? { date } : {}),
         ...(projectId ? { projectId } : {}),
+        ...(sectionId ? { sectionId } : {}),
+        ...(list ? { list } : {}),
       },
     });
   const header = (
     <Stack.Screen
       options={{
         title,
-        headerTitleStyle: { fontFamily: 'Geist_600SemiBold', fontSize: 18 },
+        headerTitleStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 18 },
         headerRight: () => (
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             {actions}
@@ -126,9 +136,19 @@ export function WorkspaceScreen({
           />
         </View>
       ))}
-      <View style={{ flex: 1, minHeight: 0 }}>{children}</View>
-      {capture && workspace.ready && <QuickTaskButton onPress={add} />}
-      {feedback}
+      <View
+        style={{
+          flex: 1,
+          minHeight: 0,
+          width: '100%',
+          maxWidth: workspaceColumnWidth,
+          alignSelf: 'center',
+        }}
+      >
+        {children}
+        {capture && <QuickTaskButton onPress={add} />}
+        {feedback}
+      </View>
       {!feedback && workspace.pending > 0 && (
         <View
           pointerEvents="none"

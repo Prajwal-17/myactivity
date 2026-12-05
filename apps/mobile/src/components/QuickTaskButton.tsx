@@ -1,6 +1,5 @@
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { Plus } from 'lucide-react-native';
-import * as Haptics from 'expo-haptics';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
 import { Button } from './ui/button';
@@ -23,7 +22,6 @@ export function QuickTaskButton({ onPress }: { onPress: () => void }) {
         shadowRadius: 6,
       }}
       onPress={() => {
-        void Haptics.selectionAsync().catch(() => {});
         onPress();
       }}
     >

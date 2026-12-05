@@ -53,7 +53,7 @@ test('the app entry opens sign-in or the workspace for the current session', () 
   state.auth = { status: 'checking', user: null };
   expect(Index().props.href).toBe('/sign-in');
   state.auth = { status: 'ready', user: { id: 'account' } };
-  expect(Index().props.href).toBe('/(tabs)/week');
+  expect(Index().props.href).toBe('/(tabs)/today');
 });
 
 test('system Back delegates to navigation when a stack or tab has history', () => {
@@ -67,14 +67,14 @@ test('system Back delegates to navigation when a stack or tab has history', () =
 test('direct project and tab links return to their workspace instead of exiting', () => {
   useWorkspaceBack();
   expect(state.listener?.()).toBe(true);
-  expect(state.replace).toHaveBeenLastCalledWith('/(tabs)/week');
+  expect(state.replace).toHaveBeenLastCalledWith('/(tabs)/today');
   state.segments = ['project', '[id]'];
   useWorkspaceBack();
   expect(state.listener?.()).toBe(true);
   expect(state.replace).toHaveBeenLastCalledWith('/(tabs)/projects');
 });
 test('only the home screen with no history allows the Android system exit', () => {
-  state.segments = ['(tabs)', 'week'];
+  state.segments = ['(tabs)', 'today'];
   useWorkspaceBack();
   expect(state.listener?.()).toBe(false);
   expect(state.replace).not.toHaveBeenCalled();
