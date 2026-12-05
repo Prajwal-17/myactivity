@@ -65,7 +65,8 @@ describe('project autosave', () => {
     expect(workspace.projects[0]?.description).toBe('Kitchen first.');
   });
 
-  it('saves edits made during a pending write without freezing input', async () => {
+  it('saves edits made during a write that settles before the next idle window', async () => {
+    vi.useFakeTimers();
     const { workspace, autosave } = fixture(project);
     const waiting = Promise.withResolvers<boolean>();
     workspace.saveProject.mockImplementationOnce(async (next) => {
@@ -74,12 +75,11 @@ describe('project autosave', () => {
       return true;
     });
     autosave.update('description', 'Kitchen');
-    const saved = autosave.flush();
-    await Promise.resolve();
+    await vi.advanceTimersByTimeAsync(500);
     autosave.update('description', 'Kitchen first.\nThen the hallway.');
     autosave.update('name', 'Spring Reset');
     waiting.resolve(true);
-    await saved;
+    await vi.advanceTimersByTimeAsync(1);
     expect(workspace.projects[0]).toMatchObject({
       name: 'Spring Reset',
       description: 'Kitchen first.\nThen the hallway.',
@@ -88,7 +88,8 @@ describe('project autosave', () => {
     });
     expect(workspace.saveProject).toHaveBeenCalledTimes(2);
     expect(autosave.hasPending('description')).toBe(false);
-    await autosave.flush();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(workspace.saveProject).toHaveBeenCalledTimes(2);
   });
 
   it('merges only edited fields with the latest project metadata', async () => {

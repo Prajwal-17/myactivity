@@ -252,6 +252,13 @@ try {
     assert(checklistBounds.x - (undatedBounds.x + undatedBounds.width) <= 4);
     const dateTrigger = await dateButton.elementHandle();
     await dateButton.click();
+    const taskScheduled = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' &&
+        call.params.id === taskId &&
+        call.body?.date === dayKey(),
+    );
     await page
       .getByRole('dialog', { name: 'Choose date' })
       .getByRole('button', { name: 'Today', exact: true })
@@ -277,13 +284,6 @@ try {
     await page.getByRole('dialog', { name: 'Choose date' }).waitFor();
     await page.keyboard.press('Escape');
     await dateButton.and(page.locator(':focus')).waitFor();
-    const taskScheduled = waitForWorkspaceResult(
-      page,
-      (call) =>
-        call.operation === 'taskUpdate' &&
-        call.params.id === taskId &&
-        call.body?.date === dayKey(),
-    );
     await page
       .getByRole('textbox', { name: 'Task name' })
       .press('Control+Enter');
