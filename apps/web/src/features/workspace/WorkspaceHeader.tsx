@@ -14,21 +14,13 @@ import {
   ArrowsOutLineVertical,
   ChevronUpIcon,
   CircleIcon,
-  Filter,
 } from '@/src/components/ui/icons';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@/src/components/ui/tooltip';
-import {
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuTrigger,
-} from '@/src/components/ui/dropdown-menu';
 import { useWorkspaceNavigation } from './navigation';
-import { useWorkspaceSession } from './WorkspaceSession';
 import { isTaskListView } from './routes';
 import { taskLists } from './task-lists';
 import {
@@ -65,7 +57,6 @@ export function WorkspaceHeader({
   onToggleSubtasks: () => void;
 }) {
   const { view } = useWorkspaceNavigation();
-  const { hideCompleted, setHideCompleted } = useWorkspaceSession();
   const headingRef = useRef<HTMLDivElement>(null);
   const [compact, setCompact] = useState(false);
 
@@ -191,32 +182,6 @@ export function WorkspaceHeader({
               </div>
             ) : (
               <div className="flex shrink-0 items-center justify-end gap-1">
-                {view !== 'new-project' &&
-                  view !== 'logbook' &&
-                  view !== 'trash' &&
-                  !inArchive && (
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="ghost"
-                          size="icon-sm"
-                          className="rounded-full bg-sidebar-accent text-foreground hover:bg-accent max-mobile:size-10"
-                          aria-label="Filter tasks"
-                          title="Filter tasks"
-                        >
-                          <Filter className="size-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuCheckboxItem
-                          checked={hideCompleted}
-                          onCheckedChange={setHideCompleted}
-                        >
-                          Hide completed
-                        </DropdownMenuCheckboxItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  )}
                 {view !== 'new-project' && showSubtaskToggle && (
                   <Tooltip>
                     <TooltipTrigger asChild>

@@ -142,9 +142,26 @@ try {
       await page
         .getByRole('button', { name: 'Add task', exact: true })
         .waitFor();
-      await task(title).press('Enter');
+      if (name === 'Today' && !phone) {
+        const bounds = await task(title).boundingBox();
+        assert(bounds);
+        await page.mouse.move(
+          bounds.x + bounds.width / 2,
+          bounds.y + bounds.height / 2,
+        );
+        await page.mouse.down();
+        try {
+          await task(title).and(page.locator(':focus')).waitFor();
+          assert.equal(await button('Delete task').count(), 0);
+          await button('Quick Find').waitFor();
+        } finally {
+          await page.mouse.up();
+        }
+      } else if (name === 'Today') await tap(task(title));
+      else await task(title).press('Enter');
       await input.waitFor();
       await button('Delete task').waitFor();
+      await button(phone ? 'More task options' : 'More page options').waitFor();
       await tap(button('Move task'));
       const move = page.getByRole('dialog', { name: 'Move task', exact: true });
       await move
@@ -310,6 +327,13 @@ try {
         0,
       );
       if (!phone) await button('Quick Find').waitFor();
+      if (!phone && path === 'archived-projects') {
+        const more = button('More page options');
+        await more.hover();
+        const bounds = await more.boundingBox();
+        assert(bounds);
+        assert.equal(bounds.width, bounds.height);
+      }
     }
     if (phone) {
       assert.equal(

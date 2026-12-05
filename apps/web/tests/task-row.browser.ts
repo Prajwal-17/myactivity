@@ -34,6 +34,7 @@ try {
       reducedMotion: reducedMotion ? 'reduce' : 'no-preference',
       serviceWorkers: 'block',
     });
+    const completedAt = new Date().toISOString();
     const tasks = [
       {
         ...task('parent', 'Plan [guide](https://example.com)'),
@@ -44,6 +45,10 @@ try {
       { ...task('older', 'Older task'), date: shiftDay(dayKey(), -4) },
       { ...task('current', 'Today task'), date: dayKey(), projectId: 'work' },
       { ...task('recent', 'Recent task'), date: shiftDay(dayKey(), -1) },
+      ...['first', 'second', 'third'].map((id) => ({
+        ...task(`done-${id}`, `Completed task ${id}`),
+        completedAt,
+      })),
     ];
     await mockWorkspace(page, async (route) => {
       const path = new URL(route.request().url()).pathname;
@@ -73,6 +78,11 @@ try {
     const todayIcon = navigation
       .getByRole('button', { name: 'Today' })
       .locator('svg');
+    const doneToday = page.getByRole('link', {
+      name: '3 done today',
+      exact: true,
+    });
+    assert.equal(await doneToday.getAttribute('href'), '/logbook');
     const wasDark = await page.evaluate(() =>
       document.documentElement.classList.contains('dark'),
     );
@@ -106,6 +116,18 @@ try {
         await todayIcon.evaluate((icon) => getComputedStyle(icon).color),
         color,
       );
+      await doneToday.hover();
+      await page.waitForFunction(
+        (link) => {
+          const style = getComputedStyle(link);
+          const heading = link.closest('header')!.querySelector('h1')!;
+          return (
+            style.color === getComputedStyle(heading).color &&
+            style.textDecorationLine === 'underline'
+          );
+        },
+        await doneToday.elementHandle(),
+      );
     }
     await page.evaluate((enabled) => {
       localStorage.setItem('myactivity-theme', enabled ? 'dark' : 'light');
@@ -133,6 +155,11 @@ try {
         .getAttribute('aria-description'))!,
       /1 day overdue/,
     );
+    if (reducedMotion) await doneToday.press('Enter');
+    else await doneToday.click();
+    await page.waitForURL('**/logbook');
+    await page.getByRole('heading', { name: 'Logbook', exact: true }).waitFor();
+    await page.locator('[data-task-id="done-first"]').waitFor();
     await page.goto(base + '/all-tasks');
     const todayIndicator = page.locator(
       '[data-task-id="current"] [data-task-indicator="today"]',
@@ -146,6 +173,17 @@ try {
     const parent = page.locator('[data-task-id="parent"]');
     const main = parent.locator('[data-task-main]');
     const child = parent.locator('[data-subtask-id="child"]');
+    const disclosure = parent.getByRole('button', { name: /^Expand task:/ });
+    const expandAll = page.getByRole('button', { name: 'Expand subtasks' });
+    await disclosure.waitFor();
+    assert.equal(await disclosure.getAttribute('aria-expanded'), 'false');
+    assert.equal(await child.isVisible(), false);
+    assert.equal(await expandAll.getAttribute('aria-pressed'), 'false');
+    await expandAll.click();
+    await child.waitFor();
+    await page.getByRole('button', { name: 'Collapse subtasks' }).click();
+    await child.waitFor({ state: 'hidden' });
+    await disclosure.press('Enter');
     await child.waitFor();
     const indicators = ['description', 'subtasks', 'attachments'];
     assert.deepEqual(

@@ -407,20 +407,34 @@ export async function checkResponsiveWorkflows(
         await chooseAppearance(page, theme);
         await screenshot(`${width}-upcoming-${theme.toLowerCase()}`);
       }
-      const completedWeek = weekList.getByRole('checkbox', {
+      const completedWeek = page.getByRole('checkbox', {
         name: 'Reopen task: Send the weekly progress update',
         exact: true,
       });
+      assert.equal(await completedWeek.count(), 0);
+      await page.goto(baseURL + '/all-tasks');
+      const reopenedWeek = waitForWorkspaceResult(
+        page,
+        (call) =>
+          call.operation === 'taskUpdate' &&
+          call.params.id === 'completed-week' &&
+          call.body?.completedAt === null,
+      );
       await completedWeek.click();
       await waitForGate('PATCH:completed-week');
       gates.get('PATCH:completed-week')?.(true);
       gates.delete('PATCH:completed-week');
+      assert.equal((await reopenedWeek).status, 200);
+      await page.goto(baseURL + '/week?date=2026-10-06');
       await weekList
         .getByRole('checkbox', {
           name: 'Complete task: Send the weekly progress update',
           exact: true,
         })
         .click();
+      await weekList
+        .locator('[data-task-id="completed-week"]')
+        .waitFor({ state: 'hidden' });
       await waitForGate('PATCH:completed-week');
       gates.get('PATCH:completed-week')?.(true);
       await page
@@ -462,6 +476,7 @@ export async function checkResponsiveWorkflows(
         0,
       );
       await page.keyboard.press('Escape');
+      await page.getByRole('button', { name: 'Expand subtasks' }).click();
       await page
         .getByRole('button', {
           name: 'Subtask: Verify the saved filters',
@@ -471,15 +486,13 @@ export async function checkResponsiveWorkflows(
       await screenshot(
         width > 760 ? 'desktop-week-grouped' : 'mobile-week-grouped',
       );
-      await page
-        .getByRole('button', { name: 'Filter tasks', exact: true })
-        .click();
-      await page
-        .getByRole('menuitemcheckbox', {
-          name: 'Hide completed',
-          exact: true,
-        })
-        .click();
+      assert.equal(
+        await page
+          .getByRole('button', { name: 'Filter tasks', exact: true })
+          .count(),
+        0,
+      );
+      await page.keyboard.press('h');
       await page
         .getByRole('button', {
           name: 'Task: Send the weekly progress update',
@@ -530,15 +543,7 @@ export async function checkResponsiveWorkflows(
           .count(),
         1,
       );
-      await page
-        .getByRole('button', { name: 'Filter tasks', exact: true })
-        .click();
-      await page
-        .getByRole('menuitemcheckbox', {
-          name: 'Hide completed',
-          exact: true,
-        })
-        .click();
+      await page.keyboard.press('h');
       await page
         .getByRole('button', {
           name: 'Subtask: Verify the saved filters',

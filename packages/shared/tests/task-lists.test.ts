@@ -62,3 +62,15 @@ it('keeps Inbox, Anytime, Someday, and undated project tasks separate', () => {
     ).toBe(true);
   }
 });
+
+it('keeps completed scheduled tasks in All tasks and Logbook', () => {
+  const today = '2026-12-03';
+  const tomorrow = '2026-12-04';
+  for (const date of ['2026-12-02', today, tomorrow]) {
+    const task = { date, done: true, completedAt: Date.parse(today) } as Task;
+    expect(matchesTaskList(task, 'today', today, tomorrow)).toBe(false);
+    expect(matchesTaskList(task, 'upcoming', today, tomorrow)).toBe(false);
+    expect(matchesTaskList(task, 'all', today, tomorrow)).toBe(true);
+    expect(matchesTaskList(task, 'logbook', today, tomorrow)).toBe(true);
+  }
+});

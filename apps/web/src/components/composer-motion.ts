@@ -1,24 +1,68 @@
-// Motion's JavaScript API expects seconds and a numeric Bezier tuple. Read the
-// web tokens from the actual composer so CSS and JavaScript share their values.
-export function composerMotion(element: HTMLElement) {
-  const tokens = getComputedStyle(element);
-  const duration = (name: string) =>
-    Number.parseFloat(tokens.getPropertyValue(name)) / 1000;
-  const [x1, y1, x2, y2] = tokens
-    .getPropertyValue('--motion-ease-composer-expand')
-    .trim()
-    .slice('cubic-bezier('.length, -1)
-    .split(',')
-    .map(Number);
+export type TaskComposerEntry = {
+  height: number;
+  titleLeft: number;
+  titleTop: number;
+};
 
-  return {
-    expand: {
-      duration: duration('--motion-duration-composer-expand'),
-      ease: [x1, y1, x2, y2] as [number, number, number, number],
-    },
-    reveal: {
-      duration: duration('--motion-duration-composer-reveal'),
-      ease: 'easeOut' as const,
-    },
+export function openInlineComposer(
+  form: HTMLFormElement,
+  title: HTMLTextAreaElement,
+  entry: TaskComposerEntry,
+) {
+  const heading = title.parentElement;
+  if (!heading || matchMedia('(prefers-reduced-motion: reduce)').matches)
+    return;
+
+  const bounds = form.getBoundingClientRect();
+  const titleBounds = title.getBoundingClientRect();
+  const x = entry.titleLeft - (titleBounds.left - bounds.left);
+  const y = entry.titleTop - (titleBounds.top - bounds.top);
+  const tokens = getComputedStyle(form);
+  const milliseconds = (name: string) => {
+    const value = tokens.getPropertyValue(name).trim();
+    return Number.parseFloat(value) * (value.endsWith('ms') ? 1 : 1000);
+  };
+  const timing = {
+    duration: milliseconds('--motion-duration-composer-expand'),
+    easing: tokens.getPropertyValue('--motion-ease-out').trim(),
+  };
+  const revealTiming: KeyframeAnimationOptions = {
+    ...timing,
+    delay: 24,
+    duration: milliseconds('--motion-duration-composer-reveal'),
+    fill: 'backwards',
+  };
+  form.setAttribute('data-composer-expanding', '');
+
+  // Expand the slot in flow so the next row moves with the composer.
+  const expansion = form.animate(
+    [{ height: `${entry.height}px` }, { height: `${bounds.height}px` }],
+    timing,
+  );
+  const titleMotion = heading.animate(
+    [{ transform: `translate(${x}px, ${y}px)` }, { transform: 'none' }],
+    timing,
+  );
+  const reveals = Array.from(
+    form.querySelectorAll('[data-composer-reveal]'),
+    (detail) =>
+      detail.animate(
+        [
+          { opacity: 0, transform: 'translateY(-3px)' },
+          { opacity: 1, transform: 'none' },
+        ],
+        revealTiming,
+      ),
+  );
+
+  expansion.onfinish = () => {
+    form.removeAttribute('data-composer-expanding');
+  };
+  return () => {
+    expansion.onfinish = null;
+    expansion.cancel();
+    titleMotion.cancel();
+    reveals.forEach((reveal) => reveal.cancel());
+    form.removeAttribute('data-composer-expanding');
   };
 }

@@ -77,23 +77,33 @@ export async function chooseAppearance(
       .getByRole('navigation', { name: 'Mobile navigation' })
       .getByRole('button', { name: 'Profile', exact: true })
       .click();
-  } else {
-    if (
-      (await page.locator('#desktop-sidebar').getAttribute('aria-hidden')) ===
-      'true'
-    )
-      await page.keyboard.press('Control+b');
+    await page
+      .getByRole('navigation', { name: 'Settings' })
+      .getByRole('link', { name: 'Appearance', exact: true })
+      .click();
+    await setSettingsTheme(page, theme);
+    await page.goBack();
+    await page.goBack();
+    await page.locator('.app-shell').waitFor();
+    return;
   }
+
+  if (
+    (await page.locator('#desktop-sidebar').getAttribute('aria-hidden')) ===
+    'true'
+  )
+    await page.keyboard.press('Control+b');
   await page
     .getByRole('button', {
       name: dark ? 'Switch to dark theme' : 'Switch to light theme',
       exact: true,
     })
     .click();
-  if (mobile) {
-    await page.goBack();
-    await page.locator('.app-shell').waitFor();
-  }
+}
+
+async function setSettingsTheme(page: Page, theme: string) {
+  await page.getByRole('combobox', { name: 'Theme', exact: true }).click();
+  await page.getByRole('option', { name: theme, exact: true }).click();
 }
 
 export async function checkAppearance(
@@ -145,28 +155,29 @@ export async function checkAppearance(
   const otherTab = await page.context().newPage();
   try {
     await installMock(otherTab);
-    await otherTab.goto(new URL('/account', page.url()).toString(), {
-      waitUntil: 'domcontentloaded',
-    });
-    await otherTab
-      .getByRole('button', { name: 'Switch to light theme', exact: true })
-      .click();
+    await otherTab.goto(
+      new URL('/account?section=appearance', page.url()).toString(),
+      {
+        waitUntil: 'domcontentloaded',
+      },
+    );
+    await setSettingsTheme(otherTab, 'Light');
     await page.waitForFunction(
       () => !document.documentElement.classList.contains('dark'),
     );
     await otherTab.reload({ waitUntil: 'domcontentloaded' });
-    await otherTab
-      .getByRole('button', { name: 'Switch to dark theme', exact: true })
-      .waitFor();
+    const theme = otherTab.getByRole('combobox', {
+      name: 'Theme',
+      exact: true,
+    });
+    assert.equal(await theme.innerText(), 'Light');
     assert.equal(
       await otherTab.evaluate(() =>
         document.documentElement.classList.contains('dark'),
       ),
       false,
     );
-    await otherTab
-      .getByRole('button', { name: 'Switch to dark theme', exact: true })
-      .click();
+    await setSettingsTheme(otherTab, 'Dark');
     await page.waitForFunction(() =>
       document.documentElement.classList.contains('dark'),
     );

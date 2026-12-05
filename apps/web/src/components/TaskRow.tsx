@@ -51,7 +51,7 @@ export const TaskRow = memo(function TaskRow({
   selectionActions,
 }: {
   task: Task;
-  onEdit: (task: Task) => void;
+  onEdit: (task: Task, animate?: boolean) => void;
   onComplete: (task: Task) => Promise<void>;
   draggable: boolean;
   dropHint?: HierarchyTarget | null;
@@ -249,7 +249,7 @@ export const TaskRow = memo(function TaskRow({
                             event.ctrlKey)
                         )
                           onSelectTask(task.id, event.shiftKey);
-                        else if (!event.altKey) onEdit(task);
+                        else if (!event.altKey) onEdit(task, event.detail > 0);
                       }}
                     />
                     {titleContent}
