@@ -17,7 +17,7 @@ export type TaskListProps = {
     toggle: (id: string, extend?: boolean) => void;
     actions: RowMenuActions;
   };
-  onEdit: (task: Task) => void;
+  onEdit: (task: Task, animate?: boolean) => void;
   onComplete: (task: Task) => Promise<void>;
   draggable: boolean;
   dropHint?: HierarchyTarget | null;

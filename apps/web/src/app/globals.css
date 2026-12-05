@@ -536,9 +536,22 @@ body:has([data-workspace-actions])
   }
 }
 
-[data-new-task] > .task-composer {
-  animation: task-composer-open var(--motion-duration-composer-open)
-    var(--motion-ease-composer-open) both;
+@media (prefers-reduced-motion: no-preference) {
+  [data-composer-enter] > .task-composer {
+    transition:
+      opacity var(--motion-duration-composer-open) var(--motion-ease-out),
+      transform var(--motion-duration-composer-open) var(--motion-ease-out);
+
+    @starting-style {
+      opacity: 0.8;
+      transform: translateY(-4px);
+    }
+  }
+}
+
+[data-composer-expanding] {
+  overflow: clip;
+  border-radius: var(--radius-xl);
 }
 
 .task-composer button[data-slot='button']:active {
@@ -559,17 +572,6 @@ body:has([data-workspace-actions])
 .task-row .task-check[data-state='checked'] svg {
   stroke-dasharray: 30;
   animation: check-draw var(--motion-duration-feedback) ease-out both;
-}
-
-@keyframes task-composer-open {
-  from {
-    opacity: 0.72;
-    translate: 0 -3px;
-  }
-  to {
-    opacity: 1;
-    translate: 0 0;
-  }
 }
 
 /* Quiet, compact notifications with recovery actions kept in easy reach. */

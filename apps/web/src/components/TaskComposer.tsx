@@ -1,4 +1,4 @@
-import { composerMotion } from './composer-motion';
+import { openInlineComposer, type TaskComposerEntry } from './composer-motion';
 import {
   MAX_ATTACHMENT_SIZE,
   MAX_SUBTASKS,
@@ -15,7 +15,6 @@ import {
   useState,
   type Ref,
 } from 'react';
-import { animate } from 'motion/mini';
 import type { Task } from '@myactivity/shared/domain';
 import { useStore } from '@/src/store';
 import { useFlushAutosave } from '@/src/lib/use-flush-autosave';
@@ -54,12 +53,6 @@ import { TaskAttachments } from './TaskAttachments';
 import { removeTaskWithUndo } from './task-removal';
 import { duplicateTask } from './task-actions';
 import { createTaskAutosave, type TaskDraft } from './task-autosave';
-
-export type TaskComposerEntry = {
-  height: number;
-  titleLeft: number;
-  titleTop: number;
-};
 
 export type TaskComposerHandle = {
   removeSubtask: (id: string) => boolean;
@@ -114,6 +107,7 @@ export function TaskComposer({
   );
   const mounted = useRef(true);
   const inFlight = useRef(false);
+  const focusBeforeSave = useRef<HTMLElement | null>(null);
   const hasAttachments = useStore((state) =>
     Boolean(task && state.hasAttachments[task.id]),
   );
@@ -189,86 +183,22 @@ export function TaskComposer({
   useLayoutEffect(() => {
     const element = form.current;
     const title = titleInput.current;
-    const heading = title?.parentElement;
-    if (
-      !entry ||
-      !element ||
-      !title ||
-      !heading ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    )
-      return;
-
-    const bounds = element.getBoundingClientRect();
-    const titleBounds = title.getBoundingClientRect();
-    const x = entry.titleLeft - (titleBounds.left - bounds.left);
-    const y = entry.titleTop - (titleBounds.top - bounds.top);
-    const motion = composerMotion(element);
-    const timing = motion.expand;
-    const surface = element.querySelector<HTMLElement>(
-      '[data-composer-surface]',
-    );
-    const details = Array.from(
-      element.querySelectorAll<HTMLElement>('[data-composer-reveal]'),
-    );
-    const previousTransform = heading.style.transform;
-    const previousShadow = surface?.style.boxShadow;
-    const previousOpacities = details.map((detail) => detail.style.opacity);
-    const previousHeight = element.style.height;
-    const previousOverflow = element.style.overflow;
-    element.style.overflow = 'clip';
-
-    // The slot grows in flow so the next row follows the panel, while the
-    // title starts at the resting row's text position.
-    const expansion = animate(
-      element,
-      { height: [`${entry.height}px`, `${bounds.height}px`] },
-      timing,
-    );
-    const titleMotion = animate(
-      heading,
-      { transform: [`translate(${x}px, ${y}px)`, 'none'] },
-      timing,
-    );
-    const detailMotion = animate(details, { opacity: [0, 1] }, motion.reveal);
-    const surfaceMotion = surface
-      ? animate(
-          surface,
-          {
-            boxShadow: [
-              '0 0 0 rgba(0,0,0,0)',
-              getComputedStyle(surface).boxShadow,
-            ],
-          },
-          timing,
-        )
-      : null;
-    let active = true;
-    const restoreStyles = () => {
-      expansion.cancel();
-      titleMotion.cancel();
-      detailMotion.cancel();
-      surfaceMotion?.cancel();
-      element.style.height = previousHeight;
-      element.style.overflow = previousOverflow;
-      heading.style.transform = previousTransform;
-      if (surface) surface.style.boxShadow = previousShadow ?? '';
-      details.forEach((detail, index) => {
-        detail.style.opacity = previousOpacities[index] ?? '';
-      });
-    };
-    void expansion.finished
-      .then(() => {
-        if (active) restoreStyles();
-      })
-      .catch(() => {
-        // A closed or replaced composer cancels its in-flight animation.
-      });
-    return () => {
-      active = false;
-      restoreStyles();
-    };
+    if (entry && element && title)
+      return openInlineComposer(element, title, entry);
   }, [entry]);
+
+  useLayoutEffect(() => {
+    if (saving) return;
+    const previous = focusBeforeSave.current;
+    focusBeforeSave.current = null;
+    if (
+      previous &&
+      document.activeElement === form.current &&
+      form.current?.contains(previous)
+    ) {
+      previous.focus({ preventScroll: true });
+    }
+  }, [saving]);
 
   useEffect(() => {
     mounted.current = true;
@@ -375,6 +305,16 @@ export function TaskComposer({
       return;
     }
     inFlight.current = true;
+    const focused = document.activeElement;
+    if (
+      restoreFocus &&
+      focused instanceof HTMLElement &&
+      form.current?.contains(focused)
+    ) {
+      focusBeforeSave.current = focused;
+      // Keep the keyboard position inside the editor while its fields are disabled.
+      form.current.focus({ preventScroll: true });
+    }
     setSaving(true);
     const account = useStore.getState().user?.id;
     try {
@@ -550,6 +490,7 @@ export function TaskComposer({
   return (
     <form
       ref={form}
+      tabIndex={-1}
       data-task-editor={task?.id ?? ''}
       aria-label={task ? 'Task details' : 'New task'}
       aria-busy={saving}

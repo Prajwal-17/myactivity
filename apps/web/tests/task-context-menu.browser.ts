@@ -202,6 +202,7 @@ try {
         (name) => document.activeElement?.getAttribute('aria-label') === name,
         'Task: ' + title,
       );
+      await page.getByRole('button', { name: 'Expand task: ' + title }).click();
       await page
         .getByRole('button', { name: 'Subtask: Read draft', exact: true })
         .click({ button: 'right' });

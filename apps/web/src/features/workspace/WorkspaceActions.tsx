@@ -18,7 +18,7 @@ import {
   TooltipTrigger,
 } from '@/src/components/ui/tooltip';
 import type { Task } from '@myactivity/shared/domain';
-import { useRef, type ReactNode } from 'react';
+import { useRef, type MouseEventHandler, type ReactNode } from 'react';
 import { useNavigate } from 'react-router';
 import { useWorkspaceNavigation } from './navigation';
 import { useWorkspaceCommands } from './WorkspaceCommands';
@@ -26,7 +26,7 @@ import { useWorkspaceSession } from './WorkspaceSession';
 import { workspaceActionColumns } from './workspace-styles';
 
 const actionClass =
-  'h-8 w-full text-foreground hover:bg-sidebar-accent aria-expanded:bg-sidebar-accent';
+  'text-foreground hover:bg-sidebar-accent/70 aria-expanded:bg-sidebar-accent';
 
 export function WorkspaceActionBar({
   onAdd,
@@ -36,7 +36,7 @@ export function WorkspaceActionBar({
   selectionMode,
   children,
 }: {
-  onAdd?: () => void;
+  onAdd?: MouseEventHandler<HTMLButtonElement>;
   editing?: boolean;
   selectionMode?: boolean;
   moveAction?: ReactNode;
@@ -48,7 +48,7 @@ export function WorkspaceActionBar({
   const columns = selectionMode
     ? 'w-full grid-cols-3'
     : addAction && deleteAction
-      ? 'w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)_4.75rem_2.25rem]'
+      ? 'w-full grid-cols-[minmax(0,1fr)_minmax(0,1fr)_4.75rem_2rem]'
       : addAction || deleteAction
         ? workspaceActionColumns
         : 'w-fit grid-flow-col auto-cols-max';
@@ -64,7 +64,11 @@ export function WorkspaceActionBar({
       >
         <TooltipProvider delayDuration={300}>
           {addAction ? (
-            <Button className="h-8 w-full gap-2" onClick={addAction}>
+            <Button
+              data-task-capture-trigger
+              className="h-8 w-full gap-2"
+              onClick={addAction}
+            >
               <Plus className="size-4.5" aria-hidden="true" />
               Add task
             </Button>
@@ -74,7 +78,7 @@ export function WorkspaceActionBar({
           {moveAction ?? (
             <Button
               variant="ghost"
-              className={actionClass}
+              className={`h-8 w-full ${actionClass}`}
               aria-haspopup="dialog"
               aria-keyshortcuts="Control+K Meta+K"
               onClick={openCommands}
@@ -121,11 +125,13 @@ export function WorkspacePageOptions({
       <Button
         ref={trigger}
         variant="ghost"
-        size="icon"
+        size={mobile ? 'icon' : 'icon-sm'}
         className={
           mobile && !bottom
             ? 'size-9 rounded-lg border border-border/60 bg-secondary/50 text-muted-foreground hover:bg-accent hover:text-foreground max-[350px]:size-8'
-            : actionClass
+            : mobile
+              ? `h-8 w-full ${actionClass}`
+              : actionClass
         }
         aria-label={label}
         title={mobile ? 'More page options' : undefined}

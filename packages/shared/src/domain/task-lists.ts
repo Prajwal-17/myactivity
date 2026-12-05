@@ -1,4 +1,4 @@
-import { dayKey, shiftDay, weekStart } from '@myactivity/shared/domain/dates';
+import { shiftDay, weekStart } from '@myactivity/shared/domain/dates';
 import type { Task } from './types';
 
 export const taskListViews = [
@@ -58,17 +58,13 @@ export function matchesTaskList(
     case 'someday':
       return !task.date && !task.done && undatedTaskList(task) === view;
     case 'today':
-      return (
-        task.date === today ||
-        (task.date !== null &&
-          task.date < today &&
-          (!task.done ||
-            (task.completedAt !== null &&
-              dayKey(new Date(task.completedAt)) === today)))
-      );
+      return !task.done && task.date !== null && task.date <= today;
     case 'upcoming':
       return (
-        task.date !== null && task.date >= start && (!end || task.date <= end)
+        !task.done &&
+        task.date !== null &&
+        task.date >= start &&
+        (!end || task.date <= end)
       );
     case 'all':
       return true;

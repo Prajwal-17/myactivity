@@ -251,6 +251,13 @@ try {
     assert(undatedBounds.x + undatedBounds.width <= checklistBounds.x);
     assert(checklistBounds.x - (undatedBounds.x + undatedBounds.width) <= 4);
     const dateTrigger = await dateButton.elementHandle();
+    const taskScheduled = waitForWorkspaceResult(
+      page,
+      (call) =>
+        call.operation === 'taskUpdate' &&
+        call.params.id === taskId &&
+        call.body?.date === dayKey(),
+    );
     await dateButton.click();
     const taskScheduled = waitForWorkspaceResult(
       page,
@@ -330,6 +337,9 @@ try {
       'Kitchen first.\nThen the hallway.',
     );
     await page
+      .getByRole('button', { name: 'Expand task: Check the lights' })
+      .click();
+    await page
       .getByRole('button', { name: 'Subtask: Find spare bulbs' })
       .waitFor();
 
@@ -354,6 +364,9 @@ try {
     assert.equal((await deleted).status, 200);
     await page.waitForURL('**/all-tasks');
     await page.goto(originalUrl.toString());
+    await page
+      .getByRole('button', { name: 'Expand task: Check the lights' })
+      .click();
     await page
       .getByRole('button', { name: 'Subtask: Find spare bulbs' })
       .waitFor();

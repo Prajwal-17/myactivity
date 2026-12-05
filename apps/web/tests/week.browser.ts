@@ -156,6 +156,9 @@ try {
         exact: true,
       })
       .boundingBox();
+    await firstDay
+      .getByRole('button', { name: 'Expand task: Week task 1' })
+      .click();
     const subtask = await firstDay
       .getByRole('checkbox', {
         name: 'Complete subtask: Check the details',
@@ -246,6 +249,9 @@ try {
       assert.equal(tasks[0].projectId, 'work');
       await waitForWorkspaceIdle(page);
       await page.reload();
+      await day('2026-10-06')
+        .getByRole('button', { name: 'Expand task: Week task 1' })
+        .click();
       await day('2026-10-06')
         .locator('[data-task-id="task-0"] [data-subtask-id="subtask"]')
         .waitFor();
