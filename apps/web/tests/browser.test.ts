@@ -163,7 +163,7 @@ describe('production browser', { concurrent: false }, () => {
     const workerPort = await port();
     const workerOrigin = `http://localhost:${workerPort}`;
     // The opt-in must be disabled by every production build.
-    await run('build', 'pnpm', ['-w', 'build'], {
+    await run('build', 'pnpm', ['-w', 'build:production'], {
       MYACTIVITY_LOCAL_DEV: '1',
       NODE_ENV: 'production',
     });

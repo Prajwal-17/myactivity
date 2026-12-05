@@ -305,7 +305,7 @@ export function Navigation({
         <Button
           variant="ghost"
           size="icon-sm"
-          className="border-sidebar-border text-muted-foreground hover:border-(--ui-control-edge-hover) hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-inset"
+          className="rounded-full border-sidebar-border text-muted-foreground hover:border-(--ui-control-edge-hover) hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-inset"
           onClick={(event) => onShortcuts(event.currentTarget)}
           aria-label="Keyboard shortcuts"
           aria-haspopup="dialog"

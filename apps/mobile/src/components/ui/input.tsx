@@ -8,7 +8,7 @@ function Input({
   style,
   placeholderTextColor,
   ...props
-}: React.ComponentProps<typeof TextInput> & React.RefAttributes<TextInput>) {
+}: React.ComponentProps<typeof TextInput>) {
   const { colors } = useTheme();
   return (
     <TextInput

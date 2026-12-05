@@ -104,7 +104,7 @@ export function ShortcutReference({
                               or
                             </span>
                           )}
-                          <Kbd className="h-6 min-w-6 border border-b-2 border-(--ui-control-edge) bg-(--ui-outline) text-xs text-foreground contrast-more:border-(--ui-muted)">
+                          <Kbd className="h-6 min-w-6 rounded-sm bg-muted px-1 text-xs text-muted-foreground">
                             {key}
                           </Kbd>
                         </span>

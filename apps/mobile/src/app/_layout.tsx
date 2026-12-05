@@ -9,7 +9,7 @@ import { AuthProvider } from '@/providers/AuthProvider';
 import { RootNavigator } from '@/navigation/RootNavigator';
 
 export { ErrorBoundary } from 'expo-router';
-export const unstable_settings = { initialRouteName: '(tabs)' };
+export const unstable_settings = { initialRouteName: 'index' };
 void SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const [fonts, error] = useFonts({

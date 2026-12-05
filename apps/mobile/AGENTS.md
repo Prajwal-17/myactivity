@@ -1,6 +1,6 @@
 # Mobile app
 
-Follow the root `AGENTS.md`. This app uses Expo SDK 57, Expo Router, React Native, Uniwind, TanStack Query, Gesture Handler, and Reanimated.
+Follow the root `AGENTS.md`. This app uses Expo SDK 58, Expo Router, React Native, Uniwind, TanStack Query, Gesture Handler, and Reanimated.
 
 ## Structure
 

@@ -21,7 +21,6 @@ export function WorkspaceTabs() {
     // Router's bottom tabs allow an inset dock on both platforms while keeping
     // the existing native screen stacks and visited-tab Back history.
     <Tabs
-      initialRouteName="week"
       backBehavior="history"
       safeAreaInsets={{ bottom: 0, left: 0, right: 0 }}
       screenOptions={{

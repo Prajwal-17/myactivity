@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { useWorkspaceBack } from '../src/navigation/use-workspace-back';
+import Index from '../src/app/index';
 
 const state = vi.hoisted(() => ({
   platform: 'android',
@@ -9,8 +10,12 @@ const state = vi.hoisted(() => ({
   listener: undefined as (() => boolean) | undefined,
   cleanup: undefined as (() => void) | undefined,
   remove: vi.fn(),
+  auth: { status: 'signed-out', user: null as { id: string } | null },
 }));
-vi.mock('react', () => ({ useCallback: (callback: unknown) => callback }));
+vi.mock('react', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('react')>()),
+  useCallback: (callback: unknown) => callback,
+}));
 vi.mock('react-native', () => ({
   Platform: {
     get OS() {
@@ -25,12 +30,14 @@ vi.mock('react-native', () => ({
   },
 }));
 vi.mock('expo-router', () => ({
+  Redirect: () => null,
   useRouter: () => ({ canGoBack: state.canGoBack, replace: state.replace }),
   useSegments: () => state.segments,
   useFocusEffect: (effect: () => (() => void) | undefined) => {
     state.cleanup = effect();
   },
 }));
+vi.mock('@/features/auth/auth-context', () => ({ useAuth: () => state.auth }));
 beforeEach(() => {
   vi.clearAllMocks();
   state.platform = 'android';
@@ -38,6 +45,15 @@ beforeEach(() => {
   state.canGoBack.mockReturnValue(false);
   state.listener = undefined;
   state.cleanup = undefined;
+});
+
+test('the app entry opens sign-in or the workspace for the current session', () => {
+  state.auth = { status: 'signed-out', user: null };
+  expect(Index().props.href).toBe('/sign-in');
+  state.auth = { status: 'checking', user: null };
+  expect(Index().props.href).toBe('/sign-in');
+  state.auth = { status: 'ready', user: { id: 'account' } };
+  expect(Index().props.href).toBe('/(tabs)/week');
 });
 
 test('system Back delegates to navigation when a stack or tab has history', () => {

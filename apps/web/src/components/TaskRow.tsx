@@ -49,6 +49,7 @@ export const TaskRow = memo(function TaskRow({
   selected,
   onSelectTask,
   selectionActions,
+  completionFeedback,
 }: {
   task: Task;
   onEdit: (task: Task, animate?: boolean) => void;
@@ -66,6 +67,7 @@ export const TaskRow = memo(function TaskRow({
   selected?: boolean;
   onSelectTask?: (id: string, extend?: boolean) => void;
   selectionActions?: RowMenuActions;
+  completionFeedback?: boolean;
 }) {
   const project = useStore((state) =>
     state.projects.find((item) => item.id === task.projectId),
@@ -177,6 +179,7 @@ export const TaskRow = memo(function TaskRow({
         ref={setNodeRef}
         data-task-id={task.id}
         data-drag-source={isDragging || undefined}
+        data-completion-feedback={completionFeedback || undefined}
         className={`sortable-task relative rounded-md ${canDrag ? 'task-draggable' : ''}`}
       >
         {line && <DropIndicator edge={line} />}
@@ -197,8 +200,8 @@ export const TaskRow = memo(function TaskRow({
           >
             <Checkbox
               data-no-drag
-              className={`task-check task-row-box relative z-10 shadow-none before:absolute before:-inset-2 before:content-[''] enabled:data-[state=unchecked]:hover:border-(--ui-muted) [&_svg]:size-2.5 ${showCompletionDate ? 'data-[state=checked]:border-logbook-completion data-[state=checked]:bg-logbook-completion data-[state=checked]:text-background data-[state=checked]:hover:enabled:bg-logbook-completion/90 data-[state=checked]:active:enabled:bg-logbook-completion/80' : ''}`}
-              checked={task.done}
+              className={`task-check task-row-box relative z-10 shadow-none before:absolute before:-inset-2 before:content-[''] enabled:data-[state=unchecked]:hover:border-(--ui-muted) [&_svg]:size-2.5 ${completionFeedback ? 'disabled:opacity-100' : ''} ${showCompletionDate ? 'data-[state=checked]:border-logbook-completion data-[state=checked]:bg-logbook-completion data-[state=checked]:text-background data-[state=checked]:hover:enabled:bg-logbook-completion/90 data-[state=checked]:active:enabled:bg-logbook-completion/80' : ''}`}
+              checked={completionFeedback ? !task.done : task.done}
               aria-label={`${task.done ? 'Reopen' : 'Complete'} task: ${task.title}`}
               onCheckedChange={() => void handleComplete()}
               disabled={completing || selecting}

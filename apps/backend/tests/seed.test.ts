@@ -85,6 +85,28 @@ function backend() {
 afterEach(() => vi.unstubAllEnvs());
 
 describe('development dummy data', () => {
+  it('can add a large varied dataset without duplicating it on retry', async () => {
+    const api = backend();
+    const first = await seedDevelopment({
+      fetcher: api.fetcher,
+      now,
+      large: true,
+    });
+    expect(first.projects).toBe(14);
+    expect(first.tasks).toBeGreaterThan(150);
+    const sample = [...api.tasks.values()];
+    expect(sample.some((task) => task.parentId)).toBe(true);
+    expect(sample.some((task) => task.completedAt)).toBe(true);
+    expect(sample.some((task) => task.undatedList === 'someday')).toBe(true);
+    const second = await seedDevelopment({
+      fetcher: api.fetcher,
+      now,
+      large: true,
+    });
+    expect(second.projects).toBe(0);
+    expect(second.tasks).toBe(0);
+  });
+
   it('runs through the CLI loader and refuses a remote target', () => {
     const result = spawnSync(
       process.execPath,

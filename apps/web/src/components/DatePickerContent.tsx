@@ -25,8 +25,9 @@ export function DatePickerPopoverContent({
       collisionPadding={12}
       sticky="always"
       updatePositionStrategy="always"
+      data-date-picker-popover=""
       className={cn(
-        'flex max-h-[min(calc(100dvh-24px),var(--radix-popover-content-available-height))] w-[280px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl p-0 motion-reduce:animate-none',
+        'flex max-h-[calc(100dvh-24px)] w-[280px] max-w-[calc(100vw-24px)] flex-col overflow-hidden rounded-xl p-0 motion-reduce:animate-none',
         className,
       )}
       {...props}

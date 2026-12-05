@@ -70,7 +70,7 @@ test('development bypass cannot be packaged on preview or production update chan
   await expect(import('../app.config')).rejects.toThrow('update channel');
 });
 
-test('iOS Google config uses the reversed OAuth scheme and Expo scene lifecycle', async () => {
+test('iOS Google config uses the reversed OAuth scheme', async () => {
   vi.stubEnv('APP_VARIANT', 'production');
   vi.stubEnv('MYACTIVITY_UPDATE_CHANNEL', 'production');
   vi.stubEnv(
@@ -82,10 +82,6 @@ test('iOS Google config uses the reversed OAuth scheme and Expo scene lifecycle'
     'react-native-nitro-google-signin',
     { iosUrlScheme: 'com.googleusercontent.apps.123-ios' },
   ]);
-  expect(config.plugins).toContainEqual([
-    'expo-build-properties',
-    { ios: { enableSceneSupport: true } },
-  ]);
   expect(config.plugins).toContain('./plugins/with-google-auth.cjs');
 });
 
@@ -95,12 +91,12 @@ test('Google iOS URL handling preserves the Expo forwarding chain and is repeata
     '../plugins/with-google-auth.cjs',
   );
   const original =
-    'import Expo\npublic override func application(_ app: UIApplication, open url: URL, options: [UIApplication.OpenURLOptionsKey: Any] = [:]) -> Bool {\n return super.application(app, open: url, options: options) || RCTLinkingManager.application(app, open: url, options: options)\n}';
+    'internal import Expo\n@main\nclass AppDelegate: ExpoAppDelegate, ExpoReactNativeFactoryProvider {\n}';
   const updated = googleUrlHandler(original);
   expect(updated).toContain(
     'GIDSignIn.sharedInstance.handle(url) || super.application',
   );
-  expect(updated).toContain('RCTLinkingManager.application');
+  expect(updated).toContain('override func application(');
   expect(googleUrlHandler(updated)).toBe(updated);
   expect(() => googleUrlHandler('unsupported delegate')).toThrow(
     'standard Expo',

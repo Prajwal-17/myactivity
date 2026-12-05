@@ -19,8 +19,10 @@ function Checkbox({
       {...props}
     >
       <CheckboxPrimitive.Indicator
+        forceMount
+        aria-hidden="true"
         data-slot="checkbox-indicator"
-        className="grid place-content-center text-current transition-none"
+        className="grid place-content-center text-current data-[state=unchecked]:opacity-0"
       >
         <CheckIcon
           className="size-3 in-[[data-state=indeterminate]]:hidden"

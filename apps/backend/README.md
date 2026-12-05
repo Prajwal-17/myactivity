@@ -6,30 +6,22 @@ coordinate workspace commands. D1 stores records and R2 stores attachments.
 
 ## Local development
 
-Run `pnpm dev:local` from the root for isolated email sign-in. It applies
-migrations automatically and keeps its state separate from regular development.
-
-For Google sign-in, copy `.env.example` to `.dev.vars` in this directory. Set
-the Better Auth secret, Google client credentials, `OWNER_EMAILS`, and
-`BETTER_AUTH_URL`. Use the origin you open in the browser and register its
-`/api/auth/callback/google` URL with Google. The default web origins are
-`http://localhost:5173` for `pnpm dev` and `http://localhost:4173` for
-`pnpm start`.
+Run `pnpm dev` from the root for email sign-in. It applies migrations
+automatically. `pnpm build` followed by `pnpm start` uses the same local
+database, attachments, and email sign-in. Vite uses `http://localhost:5173`
+for development and `http://localhost:4173` for the built preview.
 
 ```sh
-pnpm --filter @myactivity/backend db:local
 pnpm dev
 pnpm --filter @myactivity/backend test
 ```
 
-For the configured development tunnel, forward
-`myactivity-dev-tunnel.prajwal.sh` to Vite on port 5173. Set
-`MYACTIVITY_DEV_HOST=myactivity-dev-tunnel.prajwal.sh` when running `pnpm dev`
-and use the HTTPS tunnel origin for OAuth.
+For Expo Go, forward `myactivity-dev-tunnel.prajwal.sh` to the web server on
+port 5173. Both workflows forward API and WebSocket traffic to the Worker.
 
 ## Cloudflare
 
-Run `pnpm build` from the root to build the SPA and dry-run the Worker bundle.
+Run `pnpm build:production` from the root to build the SPA and dry-run the Worker bundle.
 The `myactivity` Worker serves the API through the Pages service binding.
 Production uses `myactivity-db` for workspace data and `myactivity-attachments`
 for private task files. Configure the database ID, bucket name, auth origin,

@@ -9,7 +9,10 @@ import {
   TaskComposer,
   type TaskComposerHandle,
 } from '@/src/components/TaskComposer';
-import type { TaskComposerEntry } from '@/src/components/composer-motion';
+import {
+  collapseComposer,
+  type TaskComposerEntry,
+} from '@/src/components/composer-motion';
 import { Button } from '@/src/components/ui/button';
 import { ArrowRight, CircleIcon, Trash2 } from '@/src/components/ui/icons';
 import { ShortcutsDialog } from '@/src/features/workspace/ShortcutsDialog';
@@ -143,6 +146,9 @@ export default function App() {
     entry?: TaskComposerEntry;
   } | null>(null);
   const listKey = `${view}:${weekAnchor ?? ''}`;
+  const [completingRows, setCompletingRows] = useState<
+    Record<string, { task: Task; listKey: string }>
+  >({});
   const scrollRef = useRef<HTMLElement>(null);
   const loggedItemsTrigger = useRef<HTMLButtonElement>(null);
   const [loggedItemsRoute, setLoggedItemsRoute] = useState<string | null>(null);
@@ -216,7 +222,11 @@ export default function App() {
         task.id === activeEditor.task.id ? activeEditor.task : task,
       )
     : tasks;
-  const filtered = listTasks.filter((task) => {
+  const presentedTasks = listTasks.map((task) => {
+    const pending = completingRows[task.id];
+    return pending?.listKey === listKey ? pending.task : task;
+  });
+  const filtered = presentedTasks.filter((task) => {
     if (inArchive || creatingProject) return false;
     if (creating && task.id === capture.id) return false;
     if (task.id === linkedTaskId) return true;
@@ -230,7 +240,7 @@ export default function App() {
   if (view === 'today' || view === 'logbook' || view === 'upcoming')
     orderTaskList(filtered, view);
   const projectLog = currentProject
-    ? listTasks.filter(
+    ? presentedTasks.filter(
         (task) =>
           task.done &&
           task.projectId === currentProject.id &&
@@ -312,6 +322,11 @@ export default function App() {
   const inProject = Boolean(currentProject);
   const complete = useCallback(
     async (task: Task) => {
+      const completionToday = dayKey();
+      const { start: rangeStart, end: rangeEnd } = upcomingRange(
+        completionToday,
+        weekAnchor,
+      );
       const patch = {
         done: !task.done,
         completedAt: task.done ? null : Date.now(),
@@ -330,7 +345,37 @@ export default function App() {
       const position = taskButtons.findIndex((button) =>
         focusedRow?.contains(button),
       );
+      const willLeave =
+        inProject ||
+        (hideCompleted && patch.done) ||
+        (isTaskListView(view) &&
+          !matchesTaskList(
+            { ...task, ...patch },
+            view,
+            completionToday,
+            rangeStart,
+            rangeEnd,
+          ));
+      const animate =
+        willLeave &&
+        !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (animate)
+        setCompletingRows((rows) => ({
+          ...rows,
+          [task.id]: { task, listKey },
+        }));
+      const feedback = animate
+        ? new Promise<void>((resolve) => window.setTimeout(resolve, 380))
+        : undefined;
       const saved = await updateTask(task.id, patch);
+      if (animate) {
+        if (saved) await feedback;
+        setCompletingRows((rows) => {
+          const next = { ...rows };
+          delete next[task.id];
+          return next;
+        });
+      }
       if (saved && restoreFocus) {
         requestAnimationFrame(() => {
           if (
@@ -351,7 +396,7 @@ export default function App() {
         });
       }
     },
-    [inProject, updateTask],
+    [inProject, hideCompleted, view, weekAnchor, listKey, updateTask],
   );
   const editTask = useCallback(
     (task: Task, animate = false) => {
@@ -453,7 +498,16 @@ export default function App() {
     });
   }
 
-  function closeComposer(taskId?: string, restoreFocus = true) {
+  async function closeComposer(taskId?: string, restoreFocus = true) {
+    const form = scrollRef.current?.querySelector<HTMLFormElement>(
+      `form[data-task-editor="${CSS.escape(taskId ?? '')}"]`,
+    );
+    if (form) {
+      if (form.inert) return;
+      form.inert = true;
+      await collapseComposer(form, taskId ? activeEditor?.entry?.height : 0);
+      if (!form.isConnected) return;
+    }
     composerReturnFocus.current = restoreFocus
       ? {
           listKey,
@@ -546,6 +600,8 @@ export default function App() {
 
   function selectFrom(target: EventTarget) {
     if (!(target instanceof Element)) return;
+    // Checking a task is independent of selecting a target for the action bar.
+    if (target.closest('.task-check')) return;
     const next = selectionFrom(target);
     setSelection((current) =>
       current?.listKey === next?.listKey &&
@@ -669,9 +725,9 @@ export default function App() {
       const composer = composerRef.current;
       if (!composer) return false;
       setSelection(null);
-      void composer.deleteTask().then((removed) => {
+      void composer.deleteTask().then(async (removed) => {
         if (!removed) return;
-        closeComposer(taskId, !taskId);
+        await closeComposer(taskId, !taskId);
         if (taskId) restoreFocus();
       });
       return true;
@@ -692,6 +748,7 @@ export default function App() {
   const deleteAction =
     creating || deleteTaskId || deleteSubtaskId ? (
       <Button
+        key="delete-task"
         type="button"
         variant="ghost"
         className="h-7.5 w-full text-foreground hover:bg-sidebar-accent hover:text-destructive-foreground desktop:h-8"
@@ -904,6 +961,7 @@ export default function App() {
     return (
       <ProjectTaskList
         tasks={rows}
+        completingIds={completingRows}
         editor={inlineEditor}
         onEdit={editTask}
         onComplete={complete}
@@ -992,7 +1050,7 @@ export default function App() {
           </aside>
         )}
         <div
-          className={`main-shell ms-(--workspace-rail-offset) flex min-w-0 flex-1 flex-col transition-[margin-inline-start,background-color] duration-panel ease-out motion-reduce:transition-none ${creating || editedTask ? 'bg-(--workspace-editing-background) [--workspace-fade:var(--workspace-editing-background)]' : 'bg-background [--workspace-fade:var(--background)]'}`}
+          className={`main-shell ms-(--workspace-rail-offset) flex min-w-0 flex-1 flex-col workspace-surface-transition ${creating || editedTask ? 'bg-(--workspace-editing-background)' : 'bg-background'}`}
         >
           <main
             ref={scrollRef}

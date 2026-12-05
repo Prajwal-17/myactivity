@@ -106,7 +106,7 @@ export function WorkspaceHeader({
         >
           <span
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-full h-4 bg-gradient-to-b from-(--workspace-fade) to-transparent"
+            className="pointer-events-none absolute inset-x-0 top-full h-4 bg-inherit [mask-image:linear-gradient(to_bottom,black,transparent)]"
           />
           <Button
             type="button"

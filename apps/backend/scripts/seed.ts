@@ -2,13 +2,21 @@ import { createHash } from 'node:crypto';
 import { parseArgs } from 'node:util';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { projectWriteSchema, taskWriteSchema } from '@myactivity/shared/domain';
+import {
+  colors,
+  projectWriteSchema,
+  taskWriteSchema,
+} from '@myactivity/shared/domain';
 import { dayKey, shiftDay } from '@myactivity/shared/domain/dates';
 
 type SeedTask = ReturnType<typeof taskWriteSchema.parse>;
 type ExistingTask = Pick<SeedTask, 'id' | 'projectId' | 'parentId'>;
 
-export function developmentSeed(userId: string, now = new Date()) {
+export function developmentSeed(
+  userId: string,
+  now = new Date(),
+  large = false,
+) {
   const prefix = `seed:${createHash('sha256').update(userId).digest('hex').slice(0, 16)}:`;
   const id = (name: string) => prefix + name;
   const today = dayKey(now);
@@ -93,6 +101,226 @@ export function developmentSeed(userId: string, now = new Date()) {
       projectId: id('archive'),
     }),
   ];
+  if (large) {
+    const collections = [
+      [
+        'Product roadmap',
+        [
+          'Interview customers',
+          'Review feature requests',
+          'Define the next milestone',
+          'Sketch the onboarding flow',
+          'Prioritize accessibility fixes',
+          'Write release notes',
+          'Review product metrics',
+          'Plan the next sprint',
+          'Prepare a demo',
+          'Update the roadmap',
+        ],
+      ],
+      [
+        'Engineering',
+        [
+          'Investigate slow startup',
+          'Review dependency updates',
+          'Document the API',
+          'Add error monitoring',
+          'Review offline recovery',
+          'Improve test fixtures',
+          'Audit database indexes',
+          'Refactor the sync queue',
+          'Check backup restoration',
+          'Review deployment logs',
+        ],
+      ],
+      [
+        'Personal finance',
+        [
+          'Review monthly spending',
+          'Set a savings target',
+          'Check subscription renewals',
+          'Organize receipts',
+          'Update the budget',
+          'Compare insurance plans',
+          'Plan an emergency fund',
+          'Review recurring payments',
+          'File tax documents',
+          'Schedule a finance review',
+        ],
+      ],
+      [
+        'Health and fitness',
+        [
+          'Book a health checkup',
+          'Plan three workouts',
+          'Try a new walking route',
+          'Prepare a balanced lunch',
+          'Track sleep for a week',
+          'Stretch after work',
+          'Schedule a rest day',
+          'Refill the water bottle',
+          'Review fitness goals',
+          'Arrange a dental cleaning',
+        ],
+      ],
+      [
+        'Home projects',
+        [
+          'Organize the workspace',
+          'Repair the loose shelf',
+          'Sort old cables',
+          'Clean the kitchen cabinets',
+          'Replace a light bulb',
+          'Plan a balcony garden',
+          'Donate unused clothes',
+          'Check household supplies',
+          'Arrange the bookshelf',
+          'Schedule a deep clean',
+        ],
+      ],
+      [
+        'Learning',
+        [
+          'Read a chapter on design',
+          'Practice a new keyboard shortcut',
+          'Watch a technical talk',
+          'Build a small prototype',
+          'Summarize an article',
+          'Explore a new library',
+          'Write down open questions',
+          'Review language vocabulary',
+          'Share useful notes',
+          'Choose the next course',
+        ],
+      ],
+      [
+        'Travel plans',
+        [
+          'Choose a destination',
+          'Compare train options',
+          'Research places to stay',
+          'Make a packing list',
+          'Save local restaurants',
+          'Plan a walking itinerary',
+          'Check the weather forecast',
+          'Set a travel budget',
+          'Reserve accommodation',
+          'Share the itinerary',
+        ],
+      ],
+      [
+        'Family and friends',
+        [
+          'Call a friend',
+          'Plan a weekend lunch',
+          'Remember upcoming birthdays',
+          'Send a thank-you message',
+          'Share recent photos',
+          'Arrange a movie night',
+          'Find a gift idea',
+          'Plan a family visit',
+          'Check in with a relative',
+          'Choose a board game',
+        ],
+      ],
+      [
+        'Creative ideas',
+        [
+          'Collect visual references',
+          'Outline a short story',
+          'Take photos on a walk',
+          'Experiment with a color palette',
+          'Draft a personal essay',
+          'Sketch an interface idea',
+          'Make a playlist',
+          'Practice a creative skill',
+          'Review unfinished ideas',
+          'Publish a small project',
+        ],
+      ],
+      [
+        'Admin and errands',
+        [
+          'Renew an important document',
+          'Sort the mail',
+          'Update emergency contacts',
+          'Back up important files',
+          'Review account security',
+          'Return a package',
+          'Schedule a repair',
+          'Clean up downloads',
+          'Organize warranties',
+          'Make a shopping list',
+        ],
+      ],
+    ] as const;
+    collections.forEach(([name, titles], group) => {
+      const projectId = id(`large-project-${group}`);
+      projects.push(
+        projectWriteSchema.parse({
+          id: projectId,
+          name,
+          description: `Sample planning data for ${name.toLowerCase()}.`,
+          color: colors[group % colors.length],
+          position: (group + 5) * 1024,
+        }),
+      );
+      titles.forEach((title, index) => {
+        const key = `large-task-${group}-${index}`;
+        const scheduled = index % 4 !== 3;
+        tasks.push(
+          task(key, title, {
+            projectId,
+            date: scheduled
+              ? shiftDay(today, ((group * 3 + index) % 25) - 5)
+              : null,
+            time: scheduled && index % 5 === 0 ? '10:30' : null,
+            completedAt: index % 7 === 6 ? now.toISOString() : null,
+            notes:
+              index % 3 === 0
+                ? `## Next steps\n\n- [ ] Gather details\n- [ ] Decide what to do next\n\nSample notes for ${title.toLowerCase()}.`
+                : '',
+          }),
+        );
+        if (index === 0 || index === 4) {
+          tasks.push(
+            task(`${key}-a`, 'Gather the relevant details', {
+              projectId,
+              parentId: id(key),
+            }),
+          );
+          tasks.push(
+            task(`${key}-b`, 'Choose the next action', {
+              projectId,
+              parentId: id(key),
+              completedAt: index === 4 ? now.toISOString() : null,
+            }),
+          );
+        }
+      });
+    });
+    [
+      'Try a new recipe',
+      'Explore a nearby park',
+      'Make a reading list',
+      'Plan a quiet weekend',
+      'Learn a simple song',
+      'Visit a local museum',
+      'Try a new coffee shop',
+      'Organize old photos',
+      'Start a journal',
+      'Find a volunteering opportunity',
+      'Take a day trip',
+      'Learn about gardening',
+      'Write a letter',
+      'Create a photo album',
+      'Research a hobby',
+    ].forEach((title, index) => {
+      tasks.push(
+        task(`large-someday-${index}`, title, { undatedList: 'someday' }),
+      );
+    });
+  }
   return { projects, tasks };
 }
 
@@ -101,11 +329,13 @@ export async function seedDevelopment({
   email = 'demo@example.test',
   fetcher = fetch,
   now = new Date(),
+  large = false,
 }: {
   url?: string;
   email?: string;
   fetcher?: typeof fetch;
   now?: Date;
+  large?: boolean;
 } = {}) {
   const origin = new URL(url);
   if (
@@ -179,7 +409,7 @@ export async function seedDevelopment({
     );
     const parents = new Map(existingTasks.map((row) => [row.id, row]));
     const trashedIds = new Set(trashedTasks.map((row) => row.id));
-    const sample = developmentSeed(userId, now);
+    const sample = developmentSeed(userId, now, large);
     let projects = 0;
     let tasks = 0;
     for (const project of sample.projects) {
@@ -210,7 +440,11 @@ if (
   resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
   const { values } = parseArgs({
-    options: { email: { type: 'string' }, url: { type: 'string' } },
+    options: {
+      email: { type: 'string' },
+      url: { type: 'string' },
+      large: { type: 'boolean' },
+    },
   });
   try {
     const result = await seedDevelopment(values);

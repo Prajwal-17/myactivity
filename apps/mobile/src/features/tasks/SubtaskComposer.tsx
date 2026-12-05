@@ -1,6 +1,6 @@
 import { MAX_TASK_TITLE_LENGTH } from '@myactivity/shared/domain/constants';
 import { useEffect, useRef, useState } from 'react';
-import { View, type TextInput } from 'react-native';
+import { View, type TextInputInstance } from 'react-native';
 import * as Crypto from 'expo-crypto';
 import { Check, Plus, X } from 'lucide-react-native';
 import { Button } from '@/components/ui/button';
@@ -32,7 +32,7 @@ export function SubtaskComposer({
   const [busy, setBusy] = useState(false);
   const [focused, setFocused] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const input = useRef<TextInput>(null);
+  const input = useRef<TextInputInstance>(null);
   const pending = useRef(false);
   const restoreFocus = useRef(false);
   const id = useRef(Crypto.randomUUID());

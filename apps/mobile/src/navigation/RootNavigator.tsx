@@ -67,13 +67,13 @@ export function RootNavigator() {
             animation: reduced ? 'fade' : 'default',
           }}
         >
+          <Stack.Screen name="index" options={{ headerShown: false }} />
           <Stack.Protected guard={!signedIn}>
             <Stack.Screen name="sign-in" options={{ headerShown: false }} />
           </Stack.Protected>
           <Stack.Screen name="auth-callback" options={{ headerShown: false }} />
           <Stack.Protected guard={signedIn}>
             <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-            <Stack.Screen name="index" options={{ headerShown: false }} />
             <Stack.Screen
               name="task/[id]"
               options={{

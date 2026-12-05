@@ -31,18 +31,22 @@ export function ProjectMoveDialog({
   onClose,
   onRestoreFocus,
   onSelect,
+  includeArchivedCurrent = true,
 }: {
   open: boolean;
-  task: Pick<Task, 'projectId' | 'headingId' | 'date' | 'undatedList'>;
+  task: Pick<Task, 'projectId' | 'headingId' | 'date' | 'undatedList'> | null;
   count?: number;
   onClose: () => void;
   onRestoreFocus: () => void;
   onSelect: (destination: TaskMoveDestination) => void;
+  includeArchivedCurrent?: boolean;
 }) {
   const projects = useStore((state) => state.projects).filter(
-    (project) => !project.archived || project.id === task.projectId,
+    (project) =>
+      !project.archived ||
+      (includeArchivedCurrent && project.id === task?.projectId),
   );
-  const currentList = task.date ? null : undatedTaskList(task);
+  const currentList = task && !task.date ? undatedTaskList(task) : null;
 
   function select(destination: TaskMoveDestination) {
     onSelect(destination);
@@ -70,9 +74,9 @@ export function ProjectMoveDialog({
           loop
           vimBindings={false}
           defaultValue={
-            task.headingId && task.projectId
+            task?.headingId && task.projectId
               ? `heading:${task.projectId}:${task.headingId}`
-              : (task.projectId ??
+              : (task?.projectId ??
                 (currentList ? `list:${currentList}` : undefined))
           }
           label="Search projects"
@@ -129,7 +133,7 @@ export function ProjectMoveDialog({
                       Archived
                     </span>
                   )}
-                  {task.projectId === project.id && !task.headingId && (
+                  {task?.projectId === project.id && !task.headingId && (
                     <Check aria-label="Current destination" />
                   )}
                 </CommandItem>
@@ -148,7 +152,7 @@ export function ProjectMoveDialog({
                     <span className="min-w-0 flex-1 wrap-anywhere">
                       {heading.name}
                     </span>
-                    {task.projectId === project.id &&
+                    {task?.projectId === project.id &&
                       task.headingId === heading.id && (
                         <Check aria-label="Current destination" />
                       )}

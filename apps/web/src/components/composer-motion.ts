@@ -66,3 +66,21 @@ export function openInlineComposer(
     form.removeAttribute('data-composer-expanding');
   };
 }
+
+export async function collapseComposer(
+  form: HTMLFormElement,
+  rowHeight?: number,
+) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const height = form.getBoundingClientRect().height;
+  const target = rowHeight ?? form.querySelector('textarea')?.offsetHeight ?? 0;
+  form.style.overflow = 'clip';
+  const closing = form.animate(
+    [
+      { height: height + 'px', opacity: 1 },
+      { height: target + 'px', opacity: 0 },
+    ],
+    { duration: 190, easing: 'cubic-bezier(0.4, 0, 0.2, 1)', fill: 'forwards' },
+  );
+  await closing.finished.catch(() => {});
+}

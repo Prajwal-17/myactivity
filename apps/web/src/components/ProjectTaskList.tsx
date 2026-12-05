@@ -10,6 +10,7 @@ import type { RowMenuActions } from './ui/row-context-menu';
 
 export type TaskListProps = {
   tasks: Task[];
+  completingIds?: Readonly<Record<string, unknown>>;
   selectedSubtask?: { taskId: string; id: string };
   selection?: {
     active: boolean;
@@ -35,6 +36,7 @@ export function ProjectTaskList({
   editor,
   selectedSubtask,
   selection,
+  completingIds,
   ...rowProps
 }: TaskListProps) {
   const nextIds = tasks
@@ -57,6 +59,7 @@ export function ProjectTaskList({
             <TaskRow
               key={`${task.id}:${rowProps.subtasksExpanded}`}
               task={task}
+              completionFeedback={Boolean(completingIds?.[task.id])}
               selecting={selection?.active}
               selected={selection?.ids.has(task.id)}
               onSelectTask={selection?.toggle}

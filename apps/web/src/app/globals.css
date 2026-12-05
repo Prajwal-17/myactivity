@@ -211,6 +211,12 @@
   );
 }
 
+@utility workspace-surface-transition {
+  transition:
+    margin-inline-start var(--motion-duration-panel) ease-out,
+    background-color var(--motion-duration-workspace-surface) ease-in-out;
+}
+
 @utility workspace-column {
   @apply mx-auto w-full max-w-[944px] px-8 max-[1050px]:px-6 max-mobile:px-3;
 }
@@ -220,6 +226,8 @@
   --ui-container-inset: 0.375rem;
   @apply mx-auto grid h-11 max-w-(--workspace-action-content-width) items-center gap-1 rounded-xl border border-sidebar-border shadow-(--ui-popover-elevation) contrast-more:border-ring forced-colors:border-[CanvasText];
   padding: calc(var(--ui-container-inset) - 1px);
+  transition: background-color var(--motion-duration-workspace-surface)
+    ease-in-out;
   background-color: var(
     --workspace-action-surface,
     var(--workspace-action-background)
@@ -537,6 +545,17 @@ body:has([data-workspace-actions])
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  [data-composer-surface] {
+    transition:
+      background-color var(--motion-duration-workspace-surface) ease-in-out,
+      box-shadow var(--motion-duration-workspace-surface) ease-in-out;
+
+    @starting-style {
+      background-color: transparent;
+      box-shadow: none;
+    }
+  }
+
   [data-composer-enter] > .task-composer {
     transition:
       opacity var(--motion-duration-composer-open) var(--motion-ease-out),
@@ -569,9 +588,36 @@ body:has([data-workspace-actions])
   filter: brightness(1.2);
 }
 
+.task-check [data-slot='checkbox-indicator'] {
+  transition:
+    opacity 170ms ease-out,
+    scale 170ms ease-out;
+}
+.task-check[data-state='unchecked'] [data-slot='checkbox-indicator'] {
+  scale: 0.76;
+}
+
 .task-row .task-check[data-state='checked'] svg {
   stroke-dasharray: 30;
   animation: check-draw var(--motion-duration-feedback) ease-out both;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-completion-feedback] {
+    pointer-events: none;
+    animation: task-completion-exit 380ms ease-out both;
+  }
+  @keyframes task-completion-exit {
+    0%,
+    45% {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    100% {
+      opacity: 0;
+      transform: translateY(-4px);
+    }
+  }
 }
 
 /* Quiet, compact notifications with recovery actions kept in easy reach. */
@@ -654,4 +700,15 @@ body:has([data-workspace-actions])
   .toaster [data-sonner-toast][data-styled='true'] [data-button] {
     transition: none;
   }
+}
+
+/* Let the calendar overlap its anchor when neither side has enough room. */
+[data-date-picker-popover][data-side='bottom'] {
+  translate: 0
+    min(0px, calc(var(--radix-popover-content-available-height) - 100%));
+}
+
+[data-date-picker-popover][data-side='top'] {
+  translate: 0
+    max(0px, calc(100% - var(--radix-popover-content-available-height)));
 }

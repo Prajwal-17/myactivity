@@ -65,6 +65,7 @@ export function WorkspaceActionBar({
         <TooltipProvider delayDuration={300}>
           {addAction ? (
             <Button
+              key="add-task"
               data-task-capture-trigger
               className="h-8 w-full gap-2"
               onClick={addAction}

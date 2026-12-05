@@ -4,6 +4,10 @@ import { useOpenTaskSchedule } from '@/src/components/TaskSchedule';
 import { duplicateTasks, updateTasks } from '@/src/components/task-actions';
 import { copyTasks } from '@/src/features/attachments/task-clipboard';
 import { removeTasksWithUndo } from '@/src/components/task-removal';
+import {
+  ProjectMoveDialog,
+  type TaskMoveDestination,
+} from '@/src/components/ProjectMoveDialog';
 import { Button } from '@/src/components/ui/button';
 import * as Dropdown from '@/src/components/ui/dropdown-menu';
 import {
@@ -17,7 +21,6 @@ import {
   Trash2,
 } from '@/src/components/ui/icons';
 import type { RowMenuActions } from '@/src/components/ui/row-context-menu';
-import { ProjectProgressRing } from '@/src/components/ProjectProgressRing';
 import {
   Tooltip,
   TooltipContent,
@@ -27,15 +30,9 @@ import { useStore } from '@/src/store';
 import type { Task } from '@myactivity/shared/domain';
 import {
   moveToUndatedList,
-  undatedTaskLists,
-  type UndatedTaskList,
+  undatedTaskList,
 } from '@myactivity/shared/domain/task-lists';
-import { undatedListOptions } from './task-lists';
 import { WorkspaceActionBar } from './WorkspaceActions';
-
-type MoveDestination =
-  | { kind: UndatedTaskList }
-  | { kind: 'project'; id: string };
 
 export function useSelectedTaskActions(
   tasks: Task[],
@@ -46,6 +43,7 @@ export function useSelectedTaskActions(
   const [moveRequest, setMoveRequest] = useState<{
     ids: ReadonlySet<string>;
     listKey: string;
+    task: Task | null;
   } | null>(null);
   if (moveRequest && moveRequest.listKey !== listKey) setMoveRequest(null);
   const moveAnchor = useRef<HTMLElement>(null);
@@ -83,7 +81,15 @@ export function useSelectedTaskActions(
   function move(anchor: HTMLElement) {
     if (disabled) return;
     moveAnchor.current = anchor;
-    setMoveRequest({ ids, listKey });
+    const first = tasks[0];
+    const sameDestination = tasks.every(
+      (task) =>
+        task.projectId === first.projectId &&
+        (task.headingId ?? null) === (first.headingId ?? null) &&
+        Boolean(task.date) === Boolean(first.date) &&
+        undatedTaskList(task) === undatedTaskList(first),
+    );
+    setMoveRequest({ ids, listKey, task: sameDestination ? first : null });
   }
 
   function restoreMoveFocus() {
@@ -95,23 +101,34 @@ export function useSelectedTaskActions(
     target?.focus({ preventScroll: true });
   }
 
-  async function moveTo(destination: MoveDestination) {
+  async function moveTo(destination: TaskMoveDestination) {
     if (!moveRequest || moveRequest.listKey !== listKey) return;
-    const activeProjects = new Set(
-      useStore
+    if ('projectId' in destination) {
+      const project = useStore
         .getState()
-        .projects.filter((project) => !project.archived)
-        .map((project) => project.id),
-    );
-    if (destination.kind === 'project' && !activeProjects.has(destination.id)) {
-      toast.error('This project is unavailable.');
-      return;
+        .projects.find(
+          (item) => item.id === destination.projectId && !item.archived,
+        );
+      if (
+        !project ||
+        (destination.headingId &&
+          !project.headings?.some(
+            (heading) => heading.id === destination.headingId,
+          ))
+      ) {
+        toast.error('This destination is unavailable.');
+        return;
+      }
     }
     await updateTasks(moveRequest.ids, (task) => ({
       ...task,
-      ...(destination.kind === 'project'
-        ? { projectId: destination.id, undatedList: null }
-        : moveToUndatedList(destination.kind)),
+      ...('projectId' in destination
+        ? {
+            projectId: destination.projectId,
+            headingId: destination.headingId ?? null,
+            undatedList: null,
+          }
+        : { ...moveToUndatedList(destination.list), headingId: null }),
     }));
     if (document.activeElement === document.body) restoreMoveFocus();
   }
@@ -204,6 +221,8 @@ export function useSelectedTaskActions(
     remove,
     move,
     moveOpen: moveRequest?.listKey === listKey,
+    moveTask: moveRequest?.task ?? null,
+    moveCount: moveRequest?.ids.size ?? 0,
     closeMove,
     moveTo,
     restoreMoveFocus,
@@ -221,80 +240,36 @@ function SelectedTaskMoveMenu({
   buttonClass: string;
   onEscapeKeyDown: (event: KeyboardEvent) => void;
 }) {
-  const trigger = useRef<HTMLButtonElement>(null);
-  const projects = useStore((state) => state.projects).filter(
-    (project) => !project.archived,
-  );
   return (
-    <Dropdown.DropdownMenu
-      open={selection.moveOpen}
-      onOpenChange={(open) => {
-        if (open && trigger.current) selection.move(trigger.current);
-        else selection.closeMove();
-      }}
-    >
+    <>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Dropdown.DropdownMenuTrigger asChild>
-            <Button
-              ref={trigger}
-              variant="ghost"
-              className={`${buttonClass} aria-expanded:bg-sidebar-accent`}
-              aria-label="Move selected tasks"
-              disabled={selection.disabled}
-            >
-              <ArrowRight className="size-4.5" />
-            </Button>
-          </Dropdown.DropdownMenuTrigger>
+          <Button
+            variant="ghost"
+            className={`${buttonClass} aria-expanded:bg-sidebar-accent`}
+            aria-label="Move selected tasks"
+            aria-haspopup="dialog"
+            aria-expanded={selection.moveOpen}
+            disabled={selection.disabled}
+            onClick={(event) => selection.move(event.currentTarget)}
+          >
+            <ArrowRight className="size-4.5" />
+          </Button>
         </TooltipTrigger>
         <TooltipContent side="top" onEscapeKeyDown={onEscapeKeyDown}>
           Move
         </TooltipContent>
       </Tooltip>
-      <Dropdown.DropdownMenuContent
-        aria-labelledby={undefined}
-        aria-label="Move tasks"
-        className="min-w-44"
-        side="top"
-        align="center"
-        sideOffset={7}
-        collisionPadding={8}
-        onCloseAutoFocus={(event) => {
-          event.preventDefault();
-          selection.restoreMoveFocus();
-        }}
-      >
-        <Dropdown.DropdownMenuLabel>Move to</Dropdown.DropdownMenuLabel>
-        {undatedTaskLists.map((kind) => {
-          const { label, icon: Icon, tone, fill } = undatedListOptions[kind];
-          return (
-            <Dropdown.DropdownMenuItem
-              key={kind}
-              className="[--task-list-icon-cutout:var(--ui-surface)] data-[highlighted]:[--task-list-icon-cutout:var(--ui-menu-hover)]"
-              onSelect={() => void selection.moveTo({ kind })}
-            >
-              <Icon aria-hidden="true" className={`${tone} ${fill}`} />
-              {label}
-            </Dropdown.DropdownMenuItem>
-          );
-        })}
-        {projects.length > 0 && (
-          <>
-            <Dropdown.DropdownMenuSeparator />
-            <Dropdown.DropdownMenuLabel>Projects</Dropdown.DropdownMenuLabel>
-            {projects.map(({ id, name }) => (
-              <Dropdown.DropdownMenuItem
-                key={id}
-                onSelect={() => void selection.moveTo({ kind: 'project', id })}
-              >
-                <ProjectProgressRing projectId={id} className="size-3.5" />
-                <span className="min-w-0 wrap-anywhere">{name}</span>
-              </Dropdown.DropdownMenuItem>
-            ))}
-          </>
-        )}
-      </Dropdown.DropdownMenuContent>
-    </Dropdown.DropdownMenu>
+      <ProjectMoveDialog
+        open={selection.moveOpen}
+        task={selection.moveTask}
+        count={selection.moveCount}
+        includeArchivedCurrent={false}
+        onClose={selection.closeMove}
+        onRestoreFocus={selection.restoreMoveFocus}
+        onSelect={(destination) => void selection.moveTo(destination)}
+      />
+    </>
   );
 }
 

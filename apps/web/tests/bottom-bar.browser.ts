@@ -23,6 +23,7 @@ async function seed(page: Page) {
     { title: 'Someday task', undatedList: 'someday' },
     { title: 'Anytime task', undatedList: 'anytime' },
     { title: 'Today task', date: today },
+    { title: 'Check without selecting', date: today },
     { title: 'Upcoming task', date: shiftDay(today, 1) },
     { title: 'Project task', projectId },
     { title: 'Finished task', completedAt: new Date().toISOString() },
@@ -112,6 +113,44 @@ try {
         .getByRole('heading', { level: 1, name, exact: true })
         .waitFor();
     }
+
+    const completion = page.getByRole('checkbox', {
+      name: 'Complete task: Check without selecting',
+    });
+    await completion.waitFor();
+    const deleteAppearances = await normalBar.evaluateHandle((bar) => {
+      const seen: Element[] = [];
+      const observer = new MutationObserver((records) => {
+        for (const record of records) {
+          for (const node of record.addedNodes) {
+            if (
+              node instanceof Element &&
+              node.matches('[data-task-delete-trigger]')
+            )
+              seen.push(node);
+          }
+          if (record.attributeName === 'data-task-delete-trigger')
+            seen.push(record.target as Element);
+        }
+      });
+      observer.observe(bar, {
+        subtree: true,
+        childList: true,
+        attributes: true,
+        attributeFilter: ['data-task-delete-trigger'],
+      });
+      return { seen, observer };
+    });
+    await tap(completion);
+    await task('Check without selecting').waitFor({ state: 'detached' });
+    assert.equal(
+      await deleteAppearances.evaluate(({ seen, observer }) => {
+        observer.disconnect();
+        return seen.length;
+      }),
+      0,
+      'Completing a task must never show Delete in the navigation',
+    );
 
     for (const [path, name, title] of [
       ['inbox', 'Inbox', 'Undated task'],
@@ -206,13 +245,13 @@ try {
         await page.setViewportSize({ width, height: 840 });
       }
       await tap(moveSelected);
-      const destinations = page.getByRole('menu', {
-        name: 'Move tasks',
+      const destinations = page.getByRole('dialog', {
+        name: 'Move task',
         exact: true,
       });
       await destinations.waitFor();
       assert.deepEqual(
-        await destinations.getByRole('menuitem').allTextContents(),
+        await destinations.getByRole('option').allTextContents(),
         ['Anytime', 'Someday', 'Inbox', 'Bar project'],
       );
       await page.keyboard.press('Escape');

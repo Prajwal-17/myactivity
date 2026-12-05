@@ -80,7 +80,6 @@ const config: ExpoConfig = {
     'expo-secure-store',
     'expo-font',
     'expo-updates',
-    ['expo-build-properties', { ios: { enableSceneSupport: true } }],
     ...(googleIosClientId
       ? [
           [

@@ -7,10 +7,11 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "turbo run dev --filter=@myactivity/web --filter=@myactivity/backend --env-mode=loose --ui=tui",
-    "dev:local": "turbo run dev:local --filter=@myactivity/web --filter=@myactivity/backend --env-mode=loose --ui=tui",
+    "dev": "turbo run dev:local --filter=@myactivity/web --filter=@myactivity/backend --env-mode=loose --ui=tui",
+    "dev:local": "pnpm dev",
     "dev:seed": "pnpm --filter @myactivity/backend seed:local",
-    "build": "turbo run build",
+    "build": "pnpm --filter @myactivity/web build:local && pnpm --filter @myactivity/backend build",
+    "build:production": "turbo run build",
     "start": "turbo run start --filter=@myactivity/web --filter=@myactivity/backend --env-mode=loose --ui=tui",
     "check": "turbo run check",
     "lint": "turbo run lint",

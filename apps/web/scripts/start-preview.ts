@@ -23,12 +23,27 @@ while (true) {
   await new Promise((resolve) => setTimeout(resolve, 500));
 }
 
-const child = spawn('pnpm', ['exec', 'vite', 'preview'], { stdio: 'inherit' });
-child.on('error', (error) => {
-  console.error(error);
-  process.exitCode = 1;
-});
-child.on('exit', (code, signal) => {
-  if (signal) process.kill(process.pid, signal);
-  else process.exitCode = code ?? 1;
-});
+const children = [
+  spawn('pnpm', ['exec', 'vite', 'preview', '--outDir', 'dist-local'], {
+    stdio: 'inherit',
+  }),
+  spawn('pnpm', ['exec', 'vite', '--config', 'vite.tunnel.config.ts'], {
+    stdio: 'inherit',
+  }),
+];
+let stopping = false;
+function stop(code: number) {
+  if (stopping) return;
+  stopping = true;
+  for (const child of children) child.kill();
+  process.exitCode = code;
+}
+for (const child of children) {
+  child.on('error', (error) => {
+    console.error(error);
+    stop(1);
+  });
+  child.on('exit', (code, signal) => stop(signal ? 1 : (code ?? 1)));
+}
+process.on('SIGINT', () => stop(0));
+process.on('SIGTERM', () => stop(0));

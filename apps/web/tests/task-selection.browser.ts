@@ -37,10 +37,16 @@ try {
     await page.waitForURL('**/today');
 
     const projectId = crypto.randomUUID();
+    const headingId = crypto.randomUUID();
     const headers = { Origin: base };
     const project = await page.request.post(base + '/api/projects', {
       headers,
-      data: { id: projectId, name: 'Selection destination', color: 'blue' },
+      data: {
+        id: projectId,
+        name: 'Selection destination',
+        color: 'blue',
+        headings: [{ id: headingId, name: 'Planning' }],
+      },
     });
     assert.equal(project.status(), 201);
     const tasks = [
@@ -168,16 +174,25 @@ try {
       name: 'Move selected tasks',
       exact: true,
     });
-    const destinations = page.getByRole('menu', { name: 'Move tasks' });
+    const destinations = page.getByRole('dialog', { name: 'Move 2 tasks' });
     const destination = (name: string) =>
-      destinations.getByRole('menuitem', { name, exact: true });
+      destinations.getByRole('option', { name, exact: true });
     if (phone) await move.tap();
     else await move.click();
     await destinations.waitFor();
-    assert.deepEqual(
-      await destinations.getByRole('menuitem').allTextContents(),
-      ['Anytime', 'Someday', 'Inbox', 'Selection destination'],
-    );
+    assert.deepEqual(await destinations.getByRole('option').allTextContents(), [
+      'Anytime',
+      'Someday',
+      'Inbox',
+      'Selection destination',
+      'Planning',
+    ]);
+    const search = destinations.getByRole('combobox', {
+      name: 'Search projects',
+    });
+    await search.and(page.locator(':focus')).waitFor();
+    await search.fill('selection destination');
+    assert.equal(await destination('Anytime').count(), 0);
     if (process.env.BROWSER_SELECTION_SCREENSHOTS)
       await page.screenshot({
         path: `${process.env.BROWSER_SELECTION_SCREENSHOTS}/move-${width}.png`,
@@ -238,6 +253,28 @@ try {
       },
     );
 
+    const movedToHeading = Promise.all(
+      ids
+        .slice(0, 2)
+        .map((id) =>
+          waitForWorkspaceResult(
+            page,
+            (call) =>
+              call.operation === 'taskUpdate' &&
+              call.params.id === id &&
+              call.body?.headingId === headingId,
+          ),
+        ),
+    );
+    await more.click();
+    await item('Move…').click();
+    await destinations
+      .getByRole('combobox', { name: 'Search projects' })
+      .fill('Planning');
+    await destination('Planning in Selection destination').click();
+    await destinations.waitFor({ state: 'hidden' });
+    await movedToHeading;
+
     const unscheduled = Promise.all(
       ids
         .slice(0, 2)
@@ -256,18 +293,21 @@ try {
       await move.tap();
       await destination('Anytime').tap();
     } else {
-      await move.press('ArrowDown');
-      await page.waitForFunction(
-        () => document.activeElement?.textContent === 'Anytime',
-      );
+      await move.press('Enter');
+      await destinations
+        .getByRole('combobox', { name: 'Search projects' })
+        .waitFor();
       await page.keyboard.press('Escape');
       await page.waitForFunction(
         () =>
           document.activeElement?.getAttribute('aria-label') ===
           'Move selected tasks',
       );
-      await move.press('ArrowDown');
-      await destination('Anytime').press('Enter');
+      await move.press('Enter');
+      await destinations
+        .getByRole('combobox', { name: 'Search projects' })
+        .fill('Anytime');
+      await page.keyboard.press('Enter');
     }
     await destinations.waitFor({ state: 'hidden' });
     await unscheduled;

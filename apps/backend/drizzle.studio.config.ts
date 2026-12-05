@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { defineConfig } from 'drizzle-kit';
 
 const localD1Directory = resolve(
-  '.wrangler/state/v3/d1/miniflare-D1DatabaseObject',
+  '.wrangler/local-dev/v3/d1/miniflare-D1DatabaseObject',
 );
 
 const applicationTables = [

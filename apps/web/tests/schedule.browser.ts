@@ -74,7 +74,12 @@ export async function checkSchedule({
           box.y - item.y - item.height,
           item.y - box.y - box.height,
         );
-        assert.ok(gap >= 6 && gap <= 10, `Unexpected picker gap: ${gap}`);
+        const spaceAbove = item.y - 20;
+        const spaceBelow = height - item.y - item.height - 20;
+        if (Math.max(spaceAbove, spaceBelow) >= box.height)
+          assert.ok(gap >= 6 && gap <= 10, `Unexpected picker gap: ${gap}`);
+        else
+          assert.ok(gap <= 10, 'The picker may overlap when neither side fits');
       }
     };
     await open();
@@ -230,6 +235,14 @@ export async function checkSchedule({
         await picker.evaluate((el) => el.scrollWidth > el.clientWidth),
         false,
       );
+      if (height >= 450) {
+        const body = picker.locator('.overflow-y-auto');
+        assert.equal(
+          await body.evaluate((el) => el.scrollHeight > el.clientHeight + 1),
+          false,
+          'The calendar should fit without internal scrolling when the viewport is tall enough',
+        );
+      }
       await page.keyboard.press('Escape');
       await picker.waitFor({ state: 'hidden' });
       assert.equal(

@@ -1,21 +1,26 @@
 # MyActivity mobile
 
-Expo Router app for iOS and Android, sharing the web backend and `@myactivity/shared` code.
+Expo Router app for iOS and Android targeting Expo SDK 58 and [Expo Go 58.0.5](https://github.com/expo/expo-go-releases/releases/tag/Expo-Go-58.0.5), sharing the web backend and `@myactivity/shared` code.
 
 From the repository root:
 
 ```sh
-cp apps/mobile/.env.example apps/mobile/.env
-pnpm dev:local
+pnpm dev
 ```
 
-In another terminal, set `EXPO_PUBLIC_API_URL=http://localhost:5173` in `apps/mobile/.env`, then run:
+In another terminal, run:
 
 ```sh
 pnpm --filter @myactivity/mobile dev:go
 ```
 
-For an Android emulator or USB device, forward the local backend with `adb reverse tcp:5173 tcp:5173`. Email entry is available only in development against the isolated backend. Expo web can use `pnpm --filter @myactivity/mobile exec expo start --web --port 8081`.
+Scan the QR code with Expo Go. The default mobile API URL is
+`https://myactivity-dev-tunnel.prajwal.sh`; make sure the Cloudflare tunnel is
+running and forwards that hostname to `http://localhost:5173`. If `apps/mobile/.env`
+exists, its `EXPO_PUBLIC_API_URL` must use that origin too. Web and mobile use
+the same local database when signed in with the same email. The tunnel must be
+available from the phone, and the phone must be able to reach Metro on port 8081.
+Expo web can use `pnpm --filter @myactivity/mobile exec expo start --web --port 8081`.
 
 Native Google sign-in uses Android Credential Manager and the iOS Google SDK, following [Expo’s Google authentication guide](https://docs.expo.dev/guides/google-authentication/). It requires a native development/release build; Expo Go supports the isolated email workspace only. Point `EXPO_PUBLIC_API_URL` to the HTTPS backend and configure:
 
@@ -36,7 +41,7 @@ pnpm --filter @myactivity/mobile export
 
 Run the [Android development workflow](../../.github/workflows/mobile-dev-build.yaml) manually in Actions. Select the branch and set `api_url` (default: `https://myactivity-dev-tunnel.prajwal.sh`). Download `myactivity--dev-<commit>.apk` and install with `adb install -r <apk>`. This standalone **MyActivity Dev** app needs neither Metro nor Expo Go and uses the separate package `com.prajwal.myactivity.dev`.
 
-For direct email entry on your phone, run `pnpm dev:local` and forward the dev tunnel to port 5173. Enter an email and choose **Continue with email**. Matching emails restore the same isolated workspace; other emails use separate workspaces. Native sessions stay in SecureStore. This requires both a development client and the isolated backend, and cannot authenticate to production. Run `pnpm dev` behind the tunnel instead when testing Google sign-in.
+For direct email entry on your phone, run `pnpm dev` and forward the dev tunnel to port 5173. Enter an email and choose **Continue with email**. Matching emails restore the same isolated workspace; other emails use separate workspaces. Native sessions stay in SecureStore. Expo Go and development clients support this against the local backend; production builds use Google sign-in.
 
 The [release workflow](../../.github/workflows/release-mobile.yml) builds a standalone production APK with Gradle on GitHub runners against `https://myactivity.prajwal.sh`. Pushing `mobile-v<version>` attaches `MyActivity-mobile-<version>.apk` to a GitHub Release for direct download and installation. The tag must match `version` in `app.config.ts` and `package.json`. Increment `android.versionCode` in `app.config.ts` for each new APK release. There is no Play Store submission or EAS Build dependency. To retry a failed release with updated CI configuration, run the release workflow from `master` and provide the existing `release_tag`; this builds that tag without moving it.
 

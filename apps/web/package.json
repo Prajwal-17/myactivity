@@ -6,9 +6,10 @@
     "node": ">=22.13.0"
   },
   "scripts": {
-    "dev": "vite",
+    "dev": "vite --mode isolated",
     "dev:local": "vite --mode isolated",
     "build": "vite build",
+    "build:local": "vite build --mode isolated --outDir dist-local",
     "start": "node scripts/start-preview.ts",
     "check": "tsc --noEmit",
     "lint": "oxlint src lib scripts functions",

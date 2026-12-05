@@ -1,4 +1,11 @@
 import { Redirect } from 'expo-router';
+import { useAuth } from '@/features/auth/auth-context';
+
 export default function Index() {
-  return <Redirect href="/(tabs)/week" />;
+  const auth = useAuth();
+  return (
+    <Redirect
+      href={auth.status === 'ready' && auth.user ? '/(tabs)/week' : '/sign-in'}
+    />
+  );
 }

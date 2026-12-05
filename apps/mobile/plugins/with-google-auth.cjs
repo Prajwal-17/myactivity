@@ -3,17 +3,22 @@ const { withAppDelegate } = require('expo/config-plugins');
 function googleUrlHandler(contents) {
   if (contents.includes('GIDSignIn.sharedInstance.handle(url)'))
     return contents;
-  const forwarding =
-    'return super.application(app, open: url, options: options)';
-  if (!contents.includes(forwarding))
-    throw new Error(
-      'Google sign-in requires the standard Expo Swift URL handler.',
-    );
+  const appDelegate = /^class AppDelegate: ExpoAppDelegate[^\n]*\{$/m;
+  if (!appDelegate.test(contents))
+    throw new Error('Google sign-in requires the standard Expo AppDelegate.');
   return contents
-    .replace('import Expo', 'import Expo\nimport GoogleSignIn')
+    .replace('import Expo', 'import Expo\ninternal import GoogleSignIn')
     .replace(
-      forwarding,
-      'return GIDSignIn.sharedInstance.handle(url) || super.application(app, open: url, options: options)',
+      appDelegate,
+      (declaration) => `${declaration}
+  public override func application(
+    _ app: UIApplication,
+    open url: URL,
+    options: [UIApplication.OpenURLOptionsKey: Any] = [:]
+  ) -> Bool {
+    return GIDSignIn.sharedInstance.handle(url) || super.application(app, open: url, options: options)
+  }
+`,
     );
 }
 
