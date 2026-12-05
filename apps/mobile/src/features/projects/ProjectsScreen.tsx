@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { FlatList, Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Archive, ChevronRight, Hash, Search, X } from 'lucide-react-native';
+import { Archive, ChevronRight, Search, X } from 'lucide-react-native';
 import { WorkspaceScreen } from '@/components/WorkspaceScreen';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
+import { ProjectProgressRing } from './ProjectProgressRing';
 
 export function ProjectsScreen() {
   const workspace = useWorkspace();
@@ -124,11 +125,7 @@ export function ProjectsScreen() {
               })
             }
           >
-            <Hash
-              size={18}
-              color={colors[('project-' + item.color) as keyof typeof colors]}
-              strokeWidth={1.6}
-            />
+            <ProjectProgressRing projectId={item.id} />
             <Text className="min-w-0 flex-1 text-base">{item.name}</Text>
             <Text className="text-xs text-muted-foreground">
               {workspace.tasks.filter(

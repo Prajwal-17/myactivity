@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
-import { TaskWorkspace } from '@/features/tasks/TaskWorkspace';
+import { ProjectScreen } from '@/features/projects/ProjectScreen';
 export default function Project() {
   const { id } = useLocalSearchParams<{ id: string }>();
-  return <TaskWorkspace projectId={id} />;
+  return <ProjectScreen projectId={id} />;
 }
