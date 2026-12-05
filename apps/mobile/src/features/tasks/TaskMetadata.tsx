@@ -1,8 +1,10 @@
 import { View } from 'react-native';
-import { Paperclip } from 'lucide-react-native';
+import { FileText, Flag, Paperclip, Star } from 'lucide-react-native';
 import type { Task } from '@myactivity/shared/domain';
 import {
   compactCompletionTime,
+  dayKey,
+  overdueLabel,
   taskDateLabel,
 } from '@myactivity/shared/domain/dates';
 import { Text } from '@/components/ui/text';
@@ -23,6 +25,9 @@ export function TaskMetadata({
   const project = workspace.projects.find(
     (project) => project.id === task.projectId,
   );
+  const today = dayKey();
+  const overdue = !!task.date && !task.done && task.date < today;
+  const showToday = !!task.projectId && task.date === today && !task.done;
   return (
     <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
       {task.done && task.completedAt && (
@@ -34,20 +39,47 @@ export function TaskMetadata({
         </Text>
       )}
       {!hideProject && project && (
-        <Text
-          className="text-xs"
-          style={{ color: colors[`project-${project.color}`] }}
-        >
-          # {project.name}
+        <Text className="text-xs" style={{ color: colors['project-blue'] }}>
+          {project.name}
         </Text>
       )}
-      {task.date && !hideDate && (
-        <Text className="text-xs text-muted-foreground">
-          {taskDateLabel(task.date)}
-        </Text>
+      {showToday && (
+        <Star
+          size={12}
+          color={colors['list-today']}
+          fill={colors['list-today']}
+          accessibilityLabel="Scheduled for today"
+        />
       )}
-      {!!task.notes && (
-        <Text className="text-xs text-muted-foreground">Notes</Text>
+      {task.date && !showToday && (!hideDate || overdue) && (
+        <View className="flex-row items-center gap-1">
+          {overdue && (
+            <Flag
+              size={12}
+              color={colors['destructive-foreground']}
+              fill={colors['destructive-foreground']}
+            />
+          )}
+          <Text
+            className="text-xs"
+            style={{
+              color: overdue
+                ? colors['destructive-foreground']
+                : colors['muted-foreground'],
+            }}
+          >
+            {overdue
+              ? overdueLabel(task.date, today)
+              : taskDateLabel(task.date, today)}
+          </Text>
+        </View>
+      )}
+      {!!task.notes.trim() && (
+        <FileText
+          size={12}
+          color={colors['muted-foreground']}
+          accessibilityLabel="Has notes"
+        />
       )}
       {workspace.hasAttachments[task.id] && (
         <Paperclip

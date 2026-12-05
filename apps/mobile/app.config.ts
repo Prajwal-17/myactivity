@@ -93,10 +93,10 @@ const config: ExpoConfig = {
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#fbfaf9',
+        backgroundColor: '#f6f6f4',
         image: './assets/icon.png',
         imageWidth: 80,
-        dark: { backgroundColor: '#292927' },
+        dark: { backgroundColor: '#141414' },
       },
     ],
   ],

@@ -8,6 +8,7 @@ export function DestinationRow({
   title,
   icon: Icon,
   color = 'project-blue',
+  fillOpacity = 0,
   detail,
   leading,
   onPress,
@@ -15,6 +16,7 @@ export function DestinationRow({
   title: string;
   icon?: LucideIcon;
   color?: DestinationColor;
+  fillOpacity?: number;
   detail?: string;
   leading?: React.ReactNode;
   onPress: () => void;
@@ -28,7 +30,15 @@ export function DestinationRow({
     >
       <View className="w-7 items-center">
         {leading ??
-          (Icon && <Icon size={20} strokeWidth={1.8} color={colors[color]} />)}
+          (Icon && (
+            <Icon
+              size={20}
+              strokeWidth={1.8}
+              color={colors[color]}
+              fill={fillOpacity ? colors[color] : 'none'}
+              fillOpacity={fillOpacity}
+            />
+          ))}
       </View>
       <Text className="min-w-0 flex-1">{title}</Text>
       {detail && (

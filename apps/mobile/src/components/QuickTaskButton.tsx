@@ -1,5 +1,6 @@
 import { useKeyboardState } from 'react-native-keyboard-controller';
 import { Plus } from 'lucide-react-native';
+import { View } from 'react-native';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
 import { Button } from './ui/button';
@@ -12,7 +13,7 @@ export function QuickTaskButton({ onPress }: { onPress: () => void }) {
   return (
     <Button
       accessibilityLabel="Add task"
-      className="absolute right-5 size-14 rounded-2xl p-0"
+      className="absolute right-5 size-14 rounded-full p-0"
       style={{
         bottom: bottomInset + 16,
         elevation: 3,
@@ -21,11 +22,11 @@ export function QuickTaskButton({ onPress }: { onPress: () => void }) {
         shadowOpacity: 0.12,
         shadowRadius: 6,
       }}
-      onPress={() => {
-        onPress();
-      }}
+      onPress={onPress}
     >
-      <Plus size={24} strokeWidth={1.8} color={colors['primary-foreground']} />
+      <View>
+        <Plus size={24} strokeWidth={2} color={colors['primary-foreground']} />
+      </View>
     </Button>
   );
 }

@@ -88,8 +88,14 @@ export function TaskRow({
           disabled={!workspace.ready}
           accessibilityLabel={`${selecting ? 'Select' : task.done ? 'Reopen' : 'Complete'} ${task.title}`}
           indicatorClassName={
-            history && task.done ? 'bg-project-blue' : undefined
+            selecting
+              ? 'bg-primary'
+              : history && task.done
+                ? 'bg-project-blue'
+                : undefined
           }
+          uncheckedClassName={selecting ? 'border-input' : undefined}
+          iconClassName={selecting ? 'text-primary-foreground' : undefined}
           onCheckedChange={() => (selecting ? onSelect?.() : void toggle(task))}
         />
         <View style={{ flex: 1, minWidth: 0 }}>
@@ -181,7 +187,15 @@ export function TaskRow({
                 checked={selecting ? !!selectedIds?.has(child.id) : child.done}
                 accessibilityLabel={`${selecting ? 'Select' : child.done ? 'Reopen' : 'Complete'} ${child.title}`}
                 indicatorClassName={
-                  history && child.done ? 'bg-project-blue' : undefined
+                  selecting
+                    ? 'bg-primary'
+                    : history && child.done
+                      ? 'bg-project-blue'
+                      : undefined
+                }
+                uncheckedClassName={selecting ? 'border-input' : undefined}
+                iconClassName={
+                  selecting ? 'text-primary-foreground' : undefined
                 }
                 disabled={!workspace.ready}
                 onCheckedChange={() =>

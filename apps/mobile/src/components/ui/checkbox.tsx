@@ -11,11 +11,13 @@ function Checkbox({
   className,
   checkedClassName,
   indicatorClassName,
+  uncheckedClassName,
   iconClassName,
   ...props
 }: React.ComponentProps<typeof CheckboxPrimitive.Root> & {
   checkedClassName?: string;
   indicatorClassName?: string;
+  uncheckedClassName?: string;
   iconClassName?: string;
 }) {
   return (
@@ -34,7 +36,12 @@ function Checkbox({
       {...props}
     >
       {!props.checked && (
-        <View className="border-completion size-5 rounded-[4px] border-2" />
+        <View
+          className={cn(
+            'border-completion size-5 rounded-[4px] border-2',
+            uncheckedClassName,
+          )}
+        />
       )}
       <CheckboxPrimitive.Indicator
         className={cn(

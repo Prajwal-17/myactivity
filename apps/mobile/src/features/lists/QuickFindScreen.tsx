@@ -23,6 +23,7 @@ type Result = {
   href: Href;
   icon?: LucideIcon;
   color?: DestinationColor;
+  fillOpacity?: number;
   projectId?: string;
   detail?: string;
 };

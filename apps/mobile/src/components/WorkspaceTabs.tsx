@@ -3,7 +3,7 @@ import { View, type ColorValue } from 'react-native';
 import {
   CalendarDays,
   LayoutList,
-  Sun,
+  Star,
   type LucideIcon,
 } from 'lucide-react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -13,7 +13,8 @@ import { Text } from './ui/text';
 
 export function WorkspaceTabs() {
   const { colors } = useTheme();
-  const { rail, tabBarHeight, labelLines } = useWorkspaceInsets();
+  const { rail, tabBarHeight, labelLines, dockWidth, dockLeft, dockBottom } =
+    useWorkspaceInsets();
   const insets = useSafeAreaInsets();
   const bar = {
     backgroundColor: colors.card,
@@ -23,7 +24,7 @@ export function WorkspaceTabs() {
   return (
     <Tabs
       backBehavior="history"
-      safeAreaInsets={insets}
+      safeAreaInsets={rail ? insets : { ...insets, bottom: 0 }}
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.foreground,
@@ -32,6 +33,7 @@ export function WorkspaceTabs() {
         tabBarVariant: rail ? 'material' : 'uikit',
         tabBarLabelPosition: rail ? 'beside-icon' : 'below-icon',
         tabBarHideOnKeyboard: true,
+        tabBarItemStyle: { minHeight: 48 },
         tabBarLabel: ({ color, children }) => (
           <Text
             numberOfLines={labelLines}
@@ -52,8 +54,20 @@ export function WorkspaceTabs() {
           : {
               ...bar,
               position: 'absolute',
-              height: tabBarHeight + insets.bottom,
+              left: dockLeft,
+              right: undefined,
+              bottom: dockBottom,
+              width: dockWidth,
+              height: tabBarHeight,
               paddingTop: 6,
+              paddingBottom: 6,
+              borderWidth: 1,
+              borderRadius: tabBarHeight / 2,
+              elevation: 4,
+              shadowColor: colors.foreground,
+              shadowOffset: { width: 0, height: 3 },
+              shadowOpacity: 0.12,
+              shadowRadius: 8,
             },
       }}
     >
@@ -61,7 +75,9 @@ export function WorkspaceTabs() {
         name="today"
         options={{
           title: 'Today',
-          tabBarIcon: (props) => <WorkspaceTabIcon icon={Sun} {...props} />,
+          tabBarIcon: (props) => (
+            <WorkspaceTabIcon icon={Star} activeFill={1} {...props} />
+          ),
         }}
       />
       <Tabs.Screen
@@ -69,7 +85,11 @@ export function WorkspaceTabs() {
         options={{
           title: 'Upcoming',
           tabBarIcon: (props) => (
-            <WorkspaceTabIcon icon={CalendarDays} {...props} />
+            <WorkspaceTabIcon
+              icon={CalendarDays}
+              activeFill={0.18}
+              {...props}
+            />
           ),
         }}
       />
@@ -100,10 +120,12 @@ function WorkspaceTabIcon({
   icon: Icon,
   color,
   focused,
+  activeFill = 0,
 }: {
   icon: LucideIcon;
   color: ColorValue;
   focused: boolean;
+  activeFill?: number;
 }) {
   const { colors } = useTheme();
   return (
@@ -114,13 +136,15 @@ function WorkspaceTabIcon({
         borderRadius: 14,
         alignItems: 'center',
         justifyContent: 'center',
-        backgroundColor: focused ? colors['selection-soft'] : 'transparent',
+        backgroundColor: focused ? colors['primary-soft'] : 'transparent',
       }}
     >
       <Icon
         size={21}
         strokeWidth={focused ? 2 : 1.7}
-        color={focused ? colors['project-blue'] : color}
+        color={focused ? colors['primary-text'] : color}
+        fill={focused && activeFill ? colors['primary-text'] : 'none'}
+        fillOpacity={activeFill}
       />
     </View>
   );
