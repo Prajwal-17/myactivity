@@ -106,9 +106,9 @@ export function useWorkspaceState(): WorkspaceValue {
   return {
     ...state,
     online,
-    commit: async (transform, movedId) => {
+    commit: async (transform, movedId, restoreId) => {
       if (!cache.current) return false;
-      return cache.current.commit(transform, movedId);
+      return cache.current.commit(transform, movedId, restoreId);
     },
     retry: async (failure) =>
       cache.current ? cache.current.retry(failure) : false,

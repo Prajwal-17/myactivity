@@ -15,6 +15,7 @@ export type WorkspaceValue = Workspace & {
   commit: (
     transform: (previous: Workspace) => Workspace,
     movedId?: string,
+    restoreId?: string | ReadonlySet<string>,
   ) => Promise<boolean>;
   retry: (failure: Failure) => Promise<boolean>;
   refresh: () => Promise<void>;
