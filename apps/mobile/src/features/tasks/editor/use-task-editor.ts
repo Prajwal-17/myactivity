@@ -1,22 +1,28 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigation } from 'expo-router';
+import { useNavigation, useRouter } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { z } from 'zod';
 import * as Crypto from 'expo-crypto';
 import { taskWriteSchema, type Task } from '@myactivity/shared/domain';
 import { reorderVisibleTasks } from '@myactivity/shared/domain/task-order';
+import { useAuth } from '@/features/auth/auth-context';
+import { discardStagedFiles } from '@/features/attachments/staged-files';
 import { useConfirm } from '@/providers/ConfirmDialogProvider';
 import { useDraftGuard } from '@/lib/use-draft-guard';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { findTask, removeTask } from '../task-actions';
 import { prepareDraftSubtasks, saveTask } from '../save-task';
+import { useTaskAutosave } from './use-task-autosave';
 
 export type TaskEditorProps = {
   existing?: Task;
   date?: string;
   projectId?: string;
   parentId?: string;
+  list?: 'inbox' | 'anytime' | 'someday';
+  sectionId?: string;
 };
 export type TaskFormValues = z.infer<typeof taskWriteSchema>;
 
@@ -25,10 +31,14 @@ export function useTaskEditor({
   date,
   projectId,
   parentId,
+  list,
+  sectionId,
 }: TaskEditorProps) {
   const workspace = useWorkspace();
   const confirm = useConfirm();
+  const { session } = useAuth();
   const navigation = useNavigation();
+  const router = useRouter();
   const [newId] = useState(() => Crypto.randomUUID());
   const parent = workspace.tasks.find((task) => task.id === parentId);
   const form = useForm<TaskFormValues>({
@@ -40,6 +50,7 @@ export function useTaskEditor({
           notes: existing.notes,
           projectId: existing.projectId,
           parentId: existing.parentId,
+          headingId: existing.headingId,
           date: existing.date,
           undatedList: existing.undatedList,
           time: existing.time,
@@ -54,13 +65,20 @@ export function useTaskEditor({
           notes: '',
           projectId: parent?.projectId ?? projectId ?? null,
           parentId: parentId ?? null,
+          headingId: sectionId ?? null,
           date: date ?? null,
-          undatedList: !date && !projectId && !parentId ? 'someday' : null,
+          undatedList:
+            !date && !projectId && !parentId && list !== 'inbox'
+              ? (list ?? null)
+              : null,
           time: null,
           completedAt: null,
           position: 0,
         },
   });
+  const autosave = useTaskAutosave(existing?.id, form);
+  const [leaving, setLeaving] = useState(false);
+  const exitAction = useRef<(() => void) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const mounted = useRef(true);
   useEffect(
@@ -69,18 +87,60 @@ export function useTaskEditor({
     },
     [],
   );
+  const [attachmentDirty, setAttachmentDirty] = useState(false);
   const [subtaskDirty, setSubtaskDirty] = useState(false);
   const [draftSubtasks, setDraftSubtasks] = useState<Task['subtasks']>([]);
   const [subtaskBusy, setSubtaskBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const busy = form.formState.isSubmitting || deleting || subtaskBusy;
-  const disabled = busy || !workspace.ready;
+  const disabled = busy || !workspace.ready || !autosave.ready;
   const { cancel, finish } = useDraftGuard(
-    form.formState.isDirty ||
-      subtaskDirty ||
-      draftSubtasks.some((child) => !!child.title.trim()),
+    !existing &&
+      (form.formState.isDirty ||
+        subtaskDirty ||
+        attachmentDirty ||
+        draftSubtasks.some((child) => !!child.title.trim())),
     busy,
+    '/(tabs)/today',
+    async () => {
+      if (session && !existing) await discardStagedFiles(session, newId);
+    },
   );
+  usePreventRemove(!!existing && !leaving, ({ data }) => {
+    if (busy || !autosave.ready) return;
+    const leave = () => {
+      void autosave.flush().then((saved) => {
+        if (saved && mounted.current) {
+          exitAction.current = () => navigation.dispatch(data.action);
+          setLeaving(true);
+        }
+      });
+    };
+    if (subtaskDirty) {
+      confirm({
+        title: 'Discard subtask draft?',
+        message: 'The unfinished subtask will be lost.',
+        icon: 'discard',
+        cancelLabel: 'Keep editing',
+        confirmLabel: 'Discard',
+        onConfirm: leave,
+      });
+    } else leave();
+  });
+  useEffect(() => {
+    if (!leaving) return;
+    const frame = requestAnimationFrame(() => exitAction.current?.());
+    return () => cancelAnimationFrame(frame);
+  }, [leaving]);
+  async function done() {
+    if (await autosave.flush()) {
+      exitAction.current = () => {
+        if (router.canGoBack()) router.back();
+        else router.replace('/(tabs)/today');
+      };
+      setLeaving(true);
+    }
+  }
   const current = findTask(workspace, existing?.id ?? newId);
   async function save(values: TaskFormValues) {
     setError(null);
@@ -116,36 +176,55 @@ export function useTaskEditor({
   function remove() {
     if (!existing) return;
     confirm({
-      title: 'Delete task?',
-      message:
-        'This task, its subtasks, and attached files will be permanently deleted.',
+      title: 'Move task to Trash?',
+      message: 'You can restore this task and its subtasks from Trash.',
       icon: 'delete',
-      confirmLabel: 'Delete task',
+      confirmLabel: 'Move to Trash',
       onConfirm: () => {
         setDeleting(true);
-        void workspace
-          .commit((previous) => removeTask(previous, existing.id))
+        void autosave
+          .flush()
           .then((saved) => {
-            if (saved && mounted.current && navigation.isFocused()) {
-              form.reset();
-              finish();
-            } else if (mounted.current)
-              setError('Could not delete this task. Please retry.');
+            if (!saved) throw new Error('Could not save the pending changes.');
+            return workspace
+              .commit((previous) => removeTask(previous, existing.id))
+              .then((saved) => {
+                if (saved && mounted.current && navigation.isFocused()) {
+                  exitAction.current = () => {
+                    if (router.canGoBack()) router.back();
+                    else router.replace('/(tabs)/today');
+                  };
+                  setLeaving(true);
+                } else if (mounted.current)
+                  setError('Could not delete this task. Please retry.');
+              })
+              .finally(() => {
+                if (mounted.current) setDeleting(false);
+              });
           })
-          .finally(() => {
-            if (mounted.current) setDeleting(false);
+          .catch((cause) => {
+            if (mounted.current) {
+              setError(
+                cause instanceof Error
+                  ? cause.message
+                  : 'Could not delete this task.',
+              );
+              setDeleting(false);
+            }
           });
       },
     });
   }
   async function move(offset: number) {
-    if (!existing) return;
+    if (!existing || !(await autosave.flush())) return;
     await workspace.commit((previous) => {
-      if (existing.parentId)
+      const latest = findTask(previous, existing.id);
+      if (!latest) return previous;
+      if (latest.parentId)
         return {
           ...previous,
           tasks: previous.tasks.map((task) => {
-            if (task.id !== existing.parentId) return task;
+            if (task.id !== latest.parentId) return task;
             const children = [...task.subtasks];
             const index = children.findIndex(
               (child) => child.id === existing.id,
@@ -158,10 +237,10 @@ export function useTaskEditor({
           }),
         };
       const peers = previous.tasks.filter(
-        (task) => task.projectId === existing.projectId,
+        (task) => task.projectId === latest.projectId,
       );
       const index = peers.findIndex((task) => task.id === existing.id);
-      const over = peers[index + offset];
+      const over = index < 0 ? undefined : peers[index + offset];
       return over
         ? {
             ...previous,
@@ -178,12 +257,16 @@ export function useTaskEditor({
   return {
     form,
     current,
-    error,
+    error: error ?? autosave.error,
+    retry: autosave.retry,
+    saving: autosave.saving,
+    done,
     busy,
     disabled,
     deleting,
     subtaskDirty,
     setSubtaskDirty,
+    setAttachmentDirty,
     setSubtaskBusy,
     draftSubtasks,
     setDraftSubtasks,

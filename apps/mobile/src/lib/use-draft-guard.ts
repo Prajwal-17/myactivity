@@ -9,7 +9,8 @@ import { useConfirm } from '@/providers/ConfirmDialogProvider';
 export function useDraftGuard(
   dirty: boolean,
   busy: boolean,
-  fallback: '/(tabs)/week' = '/(tabs)/week',
+  fallback: '/(tabs)/today' = '/(tabs)/today',
+  onDiscard?: () => Promise<void>,
 ) {
   const router = useRouter();
   const navigation = useNavigation();
@@ -43,8 +44,20 @@ export function useDraftGuard(
       cancelLabel: 'Keep editing',
       confirmLabel: 'Discard',
       onConfirm: () => {
-        exit.current = () => navigation.dispatch(data.action);
-        setLeaving(true);
+        void (onDiscard?.() ?? Promise.resolve())
+          .then(() => {
+            exit.current = () => navigation.dispatch(data.action);
+            setLeaving(true);
+          })
+          .catch(() => {
+            confirm({
+              title: 'Could not discard the draft',
+              message: 'Your draft is still here. Please try again.',
+              icon: 'discard',
+              confirmLabel: 'OK',
+              onConfirm: () => {},
+            });
+          });
       },
     });
   });

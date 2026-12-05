@@ -7,12 +7,15 @@ import { findTask } from './task-actions';
 import { TaskEditor } from './editor/TaskEditor';
 
 export function TaskEditorScreen() {
-  const { id, date, projectId, parentId } = useLocalSearchParams<{
-    id: string;
-    date?: string;
-    projectId?: string;
-    parentId?: string;
-  }>();
+  const { id, date, projectId, parentId, list, sectionId } =
+    useLocalSearchParams<{
+      id: string;
+      date?: string;
+      projectId?: string;
+      parentId?: string;
+      list?: 'inbox' | 'anytime' | 'someday';
+      sectionId?: string;
+    }>();
   const workspace = useWorkspace();
   const cached = useRef<{ id: string; task: Task } | null>(null);
   const currentTask = id === 'new' ? undefined : findTask(workspace, id);
@@ -39,6 +42,8 @@ export function TaskEditorScreen() {
       date={date}
       projectId={projectId}
       parentId={parentId}
+      list={list}
+      sectionId={sectionId}
     />
   );
 }

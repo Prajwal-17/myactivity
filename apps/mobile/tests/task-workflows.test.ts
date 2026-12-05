@@ -7,6 +7,7 @@ import { describe, expect, test } from 'vitest';
 import type { Task, Workspace } from '@myactivity/shared/domain';
 import { taskWriteSchema } from '@myactivity/shared/domain';
 import {
+  applyTaskEdit,
   prepareDraftSubtasks,
   saveTask,
 } from '../src/features/tasks/save-task';
@@ -31,6 +32,33 @@ const task = (id: string, patch: Partial<Task> = {}): Task => ({
   ...patch,
 });
 describe('native task workflows use shared hierarchy and sync rules', () => {
+  test('sparse edits preserve concurrent changes and never recreate deleted tasks', () => {
+    const latest: Workspace = {
+      projects: [],
+      tasks: [
+        task('edited', {
+          date: '2026-12-05',
+          time: '09:30',
+          position: 20,
+          subtasks: [{ id: 'new-child', title: 'New child', done: false }],
+        }),
+      ],
+    };
+    const next = applyTaskEdit(latest, 'edited', { notes: 'Android notes' });
+    expect(next.tasks[0]).toMatchObject({
+      notes: 'Android notes',
+      date: '2026-12-05',
+      time: '09:30',
+      position: 20,
+      subtasks: [{ id: 'new-child' }],
+    });
+    expect(() =>
+      applyTaskEdit({ projects: [], tasks: [] }, 'edited', {
+        notes: 'late edit',
+      }),
+    ).toThrow('no longer available');
+  });
+
   test('saving an older editor snapshot retains the current reordered rank', () => {
     const previous: Workspace = {
       projects: [],
