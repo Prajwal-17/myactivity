@@ -6,7 +6,7 @@
 /* Mobile hierarchy: readable content, quieter headings. Small labels retain
    their existing size; spacing, touch targets and OS text scaling are separate. */
 @theme {
-  --text-base: 0.9375rem;
+  --text-base: 1rem;
   --text-lg: 1.0625rem;
   --text-xl: 1.125rem;
   --text-2xl: 1.375rem;

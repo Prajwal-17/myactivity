@@ -94,7 +94,7 @@ const files = {
           '\n    }',
       )
       .join('\n') +
-    '\n  }\n}\n@theme {\n  --font-sans: Geist_400Regular;\n  --font-medium: Geist_500Medium;\n  --font-semibold: Geist_600SemiBold;\n}\n',
+    '\n  }\n}\n@theme {\n  --font-sans: Inter_400Regular;\n  --font-medium: Inter_500Medium;\n  --font-semibold: Inter_600SemiBold;\n}\n',
 };
 for (const [name, value] of Object.entries(files)) {
   if (process.argv.includes('--check')) {
