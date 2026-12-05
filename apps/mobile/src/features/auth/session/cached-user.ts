@@ -1,6 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Platform } from 'react-native';
-import type { User } from '@myactivity/shared/domain';
+import { userSchema, type User } from '@myactivity/shared/domain';
 import { backend } from '@/lib/config';
 import { nativeAuthStore } from './native-session';
 
@@ -10,9 +10,7 @@ export async function cachedUser(): Promise<User | null> {
   await writes;
   const raw = await AsyncStorage.getItem(key);
   try {
-    const user = JSON.parse(raw ?? 'null');
-    if (typeof user?.id !== 'string' || typeof user?.email !== 'string')
-      return null;
+    const user = userSchema.parse(JSON.parse(raw ?? 'null'));
     if (
       Platform.OS !== 'web' &&
       (await nativeAuthStore.session())?.userId !== user.id
@@ -25,7 +23,8 @@ export async function cachedUser(): Promise<User | null> {
 }
 export function rememberUser(user: User | null) {
   const save = async () => {
-    if (user) await AsyncStorage.setItem(key, JSON.stringify(user));
+    if (user)
+      await AsyncStorage.setItem(key, JSON.stringify(userSchema.parse(user)));
     else await AsyncStorage.removeItem(key);
   };
   const result = writes.then(save, save);

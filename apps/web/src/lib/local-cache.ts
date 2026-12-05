@@ -1,19 +1,22 @@
-import type { User } from '@myactivity/shared/domain';
+import { userSchema, type User } from '@myactivity/shared/domain';
 import type { LocalStorage } from '@myactivity/shared/api/local-workspace';
 
 export const accountStorageKey = 'myactivity.account';
 export function cachedAccount(): User | null {
   try {
-    const value = JSON.parse(localStorage.getItem(accountStorageKey) ?? 'null');
-    return typeof value?.id === 'string' && typeof value?.email === 'string'
-      ? value
-      : null;
+    return userSchema.parse(
+      JSON.parse(localStorage.getItem(accountStorageKey) ?? 'null'),
+    );
   } catch {
     return null;
   }
 }
 export function rememberAccount(user: User | null) {
-  if (user) localStorage.setItem(accountStorageKey, JSON.stringify(user));
+  if (user)
+    localStorage.setItem(
+      accountStorageKey,
+      JSON.stringify(userSchema.parse(user)),
+    );
   else localStorage.removeItem(accountStorageKey);
 }
 let database: Promise<IDBDatabase> | undefined;

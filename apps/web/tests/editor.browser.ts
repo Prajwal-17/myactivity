@@ -1,4 +1,8 @@
-import { mockWorkspace, waitForWorkspaceResult } from './workspace-browser.ts';
+import {
+  mockWorkspace,
+  waitForWorkspaceIdle,
+  waitForWorkspaceResult,
+} from './workspace-browser.ts';
 import { checkSchedule } from './schedule.browser.ts';
 import { checkResponsiveWorkflows } from './responsive.browser.ts';
 import { checkTaskWorkflows } from './task-workflows.browser.ts';
@@ -445,6 +449,7 @@ try {
     );
     await newTaskTitle.fill('A fresh task');
     const { call } = await taskSaved;
+    await waitForWorkspaceIdle(page, 'reviewer');
     await newTaskTitle.and(page.locator(':focus')).waitFor();
     await geometry(page, width, height);
     assert.equal(

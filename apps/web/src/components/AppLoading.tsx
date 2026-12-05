@@ -76,7 +76,6 @@ export function AppLoading({ view }: { view: TaskListView }) {
             )}
           >
             <div className="flex min-w-0 items-center gap-2.5">
-              <span className="-ml-1 hidden size-8 shrink-0 desktop:max-[1101px]:block" />
               <Icon
                 className={`size-6 [--task-list-icon-cutout:var(--background)] ${tone} ${fill}`}
               />

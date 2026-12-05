@@ -1,0 +1,26 @@
+{
+  "overrides": [
+    {
+      "files": ["src/**/*.{ts,tsx}"],
+      "rules": {
+        "no-restricted-globals": [
+          "error",
+          {
+            "checkGlobalObject": true,
+            "globals": [
+              "Buffer",
+              "caches",
+              "document",
+              "indexedDB",
+              "localStorage",
+              "navigator",
+              "process",
+              "sessionStorage",
+              "window"
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

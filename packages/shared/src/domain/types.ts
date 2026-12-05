@@ -122,7 +122,8 @@ export type Task = TaskViewFields & {
 };
 
 export type Workspace = { projects: Project[]; tasks: Task[] };
-export type User = { id: string; email: string };
+export const userSchema = z.object({ id: z.string(), email: z.string() });
+export type User = z.infer<typeof userSchema>;
 export type View = 'inbox' | 'upcoming' | `project:${string}`;
 export type Attachment = {
   id: string;

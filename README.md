@@ -30,7 +30,6 @@ production mode and non-loopback backends.
 
 - [Web checks and preview](apps/web/README.md)
 - [Backend setup and Google sign-in](apps/backend/README.md)
-- [Web design guide](DESIGN.md)
 
 ## Verify
 
