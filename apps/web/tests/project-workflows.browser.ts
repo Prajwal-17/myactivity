@@ -259,13 +259,6 @@ try {
         call.body?.date === dayKey(),
     );
     await dateButton.click();
-    const taskScheduled = waitForWorkspaceResult(
-      page,
-      (call) =>
-        call.operation === 'taskUpdate' &&
-        call.params.id === taskId &&
-        call.body?.date === dayKey(),
-    );
     await page
       .getByRole('dialog', { name: 'Choose date' })
       .getByRole('button', { name: 'Today', exact: true })
