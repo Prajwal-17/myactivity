@@ -26,7 +26,9 @@ class TaskShareModule(private val context: ReactApplicationContext) : ReactConte
       val shareRoot = File(context.cacheDir, "task-share").canonicalFile
       val uris = ArrayList<Uri>()
       for (index in 0 until paths.size()) {
-        val file = File(Uri.parse(paths.getString(index)).path ?: throw IllegalArgumentException("Invalid file URI.")).canonicalFile
+        val source = paths.getString(index) ?: throw IllegalArgumentException("Missing file URI.")
+        val path = Uri.parse(source).path ?: throw IllegalArgumentException("Invalid file URI.")
+        val file = File(path).canonicalFile
         require(file.path.startsWith(shareRoot.path + File.separator) && file.isFile) { "Invalid shared file." }
         uris.add(FileProvider.getUriForFile(context, context.packageName + ".taskshare", file))
       }

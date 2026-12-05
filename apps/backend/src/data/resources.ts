@@ -369,7 +369,18 @@ export async function restoreTask(
   if (original) {
     if (task.parentId && !(await findTask(db, userId, task.parentId)))
       throw new ApiError(409, 'Restore the parent task first.');
-    await db.update(tasks).set({ deletedAt: null }).where(owner);
+    const restored = await db
+      .update(tasks)
+      .set({ deletedAt: null })
+      .where(and(owner, eq(tasks.deletedAt, task.deletedAt)));
+    if (
+      !restored.meta.changes &&
+      (expectedDeletedAt || !(await findTask(db, userId, id)))
+    )
+      throw new ApiError(
+        409,
+        'This task changed. Refresh Trash and try again.',
+      );
     return;
   }
   const projectId =

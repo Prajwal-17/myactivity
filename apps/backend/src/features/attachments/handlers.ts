@@ -51,9 +51,11 @@ export const attachmentUpload: FileHandler = async ({
   if (!contentType) throw new ApiError(415, 'This file type is not supported.');
   if (!request.body) throw new ApiError(400, 'Choose a file to upload.');
 
-  const requestedId = new URL(request.url).searchParams.get('uploadId');
+  const requestedId = new URL(request.url).searchParams
+    .get('uploadId')
+    ?.toLowerCase();
   if (
-    requestedId &&
+    requestedId !== undefined &&
     !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
       requestedId,
     )
