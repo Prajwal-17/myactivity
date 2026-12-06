@@ -1,133 +1,127 @@
 import { Tabs } from 'expo-router';
-import { Text, View, type ColorValue } from 'react-native';
-import {
-  CalendarDays,
-  Folder,
-  Inbox,
-  UserCircle,
-  type LucideIcon,
-} from 'lucide-react-native';
-import { useKeyboardState } from 'react-native-keyboard-controller';
-import { dayKey, weekNumber } from '@myactivity/shared/domain/dates';
+import { BottomTabBar } from 'expo-router/build/layouts/Tabs';
+import { Platform, Pressable, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
+import { workspaceTabs } from '@/navigation/workspace-tabs';
 import { useTheme } from '@/providers/ThemeProvider';
+import { Text } from './ui/text';
+import { useSelectionActive } from '@/features/tasks/task-selection';
+
+const inset = 3;
 
 export function WorkspaceTabs() {
   const { colors } = useTheme();
-  const { tabBarHeight, tabBarBottom, tabBarSideInset, labelLines } =
-    useWorkspaceInsets();
-  const keyboardVisible = useKeyboardState((state) => state.isVisible);
+  const { tabBarHeight, labelLines } = useWorkspaceInsets();
+  const { width } = useWindowDimensions();
+  const selecting = useSelectionActive();
+  const safe = useSafeAreaInsets();
   return (
-    // Router's bottom tabs allow an inset dock on both platforms while keeping
-    // the existing native screen stacks and visited-tab Back history.
     <Tabs
       backBehavior="history"
-      safeAreaInsets={{ bottom: 0, left: 0, right: 0 }}
+      tabBar={(props) => {
+        // Keep the visible order independent of Expo's initial route ordering.
+        const focusedKey = props.state.routes[props.state.index]?.key;
+        const routes = [...props.state.routes].sort(
+          (a, b) =>
+            workspaceTabs.findIndex((tab) => tab.name === a.name) -
+            workspaceTabs.findIndex((tab) => tab.name === b.name),
+        );
+        return (
+          <BottomTabBar
+            {...props}
+            state={{
+              ...props.state,
+              routes,
+              index: routes.findIndex((route) => route.key === focusedKey),
+            }}
+          />
+        );
+      }}
+      safeAreaInsets={{ top: 0, bottom: 0, left: 0, right: 0 }}
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors['primary-text'],
+        tabBarActiveTintColor: colors.foreground,
         tabBarInactiveTintColor: colors['muted-foreground'],
+        tabBarPosition: 'bottom',
+        tabBarVariant: 'uikit',
         tabBarLabelPosition: 'below-icon',
-        tabBarAllowFontScaling: true,
+        tabBarHideOnKeyboard: true,
+        tabBarActiveBackgroundColor: colors['primary-soft'],
+        tabBarIconStyle: { height: 22 },
+        tabBarButton:
+          Platform.OS === 'android'
+            ? ({ onPress, onLongPress, children, style, ...props }) => (
+                <Pressable
+                  role={props.role}
+                  aria-label={props['aria-label']}
+                  aria-selected={props['aria-selected']}
+                  testID={props.testID}
+                  onPress={onPress}
+                  onLongPress={onLongPress}
+                  style={style}
+                >
+                  {children}
+                </Pressable>
+              )
+            : undefined,
+        tabBarItemStyle: {
+          minHeight: 48,
+          borderRadius: tabBarHeight / 2,
+          overflow: 'hidden',
+        },
         tabBarLabel: ({ color, children }) => (
           <Text
             numberOfLines={labelLines}
-            style={{
-              color,
-              fontFamily: 'Geist_500Medium',
-              fontSize: 11,
-              lineHeight: 16,
-              textAlign: 'center',
-            }}
+            className="text-xs font-medium"
+            style={{ color, textAlign: 'center' }}
           >
             {children}
           </Text>
         ),
-        tabBarIconStyle: { width: 48, height: 28, marginBottom: 4 },
         tabBarStyle: {
-          // The default hide animation assumes a bar flush with the edge.
-          display: keyboardVisible ? 'none' : 'flex',
-          position: 'absolute',
-          start: tabBarSideInset,
-          end: tabBarSideInset,
-          bottom: tabBarBottom,
+          display: selecting ? 'none' : 'flex',
+          backgroundColor: colors.card,
           height: tabBarHeight,
-          paddingHorizontal: 4,
-          paddingTop: 4,
-          paddingBottom: 4,
           borderTopWidth: 0,
-          borderRadius: 32,
-          backgroundColor: colors.popover,
-          shadowColor: colors.overlay,
-          shadowOffset: { width: 0, height: 4 },
-          shadowOpacity: 0.6,
-          shadowRadius: 12,
-          elevation: 6,
+          borderRadius: tabBarHeight / 2,
+          paddingHorizontal: inset,
+          paddingBottom: inset,
+          paddingTop: inset,
+          width: Math.min(
+            440,
+            width - 2 * (Math.max(safe.left, safe.right) + 16),
+          ),
+          alignSelf: 'center',
+          marginBottom: safe.bottom + 2,
+          marginTop: 0,
+          elevation: 3,
+          shadowColor: '#000',
+          shadowOpacity: 0.12,
+          shadowRadius: 8,
+          shadowOffset: { width: 0, height: 3 },
         },
       }}
     >
-      <Tabs.Screen
-        name="someday"
-        options={{
-          title: 'Someday',
-          tabBarAccessibilityLabel: 'Someday',
-          tabBarIcon: (props) => <WorkspaceTabIcon icon={Inbox} {...props} />,
-        }}
-      />
-      <Tabs.Screen
-        name="week"
-        options={{
-          title: 'Week ' + weekNumber(dayKey()),
-          tabBarAccessibilityLabel: 'Week ' + weekNumber(dayKey()),
-          tabBarIcon: (props) => (
-            <WorkspaceTabIcon icon={CalendarDays} {...props} />
-          ),
-        }}
-      />
-      <Tabs.Screen
-        name="projects"
-        options={{
-          title: 'Projects',
-          tabBarAccessibilityLabel: 'Projects',
-          tabBarIcon: (props) => <WorkspaceTabIcon icon={Folder} {...props} />,
-        }}
-      />
-      <Tabs.Screen
-        name="profile"
-        options={{
-          title: 'Profile',
-          tabBarAccessibilityLabel: 'Profile',
-          tabBarIcon: (props) => (
-            <WorkspaceTabIcon icon={UserCircle} {...props} />
-          ),
-        }}
-      />
+      {/* Match Expo Router's initial route ordering to avoid reconciliation on mount. */}
+      {[...workspaceTabs]
+        .sort((a, b) =>
+          a.name === 'today'
+            ? -1
+            : b.name === 'today'
+              ? 1
+              : a.name.length - b.name.length,
+        )
+        .map(({ name, title, color, icon: Icon }) => (
+          <Tabs.Screen
+            key={name}
+            name={name}
+            options={{
+              title,
+              tabBarIcon: () => <Icon size={18} color={colors[color]} />,
+            }}
+          />
+        ))}
     </Tabs>
-  );
-}
-
-function WorkspaceTabIcon({
-  icon: Icon,
-  color,
-  focused,
-}: {
-  icon: LucideIcon;
-  color: ColorValue;
-  focused: boolean;
-}) {
-  const { colors } = useTheme();
-  return (
-    <View
-      style={{
-        width: 48,
-        height: 28,
-        borderRadius: 14,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: focused ? colors['primary-soft'] : 'transparent',
-      }}
-    >
-      <Icon size={22} strokeWidth={focused ? 2 : 1.7} color={color} />
-    </View>
   );
 }

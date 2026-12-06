@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 import { MenuView } from '@expo/ui/community/menu';
 import { Ellipsis } from 'lucide-react-native';
+import { HeaderGlyph } from './HeaderIconButton';
 import { useTheme } from '@/providers/ThemeProvider';
 import type { NativeMenuProps } from './native-menu.types';
 import { menuIcons } from './menu-icons';
@@ -11,6 +12,7 @@ export function NativeMenu({
   onAction,
   label = 'More page options',
   icon: Icon = Ellipsis,
+  rounded = false,
 }: NativeMenuProps) {
   const { colors, dark } = useTheme();
   return (
@@ -35,11 +37,20 @@ export function NativeMenu({
         style={{
           width: 48,
           height: 48,
+          borderRadius: rounded ? 24 : 0,
           alignItems: 'center',
           justifyContent: 'center',
         }}
       >
-        <Icon size={21} color={colors['muted-foreground']} strokeWidth={1.7} />
+        {rounded ? (
+          <HeaderGlyph icon={Icon} />
+        ) : (
+          <Icon
+            size={21}
+            color={colors['muted-foreground']}
+            strokeWidth={1.7}
+          />
+        )}
       </View>
     </MenuView>
   );

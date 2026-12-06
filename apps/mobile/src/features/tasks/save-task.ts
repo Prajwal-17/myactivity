@@ -81,3 +81,31 @@ export function saveTask(previous: Workspace, task: Task): Workspace {
   }
   return next;
 }
+
+/** Merge only edited fields into the latest durable snapshot. A missing task is
+ * an error, never an invitation to recreate a concurrently deleted record. */
+export function applyTaskEdit(
+  previous: Workspace,
+  id: string,
+  patch: Partial<
+    Omit<
+      import('@myactivity/shared/domain').TaskResource,
+      'id' | 'createdAt' | 'updatedAt' | 'position'
+    >
+  >,
+): Workspace {
+  const latest = findTask(previous, id);
+  if (!latest) throw new Error('This task is no longer available.');
+  const completedAt =
+    patch.completedAt === undefined
+      ? latest.completedAt
+      : patch.completedAt
+        ? Date.parse(patch.completedAt)
+        : null;
+  return saveTask(previous, {
+    ...latest,
+    ...patch,
+    completedAt,
+    done: patch.completedAt === undefined ? latest.done : !!patch.completedAt,
+  });
+}

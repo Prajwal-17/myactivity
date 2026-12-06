@@ -1,7 +1,16 @@
-import type { ReactNode } from 'react';
-import { View } from 'react-native';
-import { Stack, useRouter } from 'expo-router';
+import { useCallback, type ReactNode } from 'react';
+import type { SharedValue } from 'react-native-reanimated';
+import type { UndatedTaskList } from '@myactivity/shared/domain/task-lists';
+import { BackHandler, View } from 'react-native';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import { Stack, useFocusEffect, useRouter, useSegments } from 'expo-router';
+import { ChevronLeft } from 'lucide-react-native';
+import { HeaderIconButton } from './ui/HeaderIconButton';
+import { ScrollingWorkspaceHeader } from './ScrollingWorkspaceHeader';
+import { useTaskSelection } from '@/features/tasks/task-selection';
+import { Button } from './ui/button';
 import { QuickTaskButton } from './QuickTaskButton';
+import { WorkspaceRefreshNotice } from './WorkspaceRefreshNotice';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { useAuth } from '@/features/auth/auth-context';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -9,33 +18,62 @@ import { SafeAreaView } from './ui/safe-area';
 import { Text } from './ui/text';
 import { InlineError, Status } from './ui/feedback';
 import { useWorkspaceBack } from '@/navigation/use-workspace-back';
-import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
+import { TaskComposerProvider } from '@/features/tasks/editor/task-composer-context';
+import {
+  useWorkspaceInsets,
+  workspaceColumnWidth,
+} from '@/navigation/use-workspace-insets';
 
 export function WorkspaceScreen({
   title,
+  titleIcon,
   children,
   actions,
-  feedback,
   date,
   projectId,
+  sectionId,
+  list,
   capture = true,
   resourceName = 'tasks',
+  hideBack = false,
+  titleAlign,
+  headerScrollY,
 }: {
   title: string;
+  titleIcon?: ReactNode;
   children: ReactNode;
   actions?: ReactNode;
-  feedback?: ReactNode;
   date?: string;
   projectId?: string;
+  sectionId?: string;
+  list?: UndatedTaskList;
   capture?: boolean;
   resourceName?: string;
+  hideBack?: boolean;
+  titleAlign?: 'left' | 'center';
+  headerScrollY?: SharedValue<number>;
 }) {
   const workspace = useWorkspace();
   const auth = useAuth();
   const router = useRouter();
+  const segments: readonly string[] = useSegments();
   const { colors } = useTheme();
   const { bottomInset } = useWorkspaceInsets();
-  useWorkspaceBack();
+  const goBack = useWorkspaceBack();
+  const { active: selecting, ids, clear } = useTaskSelection();
+  useFocusEffect(useCallback(() => () => clear(), [clear]));
+  useFocusEffect(
+    useCallback(() => {
+      if (!selecting) return;
+      const back = BackHandler.addEventListener('hardwareBackPress', () => {
+        clear();
+        return true;
+      });
+      return () => back.remove();
+    }, [selecting, clear]),
+  );
+  const centered = !!titleIcon || !!projectId;
+  const tabRoot = segments[0] === '(tabs)' && segments.length === 2;
   const add = () =>
     router.push({
       pathname: '/task/[id]',
@@ -43,16 +81,95 @@ export function WorkspaceScreen({
         id: 'new',
         ...(date ? { date } : {}),
         ...(projectId ? { projectId } : {}),
+        ...(sectionId ? { sectionId } : {}),
+        ...(list ? { list } : {}),
       },
     });
   const header = (
     <Stack.Screen
       options={{
         title,
-        headerTitleStyle: { fontFamily: 'Geist_600SemiBold', fontSize: 18 },
+        ...(headerScrollY &&
+          !selecting && {
+            header: () => (
+              <ScrollingWorkspaceHeader
+                title={title}
+                icon={titleIcon}
+                actions={actions}
+                scrollY={headerScrollY}
+              />
+            ),
+          }),
+        ...(centered && {
+          headerTitleAlign: titleAlign ?? 'center',
+          headerBackVisible: false,
+          headerLeft: () =>
+            hideBack ? (
+              titleAlign === 'left' ? null : (
+                <View style={{ width: 48 }} />
+              )
+            ) : (
+              <HeaderIconButton
+                icon={ChevronLeft}
+                label="Go back"
+                onPress={goBack}
+              />
+            ),
+        }),
+        ...(!centered &&
+          !hideBack &&
+          !tabRoot && {
+            headerLeft: () => (
+              <HeaderIconButton
+                icon={ChevronLeft}
+                label="Go back"
+                onPress={goBack}
+              />
+            ),
+          }),
+        headerTitleStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 18 },
+        headerTitle: centered
+          ? () => (
+              <View
+                className={`min-w-0 flex-row items-center gap-1.5 px-1 ${selecting || titleAlign === 'left' ? 'justify-start' : 'justify-center'}`}
+              >
+                {titleIcon}
+                <Text
+                  role="heading"
+                  numberOfLines={1}
+                  className="min-w-0 shrink font-semibold text-base tracking-tight"
+                >
+                  {title}
+                </Text>
+              </View>
+            )
+          : undefined,
+        ...(selecting && {
+          headerTitleAlign: 'left',
+          headerLeft: () => null,
+          headerBackVisible: false,
+        }),
         headerRight: () => (
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-            {actions}
+            {selecting ? (
+              <>
+                <Text
+                  accessibilityLiveRegion="polite"
+                  className="text-sm text-muted-foreground"
+                >
+                  {ids.size} selected
+                </Text>
+                <Button
+                  variant="ghost"
+                  accessibilityLabel="Finish selecting tasks"
+                  onPress={clear}
+                >
+                  <Text>Done</Text>
+                </Button>
+              </>
+            ) : (
+              actions
+            )}
           </View>
         ),
       }}
@@ -110,14 +227,7 @@ export function WorkspaceScreen({
           />
         </View>
       )}
-      {workspace.error && (
-        <View className="px-5">
-          <InlineError
-            message={`Could not refresh. Showing your loaded ${resourceName}.`}
-            retry={() => void workspace.refresh()}
-          />
-        </View>
-      )}
+      <WorkspaceRefreshNotice resourceName={resourceName} />
       {workspace.failures.map((failure) => (
         <View className="px-5" key={failure.id}>
           <InlineError
@@ -126,10 +236,63 @@ export function WorkspaceScreen({
           />
         </View>
       ))}
-      <View style={{ flex: 1, minHeight: 0 }}>{children}</View>
-      {capture && workspace.ready && <QuickTaskButton onPress={add} />}
-      {feedback}
-      {!feedback && workspace.pending > 0 && (
+      <View
+        style={{
+          flex: 1,
+          minHeight: 0,
+          width: '100%',
+          maxWidth: workspaceColumnWidth,
+          alignSelf: 'center',
+        }}
+      >
+        <TaskComposerProvider>{children}</TaskComposerProvider>
+        {capture && !selecting && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: 'absolute',
+              bottom: 0,
+              left: 0,
+              right: 0,
+              height: 24,
+            }}
+          >
+            <Svg width="100%" height="100%">
+              <Defs>
+                <LinearGradient
+                  id="workspace-bottom-fade"
+                  x1="0"
+                  y1="0"
+                  x2="0"
+                  y2="1"
+                >
+                  <Stop
+                    offset="0"
+                    stopColor={colors.background}
+                    stopOpacity={0}
+                  />
+                  <Stop offset="1" stopColor={colors.background} />
+                </LinearGradient>
+              </Defs>
+              <Rect
+                width="100%"
+                height="100%"
+                fill="url(#workspace-bottom-fade)"
+              />
+            </Svg>
+          </View>
+        )}
+        {!selecting && capture && (
+          <View
+            pointerEvents="box-none"
+            className="absolute left-0 right-0 flex-row items-center justify-end gap-3 px-4"
+            style={{ bottom: bottomInset + 8 }}
+          >
+            <QuickTaskButton onPress={add} />
+          </View>
+        )}
+      </View>
+      {!selecting && workspace.pending > 0 && (
         <View
           pointerEvents="none"
           className="absolute left-5 max-w-[60%] rounded-lg border border-border bg-popover px-3 py-2"

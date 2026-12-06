@@ -33,12 +33,7 @@ export function TaskEditorSubtasks({
   const { colors } = useTheme();
   const router = useRouter();
   return (
-    <View className="gap-1">
-      <View className="flex-row items-center justify-between">
-        <Text className="font-medium text-xs text-muted-foreground">
-          Subtasks
-        </Text>
-      </View>
+    <View>
       {task.subtasks.map((child) => (
         <View key={child.id} className="flex-row items-start">
           <Checkbox

@@ -7,10 +7,15 @@ import { describe, expect, test } from 'vitest';
 import type { Task, Workspace } from '@myactivity/shared/domain';
 import { taskWriteSchema } from '@myactivity/shared/domain';
 import {
+  applyTaskEdit,
   prepareDraftSubtasks,
   saveTask,
 } from '../src/features/tasks/save-task';
 import { removeTask, toggleTask } from '../src/features/tasks/task-actions';
+import {
+  canDeferTask,
+  taskSchedulePatch,
+} from '../src/features/tasks/task-scheduling';
 import { markdownSegments } from '../src/lib/markdown';
 import { validateApiOrigin } from '../src/lib/config';
 import { isDevelopmentApiOrigin } from '@myactivity/shared/api/development';
@@ -31,6 +36,72 @@ const task = (id: string, patch: Partial<Task> = {}): Task => ({
   ...patch,
 });
 describe('native task workflows use shared hierarchy and sync rules', () => {
+  test('date changes preserve existing times and clearing removes the time', () => {
+    const current = task('scheduled', { time: '09:30' });
+    expect(
+      taskSchedulePatch(current, { kind: 'date', date: '2026-12-31' }),
+    ).toEqual({
+      date: '2026-12-31',
+      time: '09:30',
+    });
+    expect(taskSchedulePatch(current, { kind: 'date', date: null })).toEqual({
+      date: null,
+      time: null,
+    });
+    const evening = taskSchedulePatch(current, {
+      kind: 'evening',
+      date: '2026-12-06',
+    });
+    expect(evening).toEqual({ date: '2026-12-06', time: '18:00' });
+    expect(
+      taskSchedulePatch(evening, { kind: 'today', date: '2026-12-06' }),
+    ).toEqual({
+      date: '2026-12-06',
+      time: null,
+    });
+  });
+
+  test('deferring an eligible task sets Someday and clears its schedule', () => {
+    const current = task('scheduled', { time: '09:30' });
+    expect(canDeferTask(current)).toBe(true);
+    expect(canDeferTask(task('project-task', { projectId: 'project' }))).toBe(
+      false,
+    );
+    expect(canDeferTask(task('child', { parentId: 'parent' }))).toBe(false);
+    expect(taskSchedulePatch(current, { kind: 'someday' })).toEqual({
+      date: null,
+      time: null,
+      undatedList: 'someday',
+    });
+  });
+
+  test('sparse edits preserve concurrent changes and never recreate deleted tasks', () => {
+    const latest: Workspace = {
+      projects: [],
+      tasks: [
+        task('edited', {
+          date: '2026-12-05',
+          time: '09:30',
+          position: 20,
+          subtasks: [{ id: 'new-child', title: 'New child', done: false }],
+        }),
+      ],
+    };
+    const next = applyTaskEdit(latest, 'edited', { notes: 'Android notes' });
+    expect(next.tasks[0]).toMatchObject({
+      notes: 'Android notes',
+      date: '2026-12-05',
+      time: '09:30',
+      position: 20,
+      subtasks: [{ id: 'new-child' }],
+    });
+    expect(() =>
+      applyTaskEdit({ projects: [], tasks: [] }, 'edited', {
+        notes: 'late edit',
+      }),
+    ).toThrow('no longer available');
+  });
+
   test('saving an older editor snapshot retains the current reordered rank', () => {
     const previous: Workspace = {
       projects: [],

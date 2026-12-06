@@ -6,11 +6,12 @@ import {
   View,
   KeyboardAvoidingView,
 } from 'react-native';
-import { Check, ChevronDown, Search, X } from 'lucide-react-native';
+import { Check, X } from 'lucide-react-native';
 import { SafeAreaView } from './safe-area';
-import { Input } from './input';
+import { SearchField } from './SearchField';
 import { Text } from './text';
 import { Button } from './button';
+import { PickerTrigger } from './PickerDialog';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useReducedMotion } from 'react-native-reanimated';
 
@@ -30,7 +31,7 @@ export function SelectField({
 }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const { colors, dark } = useTheme();
+  const { colors } = useTheme();
   const reduced = useReducedMotion();
   const selected = options.find((option) => option.value === value);
   const close = () => {
@@ -39,23 +40,14 @@ export function SelectField({
   };
   return (
     <>
-      <Button
-        variant="secondary"
-        size="sm"
+      <PickerTrigger
+        label={label}
+        value={selected?.label ?? 'Choose'}
+        color={selected?.color}
         disabled={disabled}
-        accessibilityLabel={`${label}: ${selected?.label ?? 'Choose'}`}
+        expanded={open}
         onPress={() => setOpen(true)}
-        className="max-w-full justify-start border border-border px-3"
-      >
-        <Text
-          className="shrink text-sm"
-          numberOfLines={1}
-          style={{ color: selected?.color ?? colors.foreground }}
-        >
-          {selected?.label ?? 'Choose'}
-        </Text>
-        <ChevronDown size={14} color={colors['muted-foreground']} />
-      </Button>
+      />
       <Modal
         statusBarTranslucent
         navigationBarTranslucent
@@ -63,7 +55,7 @@ export function SelectField({
         animationType={reduced ? 'fade' : 'slide'}
         presentationStyle="pageSheet"
         onRequestClose={close}
-        supportedOrientations={['portrait', 'landscape']}
+        supportedOrientations={['portrait']}
       >
         <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
           <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
@@ -80,20 +72,17 @@ export function SelectField({
                 <X size={20} color={colors.foreground} />
               </Button>
             </View>
-            <View className="mx-5 my-3 flex-row items-center gap-2 rounded-lg border border-border px-3">
-              <Search size={18} color={colors['muted-foreground']} />
-              <Input
+            <View className="mx-5 my-3">
+              <SearchField
                 value={search}
                 onChangeText={setSearch}
-                accessibilityLabel={`Search ${label.toLowerCase()}`}
+                label={`Search ${label.toLowerCase()}`}
                 placeholder={`Search ${label.toLowerCase()}…`}
-                autoCorrect={false}
-                autoCapitalize="none"
-                className="min-w-0 flex-1 border-0 bg-transparent px-0"
-                keyboardAppearance={dark ? 'dark' : 'light'}
               />
             </View>
             <FlatList
+              showsVerticalScrollIndicator={false}
+              showsHorizontalScrollIndicator={false}
               style={{ flex: 1 }}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"

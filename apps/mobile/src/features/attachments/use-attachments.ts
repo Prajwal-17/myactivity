@@ -1,16 +1,16 @@
 import { useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useConfirm } from '@/providers/ConfirmDialogProvider';
-import * as DocumentPicker from 'expo-document-picker';
+import * as Clipboard from 'expo-clipboard';
+import * as FileSystem from 'expo-file-system/legacy';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { resourceQueries } from '@myactivity/shared/api';
 import type { Attachment } from '@myactivity/shared/domain';
 import { isPreviewableImageType } from '@myactivity/shared/domain/constants';
 import { useAuth } from '@/features/auth/auth-context';
 import { useWorkspace } from '@/features/workspace/workspace-context';
-import { downloadAttachment, shareAttachment, uploadAttachment } from './files';
+import { downloadAttachment, shareAttachment } from './files';
 import { OperationLifetime } from '@/features/auth/session/account-session';
-import { removePickedFile } from './files';
 
 export function useAttachments(taskId: string) {
   const { api, user, session } = useAuth();
@@ -75,29 +75,16 @@ export function useAttachments(taskId: string) {
       }
     }
   }
-  async function upload() {
+  async function copyImage(attachment: Attachment) {
     await perform(async (scope) => {
-      const result = await DocumentPicker.getDocumentAsync({
-        copyToCacheDirectory: true,
-        multiple: false,
+      const uri = await downloadAttachment(session!, scope, attachment);
+      scope.assertActive();
+      const data = await FileSystem.readAsStringAsync(uri, {
+        encoding: FileSystem.EncodingType.Base64,
       });
-      if (result.canceled) return;
-      try {
-        scope.assertActive();
-        await uploadAttachment(
-          session!,
-          scope,
-          taskId,
-          result.assets[0],
-          setProgress,
-        );
-        scope.assertActive();
-        workspace.setAttachmentFlag(taskId, true);
-        await client.invalidateQueries({ queryKey: options.queryKey });
-        scope.assertActive();
-      } finally {
-        await removePickedFile(result.assets[0].uri);
-      }
+      scope.assertActive();
+      await Clipboard.setImageAsync(data);
+      scope.assertActive();
     });
   }
   async function open(attachment: Attachment, share = false) {
@@ -145,7 +132,7 @@ export function useAttachments(taskId: string) {
     setImage,
     online: workspace.online,
     synced,
-    upload,
+    copyImage,
     open,
     remove,
     retry: () => {

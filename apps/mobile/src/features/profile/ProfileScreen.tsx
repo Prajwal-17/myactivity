@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { LogOut, UserCircle } from 'lucide-react-native';
+import { ChevronLeft, LogOut } from 'lucide-react-native';
+import { HeaderIconButton } from '@/components/ui/HeaderIconButton';
 import { SafeAreaView } from '@/components/ui/safe-area';
 import { useConfirm } from '@/providers/ConfirmDialogProvider';
 import { useAuth } from '@/features/auth/auth-context';
@@ -13,9 +14,10 @@ import { InlineError } from '@/components/ui/feedback';
 import { AppearanceSettings } from './AppearanceSettings';
 import { useWorkspaceBack } from '@/navigation/use-workspace-back';
 import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
+import { ProfileAvatar } from './ProfileAvatar';
 
 export function ProfileScreen() {
-  useWorkspaceBack();
+  const goBack = useWorkspaceBack();
   const { bottomInset } = useWorkspaceInsets();
   const auth = useAuth();
   const confirm = useConfirm();
@@ -40,8 +42,21 @@ export function ProfileScreen() {
   }
   return (
     <SafeAreaView edges={['left', 'right']} className="flex-1 bg-background">
-      <Stack.Screen options={{ title: 'Profile' }} />
+      <Stack.Screen
+        options={{
+          title: 'Profile',
+          headerLeft: () => (
+            <HeaderIconButton
+              icon={ChevronLeft}
+              label="Go back"
+              onPress={goBack}
+            />
+          ),
+        }}
+      />
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingTop: 24,
@@ -50,13 +65,7 @@ export function ProfileScreen() {
         scrollIndicatorInsets={{ bottom: bottomInset }}
       >
         <View className="flex-row items-center gap-4 pb-6">
-          <View className="size-12 items-center justify-center rounded-full bg-secondary">
-            <UserCircle
-              size={28}
-              strokeWidth={1.5}
-              color={theme.colors['muted-foreground']}
-            />
-          </View>
+          <ProfileAvatar email={auth.user?.email} size={48} />
           <View className="min-w-0 flex-1 gap-1">
             <Text className="font-medium text-base">Your account</Text>
             <Text selectable className="text-sm text-muted-foreground">

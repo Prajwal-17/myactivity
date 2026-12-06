@@ -1,4 +1,8 @@
 import type { ExpoConfig } from 'expo/config';
+import {
+  light,
+  dark,
+} from '../../packages/shared/src/design-tokens/colors.generated.ts';
 
 const development = process.env.APP_VARIANT === 'development';
 const googleIosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_CLIENT_ID;
@@ -51,7 +55,7 @@ const config: ExpoConfig = {
     checkAutomatically: 'ON_LOAD',
     fallbackToCacheTimeout: 0,
   },
-  orientation: 'default',
+  orientation: 'portrait',
   userInterfaceStyle: 'automatic',
   icon: './assets/icon.png',
   ios: {
@@ -76,6 +80,7 @@ const config: ExpoConfig = {
   },
   plugins: [
     ...(development ? ['./plugins/with-development-network.cjs'] : []),
+    './plugins/with-task-share.cjs',
     'expo-router',
     'expo-secure-store',
     'expo-font',
@@ -92,10 +97,10 @@ const config: ExpoConfig = {
     [
       'expo-splash-screen',
       {
-        backgroundColor: '#f6f6f4',
+        backgroundColor: light.background,
         image: './assets/icon.png',
         imageWidth: 80,
-        dark: { backgroundColor: '#141414' },
+        dark: { backgroundColor: dark.background },
       },
     ],
   ],

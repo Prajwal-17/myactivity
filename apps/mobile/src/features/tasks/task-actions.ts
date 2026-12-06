@@ -1,5 +1,6 @@
 import type { Task, TaskSubtask, Workspace } from '@myactivity/shared/domain';
 import { completionTimestamp } from '@myactivity/shared/domain/completion';
+import { reorderVisibleTasks } from '@myactivity/shared/domain/task-order';
 
 export function editTask(
   workspace: Workspace,
@@ -57,4 +58,31 @@ export function findTask(workspace: Workspace, id: string): Task | undefined {
         subtasks: [],
       };
   }
+}
+
+/** Move by stable IDs, leaving filtered rows in their existing relative order. */
+export function reorderTaskRows(
+  tasks: Task[],
+  visibleIds: string[],
+  activeId: string,
+  overId: string,
+  grouping: 'date' | null,
+): Task[] {
+  const over = tasks.find((task) => task.id === overId);
+  if (
+    activeId === overId ||
+    !tasks.some((task) => task.id === activeId) ||
+    !over ||
+    !visibleIds.includes(activeId) ||
+    !visibleIds.includes(overId)
+  )
+    return tasks;
+  const reordered = reorderVisibleTasks(tasks, visibleIds, activeId, overId);
+  return grouping === 'date'
+    ? reordered.map((task) =>
+        task.id === activeId
+          ? { ...task, date: over.date, time: over.date ? task.time : null }
+          : task,
+      )
+    : reordered;
 }

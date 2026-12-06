@@ -35,8 +35,8 @@ function Input({
       style={[
         {
           fontFamily: className?.includes('font-semibold')
-            ? 'Geist_600SemiBold'
-            : 'Geist_400Regular',
+            ? 'Inter_600SemiBold'
+            : 'Inter_400Regular',
         },
         style,
       ]}

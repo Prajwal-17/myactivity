@@ -51,8 +51,32 @@ export const attachmentUpload: FileHandler = async ({
   if (!contentType) throw new ApiError(415, 'This file type is not supported.');
   if (!request.body) throw new ApiError(400, 'Choose a file to upload.');
 
-  const id = crypto.randomUUID();
-  const objectKey = 'attachments/' + id;
+  const requestedId = new URL(request.url).searchParams
+    .get('uploadId')
+    ?.toLowerCase();
+  if (
+    requestedId !== undefined &&
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(
+      requestedId,
+    )
+  )
+    throw new ApiError(400, 'Invalid upload ID.');
+  const id = requestedId ?? crypto.randomUUID();
+  const existing = requestedId ? await findAttachment(db, user.id, id) : null;
+  if (existing) {
+    if (
+      existing.taskId !== taskId ||
+      existing.fileName !== fileName ||
+      existing.contentType !== contentType ||
+      (contentLength !== null && existing.size !== contentLength)
+    )
+      throw new ApiError(409, 'This upload ID is already in use.');
+    const { objectKey: _key, taskId: _taskId, ...attachment } = existing;
+    return Response.json({ attachment });
+  }
+  // Each attempt has its own object so a competing failed insert can only
+  // clean up its own bytes, never the object referenced by the winning row.
+  const objectKey = 'attachments/' + crypto.randomUUID();
   const limited = limitUploadStream(request.body, MAX_ATTACHMENT_SIZE);
   const body =
     contentLength === null
@@ -89,6 +113,19 @@ export const attachmentUpload: FileHandler = async ({
     await createAttachment(db, user.id, taskId, attachment);
   } catch (error) {
     await env.TASK_ATTACHMENTS.delete(objectKey);
+    if (requestedId) {
+      const winner = await findAttachment(db, user.id, id);
+      if (
+        winner &&
+        winner.taskId === taskId &&
+        winner.fileName === fileName &&
+        winner.contentType === contentType &&
+        winner.size === stored.size
+      ) {
+        const { objectKey: _key, taskId: _taskId, ...attachment } = winner;
+        return Response.json({ attachment });
+      }
+    }
     throw error;
   }
   return Response.json(

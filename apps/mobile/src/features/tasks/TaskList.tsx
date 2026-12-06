@@ -1,154 +1,210 @@
-import { useMemo } from 'react';
+import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { View, RefreshControl, type ScrollView } from 'react-native';
 import Animated, {
   useAnimatedRef,
+  useAnimatedScrollHandler,
   useReducedMotion,
+  type SharedValue,
 } from 'react-native-reanimated';
-import Sortable, {
-  type SortableGridRenderItemInfo,
-} from 'react-native-sortables';
+import { type SortableGridRenderItemInfo } from 'react-native-sortables';
 import type { Task } from '@myactivity/shared/domain';
-import { reorderVisibleTasks } from '@myactivity/shared/domain/task-order';
+import {
+  calendarDate,
+  dayKey,
+  shiftDay,
+} from '@myactivity/shared/domain/dates';
+import { useTaskSelection } from './task-selection';
+import { TaskSelectionBar } from './TaskSelectionBar';
 import { Text } from '@/components/ui/text';
-import { useTheme } from '@/providers/ThemeProvider';
 import { useWorkspace } from '@/features/workspace/workspace-context';
-import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
 import { TaskRow } from './TaskRow';
+import { reorderTaskRows } from './task-actions';
+import { ComposerAwareGrid } from './editor/ComposerAwareGrid';
+import { ComposerDismissSpace } from './editor/ComposerDismissSpace';
+
+const agendaWeekday = new Intl.DateTimeFormat(undefined, { weekday: 'long' });
+const agendaDay = new Intl.DateTimeFormat(undefined, { day: 'numeric' });
+
+function AgendaDateHeading({ date, first }: { date: string; first: boolean }) {
+  const day = calendarDate(date);
+  const today = dayKey();
+  let label = agendaWeekday.format(day);
+  if (date === today) label = 'Today';
+  else if (date === shiftDay(today, 1)) label = 'Tomorrow';
+  else if (date === shiftDay(today, -1)) label = 'Yesterday';
+
+  return (
+    <View
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={
+        label + ', ' + day.toLocaleDateString(undefined, { dateStyle: 'long' })
+      }
+      className={`flex-row items-center gap-1.5 pl-4 pr-1 pb-1.5 ${first ? 'pt-2' : 'pt-7'}`}
+    >
+      <Text className="font-semibold text-[26px] tracking-tight tabular-nums">
+        {agendaDay.format(day)}
+      </Text>
+      <View className="min-w-0 flex-1 border-t border-border pt-0.5">
+        <Text className="font-semibold text-sm text-muted-foreground">
+          {label}
+        </Text>
+      </View>
+    </View>
+  );
+}
 
 export function TaskList({
   tasks,
-  grouped = false,
+  dateGrouped = false,
   hideCompleted = false,
   hideDate = false,
   onUndo,
   emptyTitle = 'No tasks yet',
   emptyMessage = 'Use Add task to capture something for later.',
+  expanded: controlledExpanded,
+  onExpandedChange,
+  headerScrollY,
 }: {
   tasks: Task[];
-  grouped?: boolean;
+  dateGrouped?: boolean;
   hideCompleted?: boolean;
   hideDate?: boolean;
   onUndo?: (action: () => void) => void;
   emptyTitle?: string;
   emptyMessage?: string;
+  expanded?: Set<string>;
+  onExpandedChange?: Dispatch<SetStateAction<Set<string>>>;
+  headerScrollY?: SharedValue<number>;
 }) {
   const workspace = useWorkspace();
-  const { colors } = useTheme();
-  const { bottomInset } = useWorkspaceInsets();
+  const { active: selecting } = useTaskSelection();
+  const [localExpanded, setLocalExpanded] = useState<Set<string>>(new Set());
+  const expanded = controlledExpanded ?? localExpanded;
+  const setExpanded = onExpandedChange ?? setLocalExpanded;
   const scrollRef = useAnimatedRef<ScrollView>();
   const reduced = useReducedMotion();
-  const rows = useMemo(() => {
-    const visible = tasks.filter((task) => !hideCompleted || !task.done);
-    if (!grouped) return visible;
-    const order = new Map(
-      workspace.projects.map((project, i) => [project.id, i]),
+  const onScroll = useAnimatedScrollHandler((event) => {
+    headerScrollY?.set(Math.max(0, event.contentOffset.y));
+  });
+  const rows = useMemo(
+    () => tasks.filter((task) => !hideCompleted || !task.done),
+    [tasks, hideCompleted],
+  );
+  const visibleIds = rows.flatMap((task) => [
+    task.id,
+    ...(expanded.has(task.id)
+      ? task.subtasks
+          .filter((child) => !hideCompleted || !child.done)
+          .map((child) => child.id)
+      : []),
+  ]);
+  function reorder(from: number, to: number) {
+    if (from === to || to < 0 || to >= rows.length) return;
+    const active = rows[from];
+    const over = rows[to];
+    if (!active || !over) return;
+    void workspace.commit(
+      (previous) => ({
+        ...previous,
+        tasks: reorderTaskRows(
+          previous.tasks,
+          rows.map((task) => task.id),
+          active.id,
+          over.id,
+          dateGrouped ? 'date' : null,
+        ),
+      }),
+      active.id,
     );
-    return [...visible].sort(
-      (a, b) =>
-        (a.projectId ? (order.get(a.projectId) ?? Infinity) : -1) -
-        (b.projectId ? (order.get(b.projectId) ?? Infinity) : -1),
-    );
-  }, [tasks, hideCompleted, grouped, workspace.projects]);
+  }
   function render({ item, index }: SortableGridRenderItemInfo<Task>) {
-    const project = workspace.projects.find(
-      (project) => project.id === item.projectId,
-    );
-    const header =
-      grouped && (index === 0 || rows[index - 1]?.projectId !== item.projectId);
     return (
       <View>
-        {header && (
-          <Text
-            className="px-3 pb-1 pt-5 font-medium text-sm"
-            style={{
-              color: project
-                ? colors[`project-${project.color}`]
-                : colors['muted-foreground'],
-            }}
-          >
-            {project ? '# ' + project.name : 'No project'}
-          </Text>
-        )}
+        {dateGrouped &&
+          item.date &&
+          (index === 0 || rows[index - 1]?.date !== item.date) && (
+            <AgendaDateHeading date={item.date} first={index === 0} />
+          )}
         <TaskRow
           task={item}
           hideDate={hideDate}
-          hideProject={grouped}
+          showTime={dateGrouped}
+          hideProject={false}
           hideCompleted={hideCompleted}
+          hideRowActions
           onUndo={onUndo}
+          expanded={expanded.has(item.id)}
+          onExpandedChange={(open) =>
+            setExpanded((current) => {
+              const next = new Set(current);
+              if (open) next.add(item.id);
+              else next.delete(item.id);
+              return next;
+            })
+          }
+          onReorder={(direction) => reorder(index, index + direction)}
         />
       </View>
     );
   }
   return (
-    <Animated.ScrollView
-      ref={scrollRef}
-      style={{ flex: 1 }}
-      contentContainerStyle={{
-        paddingHorizontal: 12,
-        paddingBottom: bottomInset + 96,
-      }}
-      scrollIndicatorInsets={{ bottom: bottomInset }}
-      refreshControl={
-        <RefreshControl
-          refreshing={workspace.loading}
-          onRefresh={() => void workspace.refresh()}
-        />
-      }
-      keyboardShouldPersistTaps="handled"
-    >
-      <Sortable.Grid
-        data={rows}
-        keyExtractor={(task) => task.id}
-        renderItem={render}
-        columns={1}
-        customHandle
-        sortEnabled={workspace.ready}
-        scrollableRef={scrollRef}
-        dragActivationDelay={250}
-        activeItemScale={1}
-        activeItemOpacity={0.65}
-        activeItemShadowOpacity={0}
-        inactiveItemOpacity={1}
-        itemEntering={null}
-        itemExiting={null}
-        activationAnimationDuration={reduced ? 0 : 140}
-        dropAnimationDuration={reduced ? 0 : 200}
-        hapticsEnabled
-        onDragEnd={({ fromIndex: from, toIndex: to }) => {
-          if (from === to) return;
-          const active = rows[from];
-          const over = rows[to];
-          if (!active || !over) return;
-          void workspace.commit(
-            (previous) => ({
-              ...previous,
-              tasks: reorderVisibleTasks(
-                previous.tasks,
-                rows.map((task) => task.id),
-                active.id,
-                over.id,
-              ).map((task) =>
-                grouped && task.id === active.id
-                  ? { ...task, projectId: over.projectId }
-                  : task,
-              ),
-            }),
-            active.id,
-          );
+    <View style={{ flex: 1 }}>
+      <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
+        ref={scrollRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
+        style={{ flex: 1 }}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingHorizontal: 12,
+          paddingBottom: 72,
         }}
-      />
-      {rows.length === 0 && (
-        <View className="gap-2 px-4 py-10">
-          <Text className="font-medium">
-            {hideCompleted && tasks.length ? 'All caught up' : emptyTitle}
-          </Text>
-          <Text className="text-muted-foreground">
-            {hideCompleted && tasks.length
-              ? 'Completed tasks are hidden. Change page options to show them.'
-              : emptyMessage}
-          </Text>
-        </View>
-      )}
-    </Animated.ScrollView>
+        refreshControl={
+          <RefreshControl
+            refreshing={workspace.loading}
+            onRefresh={() => void workspace.refresh()}
+          />
+        }
+        keyboardShouldPersistTaps="handled"
+      >
+        <ComposerAwareGrid
+          data={rows}
+          keyExtractor={(task) => task.id}
+          renderItem={render}
+          columns={1}
+          customHandle
+          sortEnabled={workspace.ready && !selecting}
+          scrollableRef={scrollRef}
+          dragActivationDelay={250}
+          activeItemScale={1}
+          activeItemOpacity={0.65}
+          activeItemShadowOpacity={0}
+          inactiveItemOpacity={1}
+          itemEntering={null}
+          itemExiting={null}
+          activationAnimationDuration={reduced ? 0 : 140}
+          dropAnimationDuration={reduced ? 0 : 200}
+          hapticsEnabled
+          onDragEnd={({ fromIndex: from, toIndex: to }) => reorder(from, to)}
+        />
+        {rows.length === 0 && (
+          <View className="gap-2 px-4 py-10">
+            <Text className="font-medium">
+              {hideCompleted && tasks.length ? 'All caught up' : emptyTitle}
+            </Text>
+            <Text className="text-muted-foreground">
+              {hideCompleted && tasks.length
+                ? 'Completed tasks are hidden. Change page options to show them.'
+                : emptyMessage}
+            </Text>
+          </View>
+        )}
+        <ComposerDismissSpace />
+      </Animated.ScrollView>
+      <TaskSelectionBar visibleIds={visibleIds} onUndo={onUndo} />
+    </View>
   );
 }

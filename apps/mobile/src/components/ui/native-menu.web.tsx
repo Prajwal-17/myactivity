@@ -1,5 +1,6 @@
 import * as Menu from '@rn-primitives/dropdown-menu';
 import { Check, Ellipsis } from 'lucide-react-native';
+import { HeaderGlyph } from './HeaderIconButton';
 import { useTheme } from '@/providers/ThemeProvider';
 import { Button } from './button';
 import { Text } from './text';
@@ -14,17 +15,27 @@ export function NativeMenu({
   onAction,
   label = 'More page options',
   icon: Icon = Ellipsis,
+  rounded = false,
 }: NativeMenuProps) {
   const { colors } = useTheme();
   return (
     <Menu.Root>
       <Menu.Trigger asChild>
-        <Button variant="ghost" size="icon" accessibilityLabel={label}>
-          <Icon
-            size={21}
-            color={colors['muted-foreground']}
-            strokeWidth={1.7}
-          />
+        <Button
+          variant="ghost"
+          size="icon"
+          accessibilityLabel={label}
+          className={rounded ? 'rounded-full' : undefined}
+        >
+          {rounded ? (
+            <HeaderGlyph icon={Icon} />
+          ) : (
+            <Icon
+              size={21}
+              color={colors['muted-foreground']}
+              strokeWidth={1.7}
+            />
+          )}
         </Button>
       </Menu.Trigger>
       <Menu.Portal>

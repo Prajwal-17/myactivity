@@ -9,21 +9,27 @@ import { useTheme } from '@/providers/ThemeProvider';
 export function TaskTitle({
   title,
   done = false,
+  linksEnabled = true,
+  compact = false,
 }: {
   title: string;
   done?: boolean;
+  linksEnabled?: boolean;
+  compact?: boolean;
 }) {
   return (
     <Text
-      className={`text-base leading-[21px] ${done ? 'text-muted-foreground line-through' : ''}`}
+      className={`${compact ? 'text-sm leading-5' : 'text-base leading-[21px]'} ${done ? 'text-muted-foreground line-through' : ''}`}
     >
       {taskTitleParts(title).map((part, index) =>
         part.url ? (
           <Text
             key={index}
             className="text-primary-text underline"
-            accessibilityRole="link"
-            onPress={() => void Linking.openURL(part.url!)}
+            accessibilityRole={linksEnabled ? 'link' : undefined}
+            onPress={
+              linksEnabled ? () => void Linking.openURL(part.url!) : undefined
+            }
           >
             {part.label}
           </Text>

@@ -11,9 +11,13 @@ import type { Attachment } from '@myactivity/shared/domain';
 export const accountFileDirectory = (userId: string) =>
   `${FileSystem.cacheDirectory}myactivity-${encodeURIComponent(userId)}/`;
 export async function clearAccountFiles(userId: string) {
-  await FileSystem.deleteAsync(accountFileDirectory(userId), {
-    idempotent: true,
-  });
+  await Promise.all([
+    FileSystem.deleteAsync(accountFileDirectory(userId), { idempotent: true }),
+    FileSystem.deleteAsync(
+      `${FileSystem.cacheDirectory}task-share/${encodeURIComponent(userId)}/`,
+      { idempotent: true },
+    ),
+  ]);
 }
 export async function removePickedFile(uri: string) {
   await FileSystem.deleteAsync(uri, { idempotent: true }).catch(() => {});
@@ -81,6 +85,7 @@ export async function uploadAttachment(
   taskId: string,
   file: { uri: string; name: string; mimeType?: string; size?: number },
   progress: (percent: number) => void,
+  uploadId?: string,
 ) {
   scope.assertActive();
   if (!file.size || file.size > MAX_ATTACHMENT_SIZE)
@@ -88,7 +93,7 @@ export async function uploadAttachment(
   const headers = await session.headers();
   scope.assertActive();
   const upload = FileSystem.createUploadTask(
-    `${backend.origin}/api/tasks/${encodeURIComponent(taskId)}/attachments?filename=${encodeURIComponent(file.name)}`,
+    `${backend.origin}/api/tasks/${encodeURIComponent(taskId)}/attachments?filename=${encodeURIComponent(file.name)}${uploadId ? `&uploadId=${encodeURIComponent(uploadId)}` : ''}`,
     file.uri,
     {
       httpMethod: 'POST',

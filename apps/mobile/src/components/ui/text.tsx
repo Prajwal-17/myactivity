@@ -90,10 +90,10 @@ function Text({
       style={[
         {
           fontFamily: cn(textClass, className).includes('font-semibold')
-            ? 'Geist_600SemiBold'
+            ? 'Inter_600SemiBold'
             : cn(textClass, className).includes('font-medium')
-              ? 'Geist_500Medium'
-              : 'Geist_400Regular',
+              ? 'Inter_500Medium'
+              : 'Inter_400Regular',
         },
         style,
       ]}

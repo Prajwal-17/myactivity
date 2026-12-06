@@ -1,112 +1,245 @@
-import { useEffect, useRef, useState } from 'react';
-import { useNavigation, useRouter } from 'expo-router';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { AppState, BackHandler, Platform } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useAuth } from '@/features/auth/auth-context';
+import { backend } from '@/lib/config';
+import { useFocusEffect, useNavigation, useRouter } from 'expo-router';
+import { usePreventRemove } from 'expo-router/react-navigation';
+import { useForm, useWatch } from 'react-hook-form';
 import * as Crypto from 'expo-crypto';
 import { projectWriteSchema, type Project } from '@myactivity/shared/domain';
-import { useConfirm } from '@/providers/ConfirmDialogProvider';
-import { useDraftGuard } from '@/lib/use-draft-guard';
 import { useWorkspace } from '@/features/workspace/workspace-context';
-import { saveProject } from '../project-actions';
 
 export function useProjectEditor(existing?: Project) {
   const workspace = useWorkspace();
-  const confirm = useConfirm();
+  const { user, generation } = useAuth();
+  const existingId = existing?.id;
+  const recoveryKey = user
+    ? `myactivity.project-draft:${backend.origin}:${user.id}:${existingId ?? 'new'}`
+    : null;
+  const storage = useRef<Promise<void>>(Promise.resolve());
+  const recoveryLoading = useRef(true);
+  const active = useRef(true);
+  const [recovering, setRecovering] = useState(true);
   const router = useRouter();
   const navigation = useNavigation();
-  const mounted = useRef(true);
-  useEffect(
-    () => () => {
-      mounted.current = false;
-    },
-    [],
-  );
   const [newId] = useState(() => Crypto.randomUUID());
   const [error, setError] = useState<string | null>(null);
-  const [deleting, setDeleting] = useState(false);
-  const form = useForm<Project>({
-    resolver: zodResolver(projectWriteSchema),
-    defaultValues: existing ?? {
-      id: newId,
-      name: '',
-      color: 'violet',
-      archived: false,
+  const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const created = useRef(!!existing);
+  const initial = useRef(
+    existing ??
+      ({ id: newId, name: '', color: 'blue', archived: false } as Project),
+  );
+  const savedFields = useRef(initial.current);
+  const latestWorkspace = useRef(workspace);
+  latestWorkspace.current = workspace;
+  const pending = useRef<Promise<boolean>>(Promise.resolve(true));
+  const form = useForm<Project>({ defaultValues: initial.current });
+  const values = useWatch({ control: form.control }) as Project;
+  const latest = useRef(values);
+  latest.current = values;
+  const persist = useCallback(
+    (draft: Project | null) => {
+      if (!recoveryKey) return Promise.resolve();
+      const snapshot = draft
+        ? JSON.stringify({ draft, base: savedFields.current })
+        : null;
+      const operation = storage.current
+        .catch(() => {})
+        .then(() =>
+          snapshot
+            ? AsyncStorage.setItem(recoveryKey, snapshot)
+            : AsyncStorage.removeItem(recoveryKey),
+        );
+      storage.current = operation;
+      return operation;
     },
-  });
-  const busy = form.formState.isSubmitting || deleting;
-  const disabled = busy || !workspace.ready;
-  const { cancel, finish } = useDraftGuard(form.formState.isDirty, busy);
-  async function save(value: Project) {
-    setError(null);
-    try {
-      const saved = await workspace.commit((previous) =>
-        saveProject(previous, value),
-      );
-      if (!mounted.current || !navigation.isFocused()) return;
-      if (saved) {
-        form.reset(value);
-        finish();
-      } else
-        setError(
-          'Could not save. Your draft is still here. Reconnect and retry.',
-        );
-    } catch (failure) {
-      if (mounted.current)
-        setError(
-          failure instanceof Error
-            ? failure.message
-            : 'Could not save. Please retry.',
-        );
+    [recoveryKey],
+  );
+  const dirty = JSON.stringify(values) !== JSON.stringify(savedFields.current);
+  const flush = useCallback(async () => {
+    if (recoveryLoading.current) return false;
+    const draft = { ...form.getValues() };
+    if (!projectWriteSchema.safeParse(draft).success)
+      return !draft.name.trim() && !created.current;
+    pending.current = pending.current
+      .then(async () => {
+        const old = savedFields.current;
+        const patch: Partial<Project> = {};
+        for (const key of [
+          'name',
+          'description',
+          'color',
+          'archived',
+        ] as const) {
+          if (draft[key] !== old[key])
+            Object.assign(patch, { [key]: draft[key] });
+        }
+        if (created.current && !Object.keys(patch).length) return true;
+        await storage.current;
+        if (!active.current) return false;
+        const wasCreated = created.current;
+        const ok = await latestWorkspace.current.commit((previous) => {
+          const found = previous.projects.some(
+            (project) => project.id === draft.id,
+          );
+          if (wasCreated && !found) return previous;
+          return {
+            ...previous,
+            projects: found
+              ? previous.projects.map((project) =>
+                  project.id === draft.id ? { ...project, ...patch } : project,
+                )
+              : [...previous.projects, draft],
+          };
+        });
+        if (ok) {
+          created.current = true;
+          savedFields.current = draft;
+          const current = form.getValues();
+          await persist(
+            JSON.stringify(current) === JSON.stringify(draft) ? null : current,
+          );
+          setError(null);
+        } else setError('Could not save. Your changes are still here. Retry.');
+        return ok;
+      })
+      .catch(() => {
+        setError('Could not save. Your changes are still here. Retry.');
+        return false;
+      });
+    return pending.current;
+  }, [persist, form]);
+  useEffect(() => {
+    let cancelled = false;
+    active.current = true;
+    recoveryLoading.current = true;
+    if (!recoveryKey) {
+      recoveryLoading.current = false;
+      setRecovering(false);
+      return () => {
+        cancelled = true;
+        active.current = false;
+      };
     }
-  }
-  async function move(offset: number) {
-    await workspace.commit((previous) => {
-      const projects = [...previous.projects];
-      const index = projects.findIndex(
-        (project) => project.id === existing?.id,
+    setRecovering(true);
+    void AsyncStorage.getItem(recoveryKey)
+      .then((raw) => {
+        if (cancelled || !active.current) return;
+        if (raw) {
+          const { draft, base } = JSON.parse(raw) as {
+            draft: Project;
+            base: Project;
+          };
+          if (draft?.id && base && (!existingId || draft.id === existingId)) {
+            const restored = { ...initial.current, id: draft.id };
+            for (const field of [
+              'name',
+              'description',
+              'color',
+              'archived',
+            ] as const) {
+              if (draft[field] !== base[field])
+                Object.assign(restored, { [field]: draft[field] });
+            }
+            form.reset(restored);
+          }
+        }
+        recoveryLoading.current = false;
+        setRecovering(false);
+      })
+      .catch(() => {
+        if (!cancelled && active.current)
+          setError('Could not read the recovery draft.');
+      });
+    return () => {
+      cancelled = true;
+      active.current = false;
+    };
+  }, [recoveryKey, generation, form, existingId]);
+  useEffect(() => {
+    if (!existing || recovering) return;
+    for (const field of ['name', 'description'] as const) {
+      const value = form.getValues(field);
+      if (value === savedFields.current[field] && value !== existing[field]) {
+        savedFields.current = {
+          ...savedFields.current,
+          [field]: existing[field],
+        };
+        form.setValue(field, existing[field]);
+      }
+    }
+  }, [existing?.name, existing?.description, recovering, form]);
+  useEffect(() => {
+    const subscription = form.watch((draft) => {
+      if (!recoveryLoading.current && active.current) {
+        const changed = (
+          ['name', 'description', 'color', 'archived'] as const
+        ).some((field) => draft[field] !== savedFields.current[field]);
+        void persist(
+          created.current && !changed ? null : (draft as Project),
+        ).catch(() => setError('Could not save the recovery draft.'));
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, [form, persist]);
+  useEffect(() => {
+    if (recovering || !dirty || !values.name?.trim()) return;
+    const timer = setTimeout(() => void flush(), 500);
+    return () => clearTimeout(timer);
+  }, [
+    dirty,
+    values.name,
+    values.description,
+    values.color,
+    values.archived,
+    flush,
+    recovering,
+  ]);
+  useEffect(() => {
+    const interval = setInterval(() => {
+      if (latest.current.name?.trim()) void flush();
+    }, 2000);
+    return () => clearInterval(interval);
+  }, [flush]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state !== 'active') void flush();
+    });
+    return () => sub.remove();
+  }, [flush]);
+  useFocusEffect(
+    useCallback(() => {
+      if (Platform.OS !== 'android') return;
+      const subscription = BackHandler.addEventListener(
+        'hardwareBackPress',
+        () => {
+          if (router.canGoBack()) return false;
+          if (!busy && !recovering) router.replace('/projects');
+          return true;
+        },
       );
-      const next = index + offset;
-      if (index < 0 || next < 0 || next >= projects.length) return previous;
-      const [project] = projects.splice(index, 1);
-      projects.splice(next, 0, project);
-      return { ...previous, projects };
+      return () => subscription.remove();
+    }, [router, busy, recovering]),
+  );
+  usePreventRemove(!leaving && (dirty || busy || recovering), ({ data }) => {
+    if (busy || recovering) return;
+    setBusy(true);
+    void flush().then((ok) => {
+      setBusy(false);
+      if (ok) {
+        setLeaving(true);
+        requestAnimationFrame(() => navigation.dispatch(data.action));
+      } else setError('Could not save. Your changes are still here. Retry.');
     });
-  }
-  function remove() {
-    if (!existing) return;
-    confirm({
-      title: 'Delete project?',
-      message:
-        'The project will be deleted. Its tasks will be kept without a project.',
-      icon: 'delete',
-      confirmLabel: 'Delete project',
-      onConfirm: () => {
-        setDeleting(true);
-        void workspace
-          .commit((previous) => ({
-            projects: previous.projects.filter(
-              (project) => project.id !== existing.id,
-            ),
-            tasks: previous.tasks.map((task) =>
-              task.projectId === existing.id
-                ? { ...task, projectId: null }
-                : task,
-            ),
-          }))
-          .then((saved) => {
-            if (!mounted.current || !navigation.isFocused()) return;
-            if (saved) finish(() => router.dismissTo('/(tabs)/projects'));
-            else setError('Could not delete the project. Please retry.');
-          })
-          .catch(() => {
-            if (mounted.current)
-              setError('Could not delete the project. Please retry.');
-          })
-          .finally(() => {
-            if (mounted.current) setDeleting(false);
-          });
-      },
-    });
-  }
-  return { form, error, busy, disabled, cancel, save, move, remove };
+  });
+  return {
+    form,
+    error,
+    busy: busy || recovering,
+    disabled: busy || recovering || !workspace.ready,
+    save: flush,
+  };
 }

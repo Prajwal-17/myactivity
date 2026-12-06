@@ -151,7 +151,10 @@ export const taskDelete: FeatureHandler = async ({
 };
 
 const restoreSchema = z.union([
-  z.strictObject({ destination: z.literal('original') }),
+  z.strictObject({
+    destination: z.literal('original'),
+    deletedAt: z.iso.datetime().optional(),
+  }),
   z.strictObject({
     destination: z.enum(trashListDestinations),
     deletedAt: z.iso.datetime(),
@@ -176,7 +179,9 @@ export const taskRestore: FeatureHandler = async ({
     getDb(env.MYACTIVITY_DB),
     user.id,
     id,
-    parsed.data.destination === 'original' ? 'original' : parsed.data,
+    parsed.data.destination === 'original' && !parsed.data.deletedAt
+      ? 'original'
+      : parsed.data,
   );
   return Response.json({ ok: true });
 };

@@ -15,19 +15,21 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useAuth } from '@/features/auth/auth-context';
 import { AccountProvider } from '@/providers/AccountProvider';
-import { ScreenHeader } from '@/components/ScreenHeader';
+import { useStackOptions } from './use-stack-options';
 import { ConfirmDialogProvider } from '@/providers/ConfirmDialogProvider';
+import { TaskSelectionProvider } from '@/features/tasks/task-selection';
 
 export function RootNavigator() {
   const auth = useAuth();
   const { colors, dark } = useTheme();
   const reduced = useReducedMotion();
+  const stackOptions = useStackOptions();
   const router = useRouter();
   const segments = useSegments();
   const signedIn = auth.status === 'ready' && !!auth.user;
   useEffect(() => {
     if (auth.status === 'ready' && segments[0] === 'auth-callback')
-      router.replace('/(tabs)/week');
+      router.replace('/(tabs)/today');
   }, [auth.status, segments, router]);
   const navigationTheme = dark ? DarkTheme : DefaultTheme;
   useEffect(() => {
@@ -54,17 +56,8 @@ export function RootNavigator() {
       <WorkspaceBoundary>
         <Stack
           screenOptions={{
-            header:
-              Platform.OS === 'ios'
-                ? undefined
-                : (props) => <ScreenHeader {...props} />,
-            headerStyle: { backgroundColor: colors.background },
-            headerTintColor: colors.foreground,
-            headerTitleStyle: { fontFamily: 'Geist_600SemiBold', fontSize: 18 },
+            ...stackOptions,
             headerBackButtonMenuEnabled: false,
-            headerShadowVisible: false,
-            contentStyle: { backgroundColor: colors.background },
-            animation: reduced ? 'fade' : 'default',
           }}
         >
           <Stack.Screen name="index" options={{ headerShown: false }} />
@@ -77,14 +70,11 @@ export function RootNavigator() {
             <Stack.Screen
               name="task/[id]"
               options={{
-                title: 'Task',
-                // A full-height editor keeps IME layout and draft guards in
-                // the normal stack lifecycle; native form-sheet dismissal
-                // can race usePreventRemove on Android.
-                ...Platform.select({
-                  android: { presentation: 'card' as const },
-                  default: { presentation: 'fullScreenModal' as const },
-                }),
+                headerShown: false,
+                presentation: 'transparentModal',
+                contentStyle: { backgroundColor: 'transparent' },
+                animation: reduced ? 'none' : 'fade',
+                gestureEnabled: false,
               }}
             />
             <Stack.Screen name="project/[id]" options={{ title: 'Project' }} />
@@ -97,7 +87,13 @@ export function RootNavigator() {
               }}
             />
 
+            <Stack.Screen name="projects" options={{ title: 'Projects' }} />
+            <Stack.Screen name="week" options={{ headerShown: false }} />
+            <Stack.Screen name="someday" options={{ headerShown: false }} />
             <Stack.Screen name="profile" options={{ title: 'Profile' }} />
+            <Stack.Screen name="quick-find" options={{ title: 'Quick Find' }} />
+            <Stack.Screen name="logbook" options={{ title: 'Logbook' }} />
+            <Stack.Screen name="trash" options={{ title: 'Trash' }} />
           </Stack.Protected>
         </Stack>
       </WorkspaceBoundary>
@@ -109,7 +105,9 @@ function WorkspaceBoundary({ children }: { children: ReactNode }) {
   const auth = useAuth();
   return auth.status === 'ready' && auth.user ? (
     <AccountProvider key={auth.user.id}>
-      <ConfirmDialogProvider>{children}</ConfirmDialogProvider>
+      <TaskSelectionProvider>
+        <ConfirmDialogProvider>{children}</ConfirmDialogProvider>
+      </TaskSelectionProvider>
     </AccountProvider>
   ) : (
     children

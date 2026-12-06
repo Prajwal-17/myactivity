@@ -455,6 +455,53 @@ test('Trash retains task trees and files, restores by destination, and purges on
   const { attachment } = (await uploaded.json()) as {
     attachment: { id: string };
   };
+  // Retrying the same staged upload after a lost response must not create a duplicate.
+  const uploadId = 'a3b0c08a-12da-4cf4-88f3-e0c78b84d7fb';
+  const stagedUrl =
+    origin +
+    '/api/tasks/trash-child/attachments?filename=retry.txt&uploadId=' +
+    uploadId;
+  const retryUpload = () =>
+    fetch(stagedUrl, {
+      method: 'POST',
+      headers: { ...headers, 'Content-Type': 'text/plain' },
+      body: 'retry file',
+    });
+  const first = await retryUpload();
+  expect(first.status).toBe(201);
+  const second = await retryUpload();
+  expect(second.status).toBe(200);
+  expect(await second.json()).toMatchObject({ attachment: { id: uploadId } });
+  const listed = await fetch(origin + '/api/tasks/trash-child/attachments', {
+    headers,
+  });
+  const files = (await listed.json()) as { attachments: { id: string }[] };
+  expect(files.attachments.filter((file) => file.id === uploadId)).toHaveLength(
+    1,
+  );
+  const concurrentId = 'f7d2518e-e0ba-4953-aace-e4c4adf06521';
+  const simultaneous = () =>
+    fetch(
+      origin +
+        '/api/tasks/trash-child/attachments?filename=parallel.txt&uploadId=' +
+        concurrentId,
+      {
+        method: 'POST',
+        headers: { ...headers, 'Content-Type': 'text/plain' },
+        body: 'parallel file',
+      },
+    );
+  const responses = await Promise.all([simultaneous(), simultaneous()]);
+  expect(responses.map((response) => response.status).sort()).toEqual([
+    200, 201,
+  ]);
+  const download = await fetch(
+    origin + '/api/attachments/' + concurrentId + '/download',
+    { headers },
+  );
+  expect(download.status).toBe(200);
+  expect(await download.text()).toBe('parallel file');
+
   const trash = () =>
     client.call({ operation: 'taskList', params: { view: 'trash' } });
   const remove = (id: string) =>
@@ -533,11 +580,21 @@ test('Trash retains task trees and files, restores by destination, and purges on
   expect(await trash()).toMatchObject({
     data: { tasks: [{ id: 'trash-separate' }] },
   });
+  const separateDeletedAt = tasks.find(
+    ({ id }) => id === 'trash-separate',
+  )!.deletedAt;
   expect(
     await client.call({
       operation: 'taskRestore',
       params: { id: 'trash-separate' },
-      body: { destination: 'original' },
+      body: { destination: 'original', deletedAt: '2000-01-01T00:00:00.000Z' },
+    }),
+  ).toMatchObject({ status: 409 });
+  expect(
+    await client.call({
+      operation: 'taskRestore',
+      params: { id: 'trash-separate' },
+      body: { destination: 'original', deletedAt: separateDeletedAt },
     }),
   ).toMatchObject({ status: 200 });
   expect(

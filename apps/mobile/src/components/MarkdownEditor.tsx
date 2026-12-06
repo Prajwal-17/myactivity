@@ -6,6 +6,7 @@ import { toggleMarkdownTask } from '@myactivity/shared/domain/markdown';
 import { markdownSegments } from '@/lib/markdown';
 import { Text } from './ui/text';
 import { Input } from './ui/input';
+import { AutoGrowInput } from './ui/auto-grow-input';
 import { Button } from './ui/button';
 import { Checkbox } from './ui/checkbox';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -20,6 +21,8 @@ export function MarkdownEditor({
   showHeader = true,
   fill = false,
   compact = false,
+  composer = false,
+  onEscape,
   placeholder = 'Add a description…',
 }: {
   value: string;
@@ -31,19 +34,21 @@ export function MarkdownEditor({
   showHeader?: boolean;
   fill?: boolean;
   compact?: boolean;
+  composer?: boolean;
+  onEscape?: () => void;
   placeholder?: string;
 }) {
   const { colors } = useTheme();
   const style = {
     body: {
       color: colors.foreground,
-      fontFamily: 'Geist_400Regular',
+      fontFamily: 'Inter_400Regular',
       fontSize: 15,
       lineHeight: 22,
     },
     link: { color: colors['primary-text'] },
-    heading1: { fontSize: 20, fontFamily: 'Geist_600SemiBold' },
-    heading2: { fontSize: 18, fontFamily: 'Geist_600SemiBold' },
+    heading1: { fontSize: 20, fontFamily: 'Inter_600SemiBold' },
+    heading2: { fontSize: 18, fontFamily: 'Inter_600SemiBold' },
     code_inline: {
       backgroundColor: colors.secondary,
       color: colors.foreground,
@@ -124,15 +129,17 @@ export function MarkdownEditor({
           )}
         </View>
       ) : (
-        <Input
+        <NoteInput
           multiline
           textAlignVertical="top"
           className={
-            fill
-              ? 'min-h-64 flex-1 border-0 bg-transparent px-0 py-2 text-base leading-6'
-              : compact
-                ? 'min-h-24 border-border bg-secondary/40 px-3 py-3 text-base leading-6'
-                : 'min-h-24 border-0 bg-transparent px-0 py-2 text-base leading-6'
+            composer
+              ? 'min-h-12 border-0 bg-transparent px-0 py-2 text-sm leading-5 focus-visible:ring-0 focus-visible:border-transparent'
+              : fill
+                ? 'min-h-64 flex-1 border-0 bg-transparent px-0 py-2 text-base leading-6'
+                : compact
+                  ? 'min-h-24 border-border bg-secondary/40 px-3 py-3 text-base leading-6'
+                  : 'min-h-24 border-0 bg-transparent px-0 py-2 text-base leading-6'
           }
           value={value}
           onChangeText={onChange}
@@ -141,8 +148,19 @@ export function MarkdownEditor({
           placeholder={placeholder}
           maxLength={MAX_TASK_NOTES_LENGTH}
           scrollEnabled={false}
+          composer={composer}
+          onKeyPress={(event) => {
+            if (event.nativeEvent.key === 'Escape') onEscape?.();
+          }}
         />
       )}
     </View>
   );
+}
+
+function NoteInput({
+  composer,
+  ...props
+}: React.ComponentProps<typeof Input> & { composer: boolean }) {
+  return composer ? <AutoGrowInput {...props} /> : <Input {...props} />;
 }

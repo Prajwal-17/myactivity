@@ -1,164 +1,162 @@
 import { useState } from 'react';
-import { FlatList, Pressable, View } from 'react-native';
+import { SectionList, View } from 'react-native';
 import { useRouter } from 'expo-router';
-import { Archive, ChevronRight, Hash, Search, X } from 'lucide-react-native';
 import { WorkspaceScreen } from '@/components/WorkspaceScreen';
 import { Text } from '@/components/ui/text';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { SearchField } from '@/components/ui/SearchField';
+import { NavigationRow } from '@/components/ui/NavigationRow';
+import { Archive, Folders } from '@/components/ui/filled-icons';
+import { NativeMenu } from '@/components/ui/native-menu';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
+import { ProjectRow, useProjectCounts } from './ProjectRow';
+import { projectDestination } from '@/features/lists/list-destinations';
 
 export function ProjectsScreen() {
   const workspace = useWorkspace();
   const { colors } = useTheme();
   const { bottomInset } = useWorkspaceInsets();
   const router = useRouter();
-  const [archived, setArchived] = useState(false);
+  const counts = useProjectCounts();
+  const [archiveExpanded, setArchiveExpanded] = useState<boolean | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [search, setSearch] = useState('');
-  const projects = workspace.projects.filter(
-    (project) =>
-      !!project.archived === archived &&
-      project.name
-        .toLocaleLowerCase()
-        .includes(search.trim().toLocaleLowerCase()),
+  const [refreshing, setRefreshing] = useState(false);
+  const query = search.trim().toLocaleLowerCase();
+  const matches = workspace.projects.filter((project) =>
+    project.name.toLocaleLowerCase().includes(query),
   );
+  const active = matches.filter((project) => !project.archived);
+  const archived = matches.filter((project) => project.archived);
+  const expanded = query.length > 0 || (archiveExpanded ?? !active.length);
+  const sections = [
+    ...(active.length ? [{ key: 'active', data: active }] : []),
+    ...(archived.length
+      ? [{ key: 'archived', data: expanded ? archived : [] }]
+      : []),
+  ];
+  const addProject = () => router.push('/project/edit');
+
   return (
     <WorkspaceScreen
       title="Projects"
+      titleIcon={<Folders size={18} color={colors['project-blue']} />}
       capture={false}
+      resourceName="projects"
       actions={
-        <Button
-          variant="ghost"
-          size="sm"
-          className="px-3"
-          disabled={!workspace.ready}
-          accessibilityLabel="Add project"
-          onPress={() => router.push('/project/edit')}
-        >
-          <Text className="text-sm" style={{ color: colors['primary-text'] }}>
-            New project
-          </Text>
-        </Button>
+        <NativeMenu
+          rounded
+          label="Project options"
+          actions={[
+            {
+              id: 'add',
+              title: 'Add project',
+              icon: 'add',
+              attributes: { disabled: !workspace.ready },
+            },
+            {
+              id: 'search',
+              title: searchOpen ? 'Close search' : 'Search projects',
+              icon: 'search',
+            },
+          ]}
+          onAction={(id) => {
+            if (id === 'add') addProject();
+            if (id === 'search') {
+              setSearch('');
+              setSearchOpen(!searchOpen);
+            }
+          }}
+        />
       }
     >
-      <View className="gap-3 px-5 pb-2 pt-3">
-        <View className="min-h-12 flex-row items-center gap-2 rounded-lg border border-border bg-secondary/40 px-3">
-          <Search size={18} color={colors['muted-foreground']} />
-          <Input
+      {searchOpen && (
+        <View className="px-4">
+          <SearchField
+            autoFocus
+            label="Search projects"
+            clearLabel="Clear project search"
             value={search}
             onChangeText={setSearch}
-            placeholder="Search projects"
-            accessibilityLabel="Search projects"
-            returnKeyType="search"
-            autoCorrect={false}
-            className="flex-1 border-0 bg-transparent px-0 text-sm focus-visible:ring-0"
           />
-          {!!search && (
-            <Button
-              size="icon"
-              variant="ghost"
-              accessibilityLabel="Clear project search"
-              onPress={() => setSearch('')}
-            >
-              <X size={16} color={colors['muted-foreground']} />
-            </Button>
-          )}
         </View>
-        <View
-          className="flex-row items-center gap-3"
-          accessibilityRole="tablist"
-        >
-          {[false, true].map((value) => (
-            <Button
-              key={String(value)}
-              size="sm"
-              variant={archived === value ? 'secondary' : 'ghost'}
-              role="tab"
-              accessibilityState={{ selected: archived === value }}
-              onPress={() => setArchived(value)}
-            >
-              {value && (
-                <Archive size={15} color={colors['muted-foreground']} />
-              )}
-              <Text
-                className={
-                  archived === value
-                    ? 'text-sm'
-                    : 'text-sm text-muted-foreground'
-                }
-              >
-                {value ? 'Archived' : 'Active'}
-              </Text>
-            </Button>
-          ))}
-        </View>
-      </View>
-      <FlatList
+      )}
+      <SectionList
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         style={{ flex: 1 }}
-        data={projects}
+        sections={sections}
+        stickySectionHeadersEnabled={false}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode="on-drag"
         keyExtractor={(project) => project.id}
         contentContainerStyle={{
           paddingHorizontal: 16,
-          paddingTop: 12,
-          paddingBottom: bottomInset + 28,
+          paddingBottom: bottomInset + 8,
         }}
         scrollIndicatorInsets={{ bottom: bottomInset }}
-        refreshing={workspace.loading}
-        onRefresh={() => void workspace.refresh()}
+        refreshing={refreshing}
+        onRefresh={async () => {
+          setRefreshing(true);
+          try {
+            await workspace.refresh();
+          } finally {
+            setRefreshing(false);
+          }
+        }}
+        renderSectionHeader={({ section }) =>
+          section.key === 'archived' ? (
+            <View
+              className={
+                active.length ? 'mt-1 border-t border-border pt-1' : undefined
+              }
+            >
+              {query ? (
+                <Text
+                  role="heading"
+                  className="px-2 pt-2 text-sm font-medium text-muted-foreground"
+                >
+                  Archived
+                </Text>
+              ) : (
+                <NavigationRow
+                  title="Archived"
+                  leading={
+                    <Archive size={19} color={colors['muted-foreground']} />
+                  }
+                  detail={String(archived.length)}
+                  expanded={expanded}
+                  onPress={() => setArchiveExpanded(!expanded)}
+                />
+              )}
+            </View>
+          ) : null
+        }
         renderItem={({ item }) => (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={'Open project ' + item.name}
-            className="min-h-14 flex-row items-center gap-3 rounded-lg px-2 py-3"
-            style={({ pressed }) => ({
-              backgroundColor: pressed ? colors.accent : 'transparent',
-            })}
-            onPress={() =>
-              router.push({
-                pathname: '/project/[id]',
-                params: { id: item.id },
-              })
-            }
-          >
-            <Hash
-              size={18}
-              color={colors[('project-' + item.color) as keyof typeof colors]}
-              strokeWidth={1.6}
-            />
-            <Text className="min-w-0 flex-1 text-base">{item.name}</Text>
-            <Text className="text-xs text-muted-foreground">
-              {workspace.tasks.filter(
-                (task) => task.projectId === item.id && !task.done,
-              ).length || ''}
-            </Text>
-            <ChevronRight size={16} color={colors['muted-foreground']} />
-          </Pressable>
+          <ProjectRow
+            title={item.name}
+            count={counts.get(item.id)}
+            showChevron={false}
+            onPress={() => router.push(projectDestination(item.id))}
+          />
         )}
         ListEmptyComponent={
-          <View className="gap-2 px-2 py-8">
+          <View className="items-start gap-1 px-2 py-4">
             <Text className="font-medium">
-              {search.trim()
-                ? 'No matching projects'
-                : archived
-                  ? 'No archived projects'
-                  : 'Create your first project'}
+              {query ? 'No matching projects' : 'Create your first project'}
             </Text>
-            <Text className="text-sm text-muted-foreground">
-              {search.trim()
-                ? 'Try another name or check the other project list.'
-                : archived
-                  ? 'Projects you archive will appear here.'
-                  : 'Group related tasks and keep them together.'}
-            </Text>
-            {!archived && !search.trim() && (
+            {query ? (
+              <Text className="text-sm text-muted-foreground">
+                Try another project name.
+              </Text>
+            ) : (
               <Button
-                className="mt-2 self-start"
+                variant="secondary"
+                className="mt-2"
                 disabled={!workspace.ready}
-                onPress={() => router.push('/project/edit')}
+                onPress={addProject}
               >
                 <Text>Add project</Text>
               </Button>

@@ -9,7 +9,9 @@ import { useConfirm } from '@/providers/ConfirmDialogProvider';
 export function useDraftGuard(
   dirty: boolean,
   busy: boolean,
-  fallback: '/(tabs)/week' = '/(tabs)/week',
+  fallback: '/(tabs)/today' = '/(tabs)/today',
+  onDiscard?: () => Promise<void>,
+  enabled = true,
 ) {
   const router = useRouter();
   const navigation = useNavigation();
@@ -23,7 +25,7 @@ export function useDraftGuard(
   }, [router, busy, fallback]);
   useFocusEffect(
     useCallback(() => {
-      if (Platform.OS !== 'android') return;
+      if (!enabled || Platform.OS !== 'android') return;
       const subscription = BackHandler.addEventListener(
         'hardwareBackPress',
         () => {
@@ -32,9 +34,9 @@ export function useDraftGuard(
         },
       );
       return () => subscription.remove();
-    }, [back]),
+    }, [back, enabled]),
   );
-  usePreventRemove(!leaving && (dirty || busy), ({ data }) => {
+  usePreventRemove(enabled && !leaving && (dirty || busy), ({ data }) => {
     if (busy) return;
     confirm({
       title: 'Discard changes?',
@@ -43,8 +45,20 @@ export function useDraftGuard(
       cancelLabel: 'Keep editing',
       confirmLabel: 'Discard',
       onConfirm: () => {
-        exit.current = () => navigation.dispatch(data.action);
-        setLeaving(true);
+        void (onDiscard?.() ?? Promise.resolve())
+          .then(() => {
+            exit.current = () => navigation.dispatch(data.action);
+            setLeaving(true);
+          })
+          .catch(() => {
+            confirm({
+              title: 'Could not discard the draft',
+              message: 'Your draft is still here. Please try again.',
+              icon: 'discard',
+              confirmLabel: 'OK',
+              onConfirm: () => {},
+            });
+          });
       },
     });
   });
