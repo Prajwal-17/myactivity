@@ -46,7 +46,7 @@ export function ConfirmDialogProvider({ children }: { children: ReactNode }) {
         statusBarTranslucent
         navigationBarTranslucent
         onRequestClose={close}
-        supportedOrientations={['portrait', 'landscape']}
+        supportedOrientations={['portrait']}
       >
         <View
           className="flex-1 items-center justify-center px-6"

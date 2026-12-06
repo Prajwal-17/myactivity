@@ -90,7 +90,7 @@ export function ImageViewer({
     <Modal
       statusBarTranslucent
       navigationBarTranslucent
-      supportedOrientations={['portrait', 'landscape']}
+      supportedOrientations={['portrait']}
       animationType={reduced ? 'none' : 'fade'}
       onRequestClose={close}
       visible

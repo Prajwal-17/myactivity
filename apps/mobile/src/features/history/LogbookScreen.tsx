@@ -3,7 +3,9 @@ import { SectionList, View } from 'react-native';
 import { taskDateLabel } from '@myactivity/shared/domain/dates';
 import { WorkspaceScreen } from '@/components/WorkspaceScreen';
 import { Text } from '@/components/ui/text';
+import { TaskSelectionBar } from '@/features/tasks/TaskSelectionBar';
 import { TaskRow } from '@/features/tasks/TaskRow';
+import { ComposerDismissSpace } from '@/features/tasks/editor/ComposerDismissSpace';
 import { UndoFeedback } from '@/features/tasks/UndoFeedback';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
@@ -13,6 +15,7 @@ export function LogbookScreen() {
   const workspace = useWorkspace();
   const { bottomInset } = useWorkspaceInsets();
   const [undo, setUndo] = useState<(() => void) | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const sections = logbookSections(workspace.tasks);
   return (
     <WorkspaceScreen
@@ -51,6 +54,15 @@ export function LogbookScreen() {
             hideDate={false}
             hideCompleted={false}
             history
+            expanded={expanded.has(item.id)}
+            onExpandedChange={(open) =>
+              setExpanded((current) => {
+                const ids = new Set(current);
+                if (open) ids.add(item.id);
+                else ids.delete(item.id);
+                return ids;
+              })
+            }
             onUndo={(action) => setUndo(() => action)}
           />
         )}
@@ -62,6 +74,18 @@ export function LogbookScreen() {
             </Text>
           </View>
         }
+        ListFooterComponent={<ComposerDismissSpace />}
+      />
+      <TaskSelectionBar
+        visibleIds={sections.flatMap((section) =>
+          section.data.flatMap((task) => [
+            task.id,
+            ...(expanded.has(task.id)
+              ? task.subtasks.map((child) => child.id)
+              : []),
+          ]),
+        )}
+        onUndo={(action) => setUndo(() => action)}
       />
     </WorkspaceScreen>
   );

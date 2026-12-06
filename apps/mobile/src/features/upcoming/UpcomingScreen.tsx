@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useLocalSearchParams } from 'expo-router';
-import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { ChevronLeft, ChevronRight } from 'lucide-react-native';
+import { CalendarDays } from '@/components/ui/filled-icons';
 import {
   calendarDate,
   calendarDayKey,
@@ -14,6 +15,7 @@ import {
   upcomingRange,
 } from '@myactivity/shared/domain/task-lists';
 import DateTimePicker from '@/components/DateTimePicker';
+import { NativeMenu } from '@/components/ui/native-menu';
 import { WorkspaceScreen } from '@/components/WorkspaceScreen';
 import { Text } from '@/components/ui/text';
 import { TaskList } from '@/features/tasks/TaskList';
@@ -68,13 +70,19 @@ export function UpcomingScreen() {
   return (
     <WorkspaceScreen
       title="Upcoming"
-      titleIcon={
-        <CalendarDays
-          size={24}
-          color={colors['list-upcoming']}
-          fill={colors['list-upcoming']}
-          fillOpacity={0.18}
-          strokeWidth={1.8}
+      hideBack
+      titleIcon={<CalendarDays size={17} color={colors['list-upcoming']} />}
+      actions={
+        <NativeMenu
+          label="Upcoming options"
+          rounded
+          actions={[
+            { id: 'week', title: 'Choose a week' },
+            { id: 'all', title: 'All upcoming' },
+          ]}
+          onAction={(id) =>
+            id === 'week' ? setPickerOpen(true) : setAnchor(null)
+          }
         />
       }
       date={captureDate}

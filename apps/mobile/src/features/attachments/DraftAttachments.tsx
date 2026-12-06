@@ -19,33 +19,40 @@ import {
 export function DraftAttachments({
   taskId,
   onDirtyChange,
+  onBusyChange,
 }: {
   taskId: string;
   onDirtyChange?: (dirty: boolean) => void;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const { session } = useAuth();
   const [files, setFiles] = useState<StagedFile[]>([]);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const refresh = useCallback(() => {
+  const refresh = useCallback(async () => {
     if (!session) return;
-    void listStagedFiles(session)
+    await listStagedFiles(session)
       .then((items) => setFiles(items.filter((item) => item.taskId === taskId)))
       .catch(() => {});
   }, [session, taskId]);
   useEffect(() => {
-    refresh();
-    return subscribeStagedFiles(refresh);
+    void refresh();
+    return subscribeStagedFiles(() => void refresh());
   }, [refresh]);
   useEffect(() => {
     onDirtyChange?.(files.length > 0);
   }, [files.length, onDirtyChange]);
+  useEffect(() => {
+    onBusyChange?.(busy);
+    return () => onBusyChange?.(false);
+  }, [busy, onBusyChange]);
   async function action(fn: () => Promise<void>) {
     if (!session || busy) return;
     setBusy(true);
     setError(null);
     try {
       await fn();
+      await refresh();
     } catch (e) {
       if (session) {
         try {

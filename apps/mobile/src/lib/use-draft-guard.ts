@@ -11,6 +11,7 @@ export function useDraftGuard(
   busy: boolean,
   fallback: '/(tabs)/today' = '/(tabs)/today',
   onDiscard?: () => Promise<void>,
+  enabled = true,
 ) {
   const router = useRouter();
   const navigation = useNavigation();
@@ -24,7 +25,7 @@ export function useDraftGuard(
   }, [router, busy, fallback]);
   useFocusEffect(
     useCallback(() => {
-      if (Platform.OS !== 'android') return;
+      if (!enabled || Platform.OS !== 'android') return;
       const subscription = BackHandler.addEventListener(
         'hardwareBackPress',
         () => {
@@ -33,9 +34,9 @@ export function useDraftGuard(
         },
       );
       return () => subscription.remove();
-    }, [back]),
+    }, [back, enabled]),
   );
-  usePreventRemove(!leaving && (dirty || busy), ({ data }) => {
+  usePreventRemove(enabled && !leaving && (dirty || busy), ({ data }) => {
     if (busy) return;
     confirm({
       title: 'Discard changes?',

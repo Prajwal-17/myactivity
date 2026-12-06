@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import Sortable from 'react-native-sortables';
@@ -15,12 +15,16 @@ import { Button } from '@/components/ui/button';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWorkspace } from '@/features/workspace/workspace-context';
-import { editTask, toggleTask } from './task-actions';
+import { editTask, findTask, toggleTask } from './task-actions';
 import { TaskTitle } from './TaskTitle';
 import { SubtaskComposer } from './SubtaskComposer';
 import { TaskMetadata } from './TaskMetadata';
 import { TaskActions } from './TaskActions';
 import { TaskHierarchyActions } from './TaskHierarchyActions';
+import { TaskEditor } from './editor/TaskEditor';
+import { useTaskComposer } from './editor/task-composer-context';
+import { SelectableTaskRow } from './SelectableTaskRow';
+import { useTaskSelection } from './task-selection';
 
 export function TaskRow({
   task,
@@ -28,34 +32,40 @@ export function TaskRow({
   hideDate,
   hideCompleted,
   onUndo,
-  selecting = false,
-  selected = false,
-  onSelect,
   onReorder,
-  selectedIds,
-  onSelectId,
   onExpandedChange,
+  expanded: controlledExpanded,
   history = false,
+  hideRowActions = false,
 }: {
   task: Task;
   hideProject: boolean;
   hideDate: boolean;
   hideCompleted: boolean;
   onUndo?: (action: () => void) => void;
-  selecting?: boolean;
-  selected?: boolean;
-  onSelect?: () => void;
   onReorder?: (direction: -1 | 1) => void;
-  selectedIds?: ReadonlySet<string>;
-  onSelectId?: (id: string) => void;
   onExpandedChange?: (expanded: boolean) => void;
+  expanded?: boolean;
   history?: boolean;
+  hideRowActions?: boolean;
 }) {
   const workspace = useWorkspace();
+  const { active: selecting, toggle: toggleSelection } = useTaskSelection();
   const { colors } = useTheme();
   const router = useRouter();
+  const composer = useTaskComposer();
+  const setSubtaskDirty = composer?.setSubtaskDirty;
+  const onSubtaskDirtyChange = useCallback(
+    (dirty: boolean) => setSubtaskDirty?.(task.id, dirty),
+    [setSubtaskDirty, task.id],
+  );
   const reduced = useReducedMotion();
-  const [expanded, setExpanded] = useState(false);
+  const [localExpanded, setLocalExpanded] = useState(false);
+  const expanded = controlledExpanded ?? localExpanded;
+  const setExpanded = (value: boolean) => {
+    setLocalExpanded(value);
+    onExpandedChange?.(value);
+  };
   const [adding, setAdding] = useState(false);
   const [nesting, setNesting] = useState(false);
   async function toggle(item: Task | TaskSubtask) {
@@ -73,45 +83,64 @@ export function TaskRow({
         );
       });
   }
-  const open = (id: string) =>
-    router.push({ pathname: '/task/[id]', params: { id } });
+  const open = (id: string) => {
+    if (composer) composer.open(id);
+    else router.push({ pathname: '/task/[id]', params: { id } });
+  };
+  const swipeEnabled =
+    workspace.ready && !composer?.activeId && !adding && !nesting;
+  const selectFromAccessibility = (id: string) => ({
+    accessibilityActions: swipeEnabled
+      ? [{ name: 'select', label: 'Select task' }]
+      : [],
+    onAccessibilityAction: ({
+      nativeEvent,
+    }: {
+      nativeEvent: { actionName: string };
+    }) => {
+      if (
+        nativeEvent.actionName === 'select' &&
+        swipeEnabled &&
+        !composer?.hasSubtaskDraft()
+      )
+        toggleSelection(id);
+    },
+  });
   const title = (
     <Pressable
-      className="min-h-12 min-w-0 flex-1 justify-center gap-1 py-2 pr-1"
+      className="min-h-12 min-w-0 flex-1 justify-center gap-0.5 py-1.5 pr-1"
       accessibilityRole="button"
-      accessibilityLabel={`${selecting ? 'Select' : 'Edit'} ${task.title}`}
-      onPress={() => (selecting ? onSelect?.() : open(task.id))}
+      disabled={selecting}
+      accessibilityLabel={`Edit ${task.title}`}
+      {...selectFromAccessibility(task.id)}
+      onPress={() => open(task.id)}
     >
-      <TaskTitle title={task.title} done={task.done} />
+      <TaskTitle
+        title={task.title}
+        done={task.done}
+        linksEnabled={!selecting}
+      />
       <TaskMetadata task={task} hideProject={hideProject} hideDate={hideDate} />
     </Pressable>
   );
+  if (composer?.activeId === task.id) {
+    return (
+      <TaskEditor existing={task} onClose={() => composer.dismiss(task.id)} />
+    );
+  }
   return (
-    <View className="py-0.5">
-      <View
-        className="min-h-12 flex-row items-start"
-        style={{
-          backgroundColor: selected ? colors['selection-soft'] : 'transparent',
-        }}
-      >
+    <View>
+      <SelectableTaskRow id={task.id} title={task.title} enabled={swipeEnabled}>
         <Checkbox
-          checked={selecting ? selected : task.done}
-          disabled={!workspace.ready}
-          accessibilityLabel={`${selecting ? 'Select' : task.done ? 'Reopen' : 'Complete'} ${task.title}`}
+          checked={task.done}
+          disabled={!workspace.ready || selecting}
+          accessibilityLabel={`${task.done ? 'Reopen' : 'Complete'} ${task.title}`}
           indicatorClassName={
-            selecting
-              ? 'bg-selection-foreground'
-              : history && task.done
-                ? 'bg-logbook-completion'
-                : undefined
+            history && task.done ? 'bg-logbook-completion' : undefined
           }
-          uncheckedClassName={
-            selecting ? 'border-selection-foreground' : undefined
-          }
-          iconClassName={selecting ? 'text-background' : undefined}
-          onCheckedChange={() => (selecting ? onSelect?.() : void toggle(task))}
+          onCheckedChange={() => void toggle(task)}
         />
-        {history ? (
+        {history || selecting || composer?.activeId ? (
           <View style={{ flex: 1, minWidth: 0 }}>{title}</View>
         ) : (
           <Sortable.Handle
@@ -121,7 +150,7 @@ export function TaskRow({
             {title}
           </Sortable.Handle>
         )}
-        {task.subtasks.length > 0 && (
+        {!selecting && task.subtasks.length > 0 && (
           <Button
             variant="ghost"
             className="min-w-12 gap-1 px-2"
@@ -132,7 +161,6 @@ export function TaskRow({
             accessibilityState={{ expanded }}
             onPress={() => {
               setExpanded(!expanded);
-              onExpandedChange?.(!expanded);
             }}
           >
             <Text className="text-xs text-muted-foreground">
@@ -150,8 +178,15 @@ export function TaskRow({
             </Animated.View>
           </Button>
         )}
-        {!selecting && (
+        {!selecting && !hideRowActions && (
           <TaskActions
+            onStartSelection={
+              swipeEnabled
+                ? () => {
+                    if (!composer?.hasSubtaskDraft()) toggleSelection(task.id);
+                  }
+                : undefined
+            }
             tasks={[task]}
             onUndo={onUndo}
             onReorder={onReorder}
@@ -161,14 +196,13 @@ export function TaskRow({
                 ? undefined
                 : () => {
                     setExpanded(true);
-                    onExpandedChange?.(true);
                     setAdding(true);
                   }
             }
             label={`Actions for ${task.title}`}
           />
         )}
-      </View>
+      </SelectableTaskRow>
       <TaskHierarchyActions
         parent={task}
         open={nesting}
@@ -177,50 +211,61 @@ export function TaskRow({
       {expanded &&
         task.subtasks
           .filter((child) => !hideCompleted || !child.done)
-          .map((child) => (
-            <View className="ml-6 flex-row items-start" key={child.id}>
-              <Checkbox
-                checked={selecting ? !!selectedIds?.has(child.id) : child.done}
-                accessibilityLabel={`${selecting ? 'Select' : child.done ? 'Reopen' : 'Complete'} ${child.title}`}
-                indicatorClassName={
-                  selecting
-                    ? 'bg-selection-foreground'
-                    : history && child.done
-                      ? 'bg-logbook-completion'
-                      : undefined
-                }
-                uncheckedClassName={
-                  selecting ? 'border-selection-foreground' : undefined
-                }
-                iconClassName={selecting ? 'text-background' : undefined}
-                disabled={!workspace.ready}
-                onCheckedChange={() =>
-                  selecting ? onSelectId?.(child.id) : void toggle(child)
-                }
-              />
-              <Pressable
-                className="min-h-12 min-w-0 flex-1 justify-center py-2 pr-4"
-                accessibilityRole="button"
-                accessibilityLabel={`${selecting ? 'Select' : 'Edit'} ${child.title}`}
-                onPress={() =>
-                  selecting ? onSelectId?.(child.id) : open(child.id)
-                }
-              >
-                <TaskTitle title={child.title} done={child.done} />
-                {child.done && child.completedAt && (
-                  <Text
-                    className="text-xs text-muted-foreground"
-                    accessibilityLabel={`Completed ${compactCompletionTime(child.completedAt)}`}
+          .map((child) =>
+            composer?.activeId === child.id ? (
+              <View className="ml-6" key={child.id}>
+                <TaskEditor
+                  existing={findTask(workspace, child.id)}
+                  onClose={() => composer.dismiss(child.id)}
+                />
+              </View>
+            ) : (
+              <View className="ml-6" key={child.id}>
+                <SelectableTaskRow
+                  id={child.id}
+                  title={child.title}
+                  enabled={swipeEnabled}
+                >
+                  <Checkbox
+                    checked={child.done}
+                    accessibilityLabel={`${child.done ? 'Reopen' : 'Complete'} ${child.title}`}
+                    indicatorClassName={
+                      history && child.done
+                        ? 'bg-logbook-completion'
+                        : undefined
+                    }
+                    disabled={!workspace.ready || selecting}
+                    onCheckedChange={() => void toggle(child)}
+                  />
+                  <Pressable
+                    className="min-h-12 min-w-0 flex-1 justify-center py-2 pr-4"
+                    accessibilityRole="button"
+                    disabled={selecting}
+                    accessibilityLabel={`Edit ${child.title}`}
+                    {...selectFromAccessibility(child.id)}
+                    onPress={() => open(child.id)}
                   >
-                    {compactCompletionTime(child.completedAt)}
-                  </Text>
-                )}
-              </Pressable>
-              {!selecting && (
-                <TaskHierarchyActions parent={task} child={child} />
-              )}
-            </View>
-          ))}
+                    <TaskTitle
+                      title={child.title}
+                      done={child.done}
+                      linksEnabled={!selecting}
+                    />
+                    {child.done && child.completedAt && (
+                      <Text
+                        className="text-xs text-muted-foreground"
+                        accessibilityLabel={`Completed ${compactCompletionTime(child.completedAt)}`}
+                      >
+                        {compactCompletionTime(child.completedAt)}
+                      </Text>
+                    )}
+                  </Pressable>
+                  {!selecting && !hideRowActions && (
+                    <TaskHierarchyActions parent={task} child={child} />
+                  )}
+                </SelectableTaskRow>
+              </View>
+            ),
+          )}
       {expanded && !selecting && (
         <View className="ml-6">
           {adding ? (
@@ -228,6 +273,7 @@ export function TaskRow({
               parentId={task.id}
               parentTitle={task.title}
               onClose={() => setAdding(false)}
+              onDirtyChange={onSubtaskDirtyChange}
             />
           ) : (
             <Button

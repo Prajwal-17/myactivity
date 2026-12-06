@@ -10,6 +10,7 @@ import {
 } from '@expo/ui/jetpack-compose';
 import { Check, Ellipsis } from 'lucide-react-native';
 import { semantics } from '@expo/ui/jetpack-compose/modifiers';
+import { HeaderGlyph } from './HeaderIconButton';
 import { useTheme } from '@/providers/ThemeProvider';
 import type { NativeMenuProps } from './native-menu.types';
 import { menuIcons } from './menu-icons';
@@ -22,6 +23,7 @@ export function NativeMenu({
   onAction,
   label = 'More page options',
   icon: Icon = Ellipsis,
+  rounded = false,
 }: NativeMenuProps) {
   const [expanded, setExpanded] = useState(false);
   const { colors, dark } = useTheme();
@@ -49,17 +51,21 @@ export function NativeMenu({
               style={({ pressed }) => ({
                 width: 48,
                 height: 48,
-                borderRadius: 8,
+                borderRadius: rounded ? 24 : 8,
                 alignItems: 'center',
                 justifyContent: 'center',
                 backgroundColor: pressed ? colors.accent : 'transparent',
               })}
             >
-              <Icon
-                size={20}
-                color={colors['muted-foreground']}
-                strokeWidth={1.7}
-              />
+              {rounded ? (
+                <HeaderGlyph icon={Icon} />
+              ) : (
+                <Icon
+                  size={20}
+                  color={colors['muted-foreground']}
+                  strokeWidth={1.7}
+                />
+              )}
             </Pressable>
           </RNHostView>
         </DropdownMenu.Trigger>

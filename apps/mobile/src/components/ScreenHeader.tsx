@@ -1,8 +1,10 @@
-import { View, useWindowDimensions } from 'react-native';
+import { useRef, useState, type ComponentRef } from 'react';
+import { Platform, View, useWindowDimensions } from 'react-native';
 import type { NativeStackHeaderProps } from 'expo-router/native-stack';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ChevronLeft } from 'lucide-react-native';
 import { SafeAreaView } from './ui/safe-area';
-import { Button } from './ui/button';
+import { HeaderIconButton } from './ui/HeaderIconButton';
 import { Text } from './ui/text';
 import { useTheme } from '@/providers/ThemeProvider';
 
@@ -15,6 +17,9 @@ export function ScreenHeader({
   back,
 }: NativeStackHeaderProps) {
   const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const headerRef = useRef<ComponentRef<typeof View>>(null);
+  const [androidTop, setAndroidTop] = useState(insets.top);
   const { fontScale } = useWindowDimensions();
   const title =
     typeof options.headerTitle === 'string'
@@ -22,27 +27,42 @@ export function ScreenHeader({
       : (options.title ?? route.name);
   return (
     <SafeAreaView
-      edges={['top', 'left', 'right']}
-      style={{ backgroundColor: colors.background }}
+      ref={headerRef}
+      edges={
+        Platform.OS === 'android' ? ['left', 'right'] : ['top', 'left', 'right']
+      }
+      onLayout={
+        Platform.OS === 'android'
+          ? () => {
+              headerRef.current?.measureInWindow((_x, y) => {
+                setAndroidTop(Math.max(0, insets.top - y));
+              });
+            }
+          : undefined
+      }
+      style={{
+        backgroundColor: colors.background,
+        paddingTop: Platform.OS === 'android' ? androidTop : undefined,
+      }}
     >
       <View
-        className="flex-row items-center gap-1 px-3 py-1"
-        style={{ height: Math.max(56, Math.ceil(24 * fontScale) + 8) }}
+        className="flex-row items-center gap-1 px-3"
+        style={{
+          height: Math.max(48, Math.ceil(24 * fontScale) + 8),
+        }}
       >
-        {back && (
-          <Button
-            variant="ghost"
-            size="icon"
-            accessibilityLabel="Go back"
-            onPress={navigation.goBack}
-          >
-            <ChevronLeft
-              size={22}
-              color={colors.foreground}
-              strokeWidth={1.8}
-            />
-          </Button>
-        )}
+        {options.headerLeft
+          ? options.headerLeft({
+              tintColor: colors.foreground,
+              canGoBack: !!back,
+            })
+          : back && (
+              <HeaderIconButton
+                icon={ChevronLeft}
+                label="Go back"
+                onPress={navigation.goBack}
+              />
+            )}
         {typeof options.headerTitle === 'function' ? (
           <View className="min-w-0 flex-1">
             {options.headerTitle({

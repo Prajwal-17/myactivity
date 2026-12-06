@@ -29,7 +29,7 @@ export function TaskMetadata({
   const overdue = !!task.date && !task.done && task.date < today;
   const showToday = !!task.projectId && task.date === today && !task.done;
   return (
-    <View className="flex-row flex-wrap items-center gap-x-3 gap-y-1">
+    <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
       {task.done && task.completedAt && (
         <Text
           className="text-xs text-muted-foreground"
@@ -39,7 +39,7 @@ export function TaskMetadata({
         </Text>
       )}
       {!hideProject && project && (
-        <Text className="text-xs" style={{ color: colors['project-blue'] }}>
+        <Text className="max-w-full text-xs text-muted-foreground">
           {project.name}
         </Text>
       )}
@@ -52,7 +52,7 @@ export function TaskMetadata({
         />
       )}
       {task.date && !showToday && (!hideDate || overdue) && (
-        <View className="flex-row items-center gap-1">
+        <View className="max-w-full flex-row items-center gap-1">
           {overdue && (
             <Flag
               size={12}
@@ -61,7 +61,7 @@ export function TaskMetadata({
             />
           )}
           <Text
-            className="text-xs"
+            className="shrink text-xs"
             style={{
               color: overdue
                 ? colors['destructive-foreground']

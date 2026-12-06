@@ -1,7 +1,11 @@
 import { useRef } from 'react';
-import { useLocalSearchParams } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { ActivityIndicator, Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import type { Task } from '@myactivity/shared/domain';
-import { Status } from '@/components/ui/feedback';
+import { Button } from '@/components/ui/button';
+import { Text } from '@/components/ui/text';
+import { useTheme } from '@/providers/ThemeProvider';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { findTask } from './task-actions';
 import { TaskEditor } from './editor/TaskEditor';
@@ -21,20 +25,14 @@ export function TaskEditorScreen() {
   const currentTask = id === 'new' ? undefined : findTask(workspace, id);
   if (currentTask && cached.current?.id !== id)
     cached.current = { id, task: currentTask };
-  if (!workspace.ready) return <Status title="Loading task" busy />;
+  if (!workspace.ready) return <ComposerStatus loading />;
   const existing =
     id === 'new'
       ? undefined
       : cached.current?.id === id
         ? cached.current.task
         : undefined;
-  if (id !== 'new' && !existing)
-    return (
-      <Status
-        title="Task unavailable"
-        message="It may have been removed. Go back and refresh your workspace."
-      />
-    );
+  if (id !== 'new' && !existing) return <ComposerStatus />;
   return (
     <TaskEditor
       key={id}
@@ -45,5 +43,61 @@ export function TaskEditorScreen() {
       list={list}
       sectionId={sectionId}
     />
+  );
+}
+
+function ComposerStatus({ loading = false }: { loading?: boolean }) {
+  const router = useRouter();
+  const { colors } = useTheme();
+  const insets = useSafeAreaInsets();
+  const close = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/(tabs)/today');
+  };
+  return (
+    <View style={{ flex: 1, justifyContent: 'flex-end' }}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Close task composer"
+        onPress={close}
+        style={{
+          position: 'absolute',
+          top: 0,
+          bottom: 0,
+          left: 0,
+          right: 0,
+          backgroundColor: '#00000080',
+        }}
+      />
+      <View
+        style={{
+          backgroundColor: colors.card,
+          borderRadius: 20,
+          width: '100%',
+          maxWidth: 560,
+          alignSelf: 'center',
+          marginBottom: Math.max(insets.bottom, 12),
+        }}
+        className="gap-3 p-5"
+      >
+        <View
+          className="flex-row items-center gap-2"
+          accessibilityLiveRegion="polite"
+        >
+          {loading && <ActivityIndicator color={colors['muted-foreground']} />}
+          <Text className="font-semibold">
+            {loading ? 'Loading task' : 'Task unavailable'}
+          </Text>
+        </View>
+        {!loading && (
+          <Text className="text-sm text-muted-foreground">
+            It may have been removed. Go back and refresh your workspace.
+          </Text>
+        )}
+        <Button variant="secondary" className="self-end" onPress={close}>
+          <Text>Close</Text>
+        </Button>
+      </View>
+    </View>
   );
 }

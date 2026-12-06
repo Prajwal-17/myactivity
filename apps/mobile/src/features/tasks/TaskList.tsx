@@ -4,18 +4,17 @@ import Animated, {
   useAnimatedRef,
   useReducedMotion,
 } from 'react-native-reanimated';
-import Sortable, {
-  type SortableGridRenderItemInfo,
-} from 'react-native-sortables';
+import { type SortableGridRenderItemInfo } from 'react-native-sortables';
 import type { Task } from '@myactivity/shared/domain';
 import { taskDateLabel } from '@myactivity/shared/domain/dates';
-import { Button } from '@/components/ui/button';
-import { TaskActions } from './TaskActions';
+import { useTaskSelection } from './task-selection';
+import { TaskSelectionBar } from './TaskSelectionBar';
 import { Text } from '@/components/ui/text';
 import { useWorkspace } from '@/features/workspace/workspace-context';
-import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
 import { TaskRow } from './TaskRow';
-import { findTask, reorderTaskRows } from './task-actions';
+import { reorderTaskRows } from './task-actions';
+import { ComposerAwareGrid } from './editor/ComposerAwareGrid';
+import { ComposerDismissSpace } from './editor/ComposerDismissSpace';
 
 export function TaskList({
   tasks,
@@ -35,10 +34,8 @@ export function TaskList({
   emptyMessage?: string;
 }) {
   const workspace = useWorkspace();
-  const [selecting, setSelecting] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const { active: selecting } = useTaskSelection();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const { bottomInset } = useWorkspaceInsets();
   const scrollRef = useAnimatedRef<ScrollView>();
   const reduced = useReducedMotion();
   const rows = useMemo(
@@ -53,17 +50,6 @@ export function TaskList({
           .map((child) => child.id)
       : []),
   ]);
-  const visibleSelection = visibleIds
-    .filter((id) => selected.has(id))
-    .flatMap((id) => findTask(workspace, id) ?? []);
-  function toggleSelection(id: string) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
   function reorder(from: number, to: number) {
     if (from === to || to < 0 || to >= rows.length) return;
     const active = rows[from];
@@ -98,12 +84,9 @@ export function TaskList({
           hideDate={hideDate}
           hideProject={false}
           hideCompleted={hideCompleted}
+          hideRowActions
           onUndo={onUndo}
-          selecting={selecting}
-          selected={selected.has(item.id)}
-          onSelect={() => toggleSelection(item.id)}
-          onSelectId={toggleSelection}
-          selectedIds={selected}
+          expanded={expanded.has(item.id)}
           onExpandedChange={(open) =>
             setExpanded((current) => {
               const next = new Set(current);
@@ -119,49 +102,14 @@ export function TaskList({
   }
   return (
     <View style={{ flex: 1 }}>
-      <View className="min-h-12 flex-row items-center justify-end px-3">
-        {selecting ? (
-          <>
-            <Text className="flex-1 text-sm font-medium">
-              {visibleSelection.length} selected
-            </Text>
-            <TaskActions
-              tasks={visibleSelection}
-              onUndo={onUndo}
-              onSelectAll={() => setSelected(new Set(visibleIds))}
-              onClear={() => {
-                setSelected(new Set());
-                setSelecting(false);
-              }}
-            />
-            <Button
-              variant="ghost"
-              onPress={() => {
-                setSelecting(false);
-                setSelected(new Set());
-              }}
-            >
-              <Text>Done</Text>
-            </Button>
-          </>
-        ) : (
-          <Button
-            variant="ghost"
-            disabled={!rows.length}
-            onPress={() => setSelecting(true)}
-          >
-            <Text>Select</Text>
-          </Button>
-        )}
-      </View>
       <Animated.ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
         contentContainerStyle={{
+          flexGrow: 1,
           paddingHorizontal: 12,
-          paddingBottom: bottomInset + 96,
+          paddingBottom: 72,
         }}
-        scrollIndicatorInsets={{ bottom: bottomInset }}
         refreshControl={
           <RefreshControl
             refreshing={workspace.loading}
@@ -170,7 +118,7 @@ export function TaskList({
         }
         keyboardShouldPersistTaps="handled"
       >
-        <Sortable.Grid
+        <ComposerAwareGrid
           data={rows}
           keyExtractor={(task) => task.id}
           renderItem={render}
@@ -202,7 +150,9 @@ export function TaskList({
             </Text>
           </View>
         )}
+        <ComposerDismissSpace />
       </Animated.ScrollView>
+      <TaskSelectionBar visibleIds={visibleIds} onUndo={onUndo} />
     </View>
   );
 }

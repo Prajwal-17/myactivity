@@ -2,15 +2,15 @@ import type { Href } from 'expo-router';
 import {
   Archive,
   CalendarDays,
-  Folder,
+  Folders,
   Inbox,
   Layers,
   ListTodo,
   SquareCheck,
   Star,
   Trash2,
-  type LucideIcon,
-} from 'lucide-react-native';
+  type SymbolProps,
+} from '@/components/ui/filled-icons';
 import type { useTheme } from '@/providers/ThemeProvider';
 
 export const localTaskLists = ['inbox', 'anytime', 'someday', 'all'] as const;
@@ -28,63 +28,54 @@ export const destinations = {
   today: {
     title: 'Today',
     icon: Star,
-    fillOpacity: 1,
     color: 'list-today',
     href: '/(tabs)/today',
   },
   upcoming: {
     title: 'Upcoming',
     icon: CalendarDays,
-    fillOpacity: 0.18,
     color: 'list-upcoming',
     href: '/(tabs)/upcoming',
   },
   inbox: {
     title: 'Inbox',
     icon: Inbox,
-    fillOpacity: 0.2,
     color: 'list-inbox',
-    href: '/(tabs)/lists/inbox',
+    href: '/(tabs)/inbox',
   },
   anytime: {
     title: 'Anytime',
     icon: Layers,
-    fillOpacity: 0.17,
     color: 'list-anytime',
     href: '/(tabs)/lists/anytime',
   },
   someday: {
     title: 'Someday',
     icon: Archive,
-    fillOpacity: 0.18,
     color: 'list-someday',
     href: '/(tabs)/lists/someday',
   },
   all: {
     title: 'All tasks',
     icon: ListTodo,
-    fillOpacity: 0.16,
     color: 'list-all',
     href: '/(tabs)/lists/all',
   },
   projects: {
     title: 'All projects',
-    icon: Folder,
-    fillOpacity: 0.14,
+    icon: Folders,
     color: 'project-blue',
     href: '/projects',
   },
   logbook: {
     title: 'Logbook',
     icon: SquareCheck,
-    fillOpacity: 0.19,
     color: 'success',
     href: '/logbook',
   },
   trash: {
     title: 'Trash',
     icon: Trash2,
-    fillOpacity: 0.16,
     color: 'destructive-foreground',
     href: '/trash',
   },
@@ -92,8 +83,7 @@ export const destinations = {
   DestinationKey,
   {
     title: string;
-    icon: LucideIcon;
-    fillOpacity?: number;
+    icon: React.ComponentType<SymbolProps>;
     color: DestinationColor;
     href: Href;
   }

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import * as Crypto from 'expo-crypto';
-import Sortable from 'react-native-sortables';
 import type { Project, ProjectHeading, Task } from '@myactivity/shared/domain';
 import { maxProjectHeadings } from '@myactivity/shared/domain';
 import {
@@ -17,9 +16,10 @@ import { NativeMenu } from '@/components/ui/native-menu';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { useConfirm } from '@/providers/ConfirmDialogProvider';
 import { TaskRow } from '@/features/tasks/TaskRow';
-import { TaskActions } from '@/features/tasks/TaskActions';
-import { findTask } from '@/features/tasks/task-actions';
-import { Button } from '@/components/ui/button';
+import { ComposerAwareGrid } from '@/features/tasks/editor/ComposerAwareGrid';
+import { ComposerDismissSpace } from '@/features/tasks/editor/ComposerDismissSpace';
+import { TaskSelectionBar } from '@/features/tasks/TaskSelectionBar';
+import { useTaskSelection } from '@/features/tasks/task-selection';
 import { UndoFeedback } from '@/features/tasks/UndoFeedback';
 import { InlineError } from '@/components/ui/feedback';
 import { ProjectProgressRing } from './ProjectProgressRing';
@@ -30,9 +30,10 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
   const router = useRouter();
   const confirm = useConfirm();
   const project = workspace.projects.find((item) => item.id === projectId);
+  const headingHeight = useRef(0);
+  const [headingScrolled, setHeadingScrolled] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const [selecting, setSelecting] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const { active: selecting, select } = useTaskSelection();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const [undo, setUndo] = useState<(() => void) | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -49,17 +50,6 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
       ...(expanded.has(task.id) ? task.subtasks.map((child) => child.id) : []),
     ],
   );
-  const visibleSelection = visibleIds
-    .filter((id) => selected.has(id))
-    .flatMap((id) => findTask(workspace, id) ?? []);
-  function toggleSelection(id: string) {
-    setSelected((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
   async function commit(transform: Parameters<typeof workspace.commit>[0]) {
     try {
       if (!(await workspace.commit(transform)))
@@ -121,7 +111,7 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
   }
   function action(id: string) {
     if (!project) return;
-    if (id === 'select') setSelecting(true);
+    if (id === 'select') select([]);
     if (id === 'heading')
       updateHeadings((headings) =>
         headings.length < maxProjectHeadings
@@ -313,11 +303,7 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
       hideDate={false}
       hideProject
       hideCompleted={false}
-      selecting={selecting}
-      selected={selected.has(item.id)}
-      onSelect={() => toggleSelection(item.id)}
-      onSelectId={toggleSelection}
-      selectedIds={selected}
+      expanded={expanded.has(item.id)}
       onExpandedChange={(isExpanded) =>
         setExpanded((current) => {
           const next = new Set(current);
@@ -360,7 +346,12 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
   );
   return (
     <WorkspaceScreen
-      title={project ? '' : 'Project'}
+      title={project ? (headingScrolled ? project.name : '') : 'Project'}
+      titleIcon={
+        project && headingScrolled ? (
+          <ProjectProgressRing projectId={project.id} size={17} />
+        ) : undefined
+      }
       projectId={projectId}
       capture={!!project && !project.archived}
       feedback={
@@ -377,6 +368,7 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
         project && (
           <NativeMenu
             label="Project options"
+            rounded
             actions={[
               { id: 'select', title: 'Select tasks' },
               {
@@ -411,42 +403,31 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
       ) : (
         project && (
           <ScrollView
+            onScroll={({ nativeEvent }) =>
+              setHeadingScrolled(
+                headingHeight.current > 0 &&
+                  nativeEvent.contentOffset.y >= headingHeight.current,
+              )
+            }
+            scrollEventThrottle={32}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
+              flexGrow: 1,
               paddingHorizontal: 16,
               paddingBottom: 120,
             }}
           >
-            <ProjectHeadingEditor key={project.id} project={project} />
-            {selecting && (
-              <View className="min-h-12 flex-row items-center px-2">
-                <Text className="flex-1 text-sm font-medium">
-                  {visibleSelection.length} selected
-                </Text>
-                <TaskActions
-                  tasks={visibleSelection}
-                  onSelectAll={() => setSelected(new Set(visibleIds))}
-                  onClear={() => {
-                    setSelected(new Set());
-                    setSelecting(false);
-                  }}
-                  onUndo={(fn) => setUndo(() => fn)}
-                />
-                <Button
-                  variant="ghost"
-                  onPress={() => {
-                    setSelected(new Set());
-                    setSelecting(false);
-                  }}
-                >
-                  <Text>Done</Text>
-                </Button>
-              </View>
-            )}
+            <View
+              onLayout={({ nativeEvent }) => {
+                headingHeight.current = nativeEvent.layout.height;
+              }}
+            >
+              <ProjectHeadingEditor key={project.id} project={project} />
+            </View>
             {error && (
               <Text className="px-2 py-2 text-destructive">{error}</Text>
             )}
-            <Sortable.Grid
+            <ComposerAwareGrid
               data={rows}
               keyExtractor={(row) =>
                 row.kind === 'task'
@@ -489,7 +470,7 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
                   </Text>
                 </Pressable>
                 {showHistory && (
-                  <Sortable.Grid
+                  <ComposerAwareGrid
                     data={completed}
                     keyExtractor={(task) => task.id}
                     columns={1}
@@ -505,9 +486,14 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
                 Add a task to get started.
               </Text>
             )}
+            <ComposerDismissSpace />
           </ScrollView>
         )
       )}
+      <TaskSelectionBar
+        visibleIds={visibleIds}
+        onUndo={(fn) => setUndo(() => fn)}
+      />
     </WorkspaceScreen>
   );
 }

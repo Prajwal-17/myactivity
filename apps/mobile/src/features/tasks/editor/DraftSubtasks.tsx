@@ -33,10 +33,7 @@ export function DraftSubtasks({
     onChange([...value, { id, title: '', done: false }]);
   }
   return (
-    <View className="gap-2 border-t border-border pt-4">
-      <Text className="font-medium text-sm text-muted-foreground">
-        Subtasks
-      </Text>
+    <View className="border-t border-border">
       {value.map((child, index) => (
         <View
           key={child.id}

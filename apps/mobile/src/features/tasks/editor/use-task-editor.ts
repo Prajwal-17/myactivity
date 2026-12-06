@@ -23,6 +23,7 @@ export type TaskEditorProps = {
   parentId?: string;
   list?: 'inbox' | 'anytime' | 'someday';
   sectionId?: string;
+  onClose?: () => void;
 };
 export type TaskFormValues = z.infer<typeof taskWriteSchema>;
 
@@ -33,6 +34,7 @@ export function useTaskEditor({
   parentId,
   list,
   sectionId,
+  onClose,
 }: TaskEditorProps) {
   const workspace = useWorkspace();
   const confirm = useConfirm();
@@ -88,11 +90,13 @@ export function useTaskEditor({
     [],
   );
   const [attachmentDirty, setAttachmentDirty] = useState(false);
+  const [attachmentBusy, setAttachmentBusy] = useState(false);
   const [subtaskDirty, setSubtaskDirty] = useState(false);
   const [draftSubtasks, setDraftSubtasks] = useState<Task['subtasks']>([]);
   const [subtaskBusy, setSubtaskBusy] = useState(false);
   const [deleting, setDeleting] = useState(false);
-  const busy = form.formState.isSubmitting || deleting || subtaskBusy;
+  const busy =
+    form.formState.isSubmitting || deleting || subtaskBusy || attachmentBusy;
   const disabled = busy || !workspace.ready || !autosave.ready;
   const { cancel, finish } = useDraftGuard(
     !existing &&
@@ -103,8 +107,10 @@ export function useTaskEditor({
     busy,
     '/(tabs)/today',
     async () => {
-      if (session && !existing) await discardStagedFiles(session, newId);
+      if (session && !existing && attachmentDirty)
+        await discardStagedFiles(session, newId);
     },
+    !onClose,
   );
   usePreventRemove(!!existing && !leaving, ({ data }) => {
     if (busy || !autosave.ready) return;
@@ -132,8 +138,13 @@ export function useTaskEditor({
     const frame = requestAnimationFrame(() => exitAction.current?.());
     return () => cancelAnimationFrame(frame);
   }, [leaving]);
-  async function done() {
+  async function done(afterClose?: () => void) {
     if (await autosave.flush()) {
+      if (onClose) {
+        onClose();
+        afterClose?.();
+        return;
+      }
       exitAction.current = () => {
         if (router.canGoBack()) router.back();
         else router.replace('/(tabs)/today');
@@ -190,6 +201,10 @@ export function useTaskEditor({
               .commit((previous) => removeTask(previous, existing.id))
               .then((saved) => {
                 if (saved && mounted.current && navigation.isFocused()) {
+                  if (onClose) {
+                    onClose();
+                    return;
+                  }
                   exitAction.current = () => {
                     if (router.canGoBack()) router.back();
                     else router.replace('/(tabs)/today');
@@ -267,6 +282,8 @@ export function useTaskEditor({
     subtaskDirty,
     setSubtaskDirty,
     setAttachmentDirty,
+    setAttachmentBusy,
+    attachmentBusy,
     setSubtaskBusy,
     draftSubtasks,
     setDraftSubtasks,

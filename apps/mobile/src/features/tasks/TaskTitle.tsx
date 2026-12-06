@@ -9,9 +9,11 @@ import { useTheme } from '@/providers/ThemeProvider';
 export function TaskTitle({
   title,
   done = false,
+  linksEnabled = true,
 }: {
   title: string;
   done?: boolean;
+  linksEnabled?: boolean;
 }) {
   return (
     <Text
@@ -22,8 +24,10 @@ export function TaskTitle({
           <Text
             key={index}
             className="text-primary-text underline"
-            accessibilityRole="link"
-            onPress={() => void Linking.openURL(part.url!)}
+            accessibilityRole={linksEnabled ? 'link' : undefined}
+            onPress={
+              linksEnabled ? () => void Linking.openURL(part.url!) : undefined
+            }
           >
             {part.label}
           </Text>

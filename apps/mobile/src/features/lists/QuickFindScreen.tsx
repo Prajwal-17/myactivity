@@ -1,13 +1,12 @@
 import { useState } from 'react';
 import { SectionList, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
-import { Search, type LucideIcon } from 'lucide-react-native';
+import type { SymbolProps } from '@/components/ui/filled-icons';
 import { WorkspaceScreen } from '@/components/WorkspaceScreen';
-import { Input } from '@/components/ui/input';
+import { SearchField } from '@/components/ui/SearchField';
 import { Text } from '@/components/ui/text';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
-import { useTheme } from '@/providers/ThemeProvider';
 import { DestinationRow } from './DestinationRow';
 import {
   destinations,
@@ -15,23 +14,25 @@ import {
   type DestinationColor,
 } from './list-destinations';
 import { useRecentDestinations } from './recent-destinations';
-import { ProjectProgressRing } from '@/features/projects/ProjectProgressRing';
+import { ProjectRow, useProjectCounts } from '@/features/projects/ProjectRow';
 
 type Result = {
   id: string;
   title: string;
   href: Href;
-  icon?: LucideIcon;
-  color?: DestinationColor;
-  fillOpacity?: number;
-  projectId?: string;
-  detail?: string;
-};
+} & (
+  | {
+      kind: 'list';
+      icon: React.ComponentType<SymbolProps>;
+      color: DestinationColor;
+    }
+  | { kind: 'project'; projectId: string; archived: boolean }
+);
 
 export function QuickFindScreen() {
   const router = useRouter();
   const workspace = useWorkspace();
-  const { colors } = useTheme();
+  const counts = useProjectCounts();
   const { bottomInset } = useWorkspaceInsets();
   const recent = useRecentDestinations();
   const [query, setQuery] = useState('');
@@ -41,16 +42,18 @@ export function QuickFindScreen() {
 
   const lists: Result[] = Object.entries(destinations).map(([id, list]) => ({
     id,
+    kind: 'list',
     ...list,
   }));
   const projects: Result[] = workspace.projects
     .filter((project) => !project.archived || words.length)
     .map((project) => ({
+      kind: 'project',
       id: 'project:' + project.id,
       title: project.name,
       projectId: project.id,
       href: projectDestination(project.id),
-      detail: project.archived ? 'Archived' : undefined,
+      archived: !!project.archived,
     }));
   const results = new Map(
     [...lists, ...projects].map((item) => [item.id, item]),
@@ -75,7 +78,11 @@ export function QuickFindScreen() {
       data: projects.filter(
         (item) =>
           !recentIds.has(item.id) &&
-          matches([item.title, item.detail].join(' ')),
+          matches(
+            item.kind === 'project' && item.archived
+              ? item.title + ' Archived'
+              : item.title,
+          ),
       ),
     },
   ].filter(({ data }) => data.length);
@@ -83,18 +90,12 @@ export function QuickFindScreen() {
 
   return (
     <WorkspaceScreen title="Quick Find" capture={false}>
-      <View className="flex-row items-center gap-2 px-5 pb-3">
-        <Search size={19} color={colors['muted-foreground']} />
-        <Input
-          className="flex-1"
+      <View className="px-4 pb-1">
+        <SearchField
           autoFocus
-          autoCorrect={false}
-          autoCapitalize="none"
           value={query}
           onChangeText={setQuery}
-          accessibilityLabel="Find a list or project"
-          placeholder="Find a list or project"
-          returnKeyType="search"
+          label="Find a list or project"
           onSubmitEditing={() => {
             const first = sections[0]?.data[0];
             if (first) open(first);
@@ -114,22 +115,23 @@ export function QuickFindScreen() {
         renderSectionHeader={({ section }) => (
           <Text
             role="heading"
-            className="px-3 pt-4 pb-1 text-sm font-semibold text-muted-foreground"
+            className="px-2 pt-3 pb-1 text-sm font-semibold text-muted-foreground"
           >
             {section.title}
           </Text>
         )}
-        renderItem={({ item }) => (
-          <DestinationRow
-            {...item}
-            leading={
-              item.projectId ? (
-                <ProjectProgressRing projectId={item.projectId} />
-              ) : undefined
-            }
-            onPress={() => open(item)}
-          />
-        )}
+        renderItem={({ item }) =>
+          item.kind === 'project' ? (
+            <ProjectRow
+              title={item.title}
+              count={counts.get(item.projectId)}
+              archived={item.archived}
+              onPress={() => open(item)}
+            />
+          ) : (
+            <DestinationRow {...item} onPress={() => open(item)} />
+          )
+        }
         ListEmptyComponent={
           <Text className="px-3 py-5 text-muted-foreground">
             No matching lists or projects.

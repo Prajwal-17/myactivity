@@ -34,4 +34,9 @@ export function useWorkspaceBack() {
       return () => subscription.remove();
     }, [router, atHome, parent]),
   );
+  return () => {
+    if (router.canGoBack()) router.back();
+    else if (atHome) router.navigate('/(tabs)/lists');
+    else router.replace(parent);
+  };
 }

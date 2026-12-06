@@ -12,4 +12,5 @@ export type NativeMenuProps = {
   onAction: (id: string) => void;
   label?: string;
   icon?: LucideIcon;
+  rounded?: boolean;
 };

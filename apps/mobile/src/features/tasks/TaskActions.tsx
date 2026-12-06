@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
-import { X } from 'lucide-react-native';
+import { ArrowRight, Trash2, X } from 'lucide-react-native';
 import type { Task } from '@myactivity/shared/domain';
 import {
   calendarDate,
@@ -27,6 +27,8 @@ import { useAuth } from '@/features/auth/auth-context';
 
 type Props = {
   tasks: Task[];
+  selectionBar?: boolean;
+  onStartSelection?: () => void;
   onSelectAll?: () => void;
   onClear?: () => void;
   onUndo?: (action: () => void) => void;
@@ -39,7 +41,9 @@ type Props = {
 /** The same action menu serves a row and a selection. */
 export function TaskActions({
   tasks,
+  selectionBar = false,
   onSelectAll,
+  onStartSelection,
   onClear,
   onUndo,
   onReorder,
@@ -203,6 +207,10 @@ export function TaskActions({
       onAddSubtask?.();
       return;
     }
+    if (id === 'select') {
+      onStartSelection?.();
+      return;
+    }
     if (id === 'all') {
       onSelectAll?.();
       return;
@@ -363,6 +371,7 @@ export function TaskActions({
       : []),
     ...(onNest ? [{ id: 'nest', title: 'Move into another task…' }] : []),
     ...(onAddSubtask ? [{ id: 'subtask', title: 'Add subtask' }] : []),
+    ...(onStartSelection ? [{ id: 'select', title: 'Select tasks' }] : []),
     ...(onSelectAll ? [{ id: 'all', title: 'Select all visible' }] : []),
     ...(onReorder
       ? [
@@ -392,11 +401,43 @@ export function TaskActions({
   );
   return (
     <>
-      <NativeMenu
-        label={label ?? 'Selected task actions'}
-        actions={actions}
-        onAction={(id) => void run(id)}
-      />
+      {selectionBar ? (
+        <View className="min-h-12 w-full max-w-[440px] flex-row items-center rounded-2xl border border-border bg-card px-1">
+          <Button
+            variant="ghost"
+            className="flex-1 rounded-xl"
+            accessibilityLabel="Move selected tasks to Trash"
+            disabled={disabled}
+            onPress={() => void run('trash')}
+          >
+            <Trash2 size={19} color={colors.foreground} />
+          </Button>
+          <Button
+            variant="ghost"
+            className="flex-1 rounded-xl"
+            accessibilityLabel="Move selected tasks"
+            disabled={disabled}
+            onPress={() => void run('move')}
+          >
+            <ArrowRight size={20} color={colors.foreground} />
+          </Button>
+          <View className="flex-1 items-center">
+            <NativeMenu
+              label="More selection actions"
+              actions={actions.filter(
+                (action) => action.id !== 'move' && action.id !== 'trash',
+              )}
+              onAction={(id) => void run(id)}
+            />
+          </View>
+        </View>
+      ) : (
+        <NativeMenu
+          label={label ?? 'Selected task actions'}
+          actions={actions}
+          onAction={(id) => void run(id)}
+        />
+      )}
       {message && (
         <Text
           accessibilityRole="alert"

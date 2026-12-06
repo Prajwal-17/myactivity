@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { AppState } from 'react-native';
 import { useRouter } from 'expo-router';
 import { dayKey } from '@myactivity/shared/domain/dates';
 import {
@@ -7,10 +7,8 @@ import {
   orderTaskList,
 } from '@myactivity/shared/domain/task-lists';
 import { WorkspaceScreen } from '@/components/WorkspaceScreen';
-import { Button } from '@/components/ui/button';
 import { NativeMenu } from '@/components/ui/native-menu';
 import { useTheme } from '@/providers/ThemeProvider';
-import { Text } from '@/components/ui/text';
 import {
   destinations,
   type LocalTaskList,
@@ -56,19 +54,12 @@ export function TaskWorkspace({ list }: { list: LocalTaskList | 'today' }) {
         ).length
       : 0;
   const onUndo = (action: () => void) => setUndo(() => action);
-  const { icon: ListIcon, color, fillOpacity, title } = destinations[list];
+  const { icon: ListIcon, color, title } = destinations[list];
   return (
     <WorkspaceScreen
       title={title}
-      titleIcon={
-        <ListIcon
-          size={24}
-          color={colors[color]}
-          fill={colors[color]}
-          fillOpacity={fillOpacity}
-          strokeWidth={1.8}
-        />
-      }
+      hideBack={list === 'today' || list === 'inbox'}
+      titleIcon={<ListIcon size={17} color={colors[color]} />}
       list={list === 'today' || list === 'all' ? undefined : list}
       date={list === 'today' ? today : undefined}
       feedback={
@@ -82,35 +73,39 @@ export function TaskWorkspace({ list }: { list: LocalTaskList | 'today' }) {
         )
       }
       actions={
-        list === 'all' ? (
-          <NativeMenu
-            label="View options"
-            actions={[
-              {
-                id: 'completed',
-                title: 'Hide completed',
-                icon: 'completed',
-                state: hideCompleted ? 'on' : 'off',
-              },
-            ]}
-            onAction={() => setHideCompleted((hidden) => !hidden)}
-          />
-        ) : undefined
+        <NativeMenu
+          label="View options"
+          rounded
+          actions={[
+            ...(list === 'all'
+              ? [
+                  {
+                    id: 'completed',
+                    title: 'Hide completed',
+                    icon: 'completed' as const,
+                    state: hideCompleted ? ('on' as const) : ('off' as const),
+                  },
+                ]
+              : []),
+            ...(list === 'today'
+              ? [
+                  {
+                    id: 'logbook',
+                    title: completedToday
+                      ? `${completedToday} done today`
+                      : 'Logbook',
+                  },
+                ]
+              : []),
+            { id: 'find', title: 'Quick Find' },
+          ]}
+          onAction={(id) => {
+            if (id === 'completed') setHideCompleted((hidden) => !hidden);
+            else router.push(id === 'logbook' ? '/logbook' : '/quick-find');
+          }}
+        />
       }
     >
-      {completedToday > 0 && (
-        <View className="px-4">
-          <Button
-            variant="ghost"
-            className="self-start"
-            onPress={() => router.push('/logbook')}
-          >
-            <Text className="text-sm text-muted-foreground">
-              {completedToday} done today
-            </Text>
-          </Button>
-        </View>
-      )}
       <TaskList
         tasks={tasks}
         hideCompleted={hideCompleted}
