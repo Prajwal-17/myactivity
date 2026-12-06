@@ -6,11 +6,12 @@ import {
   View,
   KeyboardAvoidingView,
 } from 'react-native';
-import { Check, ChevronDown, X } from 'lucide-react-native';
+import { Check, X } from 'lucide-react-native';
 import { SafeAreaView } from './safe-area';
 import { SearchField } from './SearchField';
 import { Text } from './text';
 import { Button } from './button';
+import { PickerTrigger } from './PickerDialog';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useReducedMotion } from 'react-native-reanimated';
 
@@ -39,23 +40,14 @@ export function SelectField({
   };
   return (
     <>
-      <Button
-        variant="secondary"
-        size="sm"
+      <PickerTrigger
+        label={label}
+        value={selected?.label ?? 'Choose'}
+        color={selected?.color}
         disabled={disabled}
-        accessibilityLabel={`${label}: ${selected?.label ?? 'Choose'}`}
+        expanded={open}
         onPress={() => setOpen(true)}
-        className="max-w-full justify-start border border-border px-3"
-      >
-        <Text
-          className="shrink text-sm"
-          numberOfLines={1}
-          style={{ color: selected?.color ?? colors.foreground }}
-        >
-          {selected?.label ?? 'Choose'}
-        </Text>
-        <ChevronDown size={14} color={colors['muted-foreground']} />
-      </Button>
+      />
       <Modal
         statusBarTranslucent
         navigationBarTranslucent
@@ -89,6 +81,8 @@ export function SelectField({
               />
             </View>
             <FlatList
+              showsVerticalScrollIndicator={false}
+              showsHorizontalScrollIndicator={false}
               style={{ flex: 1 }}
               keyboardShouldPersistTaps="handled"
               keyboardDismissMode="on-drag"

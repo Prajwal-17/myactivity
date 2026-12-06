@@ -9,6 +9,7 @@ import { useTheme } from '@/providers/ThemeProvider';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { findTask } from './task-actions';
 import { TaskEditor } from './editor/TaskEditor';
+import { useWorkspaceBack } from '@/navigation/use-workspace-back';
 
 export function TaskEditorScreen() {
   const { id, date, projectId, parentId, list, sectionId } =
@@ -48,6 +49,7 @@ export function TaskEditorScreen() {
 
 function ComposerStatus({ loading = false }: { loading?: boolean }) {
   const router = useRouter();
+  useWorkspaceBack();
   const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   const close = () => {

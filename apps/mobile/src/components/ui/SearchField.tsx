@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef } from 'react';
+import { useRef, useState, type ComponentRef, type RefObject } from 'react';
 import { TextInput, View, type TextInputProps } from 'react-native';
 import { Search, X } from 'lucide-react-native';
 import { useTheme } from '@/providers/ThemeProvider';
@@ -11,6 +11,8 @@ type Props = Pick<TextInputProps, 'autoFocus' | 'onSubmitEditing'> & {
   onChangeText: (value: string) => void;
   clearLabel?: string;
   placeholder?: string;
+  inputRef?: RefObject<ComponentRef<typeof TextInput> | null>;
+  inset?: boolean;
 };
 
 export function SearchField({
@@ -19,17 +21,25 @@ export function SearchField({
   onChangeText,
   clearLabel = 'Clear search',
   placeholder = label,
+  inputRef,
+  inset = false,
   ...props
 }: Props) {
-  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const localInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const input = inputRef ?? localInput;
   const [focused, setFocused] = useState(false);
   const { colors, dark } = useTheme();
   return (
-    <View className="min-h-12 flex-row items-center gap-2 pl-3">
+    <View
+      className="min-h-12 flex-row items-center gap-2 pl-3"
+      style={{ zIndex: 0 }}
+    >
       <View
         pointerEvents="none"
-        className="absolute inset-x-0 inset-y-1.5 rounded-xl border bg-card"
+        className="absolute inset-x-0 inset-y-1.5 rounded-xl border"
         style={{
+          zIndex: -1,
+          backgroundColor: inset ? colors.secondary : colors.card,
           borderColor: focused ? colors['muted-foreground'] : 'transparent',
         }}
       />

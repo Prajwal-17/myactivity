@@ -144,7 +144,10 @@ export function TaskHierarchyActions({
               <X size={20} color={colors.foreground} />
             </Button>
           </View>
-          <ScrollView>
+          <ScrollView
+            showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}
+          >
             {candidates.map((task) => (
               <Pressable
                 key={task.id}

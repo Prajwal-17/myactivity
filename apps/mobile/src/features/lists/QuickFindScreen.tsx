@@ -103,6 +103,8 @@ export function QuickFindScreen() {
         />
       </View>
       <SectionList
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         sections={sections}
         keyExtractor={(item) => item.id}
         keyboardShouldPersistTaps="handled"

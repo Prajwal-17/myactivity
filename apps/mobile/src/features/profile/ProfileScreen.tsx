@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import { Stack } from 'expo-router';
-import { LogOut } from 'lucide-react-native';
+import { ChevronLeft, LogOut } from 'lucide-react-native';
+import { HeaderIconButton } from '@/components/ui/HeaderIconButton';
 import { SafeAreaView } from '@/components/ui/safe-area';
 import { useConfirm } from '@/providers/ConfirmDialogProvider';
 import { useAuth } from '@/features/auth/auth-context';
@@ -16,7 +17,7 @@ import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
 import { ProfileAvatar } from './ProfileAvatar';
 
 export function ProfileScreen() {
-  useWorkspaceBack();
+  const goBack = useWorkspaceBack();
   const { bottomInset } = useWorkspaceInsets();
   const auth = useAuth();
   const confirm = useConfirm();
@@ -41,8 +42,21 @@ export function ProfileScreen() {
   }
   return (
     <SafeAreaView edges={['left', 'right']} className="flex-1 bg-background">
-      <Stack.Screen options={{ title: 'Profile' }} />
+      <Stack.Screen
+        options={{
+          title: 'Profile',
+          headerLeft: () => (
+            <HeaderIconButton
+              icon={ChevronLeft}
+              label="Go back"
+              onPress={goBack}
+            />
+          ),
+        }}
+      />
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingTop: 24,

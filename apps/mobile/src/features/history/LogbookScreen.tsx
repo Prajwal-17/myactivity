@@ -6,7 +6,6 @@ import { Text } from '@/components/ui/text';
 import { TaskSelectionBar } from '@/features/tasks/TaskSelectionBar';
 import { TaskRow } from '@/features/tasks/TaskRow';
 import { ComposerDismissSpace } from '@/features/tasks/editor/ComposerDismissSpace';
-import { UndoFeedback } from '@/features/tasks/UndoFeedback';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
 import { logbookSections } from './logbook-sections';
@@ -14,25 +13,13 @@ import { logbookSections } from './logbook-sections';
 export function LogbookScreen() {
   const workspace = useWorkspace();
   const { bottomInset } = useWorkspaceInsets();
-  const [undo, setUndo] = useState<(() => void) | null>(null);
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
   const sections = logbookSections(workspace.tasks);
   return (
-    <WorkspaceScreen
-      title="Logbook"
-      capture={false}
-      feedback={
-        undo && (
-          <UndoFeedback
-            onUndo={() => {
-              undo();
-              setUndo(null);
-            }}
-          />
-        )
-      }
-    >
+    <WorkspaceScreen title="Logbook" capture={false}>
       <SectionList
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         sections={sections}
         keyExtractor={(task) => task.id}
         stickySectionHeadersEnabled={false}
@@ -63,7 +50,6 @@ export function LogbookScreen() {
                 return ids;
               })
             }
-            onUndo={(action) => setUndo(() => action)}
           />
         )}
         ListEmptyComponent={
@@ -85,7 +71,6 @@ export function LogbookScreen() {
               : []),
           ]),
         )}
-        onUndo={(action) => setUndo(() => action)}
       />
     </WorkspaceScreen>
   );

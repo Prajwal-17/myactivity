@@ -1,12 +1,18 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import { View, RefreshControl, type ScrollView } from 'react-native';
 import Animated, {
   useAnimatedRef,
+  useAnimatedScrollHandler,
   useReducedMotion,
+  type SharedValue,
 } from 'react-native-reanimated';
 import { type SortableGridRenderItemInfo } from 'react-native-sortables';
 import type { Task } from '@myactivity/shared/domain';
-import { taskDateLabel } from '@myactivity/shared/domain/dates';
+import {
+  calendarDate,
+  dayKey,
+  shiftDay,
+} from '@myactivity/shared/domain/dates';
 import { useTaskSelection } from './task-selection';
 import { TaskSelectionBar } from './TaskSelectionBar';
 import { Text } from '@/components/ui/text';
@@ -16,6 +22,38 @@ import { reorderTaskRows } from './task-actions';
 import { ComposerAwareGrid } from './editor/ComposerAwareGrid';
 import { ComposerDismissSpace } from './editor/ComposerDismissSpace';
 
+const agendaWeekday = new Intl.DateTimeFormat(undefined, { weekday: 'long' });
+const agendaDay = new Intl.DateTimeFormat(undefined, { day: 'numeric' });
+
+function AgendaDateHeading({ date, first }: { date: string; first: boolean }) {
+  const day = calendarDate(date);
+  const today = dayKey();
+  let label = agendaWeekday.format(day);
+  if (date === today) label = 'Today';
+  else if (date === shiftDay(today, 1)) label = 'Tomorrow';
+  else if (date === shiftDay(today, -1)) label = 'Yesterday';
+
+  return (
+    <View
+      accessible
+      accessibilityRole="header"
+      accessibilityLabel={
+        label + ', ' + day.toLocaleDateString(undefined, { dateStyle: 'long' })
+      }
+      className={`flex-row items-center gap-1.5 pl-4 pr-1 pb-1.5 ${first ? 'pt-2' : 'pt-7'}`}
+    >
+      <Text className="font-semibold text-[26px] tracking-tight tabular-nums">
+        {agendaDay.format(day)}
+      </Text>
+      <View className="min-w-0 flex-1 border-t border-border pt-0.5">
+        <Text className="font-semibold text-sm text-muted-foreground">
+          {label}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
 export function TaskList({
   tasks,
   dateGrouped = false,
@@ -24,6 +62,9 @@ export function TaskList({
   onUndo,
   emptyTitle = 'No tasks yet',
   emptyMessage = 'Use Add task to capture something for later.',
+  expanded: controlledExpanded,
+  onExpandedChange,
+  headerScrollY,
 }: {
   tasks: Task[];
   dateGrouped?: boolean;
@@ -32,12 +73,20 @@ export function TaskList({
   onUndo?: (action: () => void) => void;
   emptyTitle?: string;
   emptyMessage?: string;
+  expanded?: Set<string>;
+  onExpandedChange?: Dispatch<SetStateAction<Set<string>>>;
+  headerScrollY?: SharedValue<number>;
 }) {
   const workspace = useWorkspace();
   const { active: selecting } = useTaskSelection();
-  const [expanded, setExpanded] = useState<Set<string>>(new Set());
+  const [localExpanded, setLocalExpanded] = useState<Set<string>>(new Set());
+  const expanded = controlledExpanded ?? localExpanded;
+  const setExpanded = onExpandedChange ?? setLocalExpanded;
   const scrollRef = useAnimatedRef<ScrollView>();
   const reduced = useReducedMotion();
+  const onScroll = useAnimatedScrollHandler((event) => {
+    headerScrollY?.set(Math.max(0, event.contentOffset.y));
+  });
   const rows = useMemo(
     () => tasks.filter((task) => !hideCompleted || !task.done),
     [tasks, hideCompleted],
@@ -75,13 +124,12 @@ export function TaskList({
         {dateGrouped &&
           item.date &&
           (index === 0 || rows[index - 1]?.date !== item.date) && (
-            <Text role="heading" className="px-3 pb-1 pt-5 font-medium text-sm">
-              {taskDateLabel(item.date)}
-            </Text>
+            <AgendaDateHeading date={item.date} first={index === 0} />
           )}
         <TaskRow
           task={item}
           hideDate={hideDate}
+          showTime={dateGrouped}
           hideProject={false}
           hideCompleted={hideCompleted}
           hideRowActions
@@ -103,7 +151,11 @@ export function TaskList({
   return (
     <View style={{ flex: 1 }}>
       <Animated.ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         ref={scrollRef}
+        onScroll={onScroll}
+        scrollEventThrottle={16}
         style={{ flex: 1 }}
         contentContainerStyle={{
           flexGrow: 1,

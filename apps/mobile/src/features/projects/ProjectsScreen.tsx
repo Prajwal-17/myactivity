@@ -84,6 +84,8 @@ export function ProjectsScreen() {
         </View>
       )}
       <SectionList
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         style={{ flex: 1 }}
         sections={sections}
         stickySectionHeadersEnabled={false}

@@ -12,6 +12,9 @@ import { CheckSquareIcon } from 'phosphor-react-native/src/icons/CheckSquare';
 import { StarIcon } from 'phosphor-react-native/src/icons/Star';
 import { TrashIcon } from 'phosphor-react-native/src/icons/Trash';
 import { WarningCircleIcon } from 'phosphor-react-native/src/icons/WarningCircle';
+import { CalendarXIcon } from 'phosphor-react-native/src/icons/CalendarX';
+import { ListBulletsIcon } from 'phosphor-react-native/src/icons/ListBullets';
+import { MoonIcon } from 'phosphor-react-native/src/icons/Moon';
 
 // Filled silhouettes identify destinations and status. Controls use Lucide strokes.
 export type SymbolProps = Pick<IconProps, 'size' | 'color'>;
@@ -35,3 +38,6 @@ export const SquareCheck = filled(CheckSquareIcon);
 export const Star = filled(StarIcon);
 export const Trash2 = filled(TrashIcon);
 export const WarningCircle = filled(WarningCircleIcon);
+export const CalendarX = filled(CalendarXIcon);
+export const ListBullets = filled(ListBulletsIcon);
+export const Moon = filled(MoonIcon);

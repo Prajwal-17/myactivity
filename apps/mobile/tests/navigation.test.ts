@@ -7,6 +7,8 @@ const state = vi.hoisted(() => ({
   segments: ['(tabs)', 'upcoming'],
   canGoBack: vi.fn(),
   replace: vi.fn(),
+  back: vi.fn(),
+  navigate: vi.fn(),
   listener: undefined as (() => boolean) | undefined,
   cleanup: undefined as (() => void) | undefined,
   remove: vi.fn(),
@@ -31,7 +33,12 @@ vi.mock('react-native', () => ({
 }));
 vi.mock('expo-router', () => ({
   Redirect: () => null,
-  useRouter: () => ({ canGoBack: state.canGoBack, replace: state.replace }),
+  useRouter: () => ({
+    canGoBack: state.canGoBack,
+    replace: state.replace,
+    back: state.back,
+    navigate: state.navigate,
+  }),
   useSegments: () => state.segments,
   useFocusEffect: (effect: () => (() => void) | undefined) => {
     state.cleanup = effect();
@@ -72,6 +79,15 @@ test('direct project and tab links return to their workspace instead of exiting'
   useWorkspaceBack();
   expect(state.listener?.()).toBe(true);
   expect(state.replace).toHaveBeenLastCalledWith('/projects');
+});
+test('visible back follows history or returns direct links to their parent', () => {
+  state.segments = ['(tabs)', 'lists', '[view]'];
+  const back = useWorkspaceBack();
+  back();
+  expect(state.replace).toHaveBeenCalledWith('/(tabs)/lists');
+  state.canGoBack.mockReturnValue(true);
+  back();
+  expect(state.back).toHaveBeenCalledOnce();
 });
 test('only the home screen with no history allows the Android system exit', () => {
   state.segments = ['(tabs)', 'today'];

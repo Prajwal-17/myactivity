@@ -88,6 +88,8 @@ export function TrashScreen() {
         )}
       </View>
       <FlatList
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         data={trash.items}
         keyExtractor={(item) => item.task.id}
         contentContainerStyle={{

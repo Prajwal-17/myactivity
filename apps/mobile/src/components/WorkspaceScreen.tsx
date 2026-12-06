@@ -1,10 +1,12 @@
 import { useCallback, type ReactNode } from 'react';
+import type { SharedValue } from 'react-native-reanimated';
 import type { UndatedTaskList } from '@myactivity/shared/domain/task-lists';
 import { BackHandler, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
-import { Stack, useFocusEffect, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useRouter, useSegments } from 'expo-router';
 import { ChevronLeft } from 'lucide-react-native';
 import { HeaderIconButton } from './ui/HeaderIconButton';
+import { ScrollingWorkspaceHeader } from './ScrollingWorkspaceHeader';
 import { useTaskSelection } from '@/features/tasks/task-selection';
 import { Button } from './ui/button';
 import { QuickTaskButton } from './QuickTaskButton';
@@ -27,7 +29,6 @@ export function WorkspaceScreen({
   titleIcon,
   children,
   actions,
-  feedback,
   date,
   projectId,
   sectionId,
@@ -35,12 +36,13 @@ export function WorkspaceScreen({
   capture = true,
   resourceName = 'tasks',
   hideBack = false,
+  titleAlign,
+  headerScrollY,
 }: {
   title: string;
   titleIcon?: ReactNode;
   children: ReactNode;
   actions?: ReactNode;
-  feedback?: ReactNode;
   date?: string;
   projectId?: string;
   sectionId?: string;
@@ -48,10 +50,13 @@ export function WorkspaceScreen({
   capture?: boolean;
   resourceName?: string;
   hideBack?: boolean;
+  titleAlign?: 'left' | 'center';
+  headerScrollY?: SharedValue<number>;
 }) {
   const workspace = useWorkspace();
   const auth = useAuth();
   const router = useRouter();
+  const segments: readonly string[] = useSegments();
   const { colors } = useTheme();
   const { bottomInset } = useWorkspaceInsets();
   const goBack = useWorkspaceBack();
@@ -68,6 +73,7 @@ export function WorkspaceScreen({
     }, [selecting, clear]),
   );
   const centered = !!titleIcon || !!projectId;
+  const tabRoot = segments[0] === '(tabs)' && segments.length === 2;
   const add = () =>
     router.push({
       pathname: '/task/[id]',
@@ -83,12 +89,25 @@ export function WorkspaceScreen({
     <Stack.Screen
       options={{
         title,
+        ...(headerScrollY &&
+          !selecting && {
+            header: () => (
+              <ScrollingWorkspaceHeader
+                title={title}
+                icon={titleIcon}
+                actions={actions}
+                scrollY={headerScrollY}
+              />
+            ),
+          }),
         ...(centered && {
-          headerTitleAlign: 'center',
+          headerTitleAlign: titleAlign ?? 'center',
           headerBackVisible: false,
           headerLeft: () =>
             hideBack ? (
-              <View style={{ width: 48 }} />
+              titleAlign === 'left' ? null : (
+                <View style={{ width: 48 }} />
+              )
             ) : (
               <HeaderIconButton
                 icon={ChevronLeft}
@@ -97,11 +116,22 @@ export function WorkspaceScreen({
               />
             ),
         }),
+        ...(!centered &&
+          !hideBack &&
+          !tabRoot && {
+            headerLeft: () => (
+              <HeaderIconButton
+                icon={ChevronLeft}
+                label="Go back"
+                onPress={goBack}
+              />
+            ),
+          }),
         headerTitleStyle: { fontFamily: 'Inter_600SemiBold', fontSize: 18 },
         headerTitle: centered
           ? () => (
               <View
-                className={`min-w-0 flex-row items-center gap-1.5 px-1 ${selecting ? 'justify-start' : 'justify-center'}`}
+                className={`min-w-0 flex-row items-center gap-1.5 px-1 ${selecting || titleAlign === 'left' ? 'justify-start' : 'justify-center'}`}
               >
                 {titleIcon}
                 <Text
@@ -252,18 +282,17 @@ export function WorkspaceScreen({
             </Svg>
           </View>
         )}
-        {!selecting && (feedback || capture) && (
+        {!selecting && capture && (
           <View
             pointerEvents="box-none"
             className="absolute left-0 right-0 flex-row items-center justify-end gap-3 px-4"
             style={{ bottom: bottomInset + 8 }}
           >
-            {feedback}
-            {capture && <QuickTaskButton onPress={add} />}
+            <QuickTaskButton onPress={add} />
           </View>
         )}
       </View>
-      {!selecting && !feedback && workspace.pending > 0 && (
+      {!selecting && workspace.pending > 0 && (
         <View
           pointerEvents="none"
           className="absolute left-5 max-w-[60%] rounded-lg border border-border bg-popover px-3 py-2"

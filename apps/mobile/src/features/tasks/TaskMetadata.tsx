@@ -4,6 +4,7 @@ import type { Task } from '@myactivity/shared/domain';
 import {
   compactCompletionTime,
   dayKey,
+  formatTime,
   overdueLabel,
   taskDateLabel,
 } from '@myactivity/shared/domain/dates';
@@ -15,10 +16,12 @@ export function TaskMetadata({
   task,
   hideProject,
   hideDate,
+  showTime = false,
 }: {
   task: Task;
   hideProject: boolean;
   hideDate: boolean;
+  showTime?: boolean;
 }) {
   const workspace = useWorkspace();
   const { colors } = useTheme();
@@ -30,6 +33,11 @@ export function TaskMetadata({
   const showToday = !!task.projectId && task.date === today && !task.done;
   return (
     <View className="flex-row flex-wrap items-center gap-x-2 gap-y-1">
+      {showTime && task.time && (
+        <Text className="text-xs text-muted-foreground">
+          {formatTime(task.time)}
+        </Text>
+      )}
       {task.done && task.completedAt && (
         <Text
           className="text-xs text-muted-foreground"

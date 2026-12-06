@@ -1,22 +1,11 @@
 import { useState } from 'react';
-import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
+import { Keyboard, Platform, View } from 'react-native';
 import * as Crypto from 'expo-crypto';
-import { ArrowRight, Trash2, X } from 'lucide-react-native';
+import { ArrowRight, Trash2 } from 'lucide-react-native';
 import type { Task } from '@myactivity/shared/domain';
-import {
-  calendarDate,
-  calendarDayKey,
-  dayKey,
-  shiftDay,
-} from '@myactivity/shared/domain/dates';
-import {
-  moveToUndatedList,
-  type UndatedTaskList,
-} from '@myactivity/shared/domain/task-lists';
-import DateTimePicker from '@/components/DateTimePicker';
+import { moveToUndatedList } from '@myactivity/shared/domain/task-lists';
 import { Button } from '@/components/ui/button';
 import { NativeMenu } from '@/components/ui/native-menu';
-import { SafeAreaView } from '@/components/ui/safe-area';
 import { Text } from '@/components/ui/text';
 import { useTheme } from '@/providers/ThemeProvider';
 import { useWorkspace } from '@/features/workspace/workspace-context';
@@ -24,6 +13,18 @@ import { moveTaskHierarchy } from '@myactivity/shared/domain/task-hierarchy';
 import { copyTasks } from '@/features/attachments/task-clipboard';
 import { shareTasksWithImages } from '@/features/attachments/share-tasks';
 import { useAuth } from '@/features/auth/auth-context';
+import {
+  TaskDestinationPicker,
+  destinationKey,
+  taskDestination,
+  type TaskDestination,
+} from './TaskDestinationPicker';
+import { TaskWhenPicker } from './TaskWhenPicker';
+import {
+  canDeferTask,
+  taskSchedulePatch,
+  type ScheduleChoice,
+} from './task-scheduling';
 
 type Props = {
   tasks: Task[];
@@ -56,7 +57,6 @@ export function TaskActions({
   const [sharing, setSharing] = useState(false);
   const { colors } = useTheme();
   const [panel, setPanel] = useState<'when' | 'move' | null>(null);
-  const [calendar, setCalendar] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const ids = new Set(tasks.map((task) => task.id));
   const reopen = tasks.length > 0 && tasks.every((task) => task.done);
@@ -169,16 +169,14 @@ export function TaskActions({
       }
     }
   }
-  function schedule(date: string | null) {
-    setPanel(null);
-    void update((task) => ({ ...task, date, time: date ? task.time : null }));
+  function schedule(choice: ScheduleChoice) {
+    void update((task) =>
+      choice.kind === 'someday' && !canDeferTask(task)
+        ? task
+        : { ...task, ...taskSchedulePatch(task, choice) },
+    );
   }
-  function move(
-    destination:
-      | { list: UndatedTaskList }
-      | { projectId: string; headingId: string | null },
-  ) {
-    setPanel(null);
+  function move(destination: TaskDestination) {
     void update(
       (task) => ({
         ...task,
@@ -196,6 +194,7 @@ export function TaskActions({
   async function run(id: string) {
     setMessage(null);
     if (id === 'when' || id === 'move') {
+      if (id === 'when') Keyboard.dismiss();
       setPanel(id);
       return;
     }
@@ -386,19 +385,17 @@ export function TaskActions({
       attributes: { disabled, destructive: true },
     },
   ];
-  const option = (text: string, action: () => void, key = text) => (
-    <Pressable
-      key={key}
-      accessibilityRole="button"
-      onPress={action}
-      className="min-h-12 justify-center px-5"
-      style={({ pressed }) => ({
-        backgroundColor: pressed ? colors.accent : 'transparent',
-      })}
-    >
-      <Text>{text}</Text>
-    </Pressable>
-  );
+  const first = tasks[0];
+  const destination =
+    panel === 'move' && first ? taskDestination(first) : undefined;
+  const currentDestination =
+    destination &&
+    tasks.every(
+      (task) =>
+        destinationKey(taskDestination(task)) === destinationKey(destination),
+    )
+      ? destination
+      : undefined;
   return (
     <>
       {selectionBar ? (
@@ -446,80 +443,33 @@ export function TaskActions({
           {message}
         </Text>
       )}
-      <Modal
-        visible={panel !== null}
-        animationType="slide"
-        presentationStyle="pageSheet"
-        onRequestClose={() => setPanel(null)}
-      >
-        <SafeAreaView style={{ flex: 1, backgroundColor: colors.background }}>
-          <View className="flex-row items-center justify-between px-5 py-2">
-            <Text role="heading" className="font-semibold text-lg">
-              {panel === 'when' ? 'When' : 'Move to'}
-            </Text>
-            <Button
-              variant="ghost"
-              size="icon"
-              accessibilityLabel="Close"
-              onPress={() => setPanel(null)}
-            >
-              <X size={20} color={colors.foreground} />
-            </Button>
-          </View>
-          <ScrollView keyboardShouldPersistTaps="handled">
-            {panel === 'when' ? (
-              <>
-                {option('Today', () => schedule(dayKey()))}
-                {option('Tomorrow', () => schedule(shiftDay(dayKey(), 1)))}
-                {option('Choose date…', () => {
-                  setPanel(null);
-                  setCalendar(true);
-                })}
-                {option('Clear date', () => schedule(null))}
-              </>
-            ) : (
-              <>
-                {(['inbox', 'anytime', 'someday'] as const).map((list) =>
-                  option(list[0].toUpperCase() + list.slice(1), () =>
-                    move({ list }),
-                  ),
-                )}
-                {workspace.projects
-                  .filter((project) => !project.archived)
-                  .map((project) => (
-                    <View key={project.id}>
-                      {option(
-                        project.name,
-                        () => move({ projectId: project.id, headingId: null }),
-                        project.id,
-                      )}
-                      {project.headings?.map((heading) =>
-                        option(
-                          '  ' + heading.name,
-                          () =>
-                            move({
-                              projectId: project.id,
-                              headingId: heading.id,
-                            }),
-                          heading.id,
-                        ),
-                      )}
-                    </View>
-                  ))}
-              </>
-            )}
-          </ScrollView>
-        </SafeAreaView>
-      </Modal>
-      {calendar && (
-        <DateTimePicker
-          value={calendarDate(dayKey())}
-          mode="date"
-          onDismiss={() => setCalendar(false)}
-          onValueChange={(_event, value) => {
-            setCalendar(false);
-            schedule(calendarDayKey(value));
-          }}
+      {panel === 'move' && (
+        <TaskDestinationPicker
+          projects={workspace.projects}
+          selected={currentDestination}
+          onSelect={move}
+          onClose={() => setPanel(null)}
+        />
+      )}
+      {panel === 'when' && first && (
+        <TaskWhenPicker
+          date={
+            tasks.every((task) => task.date === first.date)
+              ? first.date
+              : undefined
+          }
+          time={
+            tasks.every((task) => task.time === first.time)
+              ? first.time
+              : undefined
+          }
+          canClear={tasks.some((task) => !!task.date)}
+          canDefer={tasks.every(canDeferTask)}
+          someday={tasks.every(
+            (task) => !task.date && task.undatedList === 'someday',
+          )}
+          onSelect={schedule}
+          onClose={() => setPanel(null)}
         />
       )}
     </>

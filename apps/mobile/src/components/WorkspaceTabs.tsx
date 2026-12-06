@@ -1,4 +1,5 @@
 import { Tabs } from 'expo-router';
+import { BottomTabBar } from 'expo-router/build/layouts/Tabs';
 import { Platform, Pressable, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useWorkspaceInsets } from '@/navigation/use-workspace-insets';
@@ -18,6 +19,25 @@ export function WorkspaceTabs() {
   return (
     <Tabs
       backBehavior="history"
+      tabBar={(props) => {
+        // Keep the visible order independent of Expo's initial route ordering.
+        const focusedKey = props.state.routes[props.state.index]?.key;
+        const routes = [...props.state.routes].sort(
+          (a, b) =>
+            workspaceTabs.findIndex((tab) => tab.name === a.name) -
+            workspaceTabs.findIndex((tab) => tab.name === b.name),
+        );
+        return (
+          <BottomTabBar
+            {...props}
+            state={{
+              ...props.state,
+              routes,
+              index: routes.findIndex((route) => route.key === focusedKey),
+            }}
+          />
+        );
+      }}
       safeAreaInsets={{ top: 0, bottom: 0, left: 0, right: 0 }}
       screenOptions={{
         headerShown: false,
@@ -83,16 +103,25 @@ export function WorkspaceTabs() {
         },
       }}
     >
-      {workspaceTabs.map(({ name, title, color, icon: Icon }) => (
-        <Tabs.Screen
-          key={name}
-          name={name}
-          options={{
-            title,
-            tabBarIcon: () => <Icon size={18} color={colors[color]} />,
-          }}
-        />
-      ))}
+      {/* Match Expo Router's initial route ordering to avoid reconciliation on mount. */}
+      {[...workspaceTabs]
+        .sort((a, b) =>
+          a.name === 'today'
+            ? -1
+            : b.name === 'today'
+              ? 1
+              : a.name.length - b.name.length,
+        )
+        .map(({ name, title, color, icon: Icon }) => (
+          <Tabs.Screen
+            key={name}
+            name={name}
+            options={{
+              title,
+              tabBarIcon: () => <Icon size={18} color={colors[color]} />,
+            }}
+          />
+        ))}
     </Tabs>
   );
 }

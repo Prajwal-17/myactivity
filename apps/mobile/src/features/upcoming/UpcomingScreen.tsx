@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
+import { useSharedValue } from 'react-native-reanimated';
 import { useLocalSearchParams } from 'expo-router';
-import { ChevronLeft, ChevronRight } from 'lucide-react-native';
 import { CalendarDays } from '@/components/ui/filled-icons';
 import {
   calendarDate,
@@ -12,6 +12,7 @@ import {
 } from '@myactivity/shared/domain/dates';
 import {
   matchesTaskList,
+  orderTaskList,
   upcomingRange,
 } from '@myactivity/shared/domain/task-lists';
 import DateTimePicker from '@/components/DateTimePicker';
@@ -19,7 +20,6 @@ import { NativeMenu } from '@/components/ui/native-menu';
 import { WorkspaceScreen } from '@/components/WorkspaceScreen';
 import { Text } from '@/components/ui/text';
 import { TaskList } from '@/features/tasks/TaskList';
-import { UndoFeedback } from '@/features/tasks/UndoFeedback';
 import { useWorkspace } from '@/features/workspace/workspace-context';
 import { useTheme } from '@/providers/ThemeProvider';
 
@@ -40,7 +40,7 @@ export function UpcomingScreen() {
         : null,
   );
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [undo, setUndo] = useState<(() => void) | null>(null);
+  const headerScrollY = useSharedValue(0);
   const workspace = useWorkspace();
   const { colors, dark } = useTheme();
   const today = dayKey();
@@ -58,19 +58,20 @@ export function UpcomingScreen() {
         .filter((project) => project.archived)
         .map((project) => project.id),
     );
-    return workspace.tasks
-      .filter(
-        (task) =>
-          (!task.projectId || !archived.has(task.projectId)) &&
-          matchesTaskList(task, 'upcoming', today, start, end),
-      )
-      .sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''));
+    const upcoming = workspace.tasks.filter(
+      (task) =>
+        (!task.projectId || !archived.has(task.projectId)) &&
+        matchesTaskList(task, 'upcoming', today, start, end),
+    );
+    orderTaskList(upcoming, 'upcoming');
+    return upcoming;
   }, [workspace.tasks, workspace.projects, today, start, end]);
 
   return (
     <WorkspaceScreen
       title="Upcoming"
       hideBack
+      headerScrollY={headerScrollY}
       titleIcon={<CalendarDays size={17} color={colors['list-upcoming']} />}
       actions={
         <NativeMenu
@@ -78,7 +79,7 @@ export function UpcomingScreen() {
           rounded
           actions={[
             { id: 'week', title: 'Choose a week' },
-            { id: 'all', title: 'All upcoming' },
+            { id: 'all', title: 'Show all dates' },
           ]}
           onAction={(id) =>
             id === 'week' ? setPickerOpen(true) : setAnchor(null)
@@ -86,56 +87,21 @@ export function UpcomingScreen() {
         />
       }
       date={captureDate}
-      feedback={
-        undo && (
-          <UndoFeedback
-            onUndo={() => {
-              undo();
-              setUndo(null);
-            }}
-          />
-        )
-      }
     >
-      <View className="flex-row items-center px-3 pb-2">
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Previous week"
-          onPress={() => setAnchor(shiftDay(anchor ?? today, -7))}
-          className="h-12 w-12 items-center justify-center rounded-lg"
-        >
-          <ChevronLeft color={colors.foreground} size={20} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Choose a week from calendar"
-          onPress={() => setPickerOpen(true)}
-          className="min-h-12 flex-1 flex-row items-center justify-center gap-2 px-1"
-        >
-          <CalendarDays color={colors['muted-foreground']} size={18} />
-          <Text className="text-center font-medium" numberOfLines={2}>
-            {anchor && end
-              ? `${dateLabel(start)} – ${dateLabel(end)}`
-              : 'All upcoming'}
-          </Text>
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Next week"
-          onPress={() => setAnchor(shiftDay(anchor ?? today, 7))}
-          className="h-12 w-12 items-center justify-center rounded-lg"
-        >
-          <ChevronRight color={colors.foreground} size={20} />
-        </Pressable>
-      </View>
       {anchor && (
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => setAnchor(null)}
-          className="mx-5 min-h-12 items-start justify-center"
-        >
-          <Text className="font-medium text-primary">All upcoming</Text>
-        </Pressable>
+        <View className="flex-row items-center px-3 pb-2">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Choose a week from calendar"
+            onPress={() => setPickerOpen(true)}
+            className="min-h-12 flex-1 flex-row items-center justify-center gap-2 px-1"
+          >
+            <CalendarDays color={colors['muted-foreground']} size={18} />
+            <Text className="text-center font-medium" numberOfLines={2}>
+              {end ? `${dateLabel(start)} – ${dateLabel(end)}` : ''}
+            </Text>
+          </Pressable>
+        </View>
       )}
       {pickerOpen && (
         <DateTimePicker
@@ -152,6 +118,7 @@ export function UpcomingScreen() {
       )}
       <TaskList
         tasks={tasks}
+        headerScrollY={headerScrollY}
         dateGrouped
         hideDate
         emptyTitle="Nothing scheduled"
@@ -160,7 +127,6 @@ export function UpcomingScreen() {
             ? 'No tasks scheduled for this week.'
             : 'Your upcoming tasks will appear here.'
         }
-        onUndo={(action) => setUndo(() => action)}
       />
     </WorkspaceScreen>
   );

@@ -20,7 +20,6 @@ import { ComposerAwareGrid } from '@/features/tasks/editor/ComposerAwareGrid';
 import { ComposerDismissSpace } from '@/features/tasks/editor/ComposerDismissSpace';
 import { TaskSelectionBar } from '@/features/tasks/TaskSelectionBar';
 import { useTaskSelection } from '@/features/tasks/task-selection';
-import { UndoFeedback } from '@/features/tasks/UndoFeedback';
 import { InlineError } from '@/components/ui/feedback';
 import { ProjectProgressRing } from './ProjectProgressRing';
 import { useProjectEditor } from './editor/use-project-editor';
@@ -35,7 +34,6 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
   const [showHistory, setShowHistory] = useState(false);
   const { active: selecting, select } = useTaskSelection();
   const [expanded, setExpanded] = useState<Set<string>>(new Set());
-  const [undo, setUndo] = useState<(() => void) | null>(null);
   const [error, setError] = useState<string | null>(null);
   const tasks = workspace.tasks.filter(
     (task) => task.projectId === projectId && !task.parentId,
@@ -312,7 +310,6 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
           return next;
         })
       }
-      onUndo={(fn) => setUndo(() => fn)}
       onReorder={onReorder}
     />
   );
@@ -354,16 +351,6 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
       }
       projectId={projectId}
       capture={!!project && !project.archived}
-      feedback={
-        undo && (
-          <UndoFeedback
-            onUndo={() => {
-              undo();
-              setUndo(null);
-            }}
-          />
-        )
-      }
       actions={
         project && (
           <NativeMenu
@@ -403,6 +390,8 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
       ) : (
         project && (
           <ScrollView
+            showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}
             onScroll={({ nativeEvent }) =>
               setHeadingScrolled(
                 headingHeight.current > 0 &&
@@ -490,10 +479,7 @@ export function ProjectScreen({ projectId }: { projectId: string }) {
           </ScrollView>
         )
       )}
-      <TaskSelectionBar
-        visibleIds={visibleIds}
-        onUndo={(fn) => setUndo(() => fn)}
-      />
+      <TaskSelectionBar visibleIds={visibleIds} />
     </WorkspaceScreen>
   );
 }

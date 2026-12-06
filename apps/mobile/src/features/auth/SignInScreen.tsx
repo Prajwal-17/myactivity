@@ -47,6 +47,8 @@ export function SignInScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background">
       <ScrollView
+        showsVerticalScrollIndicator={false}
+        showsHorizontalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{
           flexGrow: 1,

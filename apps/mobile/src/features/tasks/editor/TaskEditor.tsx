@@ -35,7 +35,7 @@ import { DraftAttachments } from '@/features/attachments/DraftAttachments';
 import { TaskLinks } from '../TaskTitle';
 import { useTaskEditor, type TaskEditorProps } from './use-task-editor';
 import { TaskEditorActions } from './TaskEditorHeader';
-import { TaskScheduleFields } from './TaskScheduleFields';
+import { TaskScheduleFields, type TaskPicker } from './TaskScheduleFields';
 import { TaskEditorSubtasks } from './TaskEditorSubtasks';
 import { DraftSubtasks } from './DraftSubtasks';
 import { useTaskComposer } from './task-composer-context';
@@ -77,6 +77,7 @@ export function TaskEditor(props: TaskEditorProps) {
   );
   const [showFiles, setShowFiles] = useState(false);
   const [showSchedule, setShowSchedule] = useState(false);
+  const [picker, setPicker] = useState<TaskPicker>(null);
   const [feedback, setFeedback] = useState('');
   const selectedParent = form.watch('parentId');
   const title = form.watch('title');
@@ -125,7 +126,11 @@ export function TaskEditor(props: TaskEditorProps) {
       return () => subscription.remove();
     }, [inline]),
   );
-  const close = () => (existing ? closeRef.current() : cancel());
+  const close = () => {
+    if (existing) closeRef.current();
+    else if (title.trim() && !disabled) void form.handleSubmit(save)();
+    else if (!title.trim()) cancel();
+  };
 
   const body = (
     <>
@@ -164,6 +169,15 @@ export function TaskEditor(props: TaskEditorProps) {
                 maxLength={MAX_TASK_TITLE_LENGTH}
                 autoFocus={!existing}
                 maxHeight={160}
+                submitBehavior={existing ? 'newline' : 'submit'}
+                returnKeyType={existing ? 'default' : 'done'}
+                onSubmitEditing={
+                  existing
+                    ? undefined
+                    : () => {
+                        if (!disabled) void form.handleSubmit(save)();
+                      }
+                }
                 onKeyPress={(event) => {
                   if (inline && event.nativeEvent.key === 'Escape')
                     closeRef.current();
@@ -181,7 +195,11 @@ export function TaskEditor(props: TaskEditorProps) {
             variant="ghost"
             size="icon"
             className="rounded-full"
-            accessibilityLabel="Close task composer"
+            accessibilityLabel={
+              !existing && title.trim()
+                ? 'Save and close task composer'
+                : 'Close task composer'
+            }
             disabled={busy}
             onPress={close}
           >
@@ -247,7 +265,15 @@ export function TaskEditor(props: TaskEditorProps) {
             disabled={busy}
           />
         )}
-        {showSchedule && <TaskScheduleFields form={form} disabled={disabled} />}
+        {(showSchedule || picker) && (
+          <TaskScheduleFields
+            form={form}
+            disabled={disabled}
+            showFields={showSchedule}
+            panel={picker}
+            onPanelChange={setPicker}
+          />
+        )}
         {showFiles &&
           (existing ? (
             <Attachments taskId={existing.id} />
@@ -367,7 +393,7 @@ export function TaskEditor(props: TaskEditorProps) {
         className="min-w-0 flex-1 justify-start gap-2 px-2"
         accessibilityLabel={`Move: ${destination}`}
         disabled={disabled || !!selectedParent}
-        onPress={() => setShowSchedule(true)}
+        onPress={() => setPicker('move')}
       >
         {projectId ? (
           <Folder size={17} color={colors['project-blue']} />
@@ -381,23 +407,13 @@ export function TaskEditor(props: TaskEditorProps) {
           {destination}
         </Text>
       </Button>
-      {saving && (
+      {(saving || (!existing && busy)) && (
         <Text
           className="text-xs text-muted-foreground"
           accessibilityLiveRegion="polite"
         >
           Saving…
         </Text>
-      )}
-      {!existing && (
-        <Button
-          className="rounded-full px-5"
-          disabled={disabled || !title.trim()}
-          accessibilityState={{ busy }}
-          onPress={() => void form.handleSubmit(save)()}
-        >
-          <Text>{busy ? 'Saving…' : 'Add'}</Text>
-        </Button>
       )}
     </View>
   );
@@ -455,6 +471,8 @@ export function TaskEditor(props: TaskEditorProps) {
           ]}
         >
           <ScrollView
+            showsVerticalScrollIndicator={false}
+            showsHorizontalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             style={{ flexGrow: 0 }}

@@ -28,6 +28,8 @@ export function ProjectEditor({ existing }: { existing?: Project }) {
           options={{ title: existing ? 'Edit project' : 'New project' }}
         />
         <ScrollView
+          showsVerticalScrollIndicator={false}
+          showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ padding: 20, gap: 20 }}
         >
